@@ -55,6 +55,16 @@ DO $$ BEGIN
         ADD COLUMN delivery_verified_at TIMESTAMPTZ;
     END IF;
 
+    -- add carrier_id if the live table predates the column
+    IF NOT EXISTS (
+      SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'packages'
+         AND column_name = 'carrier_id'
+    ) THEN
+      ALTER TABLE public.packages
+        ADD COLUMN carrier_id UUID REFERENCES public.users(id);
+    END IF;
+
     -- index on carrier_id for carrier package list
     IF NOT EXISTS (
       SELECT 1 FROM pg_indexes
@@ -63,8 +73,7 @@ DO $$ BEGIN
          AND indexname  = 'idx_packages_carrier_created'
     ) THEN
       CREATE INDEX idx_packages_carrier_created
-        ON public.packages (carrier_id, created_at DESC)
-        WHERE carrier_id IS NOT NULL;
+        ON public.packages (carrier_id, created_at DESC);
     END IF;
 
   END IF;
