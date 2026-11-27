@@ -7,6 +7,7 @@ import {
     logUnhandledRouteError,
     sanitizedUnhandledErrorResponse,
     parseWalletRoute,
+    resolveTraceContext,
 } from './_handlers/shared.ts';
 
 import {
@@ -631,16 +632,27 @@ async function resolveRoute ( request: Request ): Promise<Response> {
 }
 
 Deno.serve( async ( request: Request ) => {
+  // Resolve (or generate) a W3C-compatible trace context for this request.
+  // The traceId is echoed back on every response as X-Trace-Id so callers
+  // and chained edge functions can correlate log entries without scanning.
+  const trace = resolveTraceContext( request );
   let response: Response | undefined;
+
+  const withTrace = ( res: Response ): Response => {
+    const headers = new Headers( res.headers );
+    headers.set( 'X-Trace-Id', trace.traceHeader );
+    headers.set( 'X-Span-Id', trace.spanId );
+    return new Response( res.body, { status: res.status, headers } );
+  };
 
   if ( !isOriginAllowed( request ) ) {
     response = json( { error: 'Origin not allowed' }, 403 );
-    return finalizeResponse( request, response );
+    return withTrace( finalizeResponse( request, response ) );
   }
 
   if ( request.method === 'OPTIONS' ) {
     response = noContent();
-    return finalizeResponse( request, response );
+    return withTrace( finalizeResponse( request, response ) );
   }
 
   try {
@@ -652,12 +664,12 @@ Deno.serve( async ( request: Request ) => {
 
     const securityResponse = enforceRequestSecurity( request, path );
     if ( securityResponse ) {
-      return finalizeResponse( request, securityResponse );
+      return withTrace( finalizeResponse( request, securityResponse ) );
     }
 
     if ( request.method === 'GET' && path === '/health' ) {
       response = await handleHealth( request );
-      return finalizeResponse( request, response );
+      return withTrace( finalizeResponse( request, response ) );
     }
 
     response = await resolveRoute( request );
@@ -666,5 +678,5 @@ Deno.serve( async ( request: Request ) => {
     response = sanitizedUnhandledErrorResponse();
   }
 
-  return finalizeResponse( request, response ?? json( { error: 'Route not found' }, 404 ) );
+  return withTrace( finalizeResponse( request, response ?? json( { error: 'Route not found' }, 404 ) ) );
 } );
