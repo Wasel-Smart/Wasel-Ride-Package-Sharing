@@ -112,8 +112,11 @@ export {
   normalizeProviderStatus,
   parseWalletRoute,
   parseEntityRoute,
+  resolveCommissionPayout,
   toIsoFromUnix,
   WEBHOOK_PATH_PREFIXES,
+  type CommissionPayoutInput,
+  type CommissionPayoutResult,
 };
 
 // Inline definitions kept here so static contract tests that read this file
