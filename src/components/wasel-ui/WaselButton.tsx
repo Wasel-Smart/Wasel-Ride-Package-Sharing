@@ -1,4 +1,4 @@
-/**
+﻿/**
  * WaselButton - primary interactive element.
  * Hover/active states are driven by CSS classes injected once into the document,
  * eliminating the fragile e.currentTarget.style mutation pattern.
@@ -6,7 +6,7 @@
 
 import { Loader2 } from 'lucide-react';
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from 'react';
-import { C,  GRAD, GRAD_GOLD, R, SH, TYPE  } from '../../utils/wasel-ds';
+import { GRAD, GRAD_GOLD, R, SH, TYPE  } from '../../utils/wasel-ds';
 
 const STYLE_ID = 'wasel-btn-css';
 const BTN_CSS = `
@@ -55,7 +55,7 @@ const variantStyles: Record<
 > = {
   primary: {
     background: GRAD,
-    color: var(--background),
+    color: 'var(--background)',
     border: 'none',
     boxShadow: SH.blue,
     hoverShadow: SH.blueL,
@@ -63,7 +63,7 @@ const variantStyles: Record<
   outline: {
     background: 'transparent',
     color: 'var(--primary, #00E5FF)',
-    border: `1px solid var(--border, ${ var(--border) })`,
+    border: '1px solid var(--border, #1e293b)',
     boxShadow: 'none',
     hoverShadow: SH.blue,
   },
@@ -76,7 +76,7 @@ const variantStyles: Record<
   },
   gold: {
     background: GRAD_GOLD,
-    color: var(--background),
+    color: 'var(--background)',
     border: 'none',
     boxShadow: SH.gold,
     hoverShadow: SH.gold,
