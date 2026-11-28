@@ -7,7 +7,7 @@
   },
   "lint": {
     "include": ["./"],
-    "exclude": ["tests/", "globals.d.ts", "_vendor/", "stripe-setup/runtime.js"],
+    "exclude": ["tests/", "globals.d.ts", "_vendor/", "stripe-setup/runtime.js", "webhooks/_vendor/"],
     "rules": {
       "tags": ["recommended"],
       "include": ["no-explicit-any", "no-unused-vars", "eqeqeq"]
