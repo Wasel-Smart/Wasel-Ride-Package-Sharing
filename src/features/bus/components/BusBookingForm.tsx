@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { CheckCircle2, ExternalLink, AlertTriangle } from 'lucide-react';
 import type { BusRoute } from '../../../services/bus';
-import { BUS_SCHEDULE_IS_STALE, canBookBusRoute } from '../../../data/jordanBusNetwork';
+import { canBookBusRoute } from '../../../data/jordanBusNetwork';
 import { C,  SH  } from '../../../utils/wasel-ds';
 import { DS, r } from '../../shared/pageShared';
 import { tx } from '../../../locales/tx';
