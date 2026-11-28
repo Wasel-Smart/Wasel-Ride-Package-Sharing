@@ -81,8 +81,8 @@ jobs:
       # sync:check step proves the vendored copies match their sources, the graph
       # step proves nothing escapes or dangles, and the type check proves every
       # named import resolves and every handler is wired.
-      - name: Bundles are self-contained and in sync
-        run: npm run edge:sync:check
+      - name: Generate and verify self-contained edge bundles
+        run: npm run edge:sync && npm run edge:sync:check
       - name: Module graph is closed
         run: npm run edge:graph
       - name: Type-check every edge function
