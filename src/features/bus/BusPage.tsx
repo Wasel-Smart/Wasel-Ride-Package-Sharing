@@ -139,8 +139,8 @@ export function BusPage() {
             nextRoutes.some(route => route.id === prev) ? prev : nextPrimaryRoute.id,
           );
           setRoutesInfo(
-            nextPrimaryRoute.dataSource === 'live'
-              ? 'Live departures loaded.'
+            nextPrimaryRoute.dataSource === 'operator-live'
+              ? 'Live operator departures loaded.'
               : `Official schedule shown. Verified ${nextPrimaryRoute.lastVerifiedAt ?? today}.`,
           );
         } else {
