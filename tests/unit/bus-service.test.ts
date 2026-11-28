@@ -6,6 +6,7 @@
  * behaviour for real users when the server rejects the booking.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { canBookBusRoute } from '@/data/jordanBusNetwork';
 
 // ── mock the backend workflow so no real HTTP is made ─────────────────────────
 vi.mock('@/services/backendWorkflow', () => ({
@@ -347,5 +348,24 @@ describe('bus service -- getStoredBusBookings', () => {
 
     const { getStoredBusBookings } = await import('@/services/bus');
     expect(getStoredBusBookings()).toEqual([]);
+  });
+});
+
+
+describe('bus schedule booking policy', () => {
+  it('blocks unverified static schedules when stale', () => {
+    expect(canBookBusRoute({ dataSource: 'official' }, true)).toBe(false);
+  });
+
+  it('allows static schedules only while verification is fresh', () => {
+    expect(canBookBusRoute({ dataSource: 'official' }, false)).toBe(true);
+  });
+
+  it('keeps live provider results bookable when static fallback is stale', () => {
+    expect(canBookBusRoute({ dataSource: 'live' }, true)).toBe(true);
+  });
+
+  it('fails closed for routes with unknown provenance when stale', () => {
+    expect(canBookBusRoute({}, true)).toBe(false);
   });
 });
