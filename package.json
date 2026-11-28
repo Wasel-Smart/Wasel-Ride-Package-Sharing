@@ -84,7 +84,7 @@
     "secrets:check": "node scripts/validate-no-secrets.mjs",
     "credentials:inventory": "node scripts/audit-credential-names.mjs",
     "env:check": "node scripts/check-env-exposure.mjs",
-    "edge:check": "npm run edge:sync:check && npm run edge:graph && npm run edge:types",
+    "edge:check": "npm run edge:sync && npm run edge:sync:check && npm run edge:graph && npm run edge:types",
     "verify:wiring": "node scripts/verify-frontend-backend-wiring.mjs",
     "check:observability": "node scripts/check-observability-config.mjs",
     "check:observability:warn": "node scripts/check-observability-config.mjs --warn-only",
