@@ -493,7 +493,7 @@ export function BusBookingForm({
             }}
           >
             <ExternalLink size={14} />
-            {tx('busPage.official_schedule_verified')}
+            {BUS_SCHEDULE_IS_STALE ? (ar ? 'مصدر الجدول (آخر تحقق)' : 'Schedule source (last verified)') : tx('busPage.official_schedule_verified')}
             {activeBus.lastVerifiedAt}
           </a>
         )}
