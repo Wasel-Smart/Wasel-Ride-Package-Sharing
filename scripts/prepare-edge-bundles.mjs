@@ -24,8 +24,8 @@
  *   node scripts/prepare-edge-bundles.mjs --check   # fail on drift (CI gate)
  */
 
-import { existsSync, isAbsolute, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 const CHECK_ONLY = process.argv.includes('--check');
 const REPO_ROOT = resolve(process.cwd());
