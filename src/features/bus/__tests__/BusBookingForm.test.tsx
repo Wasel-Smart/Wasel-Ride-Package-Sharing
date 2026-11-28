@@ -24,7 +24,7 @@ const ROUTE: BusRoute = {
   frequency: 'Daily',
   punctuality: 'On time',
   summary: 'Amman to Aqaba via Madaba',
-  dataSource: 'live',
+  dataSource: 'operator-live',
 };
 
 function renderForm(overrides: Partial<Parameters<typeof BusBookingForm>[0]> = {}) {
