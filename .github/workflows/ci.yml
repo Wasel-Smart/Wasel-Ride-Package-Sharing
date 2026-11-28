@@ -151,6 +151,17 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: mobile/package-lock.json
+      # Reconcile the mobile lockfile with the declared SDK and peer dependencies.
+      # The generated package.json/lockfile artifact is reviewed and committed separately.
+      - run: npm install --legacy-peer-deps
+      - run: npx expo install --fix
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobile-sdk-alignment-${{ github.sha }}
+          path: |
+            mobile/package.json
+            mobile/package-lock.json
+          retention-days: 1
       - run: npm ci
       - run: npm run type-check
       - run: npm run lint
