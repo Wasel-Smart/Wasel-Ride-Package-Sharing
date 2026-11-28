@@ -25,7 +25,7 @@
  */
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 const CHECK_ONLY = process.argv.includes('--check');
 const REPO_ROOT = resolve(process.cwd());
@@ -70,7 +70,7 @@ function resolveSpecifier(fromFile, spec) {
 
 function isInside(child, parent) {
   const rel = relative(parent, child);
-  return rel !== '' && !rel.startsWith('..') && !resolve(rel).startsWith(sep);
+  return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
 }
 
 const BANNER = (source) => `// GENERATED FILE — DO NOT EDIT.

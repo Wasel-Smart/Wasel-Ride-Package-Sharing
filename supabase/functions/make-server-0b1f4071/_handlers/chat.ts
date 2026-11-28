@@ -143,7 +143,8 @@ export async function handleGetChatMessages(request: Request, path: string) {
     }
 
     const lastReadAt = membership.data?.last_read_at ? Date.parse(membership.data.last_read_at) : Number.NaN;
-    const readByCurrentUser = (messages.data ?? []).map((row: ChatRow) => {
+    const messageRows = (messages.data ?? []) as unknown as ChatRow[];
+    const readByCurrentUser = messageRows.map((row) => {
       const sender = firstSender(row.sender);
       const senderId = sender?.auth_user_id || row.user_id;
       const sentAt = Date.parse(row.created_at);

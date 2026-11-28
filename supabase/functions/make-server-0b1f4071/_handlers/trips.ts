@@ -140,7 +140,7 @@ export async function handleTripRequest ( request: Request, path: string ) {
     if ( tripOwnerErr ) {return json( { error: tripOwnerErr.message }, 500 );}
     if ( !tripOwner ) {return json( { error: 'Trip not found' }, 404 );}
     const driver = await getDriverForUser( auth.admin, auth.canonicalUser.id );
-    const isOwner = Boolean( driver?.driver_id ) && String( tripOwner.driver_id ) === String( driver.driver_id );
+    const isOwner = driver != null && Boolean( driver.driver_id ) && String( tripOwner.driver_id ) === String( driver.driver_id );
     const canManageTrips = hasPermission( resolveAccessRole( auth.canonicalUser.role ), 'rides:assign' );
     if ( !isOwner && !canManageTrips ) {
       return json( { error: 'Not authorized to modify this trip.' }, 403 );
@@ -203,7 +203,7 @@ export async function handleBookingCollectionForTrip ( request: Request, tripId:
   if ( tripError ) {return json( { error: 'Unable to verify trip access.' }, 500 );}
   if ( !trip ) {return json( { error: 'Trip not found.' }, 404 );}
   const driver = await getDriverForUser( auth.admin, auth.canonicalUser.id );
-  const isTripOwner = Boolean( driver?.driver_id ) && String( driver.driver_id ) === String( trip.driver_id );
+  const isTripOwner = driver != null && Boolean( driver.driver_id ) && String( driver.driver_id ) === String( trip.driver_id );
   const canManageTrips = hasPermission( resolveAccessRole( auth.canonicalUser.role ), 'rides:assign' );
   if ( !isTripOwner && !canManageTrips ) {
     return json( { error: 'Not authorized to view bookings for this trip.' }, 403 );
@@ -245,7 +245,7 @@ export async function handleCancelTrip ( request: Request ) {
   if ( fetchError ) {return json( { error: fetchError.message }, 500 );}
   if ( !trip ) {return json( { error: 'Trip not found' }, 404 );}
   const driver = await getDriverForUser( admin, canonicalUser.id );
-  const isTripDriver = Boolean( driver?.driver_id ) && String( trip.driver_id ) === String( driver.driver_id );
+  const isTripDriver = driver != null && Boolean( driver.driver_id ) && String( trip.driver_id ) === String( driver.driver_id );
   if ( !canCancelAny && !isTripDriver ) {return json( { error: 'Unauthorized' }, 403 );}
   if ( trip.status === 'cancelled' ) {return json( { error: 'Trip already cancelled' }, 409 );}
   if ( trip.status === 'completed' ) {return json( { error: 'Cannot cancel completed trip' }, 409 );}

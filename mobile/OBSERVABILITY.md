@@ -9,7 +9,7 @@ The Wasel mobile client uses Sentry as the primary observability backend. As of 
 ### 1. Crash Reporting
 
 - **Sentry React Native SDK** captures unhandled exceptions and native crashes
-- **Firebase Crashlytics** provides secondary crash reporting for native stack traces
+- Firebase native analytics/crashlytics packages were removed because no Google Services configuration was supplied and their package versions were incompatible. Sentry is the single crash-reporting provider.
 - **MobileErrorBoundary** wraps the root component, generating unique `err_<timestamp>_<random>` IDs
 - Error IDs are tagged in Sentry scope and surfaced in the UI with a support mail-to flow
 
@@ -26,7 +26,11 @@ The `performance.tsx` service exposes the following tracing primitives:
 - `recordSyncResult(actionType, success)` — Breadcrumb for sync success/failure
 - `recordApiCall(endpoint, method, status, durationMs)` — Breadcrumb + transaction for API calls
 
-### 3. Breadcrumbs
+### 3. Product Events and Breadcrumbs
+
+The mobile analytics service records non-critical product events as Sentry breadcrumbs and captures a small set of key ride/payment/login events as named Sentry messages. Event context is filtered to avoid sending IDs, locations, contact details, credentials, or verification codes. This is event-level observability, not a replacement for a dedicated product analytics warehouse.
+
+### 4. Breadcrumbs
 
 Breadcrumbs capture user activity and system events:
 
@@ -36,13 +40,13 @@ Breadcrumbs capture user activity and system events:
 - Screen loads
 - User interactions (via custom instrumentation in components)
 
-### 4. Session Tracking
+### 5. Session Tracking
 
 - Automatic session tracking is enabled (`enableAutoSessionTracking: true`)
 - Session tracking interval: 30 seconds
 - Sessions are tagged with release version and build number
 
-### 5. Metrics
+### 6. Metrics
 
 Sentry metrics capture:
 
@@ -62,7 +66,7 @@ EXPO_PUBLIC_APP_BUILD_NUMBER=1
 
 ### Initialization
 
-Call `initPerformanceMonitoring()` once at app startup, before rendering any screens:
+Sentry initialization is wired automatically at module startup in `mobile/src/App.tsx`. Do not initialize it a second time. The initializer is idempotent.
 
 ```tsx
 import { initPerformanceMonitoring } from './src/services/performance';
