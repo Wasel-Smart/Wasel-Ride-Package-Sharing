@@ -185,7 +185,6 @@ export async function enforceWalletPin (
   userId: string,
   wallet: { pin_hash?: string | null },
   rawPin: unknown,
-  amountJod = 0,
 ): Promise<Response | null> {
   if ( !wallet.pin_hash ) {
     return json(
@@ -244,7 +243,7 @@ export async function handleWalletWithdraw ( request: Request, requestedUserId: 
 
   try {
     const wallet = await ensureWalletForUser( auth.admin, auth.canonicalUser.id );
-    const pinDenied = await enforceWalletPin( auth.admin, auth.canonicalUser.id, wallet, body.pin, amountJod );
+    const pinDenied = await enforceWalletPin( auth.admin, auth.canonicalUser.id, wallet, body.pin );
     if ( pinDenied ) {return pinDenied;}
 
     // Check sufficient balance WITHOUT debiting — the wallet is only debited
@@ -313,7 +312,7 @@ export async function handleWalletSend ( request: Request, requestedUserId: stri
 
   try {
     const senderWallet = await ensureWalletForUser( auth.admin, auth.canonicalUser.id );
-    const pinDenied = await enforceWalletPin( auth.admin, auth.canonicalUser.id, senderWallet, body.pin, amountJod );
+    const pinDenied = await enforceWalletPin( auth.admin, auth.canonicalUser.id, senderWallet, body.pin );
     if ( pinDenied ) {return pinDenied;}
 
     const recipientUserId = await resolveWalletRecipient( auth.admin, recipientId );
