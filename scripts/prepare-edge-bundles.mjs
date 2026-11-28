@@ -24,7 +24,7 @@
  *   node scripts/prepare-edge-bundles.mjs --check   # fail on drift (CI gate)
  */
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, isAbsolute, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
 const CHECK_ONLY = process.argv.includes('--check');
@@ -70,7 +70,7 @@ function resolveSpecifier(fromFile, spec) {
 
 function isInside(child, parent) {
   const rel = relative(parent, child);
-  return rel !== '' && !rel.startsWith('..') && !resolve(rel).startsWith(sep);
+  return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
 }
 
 const BANNER = (source) => `// GENERATED FILE — DO NOT EDIT.
