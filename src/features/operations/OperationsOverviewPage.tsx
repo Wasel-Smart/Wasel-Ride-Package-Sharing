@@ -26,8 +26,7 @@ import {
   type ServiceProviderWorkflowSnapshot,
 } from '../../services/serviceProviderWorkflows';
 import { useLiveRouteIntelligence } from '../../services/routeDemandIntelligence';
-import { C,  F, R, SH, SPACE, TYPE  } from '../../utils/wasel-ds'
-import { GRAD_HERO } from '../../utils/wasel-ds';;
+import { C, F, R, SH, SPACE, TYPE, GRAD_HERO } from '../../utils/wasel-ds';
 const CYAN = 'var(--primary)';
 const GOLD = C.gold;
 const GREEN = C.green;
