@@ -73,7 +73,7 @@ export async function handleGetWalletTransactions ( request: Request, requestedU
       .range( start, start + limit - 1 );
     if ( error ) {throw new Error( error.message );}
     return json( {
-      transactions: ( Array.isArray( data ) ? data : [] as WalletTransactionRow[] ).map( toWalletTransaction ),
+      transactions: ( ( Array.isArray( data ) ? data : [] ) as unknown as WalletTransactionRow[] ).map( toWalletTransaction ),
       page,
       limit,
       total: count ?? 0,
@@ -98,7 +98,7 @@ export async function handleGetWalletInsights ( request: Request, requestedUserI
       .eq( 'wallet_id', wallet.wallet_id )
       .order( 'created_at', { ascending: false } );
     if ( error ) {throw new Error( error.message );}
-    return json( buildWalletInsights( ( Array.isArray( data ) ? data : [] as WalletTransactionRow[] ).map( toWalletTransaction ) ) );
+    return json( buildWalletInsights( ( ( Array.isArray( data ) ? data : [] ) as unknown as WalletTransactionRow[] ).map( toWalletTransaction ) ) );
   } catch ( error ) {
     return walletOperationFailed( 'get-insights', error );
   }
