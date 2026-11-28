@@ -29,7 +29,7 @@ const untouchedAdmin = new Proxy({}, {
 }) as unknown as Admin;
 
 Deno.test('enforceWalletPin — a wallet without PIN is refused with PIN_SETUP_REQUIRED', async () => {
-  const denied = await enforceWalletPin(untouchedAdmin, 'user-1', { pin_hash: null }, undefined, 10);
+  const denied = await enforceWalletPin(untouchedAdmin, 'user-1', { pin_hash: null }, undefined);
   assertEquals(denied?.status, 403);
   const body = await denied?.json();
   assertEquals(body.code, 'PIN_SETUP_REQUIRED');
