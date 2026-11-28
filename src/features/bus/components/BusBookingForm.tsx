@@ -138,7 +138,7 @@ export function BusBookingForm({
         </div>
       </div>
       <div style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {BUS_SCHEDULE_IS_STALE && (
+        {BUS_SCHEDULE_IS_STALE && activeBus.dataSource !== 'live' && (
           <div
             role="alert"
             style={{
@@ -444,7 +444,7 @@ export function BusBookingForm({
         <button
           data-testid="bus-confirm-booking"
           onClick={() => { void handleBusBooking(); }}
-          disabled={bookingDisabled || BUS_SCHEDULE_IS_STALE}
+          disabled={bookingDisabled || (BUS_SCHEDULE_IS_STALE && activeBus.dataSource !== 'live')}
           type="button"
           style={{
             width: '100%',
@@ -465,7 +465,7 @@ export function BusBookingForm({
         >
           {bookingBusy
             ? tx('busPage.reserving_seat')
-            : BUS_SCHEDULE_IS_STALE
+            : BUS_SCHEDULE_IS_STALE && activeBus.dataSource !== 'live'
               ? (ar ? 'المواعيد غير مؤكدة، الحجز غير متاح' : 'Schedule unverified — booking unavailable')
               : activeBus.seats === 0
                 ? tx('busPage.try_another_departure')
