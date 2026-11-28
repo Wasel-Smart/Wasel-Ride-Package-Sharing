@@ -3,6 +3,7 @@ import { createBottomTabNavigator, type BottomTabNavigationOptions } from '@reac
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors } from '../theme';
 import { useAuth } from '../providers/AuthProvider';
@@ -57,7 +58,7 @@ const iconByRoute: Record<string, [keyof typeof Ionicons.glyphMap, keyof typeof 
   Profile: ['person-outline', 'person'],
 };
 
-const getTabScreenOptions = ({ route }: { route: { name: string } }): BottomTabNavigationOptions => ({
+const getTabScreenOptions = ({ route }: { route: { name: string } }, bottomInset: number): BottomTabNavigationOptions => ({
   tabBarAccessibilityLabel: route.name,
   tabBarIcon: ({ color, size, focused }: { color: string; size: number; focused: boolean }) => {
     const pair = iconByRoute[route.name] ?? ['ellipse-outline', 'ellipse'];
@@ -78,9 +79,9 @@ const getTabScreenOptions = ({ route }: { route: { name: string } }): BottomTabN
     borderTopColor: colors.line,
     borderTopWidth: 1,
     elevation: 8,
-    height: 68,
-    paddingBottom: 10,
-    paddingTop: 8,
+    height: 56 + bottomInset,
+    paddingBottom: bottomInset + 4,
+    paddingTop: 6,
   },
 });
 
@@ -88,8 +89,13 @@ const getTabScreenOptions = ({ route }: { route: { name: string } }): BottomTabN
 // from Home (quick action + service card) via the stack below.
 function TabNavigator() {
   const { t } = useLanguage();
+  const insets = useSafeAreaInsets();
+  const screenOptions = React.useCallback(
+    (props: { route: { name: string } }) => getTabScreenOptions(props, insets.bottom),
+    [insets.bottom],
+  );
   return (
-    <Tab.Navigator initialRouteName="Home" screenOptions={getTabScreenOptions}>
+    <Tab.Navigator initialRouteName="Home" screenOptions={screenOptions}>
       <Tab.Screen
         name="Home"
         component={HomeScreen}

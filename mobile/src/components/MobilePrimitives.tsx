@@ -446,8 +446,8 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    gap: spacing.lg,
-    padding: spacing.lg,
+    gap: spacing.sm,
+    padding: spacing.md,
   },
   footer: {
     backgroundColor: colors.surface,

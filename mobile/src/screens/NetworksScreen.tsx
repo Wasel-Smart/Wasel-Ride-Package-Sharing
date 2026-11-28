@@ -193,14 +193,14 @@ const NetworksScreen = React.memo(function NetworksScreen() {
 });
 
 const styles = StyleSheet.create({
-  scroll: { gap: spacing.lg, paddingBottom: spacing.xxl },
+  scroll: { gap: spacing.md, paddingBottom: spacing.xl },
   topRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'space-between' },
-  summaryMetrics: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  summaryMetrics: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
   corridorCard: {
     backgroundColor: colors.surface,
-    borderRadius: radii.xl,
-    padding: spacing.lg,
-    gap: spacing.sm,
+    borderRadius: radii.lg,
+    padding: spacing.md,
+    gap: spacing.xs,
     ...shadows.card,
   },
   corridorHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
