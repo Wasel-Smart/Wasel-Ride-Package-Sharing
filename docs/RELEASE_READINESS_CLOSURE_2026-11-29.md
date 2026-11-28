@@ -8,8 +8,8 @@
 
 - The repository already contains OpenAPI assets: `docs/openapi/wasel-v1.yaml`, four service contracts under `api-contracts/`, and contract tests under `tests/integration/`. Therefore the original claim that there is no OpenAPI specification is stale. The remaining work is to verify that the contracts cover the deployed Edge Function routes and that CI validates actual handler behavior.
 - The static Jordan bus seed data still records `2026-03-30` as its verification date. The stale flag is already computed at a 60-day threshold and the booking form displays a warning.
-- This closure branch changes the bus booking form so stale static schedule data cannot be booked. Live bus results (`dataSource === 'live'`) remain bookable; stale seed data is blocked with an explicit unavailable label. This is a fail-safe until schedules are reverified.
-- The inline-style count of 141 files / 49 in `FindRidePage.tsx` must be re-counted against the current branch. The current page has already been refactored substantially compared with the reported snapshot, but inline styles and style props remain.
+- This closure branch centralizes the booking policy in `canBookBusRoute`: stale static schedules are blocked, live results remain bookable, and unknown provenance fails closed. The booking form also avoids labeling stale data as currently verified. Four unit tests cover stale, fresh, live and unknown-provenance cases.
+- This closure branch moved 37 static native-element style objects in `FindRidePage.tsx` into CSS utility classes. Ten style objects remain in that page (dynamic values and/or component style props); the reported 141-file total has not been re-audited and this cleanup is partial, not complete.
 - The repository contains a credential rotation migration/checklist and credential rotation guides. These are documentation only; they do not rotate provider credentials.
 
 ## Required release blockers
@@ -27,7 +27,7 @@
 ### P1 — bus data
 
 - Verify route, departure, arrival, fare, pickup/dropoff and operating days against the operator or direct confirmation.
-- Until verified, static schedule booking remains disabled by this branch.
+- Until verified, static schedule booking remains disabled by this branch; live provider results are not blocked.
 - Do not label static schedules as live availability. Do not invent an operator API.
 - If a provider API/contract is unavailable, publish a curated schedule only after verification and maintain its source and last-verified date.
 
@@ -40,10 +40,10 @@
 
 ### P2 — inline style debt
 
-- Re-count inline styles/files on the current base and branch.
-- Refactor in small batches using existing Wasel tokens and CSS conventions.
-- Preserve justified dynamic style values.
-- Verify RTL, dark mode, responsive behavior and visual regression.
+- This branch has extracted 37 static style objects from `FindRidePage.tsx` into namespaced CSS classes.
+- Re-count inline style attributes across all web files; the 141-file report is not yet verified against current `master`.
+- Continue small-batch refactors using existing Wasel tokens; preserve justified dynamic values and component-specific style props.
+- Verify RTL, dark mode, responsive behavior and visual regression before merge.
 
 ## Release evidence still required
 
