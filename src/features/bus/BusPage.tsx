@@ -31,6 +31,7 @@ import { ServiceFlowPlaybook } from '../shared/ServiceFlowPlaybook';
 import { SH  } from '../../utils/wasel-ds';
 import { tx } from '../../locales/tx';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { canBookBusRoute } from '../../data/jordanBusNetwork';
 import {
   BusBookingForm,
   BusMap,
@@ -205,6 +206,17 @@ export function BusPage() {
 
   async function handleBusBooking() {
     if (bookingDisabled) {return;}
+    if (!canBookBusRoute(activeBus)) {
+      setBookingSource(null);
+      setBookingTicketCode(null);
+      setBookingComplete(false);
+      setRoutesInfo(
+        ar
+          ? 'المواعيد غير مؤكدة حالياً. يرجى التحقق من شركة النقل قبل الحجز.'
+          : 'This static schedule is not currently verified. Please confirm with the operator before booking.',
+      );
+      return;
+    }
     setBookingBusy(true);
     setBookingComplete(false);
     try {
