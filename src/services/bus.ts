@@ -28,7 +28,7 @@ export interface BusRoute {
   serviceLevel?: string;
   sourceUrl?: string;
   lastVerifiedAt?: string;
-  dataSource?: 'live' | 'official';
+  dataSource?: 'operator-live' | 'official' | 'unverified';
 }
 
 export interface BusRouteQuery {
@@ -142,7 +142,9 @@ export function normalizeBusRoute(raw: Record<string, unknown>, index: number): 
       raw.summary,
       `Scheduled ${from} to ${to} coach with digital boarding details and clear seat availability.`,
     ),
-    dataSource: 'live',
+    // Server-backed route data is not a live operator schedule. No JETT or
+    // other operator API is currently connected, so keep it unverified.
+    dataSource: 'unverified',
   };
 }
 
