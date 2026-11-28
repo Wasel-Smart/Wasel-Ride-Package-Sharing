@@ -1,5 +1,7 @@
 ﻿
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
+import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
+import type { EdgeDatabase } from '../../_shared/edge-database.types.ts';
 import { Client } from 'https://deno.land/x/postgres@v0.19.3/mod.ts';
 import Stripe from 'https://esm.sh/stripe@12.12.0?target=deno';
 import {
@@ -627,14 +629,14 @@ export function enforceRequestSecurity ( request: Request, path: string ): Respo
 // Module-level singleton — avoids creating a new HTTP connection pool on every
 // request.  Deno edge functions share module state across invocations within the
 // same isolate, so this is safe and strongly recommended by the Supabase docs.
-let _adminClientSingleton: ReturnType<typeof createClient> | null = null;
+let _adminClientSingleton: SupabaseClient<EdgeDatabase> | null = null;
 
-export function getAdminClient () {
+export function getAdminClient (): SupabaseClient<EdgeDatabase> {
   if ( !SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY ) {
     throw new Error( 'SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not configured' );
   }
   if ( !_adminClientSingleton ) {
-    _adminClientSingleton = createClient( SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+    _adminClientSingleton = createClient<EdgeDatabase>( SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
     } );
   }
