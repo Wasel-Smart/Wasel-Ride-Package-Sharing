@@ -18,6 +18,17 @@ const LAST_VERIFIED_AT = '2026-03-30';
 export const BUS_SCHEDULE_IS_STALE =
   Date.now() - new Date(LAST_VERIFIED_AT).getTime() > 60 * 24 * 60 * 60 * 1000;
 
+/**
+ * Fail closed for unverified static schedules while preserving live provider data.
+ * Pass an explicit stale flag in tests to avoid dependence on the wall clock.
+ */
+export function canBookBusRoute(
+  route: Pick<BusRoute, 'dataSource'>,
+  scheduleIsStale: boolean = BUS_SCHEDULE_IS_STALE,
+): boolean {
+  return route.dataSource === 'live' || !scheduleIsStale;
+}
+
 type Seed = Omit<BusRoute, 'dataSource' | 'sourceUrl' | 'lastVerifiedAt'>;
 
 function official(seed: Seed): BusRoute {
