@@ -38,6 +38,8 @@ import {
   toNumber,
 } from '../_shared/pricing.ts';
 
+type WalletTransactionRow = Parameters<typeof toWalletTransaction>[0];
+
 
 export async function handleGetWallet ( request: Request, requestedUserId: string ) {
   const auth = await authenticateWalletRequest( request, requestedUserId );
