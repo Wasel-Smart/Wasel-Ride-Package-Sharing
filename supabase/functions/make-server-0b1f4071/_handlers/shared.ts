@@ -1094,6 +1094,8 @@ export async function buildProfilePayload ( admin: ReturnType<typeof getAdminCli
     avatar_url: user.avatar_url ?? null,
     two_factor_enabled: Boolean( user.two_factor_enabled ),
     driver_status: driver?.driver_status ?? null,
+    driver_documents_submitted:
+      typeof driver?.license_number === 'string' && driver.license_number.trim().length >= 4,
     created_at: user.created_at ?? null,
   };
 }
