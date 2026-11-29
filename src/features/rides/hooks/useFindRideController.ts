@@ -153,7 +153,7 @@ export function useFindRideController() {
   const bookingByRideId = useMemo(() => {
     const next = new Map<string, RideBookingRecord>();
     for (const booking of rideBookings) {
-      if (booking.status !== 'pending_driver' && booking.status !== 'confirmed') continue;
+      if (booking.status !== 'pending_driver' && booking.status !== 'confirmed') { continue; }
       const current = next.get(booking.rideId);
       if (!current || new Date(current.updatedAt).getTime() < new Date(booking.updatedAt).getTime()) {
         next.set(booking.rideId, booking);
@@ -232,7 +232,7 @@ export function useFindRideController() {
   // ── Effects ────────────────────────────────────────────────────────────────
 
   useEffect(() => {
-    if (!user?.id) return;
+    if (!user?.id) { return; }
     const unsubscribe = subscribeToRideBookingRealtime({
       userId: user.id,
       rides: getConnectedRides(),
@@ -249,7 +249,7 @@ export function useFindRideController() {
     };
     refresh();
     void syncRouteReminders(user ?? undefined).then(delivered => {
-      if (delivered.length > 0) refresh();
+      if (delivered.length > 0) { refresh(); }
     });
   }, [routeIntelligence.updatedAt, user]);
 
@@ -307,7 +307,7 @@ export function useFindRideController() {
 
   const showExistingBooking = useCallback((ride: Ride) => {
     const existingBooking = bookingByRideId.get(ride.id);
-    if (!existingBooking) return false;
+    if (!existingBooking) { return false; }
     setBookingMessage(
       existingBooking.status === 'pending_driver'
         ? `${ride.from} to ${ride.to} is already waiting for driver confirmation in My Trips.`
@@ -328,10 +328,10 @@ export function useFindRideController() {
   }, [nav, t, user]);
 
   const handleBook = useCallback(async (ride: Ride) => {
-    if (bookingInFlightId) return;
-    if (showExistingBooking(ride)) return;
+    if (bookingInFlightId) { return; }
+    if (showExistingBooking(ride)) { return; }
     const bookingUser = verifyBookingEligibility(ride);
-    if (!bookingUser) return;
+    if (!bookingUser) { return; }
 
     const rideSignal     = resolveSignalForRoute(ride.from, ride.to);
     const ridePriceQuote = getMovementPriceQuote({
@@ -408,7 +408,7 @@ export function useFindRideController() {
         action_url: '/app/my-trips?tab=rides',
       }).catch(() => {});
 
-      if (permission === 'default') requestPermission().catch(() => {});
+      if (permission === 'default') { requestPermission().catch(() => {}); }
       notifyTripConfirmed(ride.driver.name, t.routeLabel(ride.from, ride.to));
       void recordMovementActivity('ride_booked', corridorPlan?.id ?? null);
     } catch (error) {
@@ -454,7 +454,7 @@ export function useFindRideController() {
 
   const handleSaveReminder = useCallback((corridorId: string) => {
     const suggestion = recurringSuggestions.find(item => item.corridorId === corridorId);
-    if (!suggestion) return;
+    if (!suggestion) { return; }
     const reminder = createReminderFromSuggestion(suggestion);
     setSavedReminders(getRouteReminders());
     setRetentionMessage(`Reminder saved. ${formatRouteReminderSchedule(reminder)}.`);
