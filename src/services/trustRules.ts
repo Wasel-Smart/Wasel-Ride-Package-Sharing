@@ -32,10 +32,10 @@ const CLEARED_DRIVER_STATUSES = new Set(['approved', 'online', 'offline', 'busy'
  * Missing status fails closed until the profile API returns the canonical row.
  */
 export function isDriverCleared(
-  user: Pick<WaselUser, 'verificationLevel' | 'driverStatus'>,
+  user: Pick<WaselUser, 'verificationLevel' | 'driverStatus' | 'verified'>,
 ): boolean {
   const status = typeof user.driverStatus === 'string' ? user.driverStatus.trim().toLowerCase() : '';
-  return CLEARED_DRIVER_STATUSES.has(status);
+  return user.verified === true && CLEARED_DRIVER_STATUSES.has(status);
 }
 
 /** True once a license submission is recorded, including rejected submissions that need correction. */
@@ -59,7 +59,7 @@ export function hasSubmittedDriverDocuments(
   return verificationRank(user.verificationLevel) >= 2;
 }
 
-function evaluateOfferRide(user: Pick<WaselUser, 'role' | 'phoneVerified' | 'emailVerified' | 'verificationLevel' | 'driverStatus' | 'driverDocumentsSubmitted'>): TrustGateResult {
+function evaluateOfferRide(user: Pick<WaselUser, 'role' | 'phoneVerified' | 'emailVerified' | 'verificationLevel' | 'driverStatus' | 'driverDocumentsSubmitted' | 'verified'>): TrustGateResult {
   if (user.role !== 'driver' && user.role !== 'both') {
     return { allowed: false, reason: 'Turn on Driver mode first.', recommendation: 'Open Driver to start.' };
   }
@@ -83,7 +83,7 @@ function evaluateOfferRide(user: Pick<WaselUser, 'role' | 'phoneVerified' | 'ema
   return { allowed: true, reason: null, recommendation: null };
 }
 
-function evaluateCarryPackages(user: Pick<WaselUser, 'role' | 'trustScore' | 'verificationLevel' | 'driverStatus'>): TrustGateResult {
+function evaluateCarryPackages(user: Pick<WaselUser, 'role' | 'trustScore' | 'verificationLevel' | 'driverStatus' | 'verified'>): TrustGateResult {
   if (user.role !== 'driver' && user.role !== 'both') {
     return { allowed: false, reason: 'Turn on Driver mode first.', recommendation: 'Complete driver setup.' };
   }
@@ -112,6 +112,7 @@ export function evaluateTrustCapability(
       | 'emailVerified'
       | 'driverStatus'
       | 'driverDocumentsSubmitted'
+      | 'verified'
     >
     | null
     | undefined,
