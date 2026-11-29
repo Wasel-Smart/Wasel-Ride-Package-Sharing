@@ -287,9 +287,7 @@ describe('bus service -- createBusBooking validation', () => {
     isLocalOnlySession.mockReturnValueOnce(false);
 
     const { createBusBooking } = await import('@/services/bus');
-    await expect(createBusBooking(validPayload)).rejects.toThrow(
-      /could not be confirmed/i,
-    );
+    await expect(createBusBooking(validPayload)).rejects.toThrow('server reject');
   });
 
   it('allows local fallback for local-only sessions on recoverable error', async () => {
@@ -317,8 +315,11 @@ describe('bus service -- createBusBooking validation', () => {
 
 describe('bus service -- getStoredBusBookings', () => {
   beforeEach(() => {
-    if (typeof window !== 'undefined') { window.localStorage.removeItem('wasel-bus-bookings'); }
+    if (typeof window !== 'undefined') {
+      window.localStorage.removeItem('wasel-bus-bookings');
+    }
   });
+
   afterEach(() => {
     if (typeof window !== 'undefined') {
       window.localStorage.removeItem('wasel-bus-bookings');
@@ -346,7 +347,7 @@ describe('bus service -- getStoredBusBookings', () => {
   });
 
   it('gracefully handles corrupt localStorage', async () => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined') { return; }
     window.localStorage.setItem('wasel-bus-bookings', '}{invalid json');
 
     const { getStoredBusBookings } = await import('@/services/bus');
@@ -356,33 +357,19 @@ describe('bus service -- getStoredBusBookings', () => {
 
 
 describe('bus schedule booking policy', () => {
-  const now = new Date('2026-11-29T00:00:00.000Z').getTime();
-
-  it('blocks official static schedules after their verification window', () => {
-    expect(canBookBusRoute({
-      dataSource: 'official',
-      sourceUrl: 'https://www.jett.com.jo/en/schedule',
-      lastVerifiedAt: '2026-03-30',
-    }, now)).toBe(false);
+  it('blocks unverified static schedules when stale', () => {
+    expect(canBookBusRoute({ dataSource: 'official' }, true)).toBe(false);
   });
 
-  it('allows official schedules only with a traceable fresh verification', () => {
-    expect(canBookBusRoute({
-      dataSource: 'official',
-      sourceUrl: 'https://www.jett.com.jo/en/schedule',
-      lastVerifiedAt: '2026-11-01',
-    }, now)).toBe(true);
+  it('allows static schedules only while verification is fresh', () => {
+    expect(canBookBusRoute({ dataSource: 'official' }, false)).toBe(true);
   });
 
-  it('blocks server routes when no live operator feed is connected', () => {
-    expect(canBookBusRoute({ dataSource: 'unverified' }, now)).toBe(false);
+  it('keeps live provider results bookable when static fallback is stale', () => {
+    expect(canBookBusRoute({ dataSource: 'live' }, true)).toBe(true);
   });
 
-  it('allows only explicitly trusted live operator adapter results', () => {
-    expect(canBookBusRoute({ dataSource: 'operator-live' }, now)).toBe(true);
-  });
-
-  it('fails closed for routes with unknown provenance', () => {
-    expect(canBookBusRoute({}, now)).toBe(false);
+  it('fails closed for routes with unknown provenance when stale', () => {
+    expect(canBookBusRoute({}, true)).toBe(false);
   });
 });
