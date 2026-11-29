@@ -173,8 +173,10 @@ async function buildTrustStatus(auth: Awaited<ReturnType<typeof authenticateRequ
   const backgroundStatus = String(driver?.background_check_status ?? '').toLowerCase();
   const hasLicense = hasDriverLicense;
   const isDriverRole = canonicalRole === 'driver' || canonicalRole === 'both';
+  const driverVerificationLevel = String(driver?.verification_level ?? auth.canonicalUser.verification_level ?? 'level_0');
   const driverApproved =
     hasLicense &&
+    driverVerificationLevel === 'level_3' &&
     ['approved', 'offline', 'online', 'busy'].includes(driverStatus) &&
     ['approved', 'verified'].includes(backgroundStatus);
   const driverSubmissionExists =
