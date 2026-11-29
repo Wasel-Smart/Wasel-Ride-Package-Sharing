@@ -42,7 +42,7 @@ begin
     from information_schema.columns
     where table_schema = 'public'
       and table_name = 'trips'
-      and column_name = 'driver_id'
+      and column_name = 'trip_id'
   ) then
     if exists (
       select 1
@@ -66,7 +66,7 @@ begin
     from information_schema.columns
     where table_schema = 'public'
       and table_name = 'bookings'
-      and column_name = 'passenger_id'
+      and column_name = 'booking_id'
   ) then
     if exists (
       select 1
@@ -103,8 +103,80 @@ begin
 
     alter table public.vehicles rename to legacy_vehicle_catalog;
   end if;
-end $$;
-do $$
+
+  -- Legacy driver rows use `id` (profile ID); the production contract uses
+  -- a dedicated `driver_id` identity. Preserve the old table before creating
+  -- the new contract so later FKs cannot silently bind to the wrong key.
+  if exists (
+    select 1 from information_schema.tables
+    where table_schema = 'public' and table_name = 'drivers'
+  ) and not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'drivers'
+      and column_name = 'driver_id'
+  ) then
+    if exists (
+      select 1 from information_schema.tables
+      where table_schema = 'public' and table_name = 'legacy_driver_catalog'
+    ) then
+      raise exception 'public.legacy_driver_catalog already exists; manual review required before cutover';
+    end if;
+    alter table public.drivers rename to legacy_driver_catalog;
+  end if;
+
+  if exists (
+    select 1 from information_schema.tables
+    where table_schema = 'public' and table_name = 'packages'
+  ) and not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'packages'
+      and column_name = 'package_id'
+  ) then
+    if exists (
+      select 1 from information_schema.tables
+      where table_schema = 'public' and table_name = 'legacy_package_catalog'
+    ) then
+      raise exception 'public.legacy_package_catalog already exists; manual review required before cutover';
+    end if;
+    alter table public.packages rename to legacy_package_catalog;
+  end if;
+
+  if exists (
+    select 1 from information_schema.tables
+    where table_schema = 'public' and table_name = 'wallets'
+  ) and not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'wallets'
+      and column_name = 'wallet_id'
+  ) then
+    if exists (
+      select 1 from information_schema.tables
+      where table_schema = 'public' and table_name = 'legacy_wallet_catalog'
+    ) then
+      raise exception 'public.legacy_wallet_catalog already exists; manual review required before cutover';
+    end if;
+    alter table public.wallets rename to legacy_wallet_catalog;
+  end if;
+
+  if exists (
+    select 1 from information_schema.tables
+    where table_schema = 'public' and table_name = 'transactions'
+  ) and not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'transactions'
+      and column_name = 'transaction_id'
+  ) then
+    if exists (
+      select 1 from information_schema.tables
+      where table_schema = 'public' and table_name = 'legacy_transaction_catalog'
+    ) then
+      raise exception 'public.legacy_transaction_catalog already exists; manual review required before cutover';
+    end if;
+    alter table public.transactions rename to legacy_transaction_catalog;
+  end if;
+
+end $;
+do $
 begin
   if exists (
     select 1 from information_schema.tables
