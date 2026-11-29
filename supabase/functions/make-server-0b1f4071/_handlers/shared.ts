@@ -1029,7 +1029,9 @@ export function isApprovedDriver (
   // Submission/pending review is not activation and must never pass this gate.
   const isCleared =
     [ 'approved', 'online', 'offline', 'busy' ].includes( driverStatus ) &&
-    [ 'approved', 'verified' ].includes( bgStatus );
+    [ 'approved', 'verified' ].includes( bgStatus ) &&
+    typeof driver.license_number === 'string' &&
+    driver.license_number.trim().length >= 4;
   return (
     ( role === 'driver' || role === 'both' ) &&
     Boolean( user.phone_verified_at ) &&
@@ -1063,7 +1065,9 @@ export async function buildProfilePayload ( admin: ReturnType<typeof getAdminCli
   const backgroundStatus = String( driver?.background_check_status ?? '' ).toLowerCase();
   const verified =
     [ 'approved', 'online', 'offline', 'busy' ].includes( driverStatus ) &&
-    [ 'approved', 'verified' ].includes( backgroundStatus );
+    [ 'approved', 'verified' ].includes( backgroundStatus ) &&
+    typeof driver?.license_number === 'string' &&
+    driver.license_number.trim().length >= 4;
 
   return {
     id: String( user.auth_user_id ?? user.id ),
