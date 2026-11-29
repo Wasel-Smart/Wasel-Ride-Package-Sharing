@@ -57,3 +57,19 @@
 ## Release decision
 
 Do not mark 100% release-ready until all P0/P1 blockers are closed with evidence, CI is green on the release candidate, and the production smoke test succeeds. Medium inline-style debt may be tracked separately if it causes no functional/security regression and has an owner and deadline.
+
+
+## CI-discovered migration defect (2026-11-29)
+
+- The PR's local RLS migration replay exposed that the legacy
+  `20260310_security_performance_fixes.sql` referenced obsolete columns including
+  `profiles.is_verified` and `trips.user_id`. The canonical schema instead uses
+  `id_verified` and `trips.driver_id`; the old migration also assumed other
+  non-existent trip and review columns.
+- Replaced the incompatible legacy policy/trigger/view body with idempotent indexes
+  based on canonical columns and safe ANALYZE statements. Canonical RLS and domain
+  behavior remain owned by the baseline and later focused migrations.
+- This is a source-level repair only. The clean local migration replay must rerun on
+  the updated head and may reveal additional historical migration defects. Do not
+  apply the migration history to production until the full replay and drift review
+  are green.
