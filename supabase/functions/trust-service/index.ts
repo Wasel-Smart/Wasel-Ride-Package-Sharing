@@ -165,12 +165,13 @@ async function buildTrustStatus(auth: Awaited<ReturnType<typeof authenticateRequ
     { failureReason: phoneFailureReason, updatedAt: otpSession?.created_at ?? auth.canonicalUser.phone_verified_at ?? null });
 
   const driverReviewUpdatedAt = String(driver?.updated_at ?? verification?.updated_at ?? verification?.verification_timestamp ?? '') || null;
-  const staleDriverReview = (driver?.background_check_status === 'pending' || verification?.document_status === 'pending' || driver?.driver_status === 'pending_approval') && isOlderThanHours(driverReviewUpdatedAt, DRIVER_DOCUMENT_TIMEOUT_HOURS);
+  const hasDriverLicense = typeof driver?.license_number === 'string' && driver.license_number.trim().length >= 4;
+  const staleDriverReview = hasDriverLicense && (driver?.background_check_status === 'pending' || verification?.document_status === 'pending' || driver?.driver_status === 'pending_approval') && isOlderThanHours(driverReviewUpdatedAt, DRIVER_DOCUMENT_TIMEOUT_HOURS);
   const driverFailureReason = staleDriverReview ? 'Driver document review timed out. Resubmit the documents.' : driver?.background_check_status === 'rejected' || driver?.driver_status === 'rejected' ? 'Driver documents were rejected. Review the failed items and resubmit.' : driver?.background_check_status === 'expired' ? 'Driver documents expired and must be submitted again.' : driver?.driver_status === 'suspended' ? 'Driver account is suspended and cannot be approved until reviewed.' : verification?.document_status === 'rejected' ? verification?.failure_reason ?? 'Driver documents were rejected.' : null;
 
   const driverStatus = String(driver?.driver_status ?? '').toLowerCase();
   const backgroundStatus = String(driver?.background_check_status ?? '').toLowerCase();
-  const hasLicense = typeof driver?.license_number === 'string' && driver.license_number.trim().length > 0;
+  const hasLicense = hasDriverLicense;
   const isDriverRole = canonicalRole === 'driver' || canonicalRole === 'both';
   const driverApproved =
     hasLicense &&
@@ -190,7 +191,7 @@ async function buildTrustStatus(auth: Awaited<ReturnType<typeof authenticateRequ
       ? buildTrustStep('driver_documents', 'failed', 'Driver documents need attention before approval can continue.', { role: 'driver', licenseNumber: driver?.license_number ?? null }, { failureReason: driverFailureReason, updatedAt: driverReviewUpdatedAt })
       : driverApproved
         ? buildTrustStep('driver_documents', 'completed', 'Driver documents are approved.', { role: 'driver', licenseNumber: driver?.license_number ?? null }, { updatedAt: driverReviewUpdatedAt })
-        : driverSubmissionExists || driver?.background_check_status === 'pending' || verification?.document_status === 'pending'
+        : driverSubmissionExists
           ? buildTrustStep('driver_documents', 'in_progress', 'Driver documents are under review. Publishing remains locked until approval.', { role: 'driver', licenseNumber: driver?.license_number ?? null }, { updatedAt: driverReviewUpdatedAt })
           : buildTrustStep('driver_documents', 'not_started', 'Submit driver license and compliance documents.', { role: 'driver', licenseNumber: driver?.license_number ?? null });
 
