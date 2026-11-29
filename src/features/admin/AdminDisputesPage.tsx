@@ -5,6 +5,7 @@ import { WaselEmptyState } from '../../components/wasel-ui';
 import { getDisputes, resolveDispute } from '../../services/adminApi';
 import { tx } from '../../locales/tx';
 import { C,  R, SPACE, TYPE, card  } from '../../utils/wasel-ds';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { useLocalAuth } from '../../contexts/LocalAuth';
 import { userHasPermission } from '../../platform/rbac';
 import {
@@ -125,7 +126,7 @@ export function AdminDisputesPage() {
   );
 
   const handleResolve = useCallback(
-    async (target: AdminDisputeRow) => {
+    async (target: AdminDisputeRow, disputeType: string, adminNotes: string) => {
       const note = (drafts[target.id] ?? '').trim();
 
       if (!note) {
@@ -142,7 +143,7 @@ export function AdminDisputesPage() {
       setSuccessMessage(null);
 
       try {
-        await resolveDispute(target.id, note, 'resolved');
+        await resolveDispute(target.id, adminNotes ? `${note}\n\nAdmin notes: ${adminNotes}` : note, disputeType);
         setDrafts(current => {
           const next = { ...current };
           delete next[target.id];
@@ -336,7 +337,7 @@ export function AdminDisputesPage() {
                           onChange={value => {
                             setDrafts(current => ({ ...current, [row.id]: value }));
                           }}
-                          onResolve={() => { void handleResolve(row); }}
+                          onResolve={(disputeType, adminNotes) => { void handleResolve(row, disputeType, adminNotes); }}
                         />
                       ) : (
                         <span style={{ color: 'var(--muted-foreground)', fontSize: TYPE.size.xs }}>—</span>
@@ -375,10 +376,47 @@ function ResolutionEditor({
   disabled: boolean;
   busy: boolean;
   onChange: (value: string) => void;
-  onResolve: () => void;
+  onResolve: (disputeType: string, adminNotes: string) => void;
 }) {
+  const [disputeType, setDisputeType] = useState('resolved');
+  const [adminNotes, setAdminNotes] = useState('');
+  const ar = useLanguage().language === 'ar';
+
+  const typeOptions = [
+    { value: 'resolved', labelEn: 'Resolved', labelAr: 'تم الحل' },
+    { value: 'dismissed', labelEn: 'Dismissed', labelAr: 'مرفوض' },
+    { value: 'escalated', labelEn: 'Escalated', labelAr: 'مُصعَّد' },
+    { value: 'compensated', labelEn: 'Compensated', labelAr: 'تعويض ممنوح' },
+  ];
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: SPACE[2] }}>
+      <div>
+        <div style={{ color: 'var(--muted-foreground)', fontSize: TYPE.size.xs, marginBottom: 4 }}>
+          {ar ? 'نوع القرار' : 'Resolution type'}
+        </div>
+        <select
+          value={disputeType}
+          onChange={event => { setDisputeType(event.target.value); }}
+          disabled={disabled || busy}
+          style={{
+            width: '100%',
+            padding: `${SPACE[1]} ${SPACE[2]}`,
+            borderRadius: R.md,
+            border: `1px solid ${'var(--border)'}`,
+            background: 'var(--background)',
+            color: 'var(--foreground)',
+            fontSize: TYPE.size.xs,
+            fontFamily: 'inherit',
+          }}
+        >
+          {typeOptions.map(opt => (
+            <option key={opt.value} value={opt.value}>
+              {ar ? opt.labelAr : opt.labelEn}
+            </option>
+          ))}
+        </select>
+      </div>
       <textarea
         value={value}
         onChange={event => { onChange(event.target.value); }}
@@ -398,12 +436,35 @@ function ResolutionEditor({
         }}
       />
       <div>
+        <div style={{ color: 'var(--muted-foreground)', fontSize: TYPE.size.xs, marginBottom: 4 }}>
+          {ar ? 'ملاحظات داخلية (اختياري)' : 'Admin notes (optional)'}
+        </div>
+        <textarea
+          value={adminNotes}
+          onChange={event => { setAdminNotes(event.target.value); }}
+          disabled={disabled || busy}
+          rows={2}
+          placeholder={ar ? 'ملاحظات للفريق الداخلي فقط…' : 'Internal notes for the ops team only…'}
+          style={{
+            width: '100%',
+            resize: 'vertical',
+            padding: SPACE[2],
+            borderRadius: R.md,
+            border: `1px solid ${'var(--border)'}`,
+            background: 'var(--secondary)',
+            color: 'var(--muted-foreground)',
+            fontSize: TYPE.size.xs,
+            fontFamily: 'inherit',
+          }}
+        />
+      </div>
+      <div>
         <AdminActionButton
           label={tx('adminDisputesPage.resolve')}
           accent={C.green}
           disabled={disabled}
           busy={busy}
-          onClick={onResolve}
+          onClick={() => { onResolve(disputeType, adminNotes); }}
         />
       </div>
     </div>

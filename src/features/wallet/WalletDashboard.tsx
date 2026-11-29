@@ -8,7 +8,7 @@
 import { Suspense, lazy, useState } from 'react';
 import { Activity, AlertCircle, Gift, Lock, RefreshCw, Wallet } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
-import { Button } from '../../components/ui/button';
+
 import { Badge } from '../../components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { WaselStateCard } from '../../components/system/WaselStateCard';
@@ -194,15 +194,14 @@ export function WalletDashboard() {
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 {t.walletLoadError ?? 'Unable to load wallet right now'}
               </span>
-              <Button
+              <WaselButton
                 variant="outline"
                 onClick={() => { void handleRefresh(); }}
                 disabled={refreshing}
-                className="shrink-0"
               >
-                <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+                <RefreshCw style={{ width: 16, height: 16, marginInlineEnd: 6, animation: refreshing ? 'spin 1s linear infinite' : 'none' }} />
                 {refreshLabel}
-              </Button>
+              </WaselButton>
             </CardContent>
           </Card>
         ) : null}
@@ -215,22 +214,20 @@ export function WalletDashboard() {
           actions={
             <>
               {displayCapabilities.topUp ? (
-                <Button
+                <WaselButton
                   onClick={() => { void setShowTopUp(true); }}
-                  className="bg-primary text-primary-foreground hover:bg-primary/90"
                 >
                   {t.topUp}
-                </Button>
+                </WaselButton>
               ) : null}
-              <Button
+              <WaselButton
                 variant="outline"
                 onClick={() => { void handleRefresh(); }}
                 disabled={refreshing}
-                className="border-white/15 bg-white/5 text-white hover:bg-white/10"
               >
-                <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+                <RefreshCw style={{ width: 16, height: 16, marginInlineEnd: 6, animation: refreshing ? 'spin 1s linear infinite' : 'none' }} />
                 {refreshLabel}
-              </Button>
+              </WaselButton>
             </>
           }
           aside={
@@ -445,15 +442,14 @@ export function WalletDashboard() {
                             <Badge className="font-bold" style={{ background: 'rgba(143,166,255,0.12)', color: '#8FA6FF', border: '1px solid rgba(143,166,255,0.3)' }}>
                               {r.amount} {t.jod}
                             </Badge>
-                            <Button
-                              size="sm"
+                            <WaselButton
                               variant="outline"
                               onClick={() => { void handleClaimReward(r.id); }}
                               disabled={!displayCapabilities.rewardClaim}
-                              className="text-xs disabled:opacity-60" style={{ borderColor: 'rgba(143,166,255,0.3)', color: '#8FA6FF' }}
+                              style={{ fontSize: '0.75rem', borderColor: 'rgba(143,166,255,0.3)', color: '#8FA6FF' }}
                             >
                               {t.claim}
-                            </Button>
+                            </WaselButton>
                           </div>
                         </div>
                       ))}

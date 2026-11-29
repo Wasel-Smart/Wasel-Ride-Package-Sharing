@@ -131,7 +131,7 @@ export default function WaselPlusPage() {
           titleAr="واصل بلس"
           sub={
             monthlySavingsJOD && membership.dailyRoute
-              ? `Save ~${monthlySavingsJOD} JOD/month on ${membership.dailyRoute.label}`
+              ? `Est. ~${monthlySavingsJOD} JOD/month on ${membership.dailyRoute.label} (based on 22 trips)`
               : 'Credits, passes, and reminders for repeat commuters.'
           }
           color={DS.gold}
@@ -425,7 +425,7 @@ export default function WaselPlusPage() {
                       },
                       { label: 'Monthly pass', value: `${passPrice} JOD` },
                       {
-                        label: 'Savings',
+                        label: 'Savings (est.)',
                         value: liveSignal
                           ? `${liveSignal.priceQuote.discountJod} JOD`
                           : `${corridor.savingsPercent}%`,

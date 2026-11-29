@@ -345,6 +345,8 @@ export function PackageSendPanel({
             onChange={event =>
               setPkg(previous => ({ ...previous, recipientName: event.target.value }))
             }
+            onFocus={event => { event.currentTarget.style.border = `1px solid var(--primary)`; event.currentTarget.style.outline = `2px solid rgba(0,229,255,0.3)`; }}
+            onBlur={event => { event.currentTarget.style.border = `1px solid ${!pkg.recipientName.trim() ? C.error : DS.border}`; event.currentTarget.style.outline = 'none'; }}
             style={{
               width: '100%',
               padding: '12px 14px',
@@ -382,6 +384,8 @@ export function PackageSendPanel({
             onChange={event =>
               setPkg(previous => ({ ...previous, recipientPhone: event.target.value }))
             }
+            onFocus={event => { event.currentTarget.style.border = `1px solid var(--primary)`; event.currentTarget.style.outline = `2px solid rgba(0,229,255,0.3)`; }}
+            onBlur={event => { event.currentTarget.style.border = `1px solid ${DS.border}`; event.currentTarget.style.outline = 'none'; }}
             style={{
               width: '100%',
               padding: '12px 14px',
@@ -416,6 +420,8 @@ export function PackageSendPanel({
             placeholder={tx('packageSendPanel.fragile_or_handling_notes')}
             value={pkg.note}
             onChange={event => setPkg(previous => ({ ...previous, note: event.target.value }))}
+            onFocus={event => { event.currentTarget.style.border = `1px solid var(--primary)`; event.currentTarget.style.outline = `2px solid rgba(0,229,255,0.3)`; }}
+            onBlur={event => { event.currentTarget.style.border = `1px solid ${DS.border}`; event.currentTarget.style.outline = 'none'; }}
             style={{
               width: '100%',
               padding: '12px 14px',

@@ -1,13 +1,29 @@
+import React from 'react';
 import { CreditCard, Landmark, Smartphone, Zap } from 'lucide-react';
-import { Button } from '../../../components/ui/button';
-import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
+import { WaselButton } from '../../../components/wasel-ui/WaselButton';
 import { WaselColors } from '../../../tokens/wasel-tokens';
 import { ActionModal as SharedActionModal } from './WalletShared';
 import { tx } from '../../../locales/tx';
 
 /** Accepts a Supabase UUID, an E.164 phone number, or an email address. */
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const inputStyle = (error?: boolean): React.CSSProperties => ({
+  width: '100%',
+  marginTop: 4,
+  padding: '10px 12px',
+  borderRadius: 8,
+  border: `1px solid ${error ? 'var(--destructive)' : 'var(--border)'}`,
+  background: 'var(--background)',
+  color: 'var(--foreground)',
+  fontSize: '0.875rem',
+  fontFamily: 'inherit',
+  outline: 'none',
+  boxSizing: 'border-box' as const,
+  direction: 'inherit' as const,
+});
+
 const E164_RE = /^\+[1-9]\d{6,14}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function isValidRecipient(value: string): boolean {
@@ -110,27 +126,36 @@ export function WalletActionModals({
         <div className="space-y-3">
           <div className="grid grid-cols-4 gap-2">
             {[5, 10, 20, 50].map(amt => (
-              <Button
+              <button
                 key={amt}
-                variant={topUpAmount === String(amt) ? 'default' : 'outline'}
-                size="sm"
+                type="button"
                 onClick={() => setTopUpAmount(String(amt))}
-                className="rounded-lg text-sm"
+                style={{
+                  padding: '6px 0',
+                  borderRadius: 8,
+                  border: `1px solid ${topUpAmount === String(amt) ? 'var(--primary)' : 'var(--border)'}`,
+                  background: topUpAmount === String(amt) ? 'var(--primary)' : 'transparent',
+                  color: topUpAmount === String(amt) ? 'var(--background)' : 'var(--foreground)',
+                  fontSize: '0.875rem',
+                  fontFamily: 'inherit',
+                  cursor: 'pointer',
+                  transition: 'all 0.15s',
+                }}
               >
                 {amt}
-              </Button>
+              </button>
             ))}
           </div>
           <div>
             <Label className="text-xs text-muted-foreground">{t.topUpAmount}</Label>
-            <Input
+            <input
               type="number"
               value={topUpAmount}
               min="1"
               max="10000"
               step="0.5"
               onChange={e => setTopUpAmount(e.target.value)}
-              className={`mt-1 rounded-lg ${topUpAmount && (parseFloat(topUpAmount) < 1 || parseFloat(topUpAmount) > 10000) ? 'border-destructive ring-1 ring-destructive' : ''}`}
+              style={inputStyle(topUpAmount !== '' && (parseFloat(topUpAmount) < 1 || parseFloat(topUpAmount) > 10000))}
               placeholder="0.00"
               aria-invalid={topUpAmount !== '' && (parseFloat(topUpAmount) < 1 || parseFloat(topUpAmount) > 10000)}
               aria-describedby="topup-amount-error"
@@ -164,16 +189,15 @@ export function WalletActionModals({
               ))}
             </div>
           </div>
-          <Button
+          <WaselButton
             onClick={() => { void onTopUp(); }}
             disabled={actionLoading || !topUpAmount || parseFloat(topUpAmount) < 1 || parseFloat(topUpAmount) > 10000}
-            className="h-11 w-full rounded-xl font-semibold"
-            style={{ background: WaselColors.teal }}
+            style={{ width: '100%', background: WaselColors.teal }}
           >
             {actionLoading
               ? t.processing
               : `${t.topUp} ${topUpAmount ? `${topUpAmount} ${t.jod}` : ''}`}
-          </Button>
+          </WaselButton>
         </div>
       </SharedActionModal>
 
@@ -190,12 +214,12 @@ export function WalletActionModals({
           ) : null}
           <div>
             <Label className="text-xs text-muted-foreground">{t.withdrawAmount}</Label>
-            <Input
+            <input
               type="number"
               value={withdrawAmount}
               onChange={e => setWithdrawAmount(e.target.value)}
               disabled={!canWithdraw}
-              className="mt-1 rounded-lg"
+              style={inputStyle()}
               placeholder="0.00"
             />
             <p className="mt-1 text-xs text-muted-foreground">
@@ -204,11 +228,11 @@ export function WalletActionModals({
           </div>
           <div>
             <Label className="text-xs text-muted-foreground">{t.bankAccount}</Label>
-            <Input
+            <input
               value={withdrawBank}
               onChange={e => setWithdrawBank(e.target.value)}
               disabled={!canWithdraw}
-              className="mt-1 rounded-lg"
+              style={inputStyle()}
               placeholder={tx('walletActionModals.jo12abcd')}
             />
           </div>
@@ -229,14 +253,13 @@ export function WalletActionModals({
               </button>
             ))}
           </div>
-          <Button
+          <WaselButton
             onClick={() => { void onWithdraw(); }}
             disabled={actionLoading || !canWithdraw}
-            className="h-11 w-full rounded-xl font-semibold"
-            style={{ background: WaselColors.bronze }}
+            style={{ width: '100%', background: WaselColors.bronze }}
           >
             {actionLoading ? t.processing : t.confirmWithdraw}
-          </Button>
+          </WaselButton>
         </div>
       </SharedActionModal>
 
@@ -244,10 +267,10 @@ export function WalletActionModals({
         <div className="space-y-3">
           <div>
             <Label className="text-xs text-muted-foreground">{t.recipientId}</Label>
-            <Input
+            <input
               value={sendRecipient}
               onChange={e => setSendRecipient(e.target.value)}
-              className={`mt-1 rounded-lg ${sendRecipient && !isValidRecipient(sendRecipient) ? 'border-destructive ring-1 ring-destructive' : ''}`}
+              style={inputStyle(sendRecipient !== '' && !isValidRecipient(sendRecipient))}
               placeholder={t.userIdPlaceholder}
               aria-invalid={sendRecipient !== '' && !isValidRecipient(sendRecipient)}
               aria-describedby="send-recipient-error"
@@ -260,33 +283,32 @@ export function WalletActionModals({
           </div>
           <div>
             <Label className="text-xs text-muted-foreground">{t.sendAmount}</Label>
-            <Input
+            <input
               type="number"
               value={sendAmount}
               onChange={e => setSendAmount(e.target.value)}
-              className="mt-1 rounded-lg"
+              style={inputStyle()}
               placeholder="0.00"
             />
           </div>
           <div>
             <Label className="text-xs text-muted-foreground">{t.noteOptional}</Label>
-            <Input
+            <input
               value={sendNote}
               onChange={e => setSendNote(e.target.value)}
-              className="mt-1 rounded-lg"
+              style={inputStyle()}
               placeholder={t.notePlaceholder}
             />
           </div>
-          <Button
+          <WaselButton
             onClick={() => { void onSend(); }}
             disabled={actionLoading || !sendRecipient.trim() || !isValidRecipient(sendRecipient) || !sendAmount || parseFloat(sendAmount) <= 0}
-            className="h-11 w-full rounded-xl font-semibold"
-            style={{ background: WaselColors.teal }}
+            style={{ width: '100%', background: WaselColors.teal }}
           >
             {actionLoading
               ? t.processing
               : `${t.confirmSend} ${sendAmount ? `${sendAmount} ${t.jod}` : ''}`}
-          </Button>
+          </WaselButton>
         </div>
       </SharedActionModal>
 
@@ -306,13 +328,13 @@ export function WalletActionModals({
               <Label className="text-xs text-muted-foreground">
                 {t.currentPin ?? 'Current PIN'}
               </Label>
-              <Input
+              <input
                 type="password"
                 inputMode="numeric"
                 maxLength={4}
                 value={currentPinValue}
                 onChange={e => setCurrentPinValue(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                className="mt-1 rounded-lg text-center text-2xl tracking-[1em]"
+                style={{ ...inputStyle(), textAlign: 'center', fontSize: '1.5rem', letterSpacing: '0.5em' }}
                 placeholder={t.maskedPin}
                 autoComplete="current-password"
               />
@@ -328,27 +350,26 @@ export function WalletActionModals({
               </div>
             ))}
           </div>
-          <Input
+          <input
             type="tel"
             maxLength={4}
             value={pinValue}
             onChange={e => setPinValue(e.target.value.replace(/\D/g, '').slice(0, 4))}
-            className="rounded-lg text-center text-2xl tracking-[1em]"
+            style={{ ...inputStyle(), textAlign: 'center', fontSize: '1.5rem', letterSpacing: '0.5em' }}
             placeholder={t.maskedPin}
             autoFocus
           />
-          <Button
+          <WaselButton
             onClick={() => { void onSetPin(); }}
             disabled={
               actionLoading ||
               pinValue.length !== 4 ||
               Boolean(walletData?.pinSet && currentPinValue.length !== 4)
             }
-            className="h-11 w-full rounded-xl font-semibold"
-            style={{ background: WaselColors.teal }}
+            style={{ width: '100%', background: WaselColors.teal }}
           >
             {actionLoading ? t.processing : t.setPin}
-          </Button>
+          </WaselButton>
         </div>
       </SharedActionModal>
     </>
