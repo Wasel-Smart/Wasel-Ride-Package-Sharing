@@ -15,7 +15,7 @@ jobs:
     name: Tag and Publish Release
     runs-on: ubuntu-latest
     # This job should only run for commits coming from merged release branches
-    if: startsWith(github.event.head_commit.message, 'chore(release): prepare for')
+    if: github.ref == 'refs/heads/master' && startsWith(github.event.head_commit.message, 'chore(release): prepare for')
 
     steps:
       - name: Checkout code
