@@ -60,6 +60,7 @@ export function mapProfileFromContext(
   const driverStatus = String(context.driver?.driver_status ?? '').toLowerCase();
   const backgroundStatus = String(context.driver?.background_check_status ?? '').toLowerCase();
   const verifiedDriver =
+    Boolean(context.driver?.license_number?.trim()) &&
     ['approved', 'online', 'offline', 'busy'].includes(driverStatus) &&
     ['approved', 'verified'].includes(backgroundStatus);
   const walletBalance = toNumber(context.wallet?.balance, 0);
