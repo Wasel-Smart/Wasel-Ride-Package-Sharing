@@ -30,10 +30,8 @@ jobs:
           cache: 'npm'
       - run: npm ci --legacy-peer-deps
       - run: npm run verify:coverage
-      # The floors live in vitest.config.ts (coverage.thresholds) and are enforced by the
-      # run above. This step repeats them so a weekly failure names the metric. Keep all
-      # three places (vitest.config.ts, ci.yml, here) identical and ratchet them together.
-      - name: Enforce thresholds (branches 20%, functions 25%, lines 30%, statements 28%)
+      # Keep the production gate aligned with the blocking CI coverage thresholds.
+      - name: Enforce thresholds (branches 38%, functions 45%, lines 45%, statements 45%)
         run: |
           node -e "
             const fs = require('fs');
@@ -92,7 +90,6 @@ jobs:
           CLIQ_WEBHOOK_AMOUNT_UNIT: ${{ vars.CLIQ_WEBHOOK_AMOUNT_UNIT }}
           CLIQ_WEBHOOK_URL: ${{ vars.CLIQ_WEBHOOK_URL }}
           CLIQ_API_BASE_URL: ${{ vars.CLIQ_API_BASE_URL }}
-          CLIQ_API_BASE_URL: ${{ vars.CLIQ_API_BASE_URL }}
         run: node scripts/production-preflight.mjs --strict
       - name: Verify strict observability and Twilio webhook signing
         env:
@@ -146,7 +143,6 @@ jobs:
     name: Live Integration Probes
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Only probe live endpoints when credentials are available
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -156,35 +152,33 @@ jobs:
       - run: npm ci --legacy-peer-deps
       - name: Probe live integrations
         env:
+          DB_DRIFT_ALLOW_SKIP: ${{ vars.DB_DRIFT_ALLOW_SKIP }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_EDGE_FUNCTIONS_BASE_URL: ${{ secrets.VITE_EDGE_FUNCTIONS_BASE_URL }}
-          VITE_EDGE_FUNCTION_NAME: ${{ vars.VITE_EDGE_FUNCTION_NAME || 'make-server-0b1f4071' }}
-          VITE_APP_URL: ${{ vars.PRODUCTION_URL || 'https://www.wasel14.online' }}
+          VITE_EDGE_FUNCTION_NAME: ${{ vars.VITE_EDGE_FUNCTION_NAME }}
+          VITE_APP_URL: ${{ vars.PRODUCTION_URL }}
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
           VITE_STRIPE_PUBLISHABLE_KEY: ${{ secrets.VITE_STRIPE_PUBLISHABLE_KEY }}
           VITE_APP_INSIGHTS_CONNECTION_STRING: ${{ secrets.VITE_APP_INSIGHTS_CONNECTION_STRING }}
-        run: |
-          DB_DRIFT_ALLOW_SKIP: ${{ vars.DB_DRIFT_ALLOW_SKIP }}
-          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
-          TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
-          TWILIO_VERIFY_SERVICE_SID: ${{ secrets.TWILIO_VERIFY_SERVICE_SID }}
-          TWILIO_WHATSAPP_FROM: ${{ vars.TWILIO_WHATSAPP_FROM }}
-          TWILIO_MESSAGING_SERVICE_SID: ${{ vars.TWILIO_MESSAGING_SERVICE_SID }}
-          TWILIO_SMS_FROM: ${{ vars.TWILIO_SMS_FROM }}
-          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
-          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
-          STRIPE_WASEL_PLUS_PRICE_ID: ${{ vars.STRIPE_WASEL_PLUS_PRICE_ID }}
-          VITE_STRIPE_PUBLISHABLE_KEY: ${{ secrets.VITE_STRIPE_PUBLISHABLE_KEY }}
           SUPABASE_AUTH_GOOGLE_CLIENT_ID: ${{ secrets.SUPABASE_AUTH_GOOGLE_CLIENT_ID }}
           SUPABASE_AUTH_GOOGLE_CLIENT_SECRET: ${{ secrets.SUPABASE_AUTH_GOOGLE_CLIENT_SECRET }}
           SUPABASE_AUTH_FACEBOOK_CLIENT_ID: ${{ secrets.SUPABASE_AUTH_FACEBOOK_CLIENT_ID }}
           SUPABASE_AUTH_FACEBOOK_CLIENT_SECRET: ${{ secrets.SUPABASE_AUTH_FACEBOOK_CLIENT_SECRET }}
           VITE_GOOGLE_MAPS_API_KEY: ${{ secrets.VITE_GOOGLE_MAPS_API_KEY }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          STRIPE_WASEL_PLUS_PRICE_ID: ${{ vars.STRIPE_WASEL_PLUS_PRICE_ID }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           RESEND_FROM_EMAIL: ${{ vars.RESEND_FROM_EMAIL }}
           SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
           SENDGRID_FROM_EMAIL: ${{ vars.SENDGRID_FROM_EMAIL }}
+          TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_VERIFY_SERVICE_SID: ${{ secrets.TWILIO_VERIFY_SERVICE_SID }}
+          TWILIO_WHATSAPP_FROM: ${{ vars.TWILIO_WHATSAPP_FROM }}
+          TWILIO_MESSAGING_SERVICE_SID: ${{ vars.TWILIO_MESSAGING_SERVICE_SID }}
+          TWILIO_SMS_FROM: ${{ vars.TWILIO_SMS_FROM }}
           COMMUNICATION_WORKER_SECRET: ${{ secrets.COMMUNICATION_WORKER_SECRET }}
           COMMUNICATION_WEBHOOK_TOKEN: ${{ secrets.COMMUNICATION_WEBHOOK_TOKEN }}
           CLIQ_API_BASE_URL: ${{ vars.CLIQ_API_BASE_URL }}
