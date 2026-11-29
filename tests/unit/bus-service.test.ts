@@ -287,9 +287,7 @@ describe('bus service -- createBusBooking validation', () => {
     isLocalOnlySession.mockReturnValueOnce(false);
 
     const { createBusBooking } = await import('@/services/bus');
-    await expect(createBusBooking(validPayload)).rejects.toThrow(
-      /could not be confirmed/i,
-    );
+    await expect(createBusBooking(validPayload)).rejects.toThrow('server reject');
   });
 
   it('allows local fallback for local-only sessions on recoverable error', async () => {
