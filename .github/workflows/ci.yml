@@ -60,6 +60,8 @@ jobs:
       - run: npm ci --legacy-peer-deps
       - run: npm run secrets:check
       - run: npm run env:check
+      - name: Syntax-check manual OTP E2E test
+        run: node --check scripts/run_twilio_full_test.mjs && node --check scripts/check-observability-config.mjs && node --check scripts/production-preflight.mjs
 
   edge-functions:
     name: Edge Functions (bundle + deno check)
