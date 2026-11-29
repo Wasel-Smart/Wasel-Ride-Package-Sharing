@@ -101,3 +101,14 @@ Live Supabase advisor observations:
 - One unused KV index is reported. Do not drop it solely from one snapshot; confirm workload and usage window first.
 
 Supabase project access is available, but the other previously referenced project ID was not accessible. Use `ztsuuvetsiufqzeabfbr` as the live Wasel14.online project for subsequent checks.
+
+
+### Live phone-verification access-control verification
+
+Read-only SQL checks on the live project confirmed:
+- `anon` and `authenticated` have no SELECT/INSERT/UPDATE/DELETE privileges on the KV or phone-verification tables.
+- `service_role` has SELECT/INSERT/UPDATE/DELETE on the KV table; it has no direct table privileges on the private phone-verification tables.
+- The two phone-verification SECURITY DEFINER RPCs have a fixed search_path (`pg_catalog, phone_verification_private`) and EXECUTE is granted only to `service_role`, not anon/authenticated.
+- No active `cron.job` relation is present in this project; do not assume DB cron monitoring is configured.
+
+These observations support the current service-only data-access boundary. They do not prove the full OTP user journey works; send/verify delivery, expiry, wrong-code rejection, and Auth metadata synchronization still require a real test account and provider-side execution evidence.
