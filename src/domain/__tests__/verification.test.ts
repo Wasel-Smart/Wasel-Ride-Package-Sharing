@@ -113,8 +113,8 @@ describe('eligibility', () => {
   });
 
   it('validates insurance expiry', () => {
-    expect(evaluateInsurance({ policyNumber: 'P1', expiry: FUTURE, now: NOW }).status).toBe('eligible');
-    expect(evaluateInsurance({ policyNumber: 'P1', expiry: PAST, now: NOW }).status).toBe('expired');
+    expect(evaluateInsurance({ policyNumber: 'POL-1', expiry: FUTURE, now: NOW }).status).toBe('eligible');
+    expect(evaluateInsurance({ policyNumber: 'POL-1', expiry: PAST, now: NOW }).status).toBe('expired');
   });
 
   it('validates vehicle ownership vs authorization', () => {

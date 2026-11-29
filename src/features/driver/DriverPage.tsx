@@ -28,7 +28,7 @@ export default function DriverPage() {
           driverId: user.id,
           previousStatus: offlineMode ? 'offline' : 'online',
           nextStatus: next ? 'offline' : 'online',
-        }),
+        }, 'driver-page'),
       );
     }
   };

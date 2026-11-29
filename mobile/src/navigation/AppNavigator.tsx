@@ -127,7 +127,6 @@ export const AppNavigator = React.memo(function AppNavigator() {
     authReadyPromise.then(() => {
       if (alive) setAuthReady(true);
     }).catch(() => {
-      // Should not happen — authReadyPromise never rejects — but be safe.
       if (alive) setAuthReady(true);
     });
     return () => { alive = false; };
@@ -140,12 +139,9 @@ export const AppNavigator = React.memo(function AppNavigator() {
         if (alive) setOnboarded(value === 'done');
       })
       .catch(() => {
-        // Storage failure must never trap the user behind onboarding.
         if (alive) setOnboarded(true);
       });
-    return () => {
-      alive = false;
-    };
+    return () => { alive = false; };
   }, []);
 
   const finishOnboarding = useCallback(() => {
@@ -193,6 +189,7 @@ export const AppNavigator = React.memo(function AppNavigator() {
           <Stack.Screen name="Trips" component={TripsScreen} options={{ title: t('nav.trips') }} />
           <Stack.Screen name="Bus" component={BusScreen} options={{ title: t('nav.bus') }} />
           <Stack.Screen name="Driver" component={DriverScreen} options={{ title: t('nav.driver') }} />
+          <Stack.Screen name="VehicleForm" component={VehicleFormScreen} options={({ route }) => ({ title: route.params?.vehicleId ? 'تعديل المركبة' : 'إضافة مركبة' })} />
           <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: t('nav.notifications') }} />
           <Stack.Screen
             name="LiveTracking"
