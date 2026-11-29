@@ -101,6 +101,15 @@ CREATE POLICY notifications_select_own ON public.notifications
         AND u.auth_user_id = auth.uid()
     )
   );
+CREATE POLICY notifications_insert_own ON public.notifications
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE u.id = notifications.user_id
+        AND u.auth_user_id = auth.uid()
+    )
+  );
 CREATE POLICY notifications_update_own ON public.notifications
   FOR UPDATE TO authenticated
   USING (
