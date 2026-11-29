@@ -12,7 +12,10 @@
  * mutation payloads are validated by the individual handler and database
  * constraints/RPCs. Keep this file isolated from frontend imports.
  */
-type EdgeRow = Record<string, unknown>;
+// deno-lint-ignore-file no-explicit-any
+// Supabase's generic schema contract requires any at this dynamic table boundary;
+// handler inputs and outputs are validated at runtime before privileged queries.
+type EdgeRow = Record<string, any>;
 
 type EdgeTable = {
   Row: EdgeRow;
@@ -22,8 +25,8 @@ type EdgeTable = {
 };
 
 type EdgeFunction = {
-  Args: Record<string, unknown>;
-  Returns: unknown;
+  Args: Record<string, any>;
+  Returns: any;
 };
 
 export type EdgeDatabase = {
