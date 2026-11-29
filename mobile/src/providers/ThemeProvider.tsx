@@ -12,11 +12,9 @@
 import React, {
   createContext,
   useContext,
-  useEffect,
-  useState,
   type ReactNode,
 } from 'react';
-import { Appearance } from 'react-native';
+import { useColorScheme } from 'react-native';
 import { DARK_COLORS, LIGHT_COLORS, type WaselColors } from '../theme';
 
 interface ThemeContextValue {
@@ -30,14 +28,8 @@ const ThemeContext = createContext<ThemeContextValue>({
 });
 
 export function WaselThemeProvider({ children }: { children: ReactNode }) {
-  const [isDark, setIsDark] = useState(Appearance.getColorScheme() !== 'light');
-
-  useEffect(() => {
-    const sub = Appearance.addChangeListener(({ colorScheme }: { colorScheme: 'light' | 'dark' | 'unspecified' | null }) => {
-      setIsDark(colorScheme !== 'light');
-    });
-    return () => sub.remove();
-  }, []);
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme !== 'light';
 
   const colors = isDark ? DARK_COLORS : (LIGHT_COLORS as unknown as WaselColors);
 
