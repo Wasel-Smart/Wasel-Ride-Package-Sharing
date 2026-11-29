@@ -39,7 +39,7 @@ jobs:
       - name: Generate changelog for release
         if: steps.release.outputs.publish == 'true'
         id: changelog
-        uses: mikepenz/release-changelog-builder-action@v4
+        uses: mikepenz/release-changelog-builder-action@v6
         with:
           configuration: ".github/changelog-config.json"
           toTag: "v${{ steps.package.outputs.current-version}}"
