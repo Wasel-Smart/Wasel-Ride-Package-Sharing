@@ -126,7 +126,8 @@ export const TransactionRow = React.memo(({
         </div>
       </div>
       <span
-        className={`text-sm font-bold tabular-nums ${isPositive ? 'text-green-400' : 'text-red-400'}`}
+        className="text-sm font-bold tabular-nums"
+        style={{ color: isPositive ? '#72C70D' : '#FF7C8B' }}
       >
         {isPositive ? '+' : ''}
         {amount.toFixed(2)} {jodLabel}

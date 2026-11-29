@@ -274,8 +274,8 @@ export function InsightsTab({
             {insights.thisMonthEarned.toFixed(2)}
           </p>
           <div className="flex items-center gap-1 mt-1">
-            <Zap className="w-3 h-3 text-teal-400" />
-            <span className="text-xs text-teal-400">
+            <Zap className="w-3 h-3" style={{ color: '#66E0FF' }} />
+            <span className="text-xs" style={{ color: '#66E0FF' }}>
               {insights.carbonSaved.toFixed(0)} {tx('insightsTab.kg')}
               {t.carbonSaved}
             </span>

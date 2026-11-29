@@ -398,7 +398,7 @@ export function WalletDashboard() {
               <Card className="rounded-xl">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm flex items-center gap-2">
-                    <Gift className="w-4 h-4 text-purple-400" />
+                    <Gift className="w-4 h-4" style={{ color: '#8FA6FF' }} />
                     {t.activeRewards}
                   </CardTitle>
                 </CardHeader>
@@ -442,7 +442,7 @@ export function WalletDashboard() {
                             </p>
                           </div>
                           <div className="flex items-center gap-2">
-                            <Badge className="bg-purple-500/10 text-purple-400 border-purple-500/30 font-bold">
+                            <Badge className="font-bold" style={{ background: 'rgba(143,166,255,0.12)', color: '#8FA6FF', border: '1px solid rgba(143,166,255,0.3)' }}>
                               {r.amount} {t.jod}
                             </Badge>
                             <Button
@@ -450,7 +450,7 @@ export function WalletDashboard() {
                               variant="outline"
                               onClick={() => { void handleClaimReward(r.id); }}
                               disabled={!displayCapabilities.rewardClaim}
-                              className="text-xs border-purple-500/30 text-purple-400 hover:bg-purple-500/10 disabled:opacity-60"
+                              className="text-xs disabled:opacity-60" style={{ borderColor: 'rgba(143,166,255,0.3)', color: '#8FA6FF' }}
                             >
                               {t.claim}
                             </Button>
