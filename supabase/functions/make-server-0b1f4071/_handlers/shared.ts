@@ -1568,7 +1568,10 @@ export async function buildTrustStatus (
     verification?.verification_timestamp ??
     '',
   ) || null;
+  const hasDriverLicense =
+    typeof driver?.license_number === 'string' && driver.license_number.trim().length >= 4;
   const staleDriverReview =
+    hasDriverLicense &&
     ( driver?.background_check_status === 'pending' ||
       verification?.document_status === 'pending' ||
       driver?.driver_status === 'pending_approval' ) &&
@@ -1588,7 +1591,7 @@ export async function buildTrustStatus (
   const isDriverRole = canonicalRole === 'driver' || canonicalRole === 'both';
   const driverStatus = String( driver?.driver_status ?? '' ).toLowerCase();
   const backgroundStatus = String( driver?.background_check_status ?? '' ).toLowerCase();
-  const hasLicense = typeof driver?.license_number === 'string' && driver.license_number.trim().length > 0;
+  const hasLicense = hasDriverLicense;
   const driverApproved =
     hasLicense &&
     [ 'approved', 'offline', 'online', 'busy' ].includes( driverStatus ) &&
@@ -1639,7 +1642,7 @@ export async function buildTrustStatus (
               updatedAt: driverReviewUpdatedAt,
             },
           )
-          : driverSubmissionExists || driver?.background_check_status === 'pending' || verification?.document_status === 'pending'
+          : driverSubmissionExists
             ? buildTrustStep(
               'driver_documents',
               'in_progress',
