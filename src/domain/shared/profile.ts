@@ -151,7 +151,9 @@ export function mapBackendProfile(args: {
     name: resolveName(profile, metadata, authUser),
     email: authUser.email ?? '',
     role,
-    verified: verified || verificationLevel === 'level_2' || verificationLevel === 'level_3',
+    // Only the backend's explicit approval flag can mark an account verified.
+    // Verification levels are not a substitute for the driver approval record.
+    verified,
     rating,
     trips,
     balance: resolveBalance(profile),
