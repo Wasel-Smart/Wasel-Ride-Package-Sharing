@@ -27,6 +27,8 @@ alter table public.notifications
   add column if not exists metadata jsonb not null default '{}'::jsonb,
   add column if not exists is_read boolean not null default false,
   add column if not exists action_url text,
+  add column if not exists related_booking_id uuid,
+  add column if not exists related_trip_id uuid,
   add column if not exists updated_at timestamptz not null default timezone('utc', now());
 do $$
 begin
@@ -48,53 +50,73 @@ end $$;
 update public.notifications
 set is_read = coalesce(is_read, read, false)
 where is_read is distinct from coalesce(read, false);
-do $$
-begin
-  if not exists (
-    select 1
-    from pg_constraint
-    where conname = 'notifications_user_id_fkey'
-  ) then
-    begin
-      alter table public.notifications
-        add constraint notifications_user_id_fkey
-        foreign key (user_id) references public.users(id) on delete cascade not valid;
-    exception
-      when duplicate_object then
-        null;
-    end;
-  end if;
+-- Rebind legacy FKs to the canonical relational schema. Older baseline
+-- migrations attached these columns to profiles/bookings(id)/trips(id), while
+-- the production model uses users(id)/bookings(booking_id)/trips(trip_id).
+DO $$
+DECLARE
+  constraint_record RECORD;
+BEGIN
+  FOR constraint_record IN
+    SELECT conname
+    FROM pg_constraint
+    WHERE conrelid = 'public.notifications'::regclass
+      AND conname IN (
+        'notifications_user_id_fkey',
+        'notifications_related_booking_id_fkey',
+        'notifications_related_trip_id_fkey'
+      )
+  LOOP
+    EXECUTE format('ALTER TABLE public.notifications DROP CONSTRAINT %I', constraint_record.conname);
+  END LOOP;
 
-  if not exists (
-    select 1
-    from pg_constraint
-    where conname = 'notifications_related_booking_id_fkey'
-  ) then
-    begin
-      alter table public.notifications
-        add constraint notifications_related_booking_id_fkey
-        foreign key (related_booking_id) references public.bookings(booking_id) on delete set null not valid;
-    exception
-      when duplicate_object then
-        null;
-    end;
-  end if;
+  ALTER TABLE public.notifications
+    ADD CONSTRAINT notifications_user_id_fkey
+    FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE NOT VALID;
+  ALTER TABLE public.notifications
+    ADD CONSTRAINT notifications_related_booking_id_fkey
+    FOREIGN KEY (related_booking_id) REFERENCES public.bookings(booking_id) ON DELETE SET NULL NOT VALID;
+  ALTER TABLE public.notifications
+    ADD CONSTRAINT notifications_related_trip_id_fkey
+    FOREIGN KEY (related_trip_id) REFERENCES public.trips(trip_id) ON DELETE SET NULL NOT VALID;
+END $$;
 
-  if not exists (
-    select 1
-    from pg_constraint
-    where conname = 'notifications_related_trip_id_fkey'
-  ) then
-    begin
-      alter table public.notifications
-        add constraint notifications_related_trip_id_fkey
-        foreign key (related_trip_id) references public.trips(trip_id) on delete set null not valid;
-    exception
-      when duplicate_object then
-        null;
-    end;
-  end if;
-end $$;
+-- The legacy baseline used a narrower CHECK list than the runtime notification
+-- contract. Type values are bounded/sanitized by the Edge Function.
+ALTER TABLE public.notifications
+  DROP CONSTRAINT IF EXISTS notifications_type_check;
+
+-- Authenticated clients can read/update only their own canonical user's
+-- notifications. Creation remains service-role-only through the Edge Function.
+DROP POLICY IF EXISTS "Users can view own notifications" ON public.notifications;
+DROP POLICY IF EXISTS "Users can update own notifications" ON public.notifications;
+DROP POLICY IF EXISTS notifications_select_own ON public.notifications;
+DROP POLICY IF EXISTS notifications_update_own ON public.notifications;
+CREATE POLICY notifications_select_own ON public.notifications
+  FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE u.id = notifications.user_id
+        AND u.auth_user_id = auth.uid()
+    )
+  );
+CREATE POLICY notifications_update_own ON public.notifications
+  FOR UPDATE TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE u.id = notifications.user_id
+        AND u.auth_user_id = auth.uid()
+    )
+  )
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE u.id = notifications.user_id
+        AND u.auth_user_id = auth.uid()
+    )
+  );
 create index if not exists idx_notifications_user_created_at
   on public.notifications (user_id, created_at desc);
 create index if not exists idx_notifications_read
