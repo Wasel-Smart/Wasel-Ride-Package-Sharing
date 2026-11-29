@@ -218,7 +218,11 @@ function derivePackageLifecycle(pkg: PackageRequest, support: SupportTicket[]): 
 function deriveBusLifecycle(booking: StoredBusBooking, support: SupportTicket[]): TripLifecycle {
   if (booking.status === 'cancelled') {return 'cancelled';}
   if (booking.status === 'completed') {return 'completed';}
-  if (support.length > 0) {return 'attention';}
+  if (
+    support.length > 0 ||
+    (booking as { paymentStatus?: string }).paymentStatus === 'failed' ||
+    (booking as { paymentStatus?: string }).paymentStatus === 'refunded'
+  ) {return 'attention';}
   return 'active';
 }
 

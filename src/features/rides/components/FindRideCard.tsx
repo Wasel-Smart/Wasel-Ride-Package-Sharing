@@ -163,7 +163,7 @@ function DriverHeader({ ride, ar, priceQuote }: DriverHeaderProps) {
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <div style={{ position: 'relative', flexShrink: 0 }}>
-          <div style={{ width: 44, height: 44, borderRadius: r(12), background: DS.gradC, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, color: 'var(--foreground)', fontSize: '0.95rem' }}>
+          <div style={{ width: 44, height: 44, borderRadius: r(12), background: DS.gradC, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, color: 'var(--foreground)', fontSize: '0.95rem' }}>
             {ride.driver.avatar}
           </div>
           {ride.driver.verified && (
@@ -192,7 +192,7 @@ function DriverHeader({ ride, ar, priceQuote }: DriverHeaderProps) {
         </div>
       </div>
       <div style={{ textAlign: 'end' }}>
-        <div style={{ color: DS.cyan, fontWeight: 900, fontSize: '1.7rem', lineHeight: 1 }}>{priceQuote.finalPriceJod}</div>
+        <div style={{ color: DS.cyan, fontWeight: 800, fontSize: '1.7rem', lineHeight: 1 }}>{priceQuote.finalPriceJod}</div>
         <div style={{ color: DS.muted, fontSize: '0.8125rem', fontWeight: 600, marginTop: 2 }}>{tx('findRideCard.jod_seat')}</div>
         {priceQuote.discountJod > 0 ? (
           <div style={{ color: DS.green, fontSize: '0.8125rem', fontWeight: 700, marginTop: 5 }}>

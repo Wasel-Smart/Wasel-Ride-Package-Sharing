@@ -113,7 +113,7 @@ export function BusPage() {
       if (origin === destination) {
         setBusRoutes(fallbackRoutes);
         setSelected(fallbackPrimaryRoute.id);
-        setRoutesInfo('Choose two different cities.');
+        setRoutesInfo(local('Choose two different cities.', 'اختر مدينتين مختلفتين.'));
         setRoutesLoading(false);
         return;
       }

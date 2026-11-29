@@ -31,19 +31,19 @@ const D = {
 } as const;
 
 const RETAILERS = [
-  { id: 'noon', name: 'Noon', logo: 'N', color: '#FFEE00' },
-  { id: 'amazon', name: 'Amazon.jo', logo: 'A', color: '#FF9900' },
-  { id: 'namshi', name: 'Namshi', logo: 'N', color: '#E91E8C' },
-  { id: 'markavip', name: 'MarkaVIP', logo: 'M', color: '#8B5CF6' },
-  { id: 'other', name: 'Other', logo: '+', color: D.gold },
+  { id: 'noon',     name: 'Noon',       nameAr: 'نون',       logo: 'N', color: '#FFEE00' },
+  { id: 'amazon',   name: 'Amazon.jo',  nameAr: 'أمازون',    logo: 'A', color: '#FF9900' },
+  { id: 'namshi',   name: 'Namshi',     nameAr: 'نمشي',      logo: 'N', color: '#E91E8C' },
+  { id: 'markavip', name: 'MarkaVIP',   nameAr: 'ماركة VIP', logo: 'M', color: '#8B5CF6' },
+  { id: 'other',    name: 'Other',      nameAr: 'أخرى',      logo: '+', color: D.gold },
 ];
 
 const RETURN_REASONS = [
-  { id: 'wrong_size', label: 'Wrong size' },
-  { id: 'damaged', label: 'Item damaged' },
-  { id: 'not_match', label: 'Not as shown' },
-  { id: 'changed_mind', label: 'Changed mind' },
-  { id: 'late_delivery', label: 'Late delivery' },
+  { id: 'wrong_size',    label: 'Wrong size',      labelAr: 'مقاس خاطئ' },
+  { id: 'damaged',       label: 'Item damaged',    labelAr: 'المنتج تالف' },
+  { id: 'not_match',     label: 'Not as shown',    labelAr: 'لا يطابق الصورة' },
+  { id: 'changed_mind',  label: 'Changed mind',    labelAr: 'بدّلت رأيي' },
+  { id: 'late_delivery', label: 'Late delivery',   labelAr: 'التوصيل تأخر' },
 ];
 
 function inferWeight(size: 'small' | 'medium' | 'large') {
@@ -362,7 +362,7 @@ export function ReturnMatching() {
                           {retailerItem.logo}
                         </div>
                         <div style={{ fontSize: '0.84rem', fontWeight: 800 }}>
-                          {retailerItem.name}
+                          {isRTL ? (retailerItem.nameAr ?? retailerItem.name) : retailerItem.name}
                         </div>
                       </motion.button>
                     ))}
@@ -537,7 +537,7 @@ export function ReturnMatching() {
                             ) : (
                               <div style={{ width: 15 }} />
                             )}
-                            {reasonItem.label}
+                            {isRTL ? (reasonItem.labelAr ?? reasonItem.label) : reasonItem.label}
                           </button>
                         ))}
                       </div>

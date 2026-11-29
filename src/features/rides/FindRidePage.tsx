@@ -115,7 +115,7 @@ export function FindRidePage() {
               </div>
 
               {searchError && (
-                <p role="alert" style={{ color: DS.gold, fontSize: '0.8rem', marginBottom: '0.5rem' }}>
+                <p role="alert" style={{ color: 'var(--destructive)', fontSize: '0.8rem', marginBottom: '0.5rem' }}>
                   {searchError}
                 </p>
               )}
@@ -154,7 +154,8 @@ export function FindRidePage() {
                 </div>
               )}
 
-              {/* Route preview + map */}
+              {/* Route preview + map — only show once a city pair is selected */}
+              {from && to && (
               <div className="wsl-card2" style={{ marginTop: '0.875rem' }}>
                 <div className="wsl-row-between" style={{ marginBottom: '0.625rem' }}>
                   <div>
@@ -181,6 +182,7 @@ export function FindRidePage() {
                   showRadars={false}
                 />
               </div>
+              )}
             </div>
 
             <BookingStatusBanners
@@ -194,7 +196,8 @@ export function FindRidePage() {
               keepBrowsingLabel={t.keepBrowsing}
             />
 
-            {/* Stat cards 2×2 */}
+            {/* Stat cards 2×2 — only shown once a search has been run */}
+            {searched && (
             <div className="wsl-grid-2" style={{ marginTop: '0.875rem', marginBottom: '1.125rem' }}>
               {statCards.map(card => (
                 <div key={card.label} className="wsl-card2">
@@ -204,6 +207,7 @@ export function FindRidePage() {
                 </div>
               ))}
             </div>
+            )}
 
             {/* Results header */}
             <div className="wsl-row-between" style={{ marginBottom: '1rem' }}>

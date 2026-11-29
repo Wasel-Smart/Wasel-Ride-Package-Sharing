@@ -247,7 +247,14 @@ export function SchedulePage() {
   const [persistError, setPersistError] = useState<string | null>(null);
 
   const handleCreate = async () => {
-    if (!form.pickup_location || !form.scheduled_at) {return;}
+    if (!form.pickup_location) {
+      setPersistError(language === 'ar' ? 'أدخل موقع الانطلاق.' : 'Enter a pickup location.');
+      return;
+    }
+    if (!form.scheduled_at) {
+      setPersistError(language === 'ar' ? 'اختر وقت الانطلاق.' : 'Choose a departure time.');
+      return;
+    }
     const newItem: ScheduleItem = {
       ...form,
       id: crypto.randomUUID(),
@@ -561,6 +568,34 @@ export function SchedulePage() {
               />
             </div>
 
+            {(!form.pickup_location || !form.scheduled_at) && (
+              <div
+                role="hint"
+                style={{
+                  fontSize: TYPE.size.sm,
+                  color: C.gold,
+                  fontFamily: F,
+                  marginBottom: 8,
+                }}
+              >
+                {ar
+                  ? 'أدخل موقع الانطلاق ووقت الجدولة قبل الحفظ.'
+                  : 'Enter a pickup location and a schedule time to save.'}
+              </div>
+            )}
+            {persistError && (
+              <div
+                role="alert"
+                style={{
+                  fontSize: TYPE.size.sm,
+                  color: C.error,
+                  fontFamily: F,
+                  marginBottom: 8,
+                }}
+              >
+                {persistError}
+              </div>
+            )}
             <button
               onClick={() => void handleCreate()}
               disabled={!form.pickup_location || !form.scheduled_at}

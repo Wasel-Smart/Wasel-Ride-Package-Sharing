@@ -145,18 +145,18 @@ export function BusBookingForm({
               display: 'flex',
               alignItems: 'flex-start',
               gap: 10,
-              background: '#78350f22',
-              border: '1px solid #d9770655',
+              background: 'rgba(255,138,11,0.12)',
+              border: '1px solid rgba(255,138,11,0.3)',
               borderRadius: r(12),
               padding: '12px 14px',
             }}
           >
-            <AlertTriangle size={16} style={{ color: '#fb923c', flexShrink: 0, marginTop: 2 }} />
-            <div style={{ fontSize: '0.78rem', color: '#fb923c', lineHeight: 1.5 }}>
+            <AlertTriangle size={16} style={{ color: '#FF8A0B', flexShrink: 0, marginTop: 2 }} />
+            <div style={{ fontSize: '0.78rem', color: '#FF8A0B', lineHeight: 1.5 }}>
               {tx('busPage.schedule_may_have_changed') ?? 'مواعيد هذا الجدول مؤرخة بـ 2026-03-30 — تحقق من المواعيد مع الناقل قبل السفر. / Schedule last verified 30 Mar 2026 — confirm times with the carrier before travelling.'}
               {' '}
               <a href="https://www.jett.com.jo/en/schedule" target="_blank" rel="noopener noreferrer"
-                style={{ color: '#fb923c', textDecoration: 'underline' }}>
+                style={{ color: '#FF8A0B', textDecoration: 'underline' }}>
                 jett.com.jo
               </a>
             </div>
