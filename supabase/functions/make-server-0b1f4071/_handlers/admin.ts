@@ -307,7 +307,7 @@ export async function handleAdminListPendingDrivers ( request: Request ) {
   const { data, error } = await admin
     .from ( 'drivers' )
     .select (
-      'driver_id, user_id, driver_status, verification_level, background_check_status, created_at, updated_at',
+      'driver_id, user_id, license_number, driver_status, verification_level, background_check_status, created_at, updated_at',
     )
     .eq ( 'driver_status', 'pending_approval' )
     .order ( 'created_at', { ascending: false } );
@@ -329,10 +329,24 @@ export async function handleAdminApproveDriver ( request: Request, driverId: str
   }
 
   const admin = getAdminClient ();
+  const { data: submittedDriver, error: lookupError } = await admin
+    .from ( 'drivers' )
+    .select ( 'driver_id, user_id, license_number, driver_status' )
+    .eq ( 'driver_id', driverId )
+    .maybeSingle ();
+
+  if ( lookupError ) {return json ( { error: lookupError.message }, 500 );}
+  if ( !submittedDriver ) {return json ( { error: 'Driver record not found' }, 404 );}
+  if ( typeof submittedDriver.license_number !== 'string' || submittedDriver.license_number.trim().length < 4 ) {
+    return json ( { error: 'A valid driver license number must be submitted before approval.' }, 409 );
+  }
+  if ( submittedDriver.driver_status !== 'pending_approval' ) {
+    return json ( { error: 'Only drivers awaiting document review can be approved.' }, 409 );
+  }
+
   const now = new Date ().toISOString ();
-  // Approval is the single operator decision that clears a driver: it marks the
-  // driver approved, records the document review as verified, and lifts the
-  // account to level_3 so every gate that reads the level agrees with the status.
+  // Approval is the single operator decision that clears a submitted driver:
+  // the driver record, background review, and verification level move together.
   const { data, error } = await admin
     .from ( 'drivers' )
     .update ( {
@@ -358,6 +372,7 @@ export async function handleAdminApproveDriver ( request: Request, driverId: str
       .from ( 'verification_records' )
       .update ( { document_status: 'verified', verification_level: 'level_3', failure_reason: null, updated_at: now } )
       .eq ( 'user_id', data.user_id )
+      .eq ( 'provider_reference', 'driver_documents' )
       .eq ( 'document_status', 'pending' );
   }
 
