@@ -31,6 +31,20 @@ BEGIN
     RETURN;
   END IF;
 
+  -- Fail explicitly rather than attaching foreign keys over orphaned audit
+  -- records. Any legacy identity mapping must be reconciled before production.
+  IF EXISTS (
+    SELECT 1 FROM public.profile_change_history h
+    LEFT JOIN public.users u ON u.id = h.user_id
+    WHERE u.id IS NULL
+  ) OR EXISTS (
+    SELECT 1 FROM public.profile_change_history h
+    LEFT JOIN public.users u ON u.id = h.changed_by
+    WHERE u.id IS NULL
+  ) THEN
+    RAISE EXCEPTION 'Profile history contains user IDs absent from canonical public.users; reconcile identities before applying this migration.';
+  END IF;
+
   -- Earlier deployments may have these constraints pointing at the renamed
   -- legacy_users_segments table. Rebind them to the canonical users table.
   IF EXISTS (
