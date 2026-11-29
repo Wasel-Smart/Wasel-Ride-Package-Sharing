@@ -1025,10 +1025,12 @@ export function isApprovedDriver (
   const role = String( user.role ?? 'passenger' );
   const driverStatus = String( driver.driver_status ?? '' );
   const bgStatus = String( driver.background_check_status ?? '' );
+  const verificationLevel = String( driver.verification_level ?? user.verification_level ?? 'level_0' );
   // Only an operator-approved driver with a verified background check may publish.
   // Submission/pending review is not activation and must never pass this gate.
   const isCleared =
     [ 'approved', 'online', 'offline', 'busy' ].includes( driverStatus ) &&
+    verificationLevel === 'level_3' &&
     [ 'approved', 'verified' ].includes( bgStatus ) &&
     typeof driver.license_number === 'string' &&
     driver.license_number.trim().length >= 4;
@@ -1063,8 +1065,10 @@ export async function buildProfilePayload ( admin: ReturnType<typeof getAdminCli
   // operator has cleared the submitted driver documents.
   const driverStatus = String( driver?.driver_status ?? '' ).toLowerCase();
   const backgroundStatus = String( driver?.background_check_status ?? '' ).toLowerCase();
+  const driverVerificationLevel = String( driver?.verification_level ?? user.verification_level ?? 'level_0' );
   const verified =
     [ 'approved', 'online', 'offline', 'busy' ].includes( driverStatus ) &&
+    driverVerificationLevel === 'level_3' &&
     [ 'approved', 'verified' ].includes( backgroundStatus ) &&
     typeof driver?.license_number === 'string' &&
     driver.license_number.trim().length >= 4;
