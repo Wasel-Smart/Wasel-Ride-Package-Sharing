@@ -1,6 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
 import { calculatePackageDeliveryFee } from './_shared/package-pricing.ts';
 import { checkDbRateLimit } from './_shared/rate-limiter.ts';
+import { idempotencyMiddleware } from './_shared/idempotency-middleware.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
@@ -259,6 +260,11 @@ async function handlePackageRequest(request: Request, path: string) {
     const rl = await checkDbRateLimit(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, auth.canonicalUser.id, 'package-create', { maxAttempts: 10, windowMinutes: 60 });
     if (!rl.allowed) {return json({ error: 'Too many package requests. Please wait before creating another.' }, 429);}
 
+    // Idempotency: a retry with the same X-Idempotency-Key returns the cached response.
+    const userId = auth.canonicalUser.id as string | null;
+    const cached = await idempotencyMiddleware.check(request, userId);
+    if (cached) {return cached;}
+
     const packageFee = calculatePackageDeliveryFee(body.weight);
     const trackingNumber = `WSL-PKG-${crypto.randomUUID().split('-')[0].slice(0, 8).toUpperCase()}`;
     const pickupCode = await generateVerificationCode();
@@ -282,7 +288,10 @@ async function handlePackageRequest(request: Request, path: string) {
       pickup_verification_code: pickupCode.hash,
       delivery_verification_code: deliveryCode.hash,
     }).select('*').single();
-    if (error) {return json({ error: 'Failed to create package' }, 500);}
+    if (error) {
+      idempotencyMiddleware.release(request, userId);
+      return json({ error: 'Failed to create package' }, 500);
+    }
 
     const packageId = String(data.package_id ?? data.id ?? '');
     const { data: trip } = await auth.admin.from('trips').select('trip_id, driver_id, available_seats, package_slots_remaining, trip_status').eq('allow_packages', true).eq('trip_status', 'open').gt('package_slots_remaining', 0).limit(1).maybeSingle();
@@ -296,12 +305,14 @@ async function handlePackageRequest(request: Request, path: string) {
       });
     }
 
-    return json({
+    const response = json({
       package: mapPackageRow(data),
       // Plain codes returned ONCE to the sender -- never stored, never re-sent.
       pickup_code: pickupCode.plain,
       delivery_code: deliveryCode.plain,
     });
+    await idempotencyMiddleware.store(request, userId, response.clone());
+    return response;
   }
 
   const packageRoute = parseEntityRoute(path, 'packages');

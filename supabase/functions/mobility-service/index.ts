@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
+import { idempotencyMiddleware } from './_shared/idempotency-middleware.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
@@ -142,8 +143,16 @@ async function handleMobilityRequest(request: Request, path: string) {
     const quantity = Math.max(0, toNumber(body.quantity, 0));
     if (!corridorId || quantity <= 0) {return json({ error: 'Invalid booking request.' }, 400);}
 
+    // Idempotency: a retry with the same X-Idempotency-Key returns the cached response.
+    const userId = auth.canonicalUser.id as string | null;
+    const cached = await idempotencyMiddleware.check(request, userId);
+    if (cached) {return cached;}
+
     const { data: corridor, error } = await auth.admin.from('mobility_corridors').select('*').eq('id', corridorId).single();
-    if (error) {return json({ error: 'Internal server error' }, 500);}
+    if (error) {
+      idempotencyMiddleware.release(request, userId);
+      return json({ error: 'Internal server error' }, 500);
+    }
 
     const snapshot = buildMobilitySnapshot([corridor as MobilityCorridorRow]);
     const projection = snapshot.corridors[0];
@@ -160,7 +169,10 @@ async function handleMobilityRequest(request: Request, path: string) {
       unit_price: unitPrice, total_price: Number((unitPrice * quantity).toFixed(2)),
       booking_timestamp: timestamp, trace_id: traceId,
     }).select('booking_id').single();
-    if (bookingError) {return json({ error: 'Internal server error' }, 500);}
+    if (bookingError) {
+      idempotencyMiddleware.release(request, userId);
+      return json({ error: 'Internal server error' }, 500);
+    }
 
     await auth.admin.from('mobility_corridors').update({
       seats_booked: nextCorridor.seats_booked, cargo_booked_kg: nextCorridor.cargo_booked_kg,
@@ -174,7 +186,9 @@ async function handleMobilityRequest(request: Request, path: string) {
       });
     } catch { /* Outbox write should not fail an already accepted booking */ }
 
-    return json({ booking_id: booking.booking_id, status: 'accepted', trace_id: traceId }, 201);
+    const response = json({ booking_id: booking.booking_id, status: 'accepted', trace_id: traceId }, 201);
+    await idempotencyMiddleware.store(request, userId, response.clone());
+    return response;
   }
 
   return json({ error: 'Not found' }, 404);

@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
+import { idempotencyMiddleware } from './_shared/idempotency-middleware.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
@@ -109,6 +110,11 @@ async function handleBookingRequest(request: Request, path: string) {
     const status = String(body.status ?? body.booking_status ?? 'confirmed');
     const totalPrice = toNumber(body.total_price, 0);
 
+    // Idempotency: a retry with the same X-Idempotency-Key returns the cached response.
+    const userId = auth.canonicalUser.id as string | null;
+    const cached = await idempotencyMiddleware.check(request, userId);
+    if (cached) {return cached;}
+
     // Call atomic multi‑seat booking RPC
     const { data, error } = await auth.admin.rpc('app_create_ride_booking', {
       p_trip_id: tripId,
@@ -120,6 +126,7 @@ async function handleBookingRequest(request: Request, path: string) {
       p_total_price: totalPrice,
     });
     if (error) {
+      idempotencyMiddleware.release(request, userId);
       // RPC can return custom error messages; map to appropriate HTTP status codes
       const message = typeof error === 'object' && error !== null && 'message' in error
         ? String((error as { message?: unknown }).message ?? '')
@@ -128,7 +135,9 @@ async function handleBookingRequest(request: Request, path: string) {
       return json({ error: message }, statusCode);
     }
     // RPC returns the full booking row; map to API shape
-    return json({ booking: mapBookingRow(data) });
+    const response = json({ booking: mapBookingRow(data) });
+    await idempotencyMiddleware.store(request, userId, response.clone());
+    return response;
   }
 
   const bookingRoute = parseEntityRoute(path, 'bookings');

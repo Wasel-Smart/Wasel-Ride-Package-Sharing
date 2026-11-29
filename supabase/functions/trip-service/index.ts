@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
+import { idempotencyMiddleware } from './_shared/idempotency-middleware.ts';
 
 const SUPABASE_URL = Deno.env.get( 'SUPABASE_URL' ) ?? '';
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get( 'SUPABASE_SERVICE_ROLE_KEY' ) ?? '';
@@ -259,6 +260,11 @@ async function handleTripRequest ( request: Request, path: string ) {
     if ( !isApprovedDriver( auth.canonicalUser, driver, Boolean( auth.authUser.email_confirmed_at ) ) ) {
       return json( { error: 'Driver approval is required before publishing rides' }, 403 );
     }
+
+    const userId = auth.canonicalUser.id as string | null;
+    const cached = await idempotencyMiddleware.check( request, userId );
+    if ( cached ) {return cached;}
+
     const departureTime = new Date( `${ body.date }T${ body.time }:00` ).toISOString();
     const vehicleParts = String( body.carModel ?? '' ).trim().split( /\s+/ ).filter( Boolean );
     const [ vehicleMake = null, ...vehicleRest ] = vehicleParts;
@@ -272,11 +278,17 @@ async function handleTripRequest ( request: Request, path: string ) {
       vehicle_make: vehicleMake, vehicle_model: vehicleRest.length > 0 ? vehicleRest.join( ' ' ) : body.carModel ?? null,
       notes: body.note ?? null,
     } ).select( '*' ).single();
-    if ( error ) {return json( { error: 'Internal server error' }, 500 );}
-    return json( mapTripRow( data, await ( async () => {
+    if ( error ) {
+      idempotencyMiddleware.release( request, userId );
+      return json( { error: 'Internal server error' }, 500 );
+    }
+    const profile = await ( async () => {
       const p = await fetchDriverProfiles( auth.admin, [ String( data.driver_id ?? '' ) ] );
       return p[ String( data.driver_id ?? '' ) ];
-    } )() ) );
+    } )();
+    const response = json( mapTripRow( data, profile ) );
+    await idempotencyMiddleware.store( request, userId, response.clone() );
+    return response;
   }
 
   if ( ( request.method === 'PUT' || request.method === 'DELETE' || ( request.method === 'POST' && tripRoute?.action === 'publish' ) ) && tripRoute?.id ) {
