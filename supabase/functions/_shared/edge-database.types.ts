@@ -12,7 +12,7 @@
  * mutation payloads are validated by the individual handler and database
  * constraints/RPCs. Keep this file isolated from frontend imports.
  */
-type EdgeRow = Record<string, any>;
+type EdgeRow = Record<string, unknown>;
 
 type EdgeTable = {
   Row: EdgeRow;
@@ -22,8 +22,8 @@ type EdgeTable = {
 };
 
 type EdgeFunction = {
-  Args: Record<string, any>;
-  Returns: any;
+  Args: Record<string, unknown>;
+  Returns: unknown;
 };
 
 export type EdgeDatabase = {
