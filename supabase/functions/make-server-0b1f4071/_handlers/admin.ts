@@ -315,7 +315,10 @@ export async function handleAdminListPendingDrivers ( request: Request ) {
     .order ( 'created_at', { ascending: false } );
 
   if ( error ) {return json ( { error: error.message }, 500 );}
-  return json ( { drivers: data ?? [] } );
+  const drivers = ( data ?? [] ).filter(
+    ( driver ) => typeof driver.license_number === 'string' && driver.license_number.trim().length >= 4,
+  );
+  return json ( { drivers } );
 }
 
 export async function handleAdminApproveDriver ( request: Request, driverId: string ) {
