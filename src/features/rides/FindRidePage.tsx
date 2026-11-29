@@ -2,7 +2,7 @@
  * FindRidePage — pure render shell.
  *
  * All state, effects and business logic live in useFindRideController.
- * Layout uses .wsl-* CSS utility classes; zero inline style={} here.
+ * Layout uses .wsl-* CSS utility classes; inline style={} is limited to one-off spacing.
  */
 
 import { AnimatePresence, motion } from 'framer-motion';
@@ -31,8 +31,9 @@ export function FindRidePage() {
     nearbyCorridors, recommendedRides, bookedRides,
     routeIntelligence, selectedSignal, featuredSignals,
     bookedRideIds, selectedBooking, bookingInFlightId,
-    searchError, bookingMessage, bookingSuccess, waitlistMessage, retentionMessage,
+    searchError, bookingMessage, bookingMessageTone, bookingSuccess, waitlistMessage, retentionMessage,
     setBookingSuccess,
+    recentSearches,
     savedReminders, recurringSuggestions, demandStats,
     getRouteReminderForCorridor, formatRouteReminderSchedule,
     marketplaceNodes, pkg, setPkg,
@@ -119,7 +120,7 @@ export function FindRidePage() {
                 </p>
               )}
 
-              <WaselButton onClick={handleSearch} fullWidth variant="primary">
+              <WaselButton data-testid="find-ride-search" onClick={handleSearch} fullWidth variant="primary">
                 {inventoryLoading ? (
                   <span
                     role="status"
@@ -184,6 +185,7 @@ export function FindRidePage() {
 
             <BookingStatusBanners
               bookingMessage={bookingMessage}
+              bookingMessageTone={bookingMessageTone}
               bookingSuccess={bookingSuccess}
               retentionMessage={retentionMessage}
               onDismissSuccess={() => setBookingSuccess(null)}
@@ -525,7 +527,10 @@ export function FindRidePage() {
                 {[
                   {
                     title: t.recentSearches,
-                    items: [],
+                    items: recentSearches.map(label => ({
+                      key: `recent-${label}`,
+                      label,
+                    })),
                     empty: t.searchHelp,
                     clickable: true,
                   },

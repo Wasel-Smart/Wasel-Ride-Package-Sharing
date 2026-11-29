@@ -70,6 +70,9 @@ function AppProviders({ children }: { children: ReactNode }) {
         <AuthProvider>
           <PrivilegedMfaGate>{children}</PrivilegedMfaGate>
           <BrandToaster />
+          {/* Mounted inside LanguageProvider so tx() has translations loaded; outside
+              it the prompt rendered raw keys and counted toward layout shift. */}
+          <PWAInstallPrompt />
         </AuthProvider>
       </LanguageProvider>
     </ThemeProvider>
@@ -182,8 +185,6 @@ export default function App() {
           <Router />
           <AppRuntimeCoordinator />
         </AppProviders>
-
-        <PWAInstallPrompt />
       </QueryClientProvider>
     </AppErrorBoundary>
   );

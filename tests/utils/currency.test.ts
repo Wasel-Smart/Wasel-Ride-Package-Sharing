@@ -31,7 +31,8 @@ describe('currency utils', () => {
     [ 'ar-AE', 'AED' ],
     [ 'ar-EG', 'EGP' ],
     [ 'en-GB', 'GBP' ],
-    [ 'en-US', 'USD' ],
+    [ 'en-US', 'JOD' ],
+    [ 'en', 'JOD' ],
   ] as const)( 'detects %s browser currency', ( language, currency ) => {
     vi.stubGlobal( 'navigator', { language } );
     expect( CurrencyService.getInstance().current ).toBe( currency );

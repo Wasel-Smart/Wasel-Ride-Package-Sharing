@@ -3,7 +3,6 @@ import { Search, Car, Package, Bus, Calendar } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
-import type { Language } from '../../locales/translations';
 import { useIframeSafeNavigate } from '../../hooks/useIframeSafeNavigate';
 import { WaselButton } from '../../components/wasel-ui/WaselButton';
 import { useLiveUserStats } from '../../services/liveDataService';
@@ -106,26 +105,14 @@ function CookieBanner ( { bannerRef, onAccept, onDecline, t }: CookieBannerProps
   );
 }
 
-function useCookieConsent ( language: Language, setLanguage: ( lang: Language ) => void ) {
+function useCookieConsent () {
   const [ decision, setDecision ] = useState( readCookieDecision );
   const cookieBannerRef = useRef<HTMLDivElement | null>( null );
 
-  useEffect( () => {
-    const savedCookieConsent = readCookieDecision();
-    let savedLanguage: string | null = null;
-    try {
-      savedLanguage = localStorage.getItem( 'wasel-language' );
-    } catch {
-      // Language detection is optional; keep the current language if storage is blocked.
-    }
-
-    if ( typeof navigator === 'undefined' ) { return; }
-    const browserLang = navigator.language.split( '-' )[ 0 ];
-    const detectedLang = ( browserLang === 'ar' || browserLang === 'en' ) ? browserLang : null;
-    if ( !savedCookieConsent && !savedLanguage && detectedLang && detectedLang !== language ) {
-      setLanguage( detectedLang );
-    }
-  }, [ language, setLanguage ] );
+  // Language is intentionally NOT auto-detected here. /initial-locale.js and
+  // LanguageProvider already apply one rule before first paint (Arabic default,
+  // only a saved "en" selects English). Flipping language after mount repainted
+  // the whole hero RTL -> LTR and was the largest source of layout shift.
 
   const acceptCookies = () => {
     saveCookieDecision( 'accepted' );
@@ -517,7 +504,7 @@ function HomePageAudienceSections ( props: HomePageAudienceSectionsProps ) {
 }
 
 export function HomePage () {
-  const { language, dir, setLanguage, t } = useLanguage();
+  const { language, dir, t } = useLanguage();
   const { user, waselUser } = useAuth();
   const navigate = useIframeSafeNavigate();
   const { stats: liveStats, loading } = useLiveUserStats();
@@ -535,7 +522,7 @@ export function HomePage () {
   const primaryTripPath = '/find-ride';
 
   const { cookieConsented, cookieDeclined, cookieBannerRef, acceptCookies, declineCookies } =
-    useCookieConsent( language, setLanguage );
+    useCookieConsent();
 
   const { cards: corridorCards, isLive: corridorsLive } = useCorridorCards( ar, svc, t );
   const quickActions = useHomeQuickActions( role, t );

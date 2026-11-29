@@ -642,7 +642,44 @@ export async function createConnectedPackage ( input: {
     };
   };
 
+  /**
+   * Seeded demo / E2E sessions have no access token, so the edge can only
+   * answer "Session expired". Mirror `createConnectedRide`: persist locally so
+   * the workflow still completes. Real signed-in users never reach this path.
+   */
+  const saveLocalOnlyPackage = (): PackageRequest => {
+    const localRide =
+      requestedRide ?? getConnectedRides().find( ride => rideCanCarryPackage( ride, matchInput ) );
+    const status: PackageStatus = localRide ? 'matched' : 'searching';
+    const created: PackageRequest = {
+      ...pkg,
+      matchedRideId: localRide?.id,
+      matchedDriver: localRide ? pickDriverName( localRide.carModel ) : undefined,
+      status,
+      timeline: buildTimeline( status, localRide?.id, pkg.verification ),
+    };
+    savePackages( [ created ], getConnectedPackages() );
+    void trackGrowthEvent( {
+      eventName: 'package_request_created',
+      funnelStage: created.matchedRideId ? 'selected' : 'searched',
+      serviceType: 'package',
+      from: created.from,
+      to: created.to,
+      valueJod: 5,
+      metadata: {
+        trackingId: created.trackingId,
+        packageType: created.packageType,
+        source: 'local',
+      },
+    } );
+    return created;
+  };
+
   try {
+    if ( isLocalOnlySession() ) {
+      return saveLocalOnlyPackage();
+    }
+
     const { token, userId } = await getAuthDetails();
 
     if ( API_URL ) {

@@ -19,7 +19,7 @@ test('find ride confirms the local-fallback booking outcome clearly @smoke', asy
 test('offer ride posts a connected trip @smoke', async ({ page }) => {
   await page.goto('/app/offer-ride');
   await expect(page.getByTestId('offer-ride-step-1')).toBeVisible();
-  await page.locator('input[type="date"]').fill('2026-05-01');
+  await page.locator('input[type="date"]').fill(new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10));
   await page.getByTestId('offer-ride-step-1').click();
   await page.getByPlaceholder(/toyota camry 2023/i).fill('Toyota Camry 2024');
   await page.getByTestId('offer-ride-step-2').click();

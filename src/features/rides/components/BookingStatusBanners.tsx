@@ -1,4 +1,4 @@
-import { CheckCircle2, Sparkles } from 'lucide-react';
+import { Sparkles, TriangleAlert } from 'lucide-react';
 import { WaselButton } from '../../../components/wasel-ui';
 import { C,  } from '../../../utils/wasel-ds';
 import { DS, pill, r } from '../../../pages/waselServiceShared';
@@ -13,6 +13,7 @@ export type BookingSuccessState = {
 
 type BookingStatusBannersProps = {
   bookingMessage: string | null;
+  bookingMessageTone?: 'info' | 'error';
   bookingSuccess: BookingSuccessState | null;
   retentionMessage: string | null;
   onDismissSuccess: () => void;
@@ -23,6 +24,7 @@ type BookingStatusBannersProps = {
 
 export function BookingStatusBanners({
   bookingMessage,
+  bookingMessageTone = 'info',
   bookingSuccess,
   retentionMessage,
   onDismissSuccess,
@@ -34,27 +36,39 @@ export function BookingStatusBanners({
     <>
       {bookingMessage && (
         <div
-          role="status"
-          aria-live="polite"
+          role={bookingMessageTone === 'error' ? 'alert' : 'status'}
+          aria-live={bookingMessageTone === 'error' ? 'assertive' : 'polite'}
           style={{
             marginTop: 14,
             display: 'flex',
             gap: 10,
             alignItems: 'center',
-            background: C.greenDim,
-            border: `1px solid ${C.greenDim}`,
+            background:
+              bookingMessageTone === 'error'
+                ? 'color-mix(in srgb, var(--destructive, #E5484D) 12%, transparent)'
+                : C.cyanDim,
+            border:
+              bookingMessageTone === 'error'
+                ? '1px solid color-mix(in srgb, var(--destructive, #E5484D) 40%, transparent)'
+                : `1px solid ${C.cyanDim}`,
             borderRadius: r(14),
             padding: '12px 14px',
             color: 'var(--foreground)',
             fontSize: '0.84rem',
           }}
         >
-          <CheckCircle2 size={16} color={DS.green} />
+          {bookingMessageTone === 'error' ? (
+            <TriangleAlert size={16} color="var(--destructive, #E5484D)" />
+          ) : (
+            <Sparkles size={16} color={DS.cyan} />
+          )}
           <span>{bookingMessage}</span>
         </div>
       )}
       {bookingSuccess && (
         <div
+          role="status"
+          aria-live="polite"
           style={{
             marginTop: 14,
             background: `linear-gradient(135deg, ${C.greenDim}, ${C.cyanDim})`,

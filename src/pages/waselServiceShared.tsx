@@ -267,18 +267,19 @@ export function SectionHead({
               justifyContent: 'center',
               fontSize: '1.9rem',
               flexShrink: 0,
+              color,
             }}
           >
             {emoji}
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-              <h1 style={{ fontSize: '1.55rem', fontWeight: 800, color: 'var(--foreground)', margin: 0 }}>
+              <h1 style={{ fontSize: '1.55rem', fontWeight: 800, color: '#F8FBFF', margin: 0 }}>
                 {displayTitle}
               </h1>
             </div>
             {displaySub && (
-              <p style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.46)', margin: 0 }}>
+              <p style={{ fontSize: '0.82rem', color: 'rgba(196,220,238,0.88)', margin: 0 }}>
                 {displaySub}
               </p>
             )}
@@ -294,7 +295,7 @@ export function SectionHead({
               borderRadius: '99px',
               border: 'none',
               background: DS.gradC,
-              color: 'var(--foreground)',
+              color: '#081D39',
               fontWeight: 700,
               fontSize: '0.875rem',
               boxShadow: `0 4px 16px ${DS.cyan}30`,

@@ -133,6 +133,7 @@ export function useFindRideController() {
   const [recentSearches,   setRecentSearches]   = useState<string[]>(() => readStoredStringList(RIDE_SEARCHES_KEY));
   const [searchError,      setSearchError]      = useState<string | null>(null);
   const [bookingMessage,   setBookingMessage]   = useState<string | null>(null);
+  const [bookingMessageTone, setBookingMessageTone] = useState<'info' | 'error'>('info');
   const [bookingSuccess,   setBookingSuccess]   = useState<BookingSuccessState | null>(null);
   const [waitlistMessage,  setWaitlistMessage]  = useState<string | null>(null);
   const [retentionMessage, setRetentionMessage] = useState<string | null>(null);
@@ -308,6 +309,7 @@ export function useFindRideController() {
   const showExistingBooking = useCallback((ride: Ride) => {
     const existingBooking = bookingByRideId.get(ride.id);
     if (!existingBooking) return false;
+    setBookingMessageTone('info');
     setBookingMessage(
       existingBooking.status === 'pending_driver'
         ? `${ride.from} to ${ride.to} is already waiting for driver confirmation in My Trips.`
@@ -320,6 +322,7 @@ export function useFindRideController() {
   const verifyBookingEligibility = useCallback((ride: Ride) => {
     if (!user) { nav('/app/auth'); return null; }
     if (ride.seatsAvailable <= 0) {
+      setBookingMessageTone('info');
       setBookingMessage(t.rideFullMessage(ride.from, ride.to, t.openBusFallback));
       setSelected(null);
       return null;
@@ -346,6 +349,7 @@ export function useFindRideController() {
     try {
       const booking = await createRideBooking({
         rideId: ride.id,
+        passengerId: bookingUser.id,
         from:   ride.from,
         to:     ride.to,
         seatsRequested:  1,
@@ -380,6 +384,7 @@ export function useFindRideController() {
           }
           setRideBookings(getRideBookings());
           setBookingSuccess(null);
+          setBookingMessageTone('error');
           setBookingMessage(
             cancelFailed
               ? (ar
@@ -414,10 +419,15 @@ export function useFindRideController() {
     } catch (error) {
       setSelected(null);
       setBookingSuccess(null);
-      const message = error instanceof Error ? error.message : 'Unknown error';
-      setBookingMessage(ar
-        ? t.bookingFailed(ride.from, ride.to)
-        : `${t.bookingFailed(ride.from, ride.to)} ${message}.`);
+      // Never show raw technical errors to riders; they go to the console only.
+      const technicalMessage = error instanceof Error ? error.message : '';
+      const needsSignIn = /passengerId|unauthenticated|not permitted/i.test(technicalMessage);
+      setBookingMessageTone('error');
+      setBookingMessage(
+        needsSignIn
+          ? (ar ? 'سجّل الدخول لإتمام الحجز.' : 'Please sign in to complete your booking.')
+          : t.bookingFailed(ride.from, ride.to),
+      );
       console.error('[FindRide] Booking failed:', error);
     } finally {
       setBookingInFlightId(null);
@@ -537,8 +547,10 @@ export function useFindRideController() {
     rideBookings, bookedRideIds, bookingByRideId, selectedBooking,
     bookingInFlightId,
     // messages
-    searchError, bookingMessage, bookingSuccess, waitlistMessage, retentionMessage,
+    searchError, bookingMessage, bookingMessageTone, bookingSuccess, waitlistMessage, retentionMessage,
     setBookingSuccess,
+    // recent searches
+    recentSearches,
     // reminders
     savedReminders, recurringSuggestions, demandStats,
     getRouteReminderForCorridor, formatRouteReminderSchedule,

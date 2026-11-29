@@ -156,16 +156,24 @@ function StaticMapFallback({
         overflow: 'hidden',
       }}
     >
-      <img
-        src="/brand/assets/og/og-default.png"
-        alt={ar ? 'خريطة مسارات واصل' : 'Wasel routes map'}
-        style={{
-          width: '100%',
-          height: '100%',
-          objectFit: 'cover',
-          opacity: 0.6,
-        }}
-      />
+      <picture>
+        <source srcSet="/brand/assets/og/og-default.avif" type="image/avif" />
+        <source srcSet="/brand/assets/og/og-default.webp" type="image/webp" />
+        <img
+          src="/brand/assets/og/og-default.png"
+          alt={ar ? 'خريطة مسارات واصل' : 'Wasel routes map'}
+          width={1200}
+          height={630}
+          loading="lazy"
+          decoding="async"
+          style={{
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            opacity: 0.6,
+          }}
+        />
+      </picture>
       <div
         style={{
           position: 'absolute',

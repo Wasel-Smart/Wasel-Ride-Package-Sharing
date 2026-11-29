@@ -372,7 +372,7 @@ export function PackageSendPanel({
               marginBottom: 6,
             }}
           >
-            {tx('common.phone')}
+            {tx('profile.phone')}
           </label>
           <input
             id="package-recipient-phone"

@@ -312,3 +312,61 @@ export function buildDownstreamTraceHeaders ( trace: TraceContext ): Record<stri
     'x-trace-id': trace.traceHeader,
   };
 }
+
+// ── Commission payout split ───────────────────────────────────────────────────
+
+/**
+ * Input shape for a booking or package row that carries commission columns.
+ * Both `driver_earning` and `platform_fee` default to 0 for pre-commission rows
+ * (migration 20261126030000 uses `NOT NULL DEFAULT 0.000`).
+ */
+export interface CommissionPayoutInput {
+  /** Full amount paid by the passenger / sender. */
+  amount: number;
+  /** Driver's share after commission (0 for pre-commission rows). */
+  driver_earning: number;
+  /** Wasel's share (0 for pre-commission rows). */
+  platform_fee: number;
+}
+
+/**
+ * Result of resolveCommissionPayout.
+ */
+export interface CommissionPayoutResult {
+  /** Amount to credit to the driver's wallet. */
+  driverPayout: number;
+  /** Amount to record in the platform fee ledger (0 for pre-commission rows). */
+  platformFee: number;
+  /**
+   * True when the split came from the commission columns;
+   * false when the row predates commission tracking and the full amount is used.
+   */
+  usedCommissionColumns: boolean;
+}
+
+/**
+ * Resolve the wallet credit amounts from a booking or package row.
+ *
+ * Rules (mirror the SQL CASE in app_credit_driver_earnings):
+ *   - If driver_earning > 0: pay driver_earning to the driver, record platform_fee.
+ *   - If driver_earning = 0 (pre-commission row): pay the full amount to the driver,
+ *     record 0 platform_fee (no commission was captured at booking time).
+ *
+ * This pure function is the TypeScript reference for the same logic in SQL.
+ * Tests here give a fast, deterministic regression guard without needing a database.
+ */
+export function resolveCommissionPayout ( row: CommissionPayoutInput ): CommissionPayoutResult {
+  if ( row.driver_earning > 0 ) {
+    return {
+      driverPayout: row.driver_earning,
+      platformFee: row.platform_fee,
+      usedCommissionColumns: true,
+    };
+  }
+  // Pre-commission row or missing columns: credit the full fare, no ledger entry.
+  return {
+    driverPayout: row.amount,
+    platformFee: 0,
+    usedCommissionColumns: false,
+  };
+}

@@ -161,13 +161,17 @@
       fetchpriority="high"
     />
 
-    <!-- Brand fonts: Plus Jakarta Sans covers Latin; Cairo/Tajawal cover Arabic.
-         Optional avoids late font swaps that move the hero and destabilize CLS
-         on slow mobile connections. Self-hosting remains the offline/PWA target. -->
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@400;500;700;800;900&display=optional"
-    />
+    <!-- Brand fonts (Plus Jakarta Sans: Latin; Cairo/Tajawal: Arabic) load from
+         /load-fonts.js so the Google Fonts stylesheet is no longer render-blocking.
+         display=optional avoids late font swaps that move the hero and hurt CLS.
+         Self-hosting remains the offline/PWA target. -->
+    <script src="/load-fonts.js" defer></script>
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@400;500;700;800;900&display=optional"
+      />
+    </noscript>
 
     <!-- Critical pre-render styles (extracted to avoid Vite 6 html-proxy conflict) -->
     <link rel="stylesheet" href="/src/styles/critical.css" />

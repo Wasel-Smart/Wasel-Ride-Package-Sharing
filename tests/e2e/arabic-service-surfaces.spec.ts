@@ -40,7 +40,7 @@ test.describe('Arabic service surfaces', () => {
     await seedDemoSession(page);
     await page.goto('/app/packages', { waitUntil: 'domcontentloaded' });
 
-    for (const tab of ['تتبع طرد', 'إرجاعات راجع', 'أرسل طرد']) {
+    for (const tab of ['تتبع', 'إرجاع', 'أرسل']) {
       const tabButton = page.getByRole('button', { name: tab, exact: true });
       await expect(tabButton).toBeVisible();
       await tabButton.click();

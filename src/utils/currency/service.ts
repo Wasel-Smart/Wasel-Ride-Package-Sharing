@@ -25,7 +25,9 @@ const LOCALE_CURRENCY_PREFIXES = [
   [ 'de', 'EUR' ],
   [ 'fr', 'EUR' ],
   [ 'ar', 'JOD' ],
-  [ 'en', 'USD' ],
+  // Generic English (en, en-US) intentionally falls through to PLATFORM_CURRENCY (JOD):
+  // Wasel prices and charges in JOD, and many Jordanians use English-language browsers.
+  // Anyone who wants another display currency can pick it; the choice is persisted.
 ] as const satisfies readonly ( readonly [ string, SupportedCurrency ] )[];
 
 export class CurrencyService {
