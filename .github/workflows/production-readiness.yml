@@ -37,10 +37,10 @@ jobs:
             const fs = require('fs');
             const s = JSON.parse(fs.readFileSync('coverage/coverage-summary.json','utf8')).total;
             const fail = [];
-            if (s.branches.pct   < 20) fail.push('branches '   + s.branches.pct.toFixed(1)   + '% < 20%');
-            if (s.functions.pct  < 25) fail.push('functions '  + s.functions.pct.toFixed(1)  + '% < 25%');
-            if (s.lines.pct      < 30) fail.push('lines '      + s.lines.pct.toFixed(1)      + '% < 30%');
-            if (s.statements.pct < 28) fail.push('statements ' + s.statements.pct.toFixed(1) + '% < 28%');
+            if (s.branches.pct   < 38) fail.push('branches '   + s.branches.pct.toFixed(1)   + '% < 38%');
+            if (s.functions.pct  < 45) fail.push('functions '  + s.functions.pct.toFixed(1)  + '% < 45%');
+            if (s.lines.pct      < 45) fail.push('lines '      + s.lines.pct.toFixed(1)      + '% < 45%');
+            if (s.statements.pct < 45) fail.push('statements ' + s.statements.pct.toFixed(1) + '% < 45%');
             if (fail.length) { console.error('Coverage gate FAILED:', fail.join(', ')); process.exit(1); }
             console.log('Coverage gate PASSED — branches=' + s.branches.pct.toFixed(1) + '%, functions=' + s.functions.pct.toFixed(1) + '%, lines=' + s.lines.pct.toFixed(1) + '%');
           "
