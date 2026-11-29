@@ -1,7 +1,6 @@
 # .github/workflows/publish.yml
 name: 2. Publish Release
 
-# Creating a release and its tag needs contents: write; nothing else.
 permissions:
   contents: write
 
@@ -9,32 +8,36 @@ on:
   push:
 
 jobs:
-  # GitHub may still create a workflow run for feature-branch pushes. Give those
-  # runs an explicit successful no-op instead of a zero-job failure.
-  skip_publish:
-    name: Skip non-release push
-    runs-on: ubuntu-latest
-    steps:
-      - name: Explain release gate
-        run: echo "Release publishing runs only for prepared release commits on master."
-
   publish:
-    name: Tag and Publish Release
+    name: Release gate and publish
     runs-on: ubuntu-latest
-    # Only a prepared release commit on master can create a tag or GitHub release.
-    if: ${{ github.ref == 'refs/heads/master' && startsWith(github.event.head_commit.message, 'chore(release): prepare for') }}
-
     steps:
+      - name: Decide whether this push is a release commit
+        id: release
+        shell: bash
+        env:
+          HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          if [[ "$GITHUB_REF" == "refs/heads/master" && "$HEAD_COMMIT_MESSAGE" == "chore(release): prepare for"* ]]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping release publication for this push."
+          fi
+
       - name: Checkout code
+        if: steps.release.outputs.publish == 'true'
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # Required for changelog
+          fetch-depth: 0
 
       - name: Get version from package.json
+        if: steps.release.outputs.publish == 'true'
         id: package
         uses: martinbeentjes/npm-get-version-action@v1.3.1
 
       - name: Generate changelog for release
+        if: steps.release.outputs.publish == 'true'
         id: changelog
         uses: mikepenz/release-changelog-builder-action@v4
         with:
@@ -44,11 +47,11 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Create GitHub Release
-        # actions/create-release@v1 is archived and unmaintained.
+        if: steps.release.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: "v${{ steps.package.outputs.current-version}}"
-          name: "🚀 Release v${{ steps.package.outputs.current-version}}"
+          name: "Wasel Release v${{ steps.package.outputs.current-version}}"
           body: ${{ steps.changelog.outputs.changelog }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
