@@ -9,35 +9,15 @@
 -- PART 1: ROW LEVEL SECURITY (RLS) POLICIES
 -- ============================================================================
 
--- ── KV Store Security ───────────────────────────────────────────────────────
--- Secure the key-value store with proper RLS policies
-
-ALTER TABLE kv_store_0b1f4071 ENABLE ROW LEVEL SECURITY;
--- Allow users to access their own KV data
-CREATE POLICY "Users can access their own KV data"
-  ON kv_store_0b1f4071 FOR ALL
-  USING (
-    key LIKE 'user:' || auth.uid()::TEXT || ':%' OR
-    key LIKE 'profile:' || auth.uid()::TEXT OR
-    key LIKE 'wallet:' || auth.uid()::TEXT || ':%' OR
-    key LIKE 'notification:' || auth.uid()::TEXT || ':%'
-  );
--- Allow system to access shared/public KV data
-CREATE POLICY "System can access shared KV data"
-  ON kv_store_0b1f4071 FOR ALL
-  USING (
-    key LIKE 'system:%' OR
-    key LIKE 'trip:%' OR
-    key LIKE 'package:%' OR
-    key LIKE 'route:%' OR
-    key LIKE 'cache:%' OR
-    key LIKE 'config:%'
-  );
--- Allow service role to access everything
-CREATE POLICY "Service role can access all KV data"
-  ON kv_store_0b1f4071 FOR ALL
-  TO service_role
-  USING (true);
+-- Legacy KV store is optional in the canonical relational schema.
+-- If present, keep RLS enabled; the later grant-hardening migration removes
+-- client privileges and service_role remains the sole application access path.
+DO $kv$
+BEGIN
+  IF to_regclass('public.kv_store_0b1f4071') IS NOT NULL THEN
+    ALTER TABLE public.kv_store_0b1f4071 ENABLE ROW LEVEL SECURITY;
+  END IF;
+END $kv$;
 -- ── Trips Table Security ────────────────────────────────────────────────────
 -- Enhanced policies for trips
 
@@ -47,23 +27,28 @@ DROP POLICY IF EXISTS "Users can insert their own trips" ON trips;
 DROP POLICY IF EXISTS "Users can update their own trips" ON trips;
 DROP POLICY IF EXISTS "Users can delete their own trips" ON trips;
 -- Public can view published and active trips only
+DROP POLICY IF EXISTS "Public can view published trips" ON trips;
 CREATE POLICY "Public can view published trips"
   ON trips FOR SELECT
   USING (status IN ('published', 'active') AND deleted_at IS NULL);
 -- Users can view their own trips (all statuses)
+DROP POLICY IF EXISTS "Users can view their own trips" ON trips;
 CREATE POLICY "Users can view their own trips"
   ON trips FOR SELECT
   USING (user_id = auth.uid());
 -- Users can create trips
+DROP POLICY IF EXISTS "Users can create trips" ON trips;
 CREATE POLICY "Users can create trips"
   ON trips FOR INSERT
   WITH CHECK (user_id = auth.uid());
 -- Users can only update their own trips
+DROP POLICY IF EXISTS "Users can update their own trips" ON trips;
 CREATE POLICY "Users can update their own trips"
   ON trips FOR UPDATE
   USING (user_id = auth.uid())
   WITH CHECK (user_id = auth.uid());
 -- Users can only delete their own trips
+DROP POLICY IF EXISTS "Users can delete their own trips" ON trips;
 CREATE POLICY "Users can delete their own trips"
   ON trips FOR DELETE
   USING (user_id = auth.uid());
@@ -77,20 +62,24 @@ DROP POLICY IF EXISTS "Passengers can create bookings" ON bookings;
 DROP POLICY IF EXISTS "Trip owners can update booking status" ON bookings;
 DROP POLICY IF EXISTS "Passengers can cancel their bookings" ON bookings;
 -- Drivers can view bookings for their trips
+DROP POLICY IF EXISTS "Drivers can view bookings for their trips" ON bookings;
 CREATE POLICY "Drivers can view bookings for their trips"
   ON bookings FOR SELECT
   USING (
     trip_id IN (SELECT id FROM trips WHERE user_id = auth.uid())
   );
 -- Passengers can view their own bookings
+DROP POLICY IF EXISTS "Passengers can view their own bookings" ON bookings;
 CREATE POLICY "Passengers can view their own bookings"
   ON bookings FOR SELECT
   USING (passenger_id = auth.uid());
 -- Passengers can create bookings
+DROP POLICY IF EXISTS "Passengers can create bookings" ON bookings;
 CREATE POLICY "Passengers can create bookings"
   ON bookings FOR INSERT
   WITH CHECK (passenger_id = auth.uid() AND status = 'pending');
 -- Only trip owner can accept/reject bookings
+DROP POLICY IF EXISTS "Trip owners can update booking status" ON bookings;
 CREATE POLICY "Trip owners can update booking status"
   ON bookings FOR UPDATE
   USING (
@@ -101,6 +90,7 @@ CREATE POLICY "Trip owners can update booking status"
     status IN ('accepted', 'rejected', 'completed', 'cancelled')
   );
 -- Passengers can cancel their own pending bookings
+DROP POLICY IF EXISTS "Passengers can cancel their bookings" ON bookings;
 CREATE POLICY "Passengers can cancel their bookings"
   ON bookings FOR UPDATE
   USING (
@@ -117,15 +107,18 @@ CREATE POLICY "Passengers can cancel their bookings"
 DROP POLICY IF EXISTS "Public profiles are viewable by everyone" ON profiles;
 DROP POLICY IF EXISTS "Users can update their own profile" ON profiles;
 -- Public can view basic profile info (for trust scores, reviews)
+DROP POLICY IF EXISTS "Public profiles are viewable by everyone" ON profiles;
 CREATE POLICY "Public profiles are viewable by everyone"
   ON profiles FOR SELECT
   USING (true);
 -- Users can update their own profile
+DROP POLICY IF EXISTS "Users can update their own profile" ON profiles;
 CREATE POLICY "Users can update their own profile"
   ON profiles FOR UPDATE
   USING (id = auth.uid())
   WITH CHECK (id = auth.uid());
 -- Users can insert their own profile (signup)
+DROP POLICY IF EXISTS "Users can insert their own profile" ON profiles;
 CREATE POLICY "Users can insert their own profile"
   ON profiles FOR INSERT
   WITH CHECK (id = auth.uid());
@@ -135,6 +128,7 @@ CREATE POLICY "Users can insert their own profile"
 DROP POLICY IF EXISTS "Users can view their messages" ON messages;
 DROP POLICY IF EXISTS "Users can send messages" ON messages;
 -- Users can view messages where they are sender or recipient
+DROP POLICY IF EXISTS "Users can view their messages" ON messages;
 CREATE POLICY "Users can view their messages"
   ON messages FOR SELECT
   USING (
@@ -142,6 +136,7 @@ CREATE POLICY "Users can view their messages"
     recipient_id = auth.uid()
   );
 -- Users can send messages
+DROP POLICY IF EXISTS "Users can send messages" ON messages;
 CREATE POLICY "Users can send messages"
   ON messages FOR INSERT
   WITH CHECK (sender_id = auth.uid());
@@ -152,15 +147,18 @@ DROP POLICY IF EXISTS "Users can view their notifications" ON notifications;
 DROP POLICY IF EXISTS "System can create notifications" ON notifications;
 DROP POLICY IF EXISTS "Users can update their notifications" ON notifications;
 -- Users can view their own notifications
+DROP POLICY IF EXISTS "Users can view their notifications" ON notifications;
 CREATE POLICY "Users can view their notifications"
   ON notifications FOR SELECT
   USING (user_id = auth.uid());
 -- Users can mark notifications as read
+DROP POLICY IF EXISTS "Users can update their notifications" ON notifications;
 CREATE POLICY "Users can update their notifications"
   ON notifications FOR UPDATE
   USING (user_id = auth.uid())
   WITH CHECK (user_id = auth.uid());
 -- System (service role) can create notifications for anyone
+DROP POLICY IF EXISTS "System can create notifications" ON notifications;
 CREATE POLICY "System can create notifications"
   ON notifications FOR INSERT
   TO service_role
@@ -171,10 +169,12 @@ CREATE POLICY "System can create notifications"
 DROP POLICY IF EXISTS "Public can view reviews" ON reviews;
 DROP POLICY IF EXISTS "Users can create reviews" ON reviews;
 -- Public can view all reviews (for trust scores)
+DROP POLICY IF EXISTS "Public can view reviews" ON reviews;
 CREATE POLICY "Public can view reviews"
   ON reviews FOR SELECT
   USING (true);
 -- Users can create reviews for trips they participated in
+DROP POLICY IF EXISTS "Users can create reviews" ON reviews;
 CREATE POLICY "Users can create reviews"
   ON reviews FOR INSERT
   WITH CHECK (
@@ -306,15 +306,7 @@ CREATE INDEX IF NOT EXISTS idx_reviews_reviewee_id
 -- Index for reviews by a user
 CREATE INDEX IF NOT EXISTS idx_reviews_reviewer_id 
   ON reviews(reviewer_id, created_at DESC);
--- ── KV Store Indexes ────────────────────────────────────────────────────────
-
--- Index for key prefix queries
-CREATE INDEX IF NOT EXISTS idx_kv_store_key_prefix 
-  ON kv_store_0b1f4071(key text_pattern_ops);
--- GIN index for JSONB value queries (if needed)
-CREATE INDEX IF NOT EXISTS idx_kv_store_value_gin 
-  ON kv_store_0b1f4071 USING gin(value);
--- ============================================================================
+-- Legacy KV indexes are created conditionally by the later KV hardening migration.
 -- PART 3: DATABASE FUNCTIONS & TRIGGERS
 -- ============================================================================
 
@@ -558,7 +550,7 @@ ANALYZE profiles;
 ANALYZE messages;
 ANALYZE notifications;
 ANALYZE reviews;
-ANALYZE kv_store_0b1f4071;
+-- Legacy KV store may not exist in the canonical local schema.
 -- ============================================================================
 -- MIGRATION COMPLETE
 -- ============================================================================
