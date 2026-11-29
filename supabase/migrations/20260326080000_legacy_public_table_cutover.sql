@@ -175,8 +175,8 @@ begin
     alter table public.transactions rename to legacy_transaction_catalog;
   end if;
 
-end $;
-do $
+end $$;
+do $$
 begin
   if exists (
     select 1 from information_schema.tables
