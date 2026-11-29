@@ -310,6 +310,8 @@ export async function handleAdminListPendingDrivers ( request: Request ) {
       'driver_id, user_id, license_number, driver_status, verification_level, background_check_status, created_at, updated_at',
     )
     .eq ( 'driver_status', 'pending_approval' )
+    .not ( 'license_number', 'is', null )
+    .neq ( 'license_number', '' )
     .order ( 'created_at', { ascending: false } );
 
   if ( error ) {return json ( { error: error.message }, 500 );}
