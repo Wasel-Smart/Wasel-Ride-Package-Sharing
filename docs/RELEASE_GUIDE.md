@@ -96,7 +96,7 @@ GitHub environment values before using staging:
 | `production` | Secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`; variable `PRODUCTION_URL` |
 | `staging` | Secrets `SUPABASE_STAGING_ACCESS_TOKEN`, `SUPABASE_STAGING_DB_PASSWORD`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`; variables `SUPABASE_STAGING_PROJECT_REF`, `STAGING_URL` |
 
-The project ref for production is currently `zexlxabdcsjefptmjhuq` in the
+The project ref for production is currently `ztsuuvetsiufqzeabfbr` in the
 workflow. Keep production reviewers enabled. The workflow pins Supabase CLI
 `2.122.1` because this repository's deployment commands use v2 semantics.
 
