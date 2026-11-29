@@ -1,4 +1,3 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
 import {
   json,
   authenticateRequest,
@@ -528,7 +527,8 @@ async function recordProviderAttempt(
   attempts: number,
   maxAttempts: number,
 ): Promise<void> {
-  const status = result.status === 'passed' || result.status === 'failed' ? 'succeeded' : result.status === 'unavailable' ? 'unavailable' : 'failed';
+  const terminal = result.status === 'passed' || result.status === 'failed' || result.status === 'escalated';
+  const status = terminal ? 'succeeded' : result.status === 'unavailable' ? 'unavailable' : 'failed';
   const nextAttempt = new Date(Date.now() + Math.min(60_000 * attempts, 300_000)).toISOString();
   const payload = {
     run_id: runId,

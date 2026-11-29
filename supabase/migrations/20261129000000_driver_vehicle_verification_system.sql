@@ -353,4 +353,54 @@ BEGIN
 END;
 $$;
 
+-- ─────────────────────────────────────────────────────────────────────────────
+-- Private document storage bucket + RLS.
+--   Documents are uploaded by the client directly to this private bucket; only
+--   the owning user (folder = their auth uid) and admins may read/write. The
+--   edge function reads via the service role. Wrapped in exception handlers so a
+--   deployment without direct storage-schema ownership never aborts the whole
+--   migration (the bucket/policies can be applied out-of-band if needed).
+-- ─────────────────────────────────────────────────────────────────────────────
+
+DO $$ BEGIN
+  INSERT INTO storage.buckets (id, name, public, file_size_limit)
+  VALUES ('verification-documents', 'verification-documents', false, 10485760)
+  ON CONFLICT (id) DO NOTHING;
+EXCEPTION WHEN OTHERS THEN
+  RAISE NOTICE 'verification: storage bucket not created: %', SQLERRM;
+END $$;
+
+DO $$ BEGIN
+  DROP POLICY IF EXISTS verification_documents_storage_select ON storage.objects;
+  CREATE POLICY verification_documents_storage_select ON storage.objects
+    FOR SELECT USING (
+      bucket_id = 'verification-documents'
+      AND (auth.uid()::text = (storage.foldername(name))[1] OR public.is_admin())
+    );
+EXCEPTION WHEN OTHERS THEN
+  RAISE NOTICE 'verification: storage select policy not created: %', SQLERRM;
+END $$;
+
+DO $$ BEGIN
+  DROP POLICY IF EXISTS verification_documents_storage_insert ON storage.objects;
+  CREATE POLICY verification_documents_storage_insert ON storage.objects
+    FOR INSERT WITH CHECK (
+      bucket_id = 'verification-documents'
+      AND auth.uid()::text = (storage.foldername(name))[1]
+    );
+EXCEPTION WHEN OTHERS THEN
+  RAISE NOTICE 'verification: storage insert policy not created: %', SQLERRM;
+END $$;
+
+DO $$ BEGIN
+  DROP POLICY IF EXISTS verification_documents_storage_update ON storage.objects;
+  CREATE POLICY verification_documents_storage_update ON storage.objects
+    FOR UPDATE USING (
+      bucket_id = 'verification-documents'
+      AND auth.uid()::text = (storage.foldername(name))[1]
+    );
+EXCEPTION WHEN OTHERS THEN
+  RAISE NOTICE 'verification: storage update policy not created: %', SQLERRM;
+END $$;
+
 COMMIT;

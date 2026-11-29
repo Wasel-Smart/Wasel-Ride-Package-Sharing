@@ -321,6 +321,16 @@ const buildMainChildren = (): RouteObject[] => [
       },
     ],
   } as unknown as RouteObject,
+  {
+    // Driver & Vehicle Verification exceptions / manual review console.
+    element: <ProtectedOutlet require="identity:review" />,
+    children: [
+      {
+        path: 'admin/verification',
+        lazy: lazy(() => import('./features/verification/AdminVerificationPage'), 'AdminVerificationPage'),
+      },
+    ],
+  } as unknown as RouteObject,
 
   // ── Wallet ────────────────────────────────────────────────────────────────
   {
