@@ -161,5 +161,10 @@ export default tseslint.config(
   {
     files: [ 'tests/unit/pure-helpers.test.ts' ],
     languageOptions: { parserOptions: { project: null } },
+    rules: {
+      // This file is intentionally outside the type-check project; keep its
+      // syntax linted without running rules that require type services.
+      '@typescript-eslint/consistent-type-exports': 'off',
+    },
   },
 );
