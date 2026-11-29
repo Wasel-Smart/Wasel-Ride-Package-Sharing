@@ -28,7 +28,7 @@ export interface BusRoute {
   serviceLevel?: string;
   sourceUrl?: string;
   lastVerifiedAt?: string;
-  dataSource?: 'live' | 'official';
+  dataSource?: 'operator-live' | 'official' | 'unverified';
 }
 
 export interface BusRouteQuery {
@@ -142,7 +142,9 @@ export function normalizeBusRoute(raw: Record<string, unknown>, index: number): 
       raw.summary,
       `Scheduled ${from} to ${to} coach with digital boarding details and clear seat availability.`,
     ),
-    dataSource: 'live',
+    // Server-backed route data is not a live operator schedule. No JETT or
+    // other operator API is currently connected, so keep it unverified.
+    dataSource: 'unverified',
   };
 }
 
@@ -379,10 +381,10 @@ export async function createBusBooking(payload: BusBookingPayload): Promise<BusB
     // Fail closed: a real user whose seat could not be reserved must see the
     // failure, never a fabricated "confirmed" ticket. Only the server can hold
     // a seat, so a server failure means no seat exists.
-    throw error instanceof Error
-      ? error
-      : new Error(
-          'Your bus seat could not be confirmed. No charge was made — please try again.',
-        );
+    // Do not leak raw provider/database errors to the client. The booking
+    // state is unknown after a failed request, so report a safe non-confirmation.
+    throw new Error(
+      'Your bus seat could not be confirmed. No charge was made — please try again.',
+    );
   }
 }

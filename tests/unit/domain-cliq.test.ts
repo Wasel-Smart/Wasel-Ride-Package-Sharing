@@ -51,6 +51,10 @@ describe('isValidJordanIban', () => {
     expect(isValidJordanIban('GB29NWBK60161331926819')).toBe(false);
   });
 
+  it('rejects a structurally valid IBAN with an invalid checksum', () => {
+    expect(isValidJordanIban('JO95CBJO0010000000000131000302')).toBe(false);
+  });
+
   it('rejects too-short IBAN', () => {
     expect(isValidJordanIban('JO94CBJO001')).toBe(false);
   });

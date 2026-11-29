@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { CheckCircle2, ExternalLink, AlertTriangle } from 'lucide-react';
 import type { BusRoute } from '../../../services/bus';
-import { BUS_SCHEDULE_IS_STALE, canBookBusRoute } from '../../../data/jordanBusNetwork';
+import { canBookBusRoute } from '../../../data/jordanBusNetwork';
 import { C,  SH  } from '../../../utils/wasel-ds';
 import { DS, r } from '../../shared/pageShared';
 import { tx } from '../../../locales/tx';
@@ -140,7 +140,7 @@ export function BusBookingForm({
         </div>
       </div>
       <div style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {BUS_SCHEDULE_IS_STALE && activeBus.dataSource !== 'live' && (
+        {!scheduleBookable && (
           <div
             role="alert"
             style={{
@@ -493,7 +493,7 @@ export function BusBookingForm({
             }}
           >
             <ExternalLink size={14} />
-            {BUS_SCHEDULE_IS_STALE ? (ar ? 'مصدر الجدول (آخر تحقق)' : 'Schedule source (last verified)') : tx('busPage.official_schedule_verified')}
+            {scheduleBookable ? tx('busPage.official_schedule_verified') : (ar ? 'المواعيد غير مؤكدة' : 'Schedule unverified')}
             {activeBus.lastVerifiedAt}
           </a>
         )}

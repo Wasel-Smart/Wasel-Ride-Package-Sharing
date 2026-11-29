@@ -19,14 +19,19 @@ export const BUS_SCHEDULE_IS_STALE =
   Date.now() - new Date(LAST_VERIFIED_AT).getTime() > 60 * 24 * 60 * 60 * 1000;
 
 /**
- * Fail closed for unverified static schedules while preserving live provider data.
- * Pass an explicit stale flag in tests to avoid dependence on the wall clock.
+ * A route is bookable only when its schedule has traceable, recent verification
+ * or comes from a trusted live operator adapter. Server/database results alone
+ * are not operator-live data.
  */
 export function canBookBusRoute(
-  route: Pick<BusRoute, 'dataSource'>,
-  scheduleIsStale: boolean = BUS_SCHEDULE_IS_STALE,
+  route: Pick<BusRoute, 'dataSource' | 'sourceUrl' | 'lastVerifiedAt'>,
+  now: number = Date.now(),
 ): boolean {
-  return route.dataSource === 'live' || !scheduleIsStale;
+  if (route.dataSource === 'operator-live') {return true;}
+  if (route.dataSource !== 'official' || !route.sourceUrl || !route.lastVerifiedAt) {return false;}
+  const verifiedAt = Date.parse(route.lastVerifiedAt);
+  const maxAgeMs = 60 * 24 * 60 * 60 * 1000;
+  return Number.isFinite(verifiedAt) && verifiedAt <= now && now - verifiedAt <= maxAgeMs;
 }
 
 type Seed = Omit<BusRoute, 'dataSource' | 'sourceUrl' | 'lastVerifiedAt'>;

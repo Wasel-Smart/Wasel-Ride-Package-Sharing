@@ -139,9 +139,11 @@ export function BusPage() {
             nextRoutes.some(route => route.id === prev) ? prev : nextPrimaryRoute.id,
           );
           setRoutesInfo(
-            nextPrimaryRoute.dataSource === 'live'
-              ? 'Live departures loaded.'
-              : `Official schedule shown. Verified ${nextPrimaryRoute.lastVerifiedAt ?? today}.`,
+            nextPrimaryRoute.dataSource === 'operator-live'
+              ? 'Live operator departures loaded.'
+              : nextPrimaryRoute.dataSource === 'official'
+                ? `Official schedule shown. Last verified ${nextPrimaryRoute.lastVerifiedAt ?? 'unknown'}.`
+                : 'Server route results loaded; operator schedule not verified.',
           );
         } else {
           setBusRoutes(fallbackRoutes);

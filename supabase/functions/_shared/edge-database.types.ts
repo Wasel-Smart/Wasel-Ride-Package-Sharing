@@ -1,3 +1,5 @@
+// deno-lint-ignore-file no-explicit-any
+
 /**
  * Dynamic schema contract for the service-role Edge Function client.
  *
