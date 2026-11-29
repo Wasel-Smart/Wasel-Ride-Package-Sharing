@@ -1600,8 +1600,10 @@ export async function buildTrustStatus (
   const driverStatus = String( driver?.driver_status ?? '' ).toLowerCase();
   const backgroundStatus = String( driver?.background_check_status ?? '' ).toLowerCase();
   const hasLicense = hasDriverLicense;
+  const driverVerificationLevel = String( driver?.verification_level ?? auth.canonicalUser.verification_level ?? 'level_0' );
   const driverApproved =
     hasLicense &&
+    driverVerificationLevel === 'level_3' &&
     [ 'approved', 'offline', 'online', 'busy' ].includes( driverStatus ) &&
     [ 'approved', 'verified' ].includes( backgroundStatus );
   const driverSubmissionExists =
