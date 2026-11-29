@@ -248,10 +248,10 @@ export async function submitDirectTrustDriverDocuments (
   }
 
   const db = getDb();
-  // Submitting documents moves the account to level_2 ("under review"). Only an
-  // operator approval reaches level_3, and a resubmission never downgrades it.
+  // Every new submission or resubmission returns to level_2 review.
+  // An old level_3 must not survive a new pending_approval state.
   const currentLevel = String( context.user.verification_level ?? 'level_0' );
-  const nextLevel = currentLevel === 'level_3' ? 'level_3' : 'level_2';
+  const nextLevel = 'level_2';
   const driverPatch = {
     license_number: licenseNumber,
     driver_status: 'pending_approval',
