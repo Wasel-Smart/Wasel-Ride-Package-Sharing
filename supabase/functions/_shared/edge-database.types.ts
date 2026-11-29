@@ -1,3 +1,4 @@
+// deno-lint-ignore-file no-explicit-any
 /**
  * Dynamic schema contract for the service-role Edge Function client.
  *
@@ -12,6 +13,8 @@
  * mutation payloads are validated by the individual handler and database
  * constraints/RPCs. Keep this file isolated from frontend imports.
  */
+// Supabase's generic schema contract requires any at this dynamic table boundary;
+// handler inputs and outputs are validated at runtime before privileged queries.
 type EdgeRow = Record<string, any>;
 
 type EdgeTable = {

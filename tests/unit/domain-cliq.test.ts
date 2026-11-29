@@ -35,7 +35,7 @@ describe('isValidJordanCliqPhone', () => {
 
 describe('isValidJordanIban', () => {
   it('passes a valid Jordan IBAN', () => {
-    // JO: country (2) + check (2) + bank (4) + account (20) = 28 chars
+    // Jordan IBAN: 30 characters total (country 2 + check 2 + bank 4 + account 22).
     expect(isValidJordanIban('JO94CBJO0010000000000131000302')).toBe(true);
   });
 
@@ -49,6 +49,10 @@ describe('isValidJordanIban', () => {
 
   it('rejects non-JO country code', () => {
     expect(isValidJordanIban('GB29NWBK60161331926819')).toBe(false);
+  });
+
+  it('rejects an IBAN with an invalid MOD-97 checksum', () => {
+    expect(isValidJordanIban('JO00CBJO0010000000000131000302')).toBe(false);
   });
 
   it('rejects too-short IBAN', () => {

@@ -155,4 +155,18 @@ export default tseslint.config(
       'no-console': 'off',
     },
   },
+  // This isolated pure-helper test is intentionally excluded from tsconfig.tests
+  // because it exercises untyped runtime helpers; lint its syntax without
+  // forcing the type-aware parser to load a project that excludes the file.
+  {
+    files: [ 'tests/unit/pure-helpers.test.ts' ],
+    languageOptions: { parserOptions: { project: null } },
+    rules: {
+      // This file is intentionally outside the type-check project; keep its
+      // syntax linted without running rules that require type services.
+      '@typescript-eslint/consistent-type-exports': 'off',
+      '@typescript-eslint/consistent-type-imports': 'off',
+      '@typescript-eslint/no-misused-promises': 'off',
+    },
+  },
 );

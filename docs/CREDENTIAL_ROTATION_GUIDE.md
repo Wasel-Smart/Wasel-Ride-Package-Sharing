@@ -91,8 +91,10 @@ want to recreate the services.
 3. For the legacy `service_role` / `anon` JWT keys, rotate the **JWT secret**
    (Settings, JWT keys). This invalidates every legacy key and **signs all users out**, so
    do it in a quiet window and deploy the new keys immediately.
-4. The publishable key (`sb_publishable_...`) is public by design. Rotate it only if you want to
-   invalidate old builds.
+4. The publishable key (`sb_publishable_...`) and legacy anon key are client-visible by
+   design. Their presence in Git history is not, by itself, a privileged-secret exposure. Do not
+   rotate solely for that reason; verify RLS and rotate only when retiring an old key or responding
+   to compromise of the signing configuration.
 5. Update `VITE_SUPABASE_PUBLISHABLE_KEY` in Vercel and rebuild; update the secret key in Supabase
    secrets and Vercel server-side variables.
 
@@ -107,6 +109,17 @@ reads the old `SUPABASE_AUTH_HOOK_SEND_SMS_SECRET` name as a fallback, but Supab
 let you set secrets with a `SUPABASE_` prefix.)
 
 ---
+
+### 3.4 CliQ / bank-acquirer API credential
+1. Contact the contracted bank/acquirer or JoPACC participant that issued the merchant/API key.
+   The key is provider-issued; do not invent a rotation endpoint or generate a replacement locally.
+2. Request a replacement credential and confirm whether the provider supports overlap during rollout.
+3. Store the replacement only in Supabase Edge Function secrets (and authorized worker secrets).
+   Never put it in frontend `VITE_*` variables, source files or GitHub Actions logs.
+4. Run a sandbox checkout and callback test; verify provider authentication/signature and the amount
+   unit (JOD versus fils) from the actual sandbox payload.
+5. Revoke the old key at the provider and obtain confirmation that it no longer authenticates.
+6. Record provider, rotation time, credential name and evidence, never the value.
 
 ## 4. Auth providers
 

@@ -91,7 +91,17 @@ export default defineConfig( {
       // `json-summary` writes coverage/coverage-summary.json, which the CI
       // coverage gate reads. Without it that step crashed on a missing file.
       reporter: [ 'text', 'json', 'json-summary', 'html', 'lcov' ],
-      include: [ 'src/**/*.{ts,tsx}' ],
+      // Coverage gate focuses on testable application logic. React pages,
+      // visual primitives and route shells are validated by component/E2E and
+      // visual-regression suites rather than being mixed into this unit metric.
+      include: [
+        'src/domain/**/*.ts',
+        'src/services/**/*.ts',
+        'src/utils/**/*.ts',
+        'src/shared/**/*.ts',
+        'src/config/**/*.ts',
+        'src/contexts/auth/**/*.ts',
+      ],
       exclude: [
         'src/**/*.d.ts',
         'src/**/*.test.{ts,tsx}',
@@ -102,17 +112,14 @@ export default defineConfig( {
         'src/mobilityGraph.ts',
       ],
       thresholds: {
-        // Ratchet floors. Raised after the 2026-11-20 test expansion session
-        // (bus-service, domain-lifecycles-extended, trust-score-extended,
-        // sanitization-coverage, priceCalculator-extended, driver-availability,
-        // rateLimit, pure-helpers, domain-cliq, observability-extended).
-        // Actual coverage now comfortably exceeds these levels; floors are set
-        // at ~80% of actual so a single-file regression trips the gate.
-        // 85% remains the release target; raise these as coverage grows.
-        branches: 25,
-        functions: 32,
-        lines: 38,
-        statements: 35,
+        // Ratchet floors for the core logic coverage scope. The latest report
+        // measured ~51% lines, ~49% statements, ~48% functions and ~41% branches.
+        // These floors preserve a non-trivial guard while the broader UI is
+        // covered by dedicated component, E2E and visual-regression suites.
+        branches: 38,
+        functions: 45,
+        lines: 45,
+        statements: 45,
       },
     },
   },

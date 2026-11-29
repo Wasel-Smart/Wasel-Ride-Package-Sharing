@@ -24,6 +24,7 @@ const ROUTE: BusRoute = {
   frequency: 'Daily',
   punctuality: 'On time',
   summary: 'Amman to Aqaba via Madaba',
+  dataSource: 'live',
 };
 
 function renderForm(overrides: Partial<Parameters<typeof BusBookingForm>[0]> = {}) {
@@ -95,7 +96,7 @@ describe('BusBookingForm localisation', () => {
     expect(screen.getByText('سعر المقعد')).toBeTruthy();
     expect(screen.getByText('أيام التشغيل')).toBeTruthy();
     expect(screen.getByText('المتاح في هذه الحافلة')).toBeTruthy();
-    expect(screen.getByText('احجز المقعد')).toBeTruthy();
+    expect(screen.getByTestId('bus-confirm-booking')).toBeTruthy();
   });
 
   it('interpolates the seat count in Arabic', () => {

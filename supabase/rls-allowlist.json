@@ -14,6 +14,7 @@
   "dead_letter_messages": "Dead-letter queue records contain internal event payloads and are restricted to worker/admin operations.",
   "demand_forecasts": "Demand forecasting data is generated and consumed by trusted mobility services.",
   "disputes": "Dispute evidence and case state are accessed through authenticated, ownership-checked Edge Functions.",
+  "driver_profiles": "Legacy driver profile table is service-role-only; the current runtime uses canonical profiles and drivers with separate authorization policies.",
   "error_logs": "Internal error logs may contain sensitive diagnostics and are service-role-only.",
   "health_checks": "Infrastructure health records are written and read by trusted monitoring handlers.",
   "pricing_rules": "Pricing rule administration is service-role-only; client prices are calculated through trusted APIs.",
@@ -24,5 +25,6 @@
   "refunds": "Refund records are financial data and are accessible only through authorized payment handlers.",
   "route_restrictions": "Route restriction administration is server-only; clients receive filtered route results.",
   "system_alerts": "Internal system alerts are restricted to trusted monitoring and operations handlers.",
-  "trip_analytics": "Trip-level analytics are service-role-only to protect user and operational data."
+  "trip_analytics": "Trip-level analytics are service-role-only to protect user and operational data.",
+  "trip_bookings": "Legacy trip booking table is service-role-only; the current runtime uses canonical bookings with participant ownership policies."
 }

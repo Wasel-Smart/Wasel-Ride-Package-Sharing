@@ -40,6 +40,9 @@ jobs:
 
   # ── CodeQL Analysis ──────────────────────────────────────────────────────────
   codeql:
+    # Use this advanced workflow only when repository default CodeQL setup is disabled.
+    # The default setup and advanced SARIF upload cannot run simultaneously.
+    if: vars.CODEQL_ADVANCED_ENABLED == 'true'
     name: CodeQL Analysis
     runs-on: ubuntu-latest
     timeout-minutes: 30

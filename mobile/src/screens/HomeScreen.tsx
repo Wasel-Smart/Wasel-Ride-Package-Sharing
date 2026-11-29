@@ -118,7 +118,7 @@ const HomeHeader = React.memo(({
             accessible
             accessibilityRole="button"
             accessibilityLabel={
-              trustScore != null
+              trustScore !== null && trustScore !== undefined
                 ? `مركز الثقة - موثوق ${trustScore}%`
                 : 'مركز الثقة'
             }

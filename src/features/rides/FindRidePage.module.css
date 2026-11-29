@@ -1,0 +1,43 @@
+.searchSelectContainer {
+  gap: 0 !important;
+}
+
+.searchSelect {
+  height: 46px !important;
+  padding-left: 42px !important;
+}
+
+.searchInput {
+  height: 46px !important;
+}
+
+.searchWarning {
+  font-size: 0.8rem;
+  margin-bottom: 0.5rem;
+}
+
+.searchSpinner {
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--border);
+  border-top: 2px solid var(--foreground);
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.loadingPanel {
+  text-align: center;
+  padding: 2rem 1.5rem;
+  color: var(--muted-foreground);
+}
+
+.notifyButton {
+  margin-top: 0.625rem;
+}
+
+.corridorButton {
+  text-align: left !important;
+  padding: 0.75rem 0.875rem !important;
+  height: auto !important;
+  justify-content: stretch !important;
+}
