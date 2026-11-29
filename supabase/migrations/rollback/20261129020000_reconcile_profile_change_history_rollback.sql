@@ -1,0 +1,7 @@
+-- Rollback for 20261129020000_reconcile_profile_change_history.sql.
+-- Intentionally no-op: the original production migration may already own
+-- profile_change_history FKs and the trigger, and legacy cutover may have
+-- rebound them to legacy_users_segments. Dropping these objects blindly would
+-- remove existing audit integrity. If rollback is required, inspect the actual
+-- FK targets and trigger owner in the target database and restore the prior
+-- target explicitly before applying a rollback.
