@@ -113,6 +113,7 @@ export function getDriverReadinessSummary(
       headline: 'Confirm your contact info',
       detail: 'Verify phone and email. Wasel will move you forward automatically.',
       steps,
+      ...getProgress(steps),
       canOfferRide: false,
       canCarryPackages: false,
     };
@@ -124,6 +125,7 @@ export function getDriverReadinessSummary(
       headline: 'Submit your driver documents',
       detail: 'Add your driver license number in Trust Center to start the review.',
       steps,
+      ...getProgress(steps),
       canOfferRide: false,
       canCarryPackages: false,
     };
@@ -146,6 +148,7 @@ export function getDriverReadinessSummary(
     headline: 'Ready to post',
     detail: 'You can post rides, carry approved packages, and receive payouts.',
     steps,
+    ...getProgress(steps),
     canOfferRide: offerRideGate.allowed,
     canCarryPackages: packageGate.allowed,
   };
