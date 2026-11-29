@@ -53,7 +53,7 @@ Set-Location (Split-Path -Parent $PSScriptRoot)
 # ── Configuration ───────────────────────────────────────────────────────────────
 
 # Public values (project ref is public; it is in config.toml and .env.example).
-$projectRef = 'zexlxabdcsjefptmjhuq'
+$projectRef = 'ztsuuvetsiufqzeabfbr'
 $desired = [ordered]@{
   VITE_APP_NAME                       = 'Wasel'
   VITE_APP_URL                        = 'https://www.wasel14.online'   # canonical host; apex must redirect here
