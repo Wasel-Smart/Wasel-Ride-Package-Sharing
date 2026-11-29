@@ -160,7 +160,7 @@ const SVG = {
   </svg>`,
 
   radar: `<svg width="38" height="38" viewBox="0 0 38 38" xmlns="http://www.w3.org/2000/svg">
-    <rect x="1" y="1" width="36" height="36" rx="9" fill="#DC2626" stroke="white" stroke-width="1.5"/>
+    <rect x="1" y="1" width="36" height="36" rx="9" fill="#FF7C8B" stroke="white" stroke-width="1.5"/>
     <circle cx="19" cy="19" r="11" fill="none" stroke="white" stroke-width="2.5" stroke-dasharray="4 2"/>
     <circle cx="19" cy="19" r="6"  fill="none" stroke="white" stroke-width="2"/>
     <circle cx="19" cy="19" r="2.5" fill="white"/>

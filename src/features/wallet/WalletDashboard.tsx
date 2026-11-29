@@ -180,8 +180,8 @@ export function WalletDashboard() {
     <PageShell maxWidth={1120} dir={isRTL ? 'rtl' : 'ltr'}>
       <div style={{ paddingInline: SPACE[4] }}>
         {walletIsLocal ? (
-          <Card role="status" className="mb-4 rounded-xl border-amber-500/40 bg-amber-500/10">
-            <CardContent className="flex items-center gap-2 py-4 text-sm text-amber-100">
+          <Card role="status" className="mb-4 rounded-xl" style={{ borderColor: 'rgba(255,190,92,0.4)', background: 'rgba(255,190,92,0.14)' }}>
+            <CardContent className="flex items-center gap-2 py-4 text-sm" style={{ color: '#FFBE5C' }}>
               <AlertCircle className="w-4 h-4 shrink-0" />
               {t.walletLocalDataWarning ?? 'Showing saved wallet data. This balance is not confirmed by the server; refresh when online before making payment decisions.'}
             </CardContent>

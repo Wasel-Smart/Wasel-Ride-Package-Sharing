@@ -246,7 +246,7 @@ export function InsightsTab({
       <div className="grid grid-cols-2 gap-3">
         <Card className="p-4 rounded-xl">
           <div className="flex items-center gap-2 mb-1">
-            <ArrowUpRight className="w-4 h-4 text-red-400" />
+            <ArrowUpRight className="w-4 h-4" style={{ color: '#FF7C8B' }} />
             <span className="text-xs text-muted-foreground">{t.spent}</span>
           </div>
           <p className="text-2xl font-bold text-foreground tabular-nums">
@@ -254,12 +254,12 @@ export function InsightsTab({
           </p>
           <div className="flex items-center gap-1 mt-1">
             {insights.changePercent > 0 ? (
-              <TrendingUp className="w-3 h-3 text-red-400" />
+              <TrendingUp className="w-3 h-3" style={{ color: '#FF7C8B' }} />
             ) : (
-              <TrendingDown className="w-3 h-3 text-green-400" />
+              <TrendingDown className="w-3 h-3" style={{ color: '#72C70D' }} />
             )}
             <span
-              className={`text-xs ${insights.changePercent > 0 ? 'text-red-400' : 'text-green-400'}`}
+              style={{ fontSize: '0.75rem', color: insights.changePercent > 0 ? '#FF7C8B' : '#72C70D' }}
             >
               {Math.abs(insights.changePercent)}% {t.vsLastMonth}
             </span>
@@ -267,7 +267,7 @@ export function InsightsTab({
         </Card>
         <Card className="p-4 rounded-xl">
           <div className="flex items-center gap-2 mb-1">
-            <ArrowDownLeft className="w-4 h-4 text-green-400" />
+            <ArrowDownLeft className="w-4 h-4" style={{ color: '#72C70D' }} />
             <span className="text-xs text-muted-foreground">{t.earned}</span>
           </div>
           <p className="text-2xl font-bold text-foreground tabular-nums">

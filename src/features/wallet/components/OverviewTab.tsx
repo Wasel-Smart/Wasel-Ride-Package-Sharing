@@ -149,10 +149,10 @@ export function OverviewTab({
 
       {/* Active Escrows */}
       {walletData?.activeEscrows && walletData.activeEscrows.length > 0 && (
-        <Card className="rounded-xl border-yellow-500/20">
+        <Card className="rounded-xl" style={{ borderColor: 'rgba(255,190,92,0.2)' }}>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm flex items-center gap-2">
-              <Lock className="w-4 h-4 text-yellow-400" />
+              <Lock className="w-4 h-4" style={{ color: '#FFBE5C' }} />
               {t.escrow}
             </CardTitle>
           </CardHeader>
@@ -180,7 +180,7 @@ export function OverviewTab({
                       {tripLabel}
                     </span>
                   </div>
-                  <Badge variant="outline" className="text-yellow-400 border-yellow-400/30">
+                  <Badge variant="outline" style={{ color: '#FFBE5C', borderColor: 'rgba(255,190,92,0.3)' }}>
                     {t.held}: {esc.amount} {t.jod}
                   </Badge>
                 </div>
@@ -221,7 +221,7 @@ export function OverviewTab({
               </div>
             </div>
             {walletData?.subscription ? (
-              <Badge className="bg-green-500/10 text-green-400 border-green-500/30">
+              <Badge style={{ background: 'rgba(114,199,13,0.12)', color: '#72C70D', border: '1px solid rgba(114,199,13,0.3)' }}>
                 {isRTL ? '\u0641\u0639\u0651\u0627\u0644' : 'Active'}
               </Badge>
             ) : (

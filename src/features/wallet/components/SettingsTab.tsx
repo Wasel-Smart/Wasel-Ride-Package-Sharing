@@ -75,8 +75,8 @@ export function SettingsTab({
         <CardContent className="pt-4 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-green-500/10 flex items-center justify-center">
-                <RefreshCw className="w-5 h-5 text-green-400" />
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: 'rgba(114,199,13,0.12)' }}>
+                <RefreshCw className="w-5 h-5" style={{ color: '#72C70D' }} />
               </div>
               <div>
                 <p className="text-sm font-medium text-foreground">{t.autoTopUp}</p>

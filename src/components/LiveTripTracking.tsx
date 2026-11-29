@@ -126,7 +126,7 @@ function ProgressTimeline({
               )}
             </div>
             <div className="mt-1 text-center px-0.5">
-              <p className="text-[9px] text-[#95b2c9] leading-tight font-medium">{wp.label}</p>
+              <p className="text-[9px] leading-tight font-medium" style={{ color: 'var(--muted-foreground)' }}>{wp.label}</p>
             </div>
             {i < waypoints.length - 1 && <div className="absolute" style={{ display: 'none' }} />}
           </div>
@@ -158,14 +158,14 @@ function ETACard({
           {timeLeft}
           {tx('liveTripTracking.m')}
         </div>
-        <div className="text-[10px] text-[#95b2c9]">{tx('liveTripTracking.to_arrive')}</div>
+        <div className="text-[10px]" style={{ color: 'var(--muted-foreground)' }}>{tx('liveTripTracking.to_arrive')}</div>
       </div>
       <div className="flex-1">
         <div className="text-white font-bold">
           {tx('liveTripTracking.eta')}
           {eta}
         </div>
-        <div className="text-[#95b2c9] text-xs mt-0.5">
+        <div className="text-xs mt-0.5" style={{ color: 'var(--muted-foreground)' }}>
           {totalDistanceKm.toFixed(1)} {tx('liveTripTracking.km_total')}
           {price.toFixed(3)} JOD
         </div>
