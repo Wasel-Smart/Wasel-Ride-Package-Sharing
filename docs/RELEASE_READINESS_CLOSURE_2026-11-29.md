@@ -73,3 +73,10 @@ Do not mark 100% release-ready until all P0/P1 blockers are closed with evidence
   the updated head and may reveal additional historical migration defects. Do not
   apply the migration history to production until the full replay and drift review
   are green.
+
+
+## Second clean-replay defect (2026-11-29)
+
+- After the legacy performance migration was made schema-compatible, clean Supabase startup reached `20260320000000_w_mobility_platform_complete.sql` and failed because it used the canonical `trip_status` enum with values such as `booked` and `posted`, which that enum does not define.
+- Introduced a dedicated `mobility_workflow_status` enum for mobility-specific booking/package lifecycle columns, leaving the baseline-owned `trip_status` unchanged.
+- The new commit must pass a fresh full migration replay before this fix is considered validated.
