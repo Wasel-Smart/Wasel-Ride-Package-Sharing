@@ -112,3 +112,42 @@ export function subscribeToLiveTripPresence(
     void supabase.removeChannel(channel);
   };
 }
+
+// -- Stale heartbeat detection --
+const HEARTBEAT_STALE_MS = 60_000;
+
+export function isHeartbeatStale(snapshot: LiveTripSnapshot): boolean {
+  if (!snapshot.heartbeatAt) { return true; }
+  return Date.now() - new Date(snapshot.heartbeatAt).getTime() > HEARTBEAT_STALE_MS;
+}
+
+// -- Driver position interpolation --
+
+export function interpolateDriverPosition(
+  fromPos: { lat: number; lng: number },
+  toPos: { lat: number; lng: number },
+  fraction: number,
+): { lat: number; lng: number } {
+  const f = Math.max(0, Math.min(1, fraction));
+  return { lat: fromPos.lat + (toPos.lat - fromPos.lat) * f, lng: fromPos.lng + (toPos.lng - fromPos.lng) * f };
+}
+
+export function getSmoothedDriverPosition(
+  previous: LiveTripSnapshot,
+  current: LiveTripSnapshot,
+): { lat: number; lng: number } {
+  if (!previous.heartbeatAt || !current.heartbeatAt) { return current.driverPosition; }
+  const prevTime = new Date(previous.heartbeatAt).getTime();
+  const currTime = new Date(current.heartbeatAt).getTime();
+  const elapsed = Date.now() - currTime;
+  const interval = currTime - prevTime;
+  if (interval <= 0) { return current.driverPosition; }
+  return interpolateDriverPosition(previous.driverPosition, current.driverPosition, Math.min(elapsed / interval, 1));
+}
+
+// -- Share-trip URL builder --
+
+export function buildShareTripUrl(shareCode: string): string {
+  const base = typeof window !== 'undefined' ? window.location.origin : 'https://wasel14.online';
+  return base + '/track/' + encodeURIComponent(shareCode);
+}

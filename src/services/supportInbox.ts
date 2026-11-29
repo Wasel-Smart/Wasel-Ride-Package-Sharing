@@ -414,3 +414,96 @@ export async function updateSupportTicketStatus(
     return upsertLocalTicket(userId, fallbackUpdated);
   }
 }
+
+// ── Attachment upload ──────────────────────────────────────────────────────
+
+export interface SupportAttachment {
+  ticketId: string;
+  fileUrl: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  uploadedAt: string;
+}
+
+import { supabase } from '../utils/supabase/client';
+
+const ATTACHMENT_BUCKET = 'support-attachments';
+const MAX_ATTACHMENT_MB = 10;
+
+/**
+ * Uploads a file to the support-attachments storage bucket and returns
+ * the public URL. Rejects files over 10 MB or disallowed MIME types.
+ */
+export async function uploadSupportAttachment(
+  ticketId: string,
+  file: File,
+  userId: string,
+): Promise<SupportAttachment> {
+  if (!supabase) { throw new Error('Storage unavailable: Supabase client not configured.'); }
+  if (file.size > MAX_ATTACHMENT_MB * 1024 * 1024) {
+    throw new Error(`File is too large. Maximum size is ${MAX_ATTACHMENT_MB} MB.`);
+  }
+  const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf', 'text/plain'];
+  if (!allowed.includes(file.type)) {
+    throw new Error('File type not allowed. Upload an image (JPEG/PNG/WebP/GIF) or PDF.');
+  }
+  const ext = file.name.split('.').pop()?.toLowerCase() ?? 'bin';
+  const path = `${userId}/${ticketId}/${crypto.randomUUID()}.${ext}`;
+  const { error: uploadError } = await supabase.storage
+    .from(ATTACHMENT_BUCKET)
+    .upload(path, file, { contentType: file.type, upsert: false });
+  if (uploadError) { throw new Error(`Upload failed: ${uploadError.message}`); }
+
+  const { data: urlData } = supabase.storage.from(ATTACHMENT_BUCKET).getPublicUrl(path);
+  const fileUrl = urlData?.publicUrl ?? '';
+
+  return {
+    ticketId,
+    fileUrl,
+    fileName: file.name,
+    mimeType: file.type,
+    sizeBytes: file.size,
+    uploadedAt: new Date().toISOString(),
+  };
+}
+
+// ── SLA helpers ──────────────────────────────────────────────────────────────
+
+/** SLA first-response targets in minutes by priority. */
+export const SLA_FIRST_RESPONSE_MINUTES: Record<SupportPriority, number> = {
+  urgent: 30,
+  high: 240,    // 4 hours
+  normal: 1440, // 24 hours
+  low: 4320,    // 72 hours
+};
+
+/** Returns the first-response SLA deadline ISO string for a ticket. */
+export function getSlaDeadline(ticket: SupportTicket): string {
+  const minutes = SLA_FIRST_RESPONSE_MINUTES[ticket.priority];
+  return new Date(new Date(ticket.createdAt).getTime() + minutes * 60_000).toISOString();
+}
+
+/** Returns true when the ticket has breached its first-response SLA. */
+export function isSlaBreached(ticket: SupportTicket): boolean {
+  const hasResponse = ticket.history.some(e => e.status === 'investigating' || e.status === 'resolved');
+  if (hasResponse) { return false; }
+  return Date.now() > new Date(getSlaDeadline(ticket)).getTime();
+}
+
+/** Auto first-response message by topic. Sent as the second history event on ticket creation. */
+export function getAutoFirstResponse(topic: SupportTopic): string {
+  const responses: Record<SupportTopic, string> = {
+    ride_booking:    'We received your ride booking question. Our team reviews new tickets within 24 hours. For urgent ride issues, call our support line.',
+    ride_issue:      'Thanks for reporting a ride issue. We will investigate and follow up with you shortly.',
+    bus_booking:     'Your bus booking query is logged. We will confirm details or contact the operator within 24 hours.',
+    package_issue:   'We received your package issue report. If the package is in transit, we will contact the carrier.',
+    package_dispute: 'Your package dispute is escalated to our operations team. We target a response within 4 hours.',
+    verification:    'Your verification query is received. Document reviews usually complete within 1–2 business days.',
+    payment:         'We received your payment query. We will check your transaction and respond within 4 hours.',
+    refund:          'Your refund request is logged and escalated. Refunds typically process within 3–5 business days.',
+    cancellation:    'We received your cancellation query. We will confirm any refund eligibility within 24 hours.',
+    general:         'Thanks for contacting Wasel support. We will get back to you within 24 hours.',
+  };
+  return responses[topic] ?? responses.general;
+}

@@ -50,3 +50,35 @@ export async function assignToTrip(packageId: string, tripId: string) {
   const response = await api.post(`/v1/packages/${packageId}/assign-to-trip`, { tripId });
   return response as { data: Package };
 }
+
+// -- Carrier-side accept / reject flow --
+
+export async function acceptPackageCarriage(packageId: string): Promise<{ data: Package }> {
+  const response = await api.post(/v1/packages/\/carrier-accept, {});
+  return response as { data: Package };
+}
+
+export async function rejectPackageCarriage(packageId: string, reason: string): Promise<{ data: Package }> {
+  const response = await api.post(/v1/packages/\/carrier-reject, { reason });
+  return response as { data: Package };
+}
+
+export async function getCarrierPackages(carrierId: string): Promise<{ data: Package[] }> {
+  const response = await api.get(/v1/packages/carrier/\);
+  return response as { data: Package[] };
+}
+
+export async function verifyPickup(packageId: string, code: string): Promise<{ data: Package }> {
+  const response = await api.post(/v1/packages/\/verify-pickup, { code });
+  return response as { data: Package };
+}
+
+export async function verifyDelivery(packageId: string, code: string, photo?: string): Promise<{ data: Package; escrow: { released: boolean; amount: number } }> {
+  const response = await api.post(/v1/packages/\/verify-delivery, { code, photo });
+  return response as { data: Package; escrow: { released: boolean; amount: number } };
+}
+
+export async function reportPackageDispute(packageId: string, reason: string, details: string): Promise<{ id: string }> {
+  const response = await api.post(/v1/packages/\/dispute, { reason, details });
+  return response as { id: string };
+}

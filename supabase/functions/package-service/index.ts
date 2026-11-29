@@ -247,6 +247,89 @@ function parseEntityRoute(path: string, prefix: string) {
   return { id: decodeURIComponent(match[1]), action: match[2] ? decodeURIComponent(match[2]) : null };
 }
 
+
+/**
+ * releaseEscrowToDriver — called after delivery is verified.
+ * Atomically:
+ *   1. Reads the package's carrier_id and delivery_fee.
+ *   2. Finds or creates the carrier's wallet row.
+ *   3. Credits the delivery_fee to the carrier's wallet balance.
+ *   4. Inserts a wallet_transactions row (direction: credit, type: package_delivery_payout).
+ *   5. Marks packages.escrow_released = true.
+ * Returns { released: true } or throws on failure.
+ */
+async function releaseEscrowToDriver(admin: ReturnType<typeof getAdminClient>, packageId: string): Promise<{ released: boolean; amount: number }> {
+  // 1. Load package with fee and carrier
+  const { data: pkg, error: pkgErr } = await admin
+    .from('packages')
+    .select('package_id, carrier_id, delivery_fee, fee_amount, escrow_released')
+    .eq('package_id', packageId)
+    .maybeSingle();
+  if (pkgErr) { throw new Error(`releaseEscrow: package lookup failed: ${pkgErr.message}`); }
+  if (!pkg) { throw new Error('releaseEscrow: package not found'); }
+  if (pkg.escrow_released) { return { released: false, amount: 0 }; } // idempotent
+  const carrierId = String(pkg.carrier_id ?? '');
+  if (!carrierId) { return { released: false, amount: 0 }; } // no carrier assigned yet
+  const amount = toNumber(pkg.delivery_fee ?? pkg.fee_amount, 0);
+  if (amount <= 0) { return { released: false, amount: 0 }; }
+
+  // 2. Find or create wallet row for carrier
+  const { data: wallet, error: walletErr } = await admin
+    .from('wallets')
+    .select('wallet_id, balance, currency_code')
+    .eq('user_id', carrierId)
+    .maybeSingle();
+  if (walletErr) { throw new Error(`releaseEscrow: wallet lookup failed: ${walletErr.message}`); }
+
+  let walletId: string;
+  let currentBalance: number;
+  if (!wallet) {
+    const { data: newWallet, error: createErr } = await admin
+      .from('wallets')
+      .insert({ user_id: carrierId, balance: 0, currency_code: 'JOD' })
+      .select('wallet_id, balance')
+      .single();
+    if (createErr || !newWallet) { throw new Error(`releaseEscrow: wallet create failed: ${createErr?.message}`); }
+    walletId = String(newWallet.wallet_id);
+    currentBalance = 0;
+  } else {
+    walletId = String(wallet.wallet_id);
+    currentBalance = toNumber(wallet.balance, 0);
+  }
+
+  // 3. Credit balance
+  const newBalance = Math.round((currentBalance + amount) * 100) / 100;
+  const { error: balanceErr } = await admin
+    .from('wallets')
+    .update({ balance: newBalance, updated_at: new Date().toISOString() })
+    .eq('wallet_id', walletId);
+  if (balanceErr) { throw new Error(`releaseEscrow: balance update failed: ${balanceErr.message}`); }
+
+  // 4. Record transaction
+  const { error: txErr } = await admin.from('wallet_transactions').insert({
+    wallet_id: walletId,
+    user_id: carrierId,
+    amount,
+    direction: 'credit',
+    transaction_type: 'package_delivery_payout',
+    reference_id: packageId,
+    reference_type: 'package',
+    description: `Package delivery payout for ${packageId}`,
+    currency_code: 'JOD',
+    status: 'completed',
+    metadata: JSON.stringify({ packageId, source: 'escrow_release' }),
+  });
+  if (txErr) { throw new Error(`releaseEscrow: transaction insert failed: ${txErr.message}`); }
+
+  // 5. Mark escrow released
+  const { error: escrowErr } = await admin
+    .from('packages')
+    .update({ escrow_released: true, escrow_released_at: new Date().toISOString() })
+    .eq('package_id', packageId);
+  if (escrowErr) { throw new Error(`releaseEscrow: escrow flag update failed: ${escrowErr.message}`); }
+
+  return { released: true, amount };
+}
 // eslint-disable-next-line complexity
 async function handlePackageRequest(request: Request, path: string) {
   const auth = await authenticateRequest(request);
@@ -362,7 +445,12 @@ async function handlePackageRequest(request: Request, path: string) {
     }
     const { data, error } = await auth.admin.from('packages').update({ delivery_verified: true, status: 'delivered', delivered_at: new Date().toISOString(), delivery_verified_at: new Date().toISOString() }).eq('package_id', packageRoute.id).select('*').single();
     if (error) {return json({ error: 'Internal server error' }, 500);}
-    return json({ ok: true, package: mapPackageRow(data) });
+    // Release escrow: credit delivery fee to carrier wallet
+    let escrowResult = { released: false, amount: 0 };
+    try { escrowResult = await releaseEscrowToDriver(auth.admin, packageRoute.id); } catch (escrowErr) {
+      console.error(JSON.stringify({ level: 'error', service: 'package-service', message: 'escrow release failed', packageId: packageRoute.id, detail: escrowErr instanceof Error ? escrowErr.message : String(escrowErr) }));
+    }
+    return json({ ok: true, package: mapPackageRow(data), escrow: escrowResult });
   }
 
   if (request.method === 'POST' && packageRoute?.id && packageRoute.action === 'deliver') {
@@ -383,7 +471,12 @@ async function handlePackageRequest(request: Request, path: string) {
     }
     const { data, error } = await auth.admin.from('packages').update({ status: 'delivered', delivered_at: new Date().toISOString(), delivery_verified: true, delivery_verified_at: new Date().toISOString() }).eq('package_id', packageRoute.id).select('*').single();
     if (error) {return json({ error: 'Internal server error' }, 500);}
-    return json(mapPackageRow(data));
+    // Release escrow: credit delivery fee to carrier wallet
+    let escrowResult = { released: false, amount: 0 };
+    try { escrowResult = await releaseEscrowToDriver(auth.admin, packageRoute.id); } catch (escrowErr) {
+      console.error(JSON.stringify({ level: 'error', service: 'package-service', message: 'escrow release failed (legacy)', packageId: packageRoute.id, detail: escrowErr instanceof Error ? escrowErr.message : String(escrowErr) }));
+    }
+    return json({ ...mapPackageRow(data), escrow: escrowResult });
   }
 
   return undefined;

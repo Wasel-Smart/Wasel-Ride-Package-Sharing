@@ -552,3 +552,111 @@ export const notificationsAPI = {
     }
   },
 };
+
+// ── Push notification permission ──────────────────────────────────────────
+
+/**
+ * Requests browser push notification permission.
+ * Returns 'granted', 'denied', or 'default' (not yet asked).
+ * Safe to call multiple times — only shows the browser prompt when 'default'.
+ */
+export async function requestPushPermission(): Promise<NotificationPermission> {
+  if (typeof window === 'undefined' || !('Notification' in window)) { return 'denied'; }
+  if (Notification.permission !== 'default') { return Notification.permission; }
+  return Notification.requestPermission();
+}
+
+export function getPushPermissionStatus(): NotificationPermission | 'unsupported' {
+  if (typeof window === 'undefined' || !('Notification' in window)) { return 'unsupported'; }
+  return Notification.permission;
+}
+
+// ── Per-topic notification opt-out ────────────────────────────────────────
+
+export type NotificationTopic =
+  | 'ride_updates'
+  | 'package_updates'
+  | 'bus_updates'
+  | 'payment'
+  | 'promotions'
+  | 'system';
+
+const NOTIFICATION_PREFS_KEY = 'wasel-notification-prefs';
+
+export type NotificationPreferences = Record<NotificationTopic, boolean>;
+
+const DEFAULT_NOTIFICATION_PREFS: NotificationPreferences = {
+  ride_updates:    true,
+  package_updates: true,
+  bus_updates:     true,
+  payment:         true,
+  promotions:      true,
+  system:          true,
+};
+
+export function getNotificationPreferences(): NotificationPreferences {
+  if (typeof window === 'undefined') { return { ...DEFAULT_NOTIFICATION_PREFS }; }
+  try {
+    const raw = window.localStorage.getItem(NOTIFICATION_PREFS_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (!parsed || typeof parsed !== 'object') { return { ...DEFAULT_NOTIFICATION_PREFS }; }
+    return { ...DEFAULT_NOTIFICATION_PREFS, ...parsed };
+  } catch { return { ...DEFAULT_NOTIFICATION_PREFS }; }
+}
+
+export function setNotificationPreference(topic: NotificationTopic, enabled: boolean): void {
+  if (typeof window === 'undefined') { return; }
+  const prefs = getNotificationPreferences();
+  prefs[topic] = enabled;
+  window.localStorage.setItem(NOTIFICATION_PREFS_KEY, JSON.stringify(prefs));
+}
+
+export function isNotificationTopicEnabled(topic: NotificationTopic): boolean {
+  return getNotificationPreferences()[topic] ?? true;
+}
+
+// ── Notification batching ────────────────────────────────────────────────
+
+interface BatchedNotification {
+  userId: string;
+  items: Array<{ type: string; title: string; message: string }>;
+  scheduledAt: number;
+}
+
+const BATCH_WINDOW_MS = 5_000; // 5 s — coalesce rapid-fire notifications
+const notificationBatches = new Map<string, BatchedNotification>();
+const batchTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+/** Queue a notification for batched delivery. Coalesces within a 5 s window. */
+export function queueBatchedNotification(
+  userId: string,
+  type: string,
+  title: string,
+  message: string,
+  onFlush: (batch: BatchedNotification) => void,
+): void {
+  const existing = notificationBatches.get(userId) ?? { userId, items: [], scheduledAt: Date.now() };
+  existing.items.push({ type, title, message });
+  notificationBatches.set(userId, existing);
+
+  // Reset flush timer on each new item
+  const existingTimer = batchTimers.get(userId);
+  if (existingTimer) { clearTimeout(existingTimer); }
+
+  batchTimers.set(userId, setTimeout(() => {
+    const batch = notificationBatches.get(userId);
+    if (batch) {
+      notificationBatches.delete(userId);
+      batchTimers.delete(userId);
+      onFlush(batch);
+    }
+  }, BATCH_WINDOW_MS));
+}
+
+/** Flush any pending batch immediately (call on page unload). */
+export function flushNotificationBatch(userId: string, onFlush: (batch: BatchedNotification) => void): void {
+  const timer = batchTimers.get(userId);
+  if (timer) { clearTimeout(timer); batchTimers.delete(userId); }
+  const batch = notificationBatches.get(userId);
+  if (batch) { notificationBatches.delete(userId); onFlush(batch); }
+}

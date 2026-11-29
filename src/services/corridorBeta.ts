@@ -353,3 +353,53 @@ export function buildCorridorBetaPlan ( args?: {
     updatedAt: new Date().toISOString(),
   };
 }
+
+// -- Corridor DB persistence --
+import { supabase } from '../utils/supabase/client';
+
+export interface CorridorMetricRow {
+  route_id: string;
+  stage: CorridorBetaStage;
+  weekly_rides: number;
+  weekly_ride_goal: number;
+  repeat_ride_rate: number;
+  repeat_ride_goal: number;
+  supply_reliability: number;
+  savings_percent: number;
+  updated_at: string;
+}
+
+/** Saves a corridor plan snapshot to the database for ops review and analytics. */
+export async function saveCorridorPlanToDB(plan: CorridorBetaPlan): Promise<void> {
+  if (!supabase) { return; }
+  try {
+    const rows: CorridorMetricRow[] = plan.focusCorridors.map(c => ({
+      route_id: c.routeId,
+      stage: c.stage,
+      weekly_rides: c.weeklyRides,
+      weekly_ride_goal: c.weeklyRideGoal,
+      repeat_ride_rate: c.repeatRideRate,
+      repeat_ride_goal: c.repeatRideGoal,
+      supply_reliability: c.supplyReliability,
+      savings_percent: c.savingsPercent,
+      updated_at: plan.updatedAt,
+    }));
+    await supabase.from('corridor_metrics').upsert(rows, { onConflict: 'route_id' });
+  } catch (err) {
+    console.warn('[corridorBeta] DB save failed:', err instanceof Error ? err.message : String(err));
+  }
+}
+
+/** Loads corridor metrics from the DB, falls back to computed values when unavailable. */
+export async function loadCorridorMetricsFromDB(): Promise<CorridorMetricRow[]> {
+  if (!supabase) { return []; }
+  try {
+    const { data, error } = await supabase
+      .from('corridor_metrics')
+      .select('*')
+      .order('updated_at', { ascending: false })
+      .limit(50);
+    if (error || !data) { return []; }
+    return data as CorridorMetricRow[];
+  } catch { return []; }
+}

@@ -1,4 +1,5 @@
 import { bookingsAPI } from './bookings';
+import { supabase } from '../utils/supabase/client';
 import { BackendRequestError } from './backendWorkflow';
 import { trackGrowthEvent } from './growthEngine';
 import { tripsAPI } from './trips';
@@ -193,6 +194,51 @@ function cacheRoutes(key: string, routes: BusRoute[]): void {
   }
 }
 
+/**
+ * fetchBusRoutesFromDB — queries the bus_routes table in Supabase.
+ * Falls back to the static array when the table is unavailable or empty.
+ */
+async function fetchBusRoutesFromDB(query: BusRouteQuery): Promise<BusRoute[] | null> {
+  if (!supabase) { return null; }
+  try {
+    let q = supabase
+      .from('bus_routes')
+      .select('*')
+      .eq('is_active', true);
+    if (query.from) { q = q.ilike('from_city', query.from); }
+    if (query.to)   { q = q.ilike('to_city',   query.to); }
+    if (query.seats) { q = q.gte('seats_available', query.seats); }
+    const { data, error } = await q.order('from_city').limit(50);
+    if (error || !data || data.length === 0) { return null; }
+    return data.map((row, index) => ({
+      id: String(row.route_id ?? `db-bus-${index}`),
+      from: String(row.from_city ?? ''),
+      to: String(row.to_city ?? ''),
+      dep: String(row.departure_time ?? '07:00'),
+      arr: String(row.arrival_time ?? ''),
+      price: Number(row.price_jod ?? 0),
+      seats: Number(row.seats_available ?? 0),
+      company: String(row.company ?? 'JETT'),
+      amenities: Array.isArray(row.amenities) ? row.amenities as string[] : [],
+      color: String(row.color ?? '#00E5FF'),
+      via: Array.isArray(row.via_stops) ? row.via_stops as string[] : [],
+      duration: String(row.duration ?? ''),
+      frequency: String(row.frequency ?? ''),
+      punctuality: String(row.punctuality ?? ''),
+      pickupPoint: String(row.pickup_point ?? ''),
+      dropoffPoint: String(row.dropoff_point ?? ''),
+      departureTimes: Array.isArray(row.departure_times) ? row.departure_times as string[] : [String(row.departure_time ?? '')],
+      scheduleDays: String(row.schedule_days ?? 'Daily'),
+      serviceLevel: String(row.service_level ?? 'Standard'),
+      summary: String(row.summary ?? ''),
+      dataSource: (row.data_source === 'live' ? 'live' : 'official') as 'live' | 'official',
+      sourceUrl: row.source_url ? String(row.source_url) : undefined,
+      lastVerifiedAt: row.last_verified_at ? String(row.last_verified_at) : undefined,
+    }));
+  } catch {
+    return null;
+  }
+}
 export async function fetchBusRoutes(query: BusRouteQuery): Promise<BusRoute[]> {
   const key = routeCacheKey(query);
   const cached = routeCache.get(key);
@@ -202,24 +248,35 @@ export async function fetchBusRoutes(query: BusRouteQuery): Promise<BusRoute[]> 
 
   const officialRoutes = getOfficialBusRoutes(query);
 
+  // 1. Try Supabase bus_routes table (live DB, seat counts accurate)
+  const dbRoutes = await fetchBusRoutesFromDB(query);
+  if (dbRoutes && dbRoutes.length > 0) {
+    cacheRoutes(key, dbRoutes);
+    return dbRoutes;
+  }
+
+  // 2. Try trips API for operator-posted bus trips
   try {
     const response = await tripsAPI.searchTrips(query.from, query.to, query.date, query.seats);
     const list = Array.isArray(response) ? response : [];
 
-    const mapped = list
+    const busOnly = list
       .filter((item: unknown) => item && typeof item === 'object')
-      .map(item => item as unknown as Record<string, unknown>);
-
-    const busOnly = mapped
+      .map(item => item as unknown as Record<string, unknown>)
       .filter(looksLikeBusTrip)
       .map((item, index) => normalizeBusRoute(item, index));
 
-    const result = busOnly.length > 0 ? busOnly : officialRoutes;
-    cacheRoutes(key, result);
-    return result;
+    if (busOnly.length > 0) {
+      cacheRoutes(key, busOnly);
+      return busOnly;
+    }
   } catch {
-    return officialRoutes;
+    // fall through to static
   }
+
+  // 3. Static fallback (always available offline)
+  cacheRoutes(key, officialRoutes);
+  return officialRoutes;
 }
 
 function persistBusBooking(booking: StoredBusBooking): StoredBusBooking {

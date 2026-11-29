@@ -1,3 +1,4 @@
+import { supabase } from '../utils/supabase/client';
 import {
   DEFAULT_CORRIDOR_ID,
   getCorridorOpportunityById,
@@ -108,6 +109,77 @@ function updateStreak(previousDate: string | null) {
   return { streakDays: 1, lastActivityDate: today };
 }
 
+// ── Supabase persistence ───────────────────────────────────────────────────
+
+/**
+ * Loads the membership snapshot from Supabase for the given user.
+ * Returns null when the row does not exist yet or Supabase is unavailable.
+ */
+async function loadSnapshotFromDB(userId: string): Promise<MovementMembershipSnapshot | null> {
+  if (!supabase || !userId) { return null; }
+  try {
+    const { data, error } = await supabase
+      .from('movement_membership')
+      .select('*')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error || !data) { return null; }
+    return {
+      plusActive: Boolean(data.plus_active),
+      commuterPassRouteId: typeof data.commuter_pass_route_id === 'string' ? data.commuter_pass_route_id : null,
+      movementCredits: Number(data.movement_credits ?? 0),
+      streakDays: Number(data.streak_days ?? 0),
+      dailyRouteId: typeof data.daily_route_id === 'string' ? data.daily_route_id : DEFAULT_CORRIDOR_ID,
+      loyaltyTier: resolveTier(Number(data.movement_credits ?? 0)),
+      lastActivityDate: typeof data.last_activity_date === 'string' ? data.last_activity_date : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Writes the snapshot to Supabase (upsert) for the given user.
+ * Errors are logged but never thrown — localStorage remains the source of truth
+ * for the UI; Supabase is the durable store.
+ */
+async function saveSnapshotToDB(userId: string, snapshot: MovementMembershipSnapshot): Promise<void> {
+  if (!supabase || !userId) { return; }
+  try {
+    await supabase.from('movement_membership').upsert({
+      user_id: userId,
+      plus_active: snapshot.plusActive,
+      commuter_pass_route_id: snapshot.commuterPassRouteId,
+      movement_credits: snapshot.movementCredits,
+      streak_days: snapshot.streakDays,
+      daily_route_id: snapshot.dailyRouteId,
+      loyalty_tier: snapshot.loyaltyTier,
+      last_activity_date: snapshot.lastActivityDate,
+    }, { onConflict: 'user_id' });
+  } catch (err) {
+    console.warn('[movementMembership] DB save failed:', err instanceof Error ? err.message : String(err));
+  }
+}
+
+/**
+ * Hydrates local membership state from Supabase on first load.
+ * Call this once after the user signs in to sync cross-device state.
+ */
+export async function hydrateMovementMembership(userId: string): Promise<void> {
+  const dbSnapshot = await loadSnapshotFromDB(userId);
+  if (!dbSnapshot) { return; }
+  // DB wins over localStorage (it may be newer from another device)
+  writeSnapshot(dbSnapshot);
+}
+
+/** Write to localStorage AND schedule a Supabase upsert. userId optional — skipped when not signed in. */
+function writeSnapshotWithSync(snapshot: MovementMembershipSnapshot, userId?: string | null): MovementMembershipSnapshot {
+  writeSnapshot(snapshot);
+  if (userId) {
+    saveSnapshotToDB(userId, snapshot).catch(() => { /* logged inside */ });
+  }
+  return snapshot;
+}
 export function getMovementMembershipSnapshot() {
   const snapshot = readSnapshot();
   const corridor = snapshot.dailyRouteId
@@ -124,24 +196,24 @@ export function getMovementMembershipSnapshot() {
   };
 }
 
-export function activateWaselPlus() {
+export function activateWaselPlus(userId?: string | null) {
   const current = readSnapshot();
   const next = {
     ...current,
     plusActive: true,
     loyaltyTier: resolveTier(current.movementCredits),
   };
-  return writeSnapshot(next);
+  return writeSnapshotWithSync(next, userId);
 }
 
-export function setWaselPlusActive(active: boolean) {
+export function setWaselPlusActive(active: boolean, userId?: string | null) {
   const current = readSnapshot();
   const next = {
     ...current,
     plusActive: active,
     loyaltyTier: resolveTier(current.movementCredits),
   };
-  return writeSnapshot(next);
+  return writeSnapshotWithSync(next, userId);
 }
 
 /**
@@ -149,12 +221,12 @@ export function setWaselPlusActive(active: boolean) {
  * only the pass reference is cleared — the daily corridor stays as the user's
  * default route.
  */
-export function cancelCommuterPass() {
+export function cancelCommuterPass(userId?: string | null) {
   const current = readSnapshot();
-  return writeSnapshot({ ...current, commuterPassRouteId: null });
+  return writeSnapshotWithSync({ ...current, commuterPassRouteId: null }, userId);
 }
 
-export function startCommuterPass(routeId: string) {
+export function startCommuterPass(routeId: string, userId?: string | null) {
   const current = readSnapshot();
   const streak = updateStreak(current.lastActivityDate);
   const credits = current.movementCredits + DEFAULT_POINTS.pass_started;
@@ -171,13 +243,14 @@ export function startCommuterPass(routeId: string) {
     loyaltyTier: resolveTier(credits),
     lastActivityDate: streak.lastActivityDate,
   };
-  return writeSnapshot(next);
+  return writeSnapshotWithSync(next, userId);
 }
 
 export function recordMovementActivity(
   activity: MovementActivityType,
   routeId?: string | null,
   points?: number,
+  userId?: string | null,
 ) {
   const current = readSnapshot();
   const streak = updateStreak(current.lastActivityDate);
@@ -193,7 +266,7 @@ export function recordMovementActivity(
     loyaltyTier: resolveTier(credits),
     lastActivityDate: streak.lastActivityDate,
   };
-  return writeSnapshot(next);
+  return writeSnapshotWithSync(next, userId);
 }
 
 export function getMembershipCorridor(routeId?: string | null): CorridorOpportunity | null {
