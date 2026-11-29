@@ -39,7 +39,7 @@ az deployment group validate \
     --parameters environment="$ENVIRONMENT" \
     --parameters publisherEmail="platform@wasel.jo" \
     --parameters publisherName="Wasel Platform" \
-    --parameters supabaseUrl="https://zexlxabdcsjefptmjhuq.supabase.co" \
+    --parameters supabaseUrl="https://ztsuuvetsiufqzeabfbr.supabase.co" \
     --parameters allowedOrigins='["https://wasel14.online","https://www.wasel14.online","https://app.wasel14.online"]'
 
 if [ $? -ne 0 ]; then
@@ -56,7 +56,7 @@ az deployment group create \
     --parameters environment="$ENVIRONMENT" \
     --parameters publisherEmail="platform@wasel.jo" \
     --parameters publisherName="Wasel Platform" \
-    --parameters supabaseUrl="https://zexlxabdcsjefptmjhuq.supabase.co" \
+    --parameters supabaseUrl="https://ztsuuvetsiufqzeabfbr.supabase.co" \
     --parameters allowedOrigins='["https://wasel14.online","https://www.wasel14.online","https://app.wasel14.online"]' \
     --parameters skuName="Consumption" \
     --parameters enableManagedIdentity=true
