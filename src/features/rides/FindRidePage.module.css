@@ -1,14 +1,14 @@
 .searchSelectContainer {
-  gap: 0;
+  gap: 0 !important;
 }
 
 .searchSelect {
-  height: 46px;
-  padding-left: 42px;
+  height: 46px !important;
+  padding-left: 42px !important;
 }
 
 .searchInput {
-  height: 46px;
+  height: 46px !important;
 }
 
 .searchWarning {
@@ -36,8 +36,8 @@
 }
 
 .corridorButton {
-  text-align: left;
-  padding: 0.75rem 0.875rem;
-  height: auto;
-  justify-content: stretch;
+  text-align: left !important;
+  padding: 0.75rem 0.875rem !important;
+  height: auto !important;
+  justify-content: stretch !important;
 }
