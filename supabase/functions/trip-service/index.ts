@@ -102,7 +102,7 @@ function mapTripRow ( row: Record<string, unknown>, driverProfile?: Record<strin
 async function fetchDriverProfiles ( admin: ReturnType<typeof getAdminClient>, driverIds: string[] ): Promise<Record<string, Record<string, unknown>>> {
   const uniqueIds = Array.from( new Set( driverIds.filter( Boolean ) ) );
   if ( uniqueIds.length === 0 ) {return {};}
-  const { data: drivers } = await admin.from( 'drivers' ).select( 'driver_id, user_id, rating, driver_status' ).in( 'driver_id', uniqueIds );
+  const { data: drivers } = await admin.from( 'drivers' ).select( 'driver_id, user_id, rating, driver_status, background_check_status' ).in( 'driver_id', uniqueIds );
   const driverRows = Array.isArray( drivers ) ? drivers : [];
   const userIds = driverRows.map( ( d: Record<string, unknown> ) => String( d.user_id ?? '' ) );
   if ( userIds.length === 0 ) {return {};}
@@ -118,7 +118,9 @@ async function fetchDriverProfiles ( admin: ReturnType<typeof getAdminClient>, d
         full_name: user.full_name ?? null,
         email: user.email ?? null,
         rating: toNumber( driver.rating ?? user.rating, 0 ),
-        verified: String( driver.driver_status ?? '' ) === 'approved' || String( user.verification_level ?? '' ) === 'level_3',
+        verified:
+          ['approved', 'online', 'offline', 'busy'].includes(String(driver.driver_status ?? '').toLowerCase()) &&
+          ['approved', 'verified'].includes(String(driver.background_check_status ?? '').toLowerCase()),
       };
     }
   }
@@ -137,7 +139,8 @@ async function ensureDriverForUser ( admin: ReturnType<typeof getAdminClient>, u
   if ( existing ) {return existing;}
   const { data, error } = await admin.from( 'drivers' ).insert( {
     user_id: user.id,
-    driver_status: 'pending_approval',
+    // Creating the row is not a document submission; keep onboarding in draft.
+    driver_status: 'draft',
     verification_level: user.verification_level ?? 'level_0',
   } ).select( '*' ).single();
   if ( error ) {throw error;}
