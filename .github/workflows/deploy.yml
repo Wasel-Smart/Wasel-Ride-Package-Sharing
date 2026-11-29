@@ -178,8 +178,8 @@ jobs:
           vercel-token: ${{ secrets.VERCEL_TOKEN }}
           vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
           vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
-          # staging => preview deployment; push to main or explicit production => --prod
-          vercel-args: ${{ (github.event_name == 'push' || inputs.environment == 'production') && '--prod' || '' }}
+          # staging => preview deployment; explicit approved production dispatch => --prod
+          vercel-args: ${{ inputs.environment == 'production' && '--prod' || '' }}
           working-directory: ./
 
   # ── Smoke tests after deploy ─────────────────────────────────────────────────
