@@ -28,8 +28,10 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname='public' AND t.typname='trip_mode') THEN
     EXECUTE 'CREATE TYPE public.trip_mode AS ENUM (''carpooling'', ''on_demand'', ''scheduled'', ''package'', ''return'')';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname='public' AND t.typname='trip_status') THEN
-    EXECUTE 'CREATE TYPE public.trip_status AS ENUM (''posted'', ''requested'', ''matched'', ''accepted'', ''booked'', ''confirmed'', ''pickup'', ''in_progress'', ''completed'', ''cancelled'', ''disputed'')';
+  -- Keep mobility lifecycle values separate from the canonical trip_status enum
+  -- owned by the baseline migration. The latter intentionally has a smaller set.
+  IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname='public' AND t.typname='mobility_workflow_status') THEN
+    EXECUTE 'CREATE TYPE public.mobility_workflow_status AS ENUM (''posted'', ''requested'', ''matched'', ''accepted'', ''booked'', ''confirmed'', ''pickup'', ''in_progress'', ''completed'', ''cancelled'', ''disputed'')';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname='public' AND t.typname='gender') THEN
     EXECUTE 'CREATE TYPE public.gender AS ENUM (''male'', ''female'', ''unspecified'')';
@@ -160,7 +162,7 @@ CREATE TABLE IF NOT EXISTS trips (
   
   -- Trip type
   mode trip_mode NOT NULL,
-  status trip_status DEFAULT 'posted',
+  status mobility_workflow_status DEFAULT 'posted',
   
   -- Participants
   driver_id UUID REFERENCES users(id) ON DELETE SET NULL,
@@ -228,7 +230,7 @@ CREATE TABLE IF NOT EXISTS trip_bookings (
   dropoff_name TEXT,
   
   -- Status
-  status trip_status DEFAULT 'booked',
+  status mobility_workflow_status DEFAULT 'booked',
   confirmed_by_driver BOOLEAN DEFAULT false,
   
   -- Ratings & Reviews
