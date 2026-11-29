@@ -752,6 +752,16 @@ ALTER TABLE public.demand_forecasts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.corridor_analytics ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.referrals ENABLE ROW LEVEL SECURITY;
 
+-- These two legacy compatibility tables are not exposed by the current API.
+-- Keep them service-role-only rather than granting broad owner access to
+-- historical driver-document and booking records.
+DROP POLICY IF EXISTS driver_profiles_service_role_access ON public.driver_profiles;
+CREATE POLICY driver_profiles_service_role_access ON public.driver_profiles
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS trip_bookings_service_role_access ON public.trip_bookings;
+CREATE POLICY trip_bookings_service_role_access ON public.trip_bookings
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
+
 -- Seed default pricing rules idempotently.
 INSERT INTO public.pricing_rules (name, mode, base_fare_jod, per_km_jod, per_minute_jod, surge_enabled)
 SELECT 'Carpooling Default', 'carpooling', 0.00, 0.072, 0.00, false
