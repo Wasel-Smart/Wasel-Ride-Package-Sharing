@@ -283,7 +283,7 @@ CREATE TABLE IF NOT EXISTS packages (
   insurance_fee DECIMAL(10,2) DEFAULT 0.50,
   
   -- Status
-  status trip_status DEFAULT 'posted',
+  status mobility_workflow_status DEFAULT 'posted',
   picked_up_at TIMESTAMPTZ,
   delivered_at TIMESTAMPTZ,
   
