@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useCallback, type ReactNode } from 'react';
-import { notificationsAPI } from '../services/notifications';
+import { notificationsAPI, requestPushPermission, getPushPermissionStatus } from '../services/notifications';
 
 interface Notification {
   id: string;
@@ -36,6 +36,10 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       setNotifications([]);
     } finally {
       setLoading(false);
+      // Request push permission once after first successful load, if not yet decided
+      if (getPushPermissionStatus() === 'default') {
+        requestPushPermission().catch(() => { /* permission denied -- non-critical */ });
+      }
     }
   }, []);
 

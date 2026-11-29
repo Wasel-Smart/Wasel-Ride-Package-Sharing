@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { BadgeDollarSign, Brain, Route, Sparkles, CheckCircle, Loader2 } from 'lucide-react';
 import { useLocalAuth } from '../../contexts/LocalAuth';
 import { useIframeSafeNavigate } from '../../hooks/useIframeSafeNavigate';
@@ -6,7 +6,9 @@ import { DS, PageShell, Protected, r, SectionHead } from '../../pages/waselServi
 import {
   activateWaselPlus,
   cancelCommuterPass,
+  generateReferralCode,
   getMovementMembershipSnapshot,
+  redeemReferralCode,
   setWaselPlusActive,
   startCommuterPass,
   type MovementMembershipSnapshot,
@@ -657,6 +659,9 @@ export default function WaselPlusPage() {
             )}
           </div>
         </div>
+
+        {/* Referral section */}
+        <ReferralSection userId={user?.id ?? null} />
       </PageShell>
     </Protected>
   );
