@@ -116,11 +116,11 @@ async function handleMobilityRequest(request: Request, path: string) {
     try {
       await ensureMobilitySeed(admin);
       const { data, error } = await admin.from('mobility_corridors').select('*').order('demand_index', { ascending: false }).limit(12);
-      if (error) {return json({ error: error.message }, 500);}
+      if (error) {return json({ error: 'Internal server error' }, 500);}
       const corridors = (Array.isArray(data) ? data : []) as MobilityCorridorRow[];
       return json({ corridors: buildMobilitySnapshot(corridors).corridors, generatedAt: new Date().toISOString() });
-    } catch (err) {
-      return json({ error: err instanceof Error ? err.message : 'Snapshot failed' }, 500);
+    } catch {
+      return json({ error: 'Internal server error' }, 500);
     }
   }
 
@@ -131,7 +131,7 @@ async function handleMobilityRequest(request: Request, path: string) {
 
   if (request.method === 'GET' && path === '/mobility-os/snapshot') {
     const { data, error } = await auth.admin.from('mobility_corridors').select('*').order('demand_index', { ascending: false });
-    if (error) {return json({ error: error.message }, 500);}
+    if (error) {return json({ error: 'Internal server error' }, 500);}
     return json(buildMobilitySnapshot((Array.isArray(data) ? data : []) as MobilityCorridorRow[]));
   }
 
@@ -143,7 +143,7 @@ async function handleMobilityRequest(request: Request, path: string) {
     if (!corridorId || quantity <= 0) {return json({ error: 'Invalid booking request.' }, 400);}
 
     const { data: corridor, error } = await auth.admin.from('mobility_corridors').select('*').eq('id', corridorId).single();
-    if (error) {return json({ error: error.message }, 500);}
+    if (error) {return json({ error: 'Internal server error' }, 500);}
 
     const snapshot = buildMobilitySnapshot([corridor as MobilityCorridorRow]);
     const projection = snapshot.corridors[0];
@@ -160,7 +160,7 @@ async function handleMobilityRequest(request: Request, path: string) {
       unit_price: unitPrice, total_price: Number((unitPrice * quantity).toFixed(2)),
       booking_timestamp: timestamp, trace_id: traceId,
     }).select('booking_id').single();
-    if (bookingError) {return json({ error: bookingError.message }, 500);}
+    if (bookingError) {return json({ error: 'Internal server error' }, 500);}
 
     await auth.admin.from('mobility_corridors').update({
       seats_booked: nextCorridor.seats_booked, cargo_booked_kg: nextCorridor.cargo_booked_kg,
@@ -204,6 +204,6 @@ Deno.serve(async (request: Request) => {
     headers.forEach((value, key) => finalHeaders.set(key, value));
     return new Response(response.body, { status: response.status, headers: finalHeaders });
   } catch (error) {
-    return json({ error: error instanceof Error ? error.message : 'Internal server error' }, 500);
+    return json({ error: 'Internal server error' }, 500);
   }
 });
