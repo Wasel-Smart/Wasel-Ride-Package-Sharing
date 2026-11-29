@@ -719,7 +719,7 @@ export default function TrustCenterPage () {
               </div>
             ) : null }
 
-            { ( user.role === 'driver' || user.role === 'both' ) ? (
+            { effectiveStatus && ( user.role === 'driver' || user.role === 'both' ) ? (
               <section
                 aria-label={ ar ? 'تقدم تفعيل السائق' : 'Driver activation progress' }
                 style={ {
@@ -775,11 +775,13 @@ export default function TrustCenterPage () {
               </section>
             ) : null }
 
-            <VerificationSteps
-              steps={ ( effectiveStatus?.steps ?? {} ) as Record<string, { state: string; detail?: string }> }
-              t={ t }
-              dir={ ar ? 'rtl' : 'ltr' }
-            />
+            { effectiveStatus ? (
+              <VerificationSteps
+                steps={ effectiveStatus.steps as Record<string, { state: string; detail?: string }> }
+                t={ t }
+                dir={ ar ? 'rtl' : 'ltr' }
+              />
+            ) : null }
 
             <div
               className="trust-metrics-grid"
