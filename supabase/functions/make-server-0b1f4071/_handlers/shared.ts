@@ -1025,15 +1025,11 @@ export function isApprovedDriver (
   const role = String( user.role ?? 'passenger' );
   const driverStatus = String( driver.driver_status ?? '' );
   const bgStatus = String( driver.background_check_status ?? '' );
-  // A driver is cleared once an operator approves their documents.
-  // `pending_approval` drivers have submitted docs and are awaiting review;
-  // they may create trips so the route is live when approval comes through.
+  // Only an operator-approved driver with a verified background check may publish.
+  // Submission/pending review is not activation and must never pass this gate.
   const isCleared =
-    ( driverStatus === 'approved' && [ 'approved', 'verified' ].includes( bgStatus ) ) ||
-    driverStatus === 'pending_approval' ||
-    driverStatus === 'online' ||
-    driverStatus === 'offline' ||
-    driverStatus === 'busy';
+    [ 'approved', 'online', 'offline', 'busy' ].includes( driverStatus ) &&
+    [ 'approved', 'verified' ].includes( bgStatus );
   return (
     ( role === 'driver' || role === 'both' ) &&
     Boolean( user.phone_verified_at ) &&
@@ -1063,9 +1059,11 @@ export async function buildProfilePayload ( admin: ReturnType<typeof getAdminCli
   }
   // "Verified" means an approved driver: phone and email are confirmed and an
   // operator has cleared the submitted driver documents.
+  const driverStatus = String( driver?.driver_status ?? '' ).toLowerCase();
+  const backgroundStatus = String( driver?.background_check_status ?? '' ).toLowerCase();
   const verified =
-    String( driver?.driver_status ?? '' ) === 'approved' ||
-    String( user.verification_level ?? '' ) === 'level_3';
+    [ 'approved', 'online', 'offline', 'busy' ].includes( driverStatus ) &&
+    [ 'approved', 'verified' ].includes( backgroundStatus );
 
   return {
     id: String( user.auth_user_id ?? user.id ),
@@ -1095,6 +1093,7 @@ export async function buildProfilePayload ( admin: ReturnType<typeof getAdminCli
     wallet_status: wallet?.wallet_status ?? 'active',
     avatar_url: user.avatar_url ?? null,
     two_factor_enabled: Boolean( user.two_factor_enabled ),
+    driver_status: driver?.driver_status ?? null,
     created_at: user.created_at ?? null,
   };
 }
@@ -1585,6 +1584,21 @@ export async function buildTrustStatus (
               ? verification?.failure_reason ?? 'Driver documents were rejected.'
               : null;
   const isDriverRole = canonicalRole === 'driver' || canonicalRole === 'both';
+  const driverStatus = String( driver?.driver_status ?? '' ).toLowerCase();
+  const backgroundStatus = String( driver?.background_check_status ?? '' ).toLowerCase();
+  const hasLicense = typeof driver?.license_number === 'string' && driver.license_number.trim().length > 0;
+  const driverApproved =
+    hasLicense &&
+    [ 'approved', 'offline', 'online', 'busy' ].includes( driverStatus ) &&
+    [ 'approved', 'verified' ].includes( backgroundStatus );
+  const driverSubmissionExists =
+    hasLicense &&
+    (
+      [ 'pending_approval', 'rejected', 'suspended', 'approved', 'offline', 'online', 'busy' ].includes( driverStatus ) ||
+      verification?.document_status === 'pending' ||
+      verification?.document_status === 'rejected' ||
+      verification?.document_status === 'approved'
+    );
   const driverDocuments =
     !isDriverRole
       ? buildTrustStep(
@@ -1596,42 +1610,38 @@ export async function buildTrustStatus (
           licenseNumber: driver?.license_number ?? null,
         },
       )
-      : ( driver?.background_check_status === 'verified' &&
-        [ 'approved', 'offline', 'online', 'busy' ].includes( String( driver?.driver_status ) ) ) ||
-        verificationLevel === 'level_3'
+      : driverFailureReason
         ? buildTrustStep(
           'driver_documents',
-          'completed',
-          'Driver documents are approved.',
+          'failed',
+          'Driver documents need attention before approval can continue.',
           {
             role: 'driver',
             licenseNumber: driver?.license_number ?? null,
           },
           {
+            failureReason: driverFailureReason,
             updatedAt: driverReviewUpdatedAt,
           },
         )
-        : driverFailureReason
+        : driverApproved
           ? buildTrustStep(
             'driver_documents',
-            'failed',
-            'Driver documents need attention before approval can continue.',
+            'completed',
+            'Driver documents are approved.',
             {
               role: 'driver',
               licenseNumber: driver?.license_number ?? null,
             },
             {
-              failureReason: driverFailureReason,
               updatedAt: driverReviewUpdatedAt,
             },
           )
-          : driver?.background_check_status === 'pending' ||
-            verification?.document_status === 'pending' ||
-            driver?.driver_status === 'pending_approval'
+          : driverSubmissionExists || driver?.background_check_status === 'pending' || verification?.document_status === 'pending'
             ? buildTrustStep(
               'driver_documents',
               'in_progress',
-              'Driver documents are under review.',
+              'Driver documents are under review. Publishing remains locked until approval.',
               {
                 role: 'driver',
                 licenseNumber: driver?.license_number ?? null,
