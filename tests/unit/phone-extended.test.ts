@@ -70,7 +70,7 @@ describe('normalizePhoneNumber', () => {
   });
 
   it('handles undefined', () => {
-    expect(normalizePhoneNumber(undefined)).toBe('undefined');
+    expect(normalizePhoneNumber(undefined)).toBe('');
   });
 
   it('handles numbers', () => {
