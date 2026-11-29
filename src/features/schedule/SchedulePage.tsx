@@ -5,6 +5,7 @@ import {
   Car,
   Package,
   Navigation2,
+  Loader2,
   Plus,
   X,
   RefreshCw,
@@ -489,7 +490,7 @@ export function SchedulePage() {
                     fontSize: TYPE.size.xs,
                   }}
                 >
-                  <Navigation2 size={12} />
+                  {locating ? <Loader2 size={12} className="animate-spin" /> : <Navigation2 size={12} />}
                   {locating ? t('scheduleExpanded.locating') : t('scheduleExpanded.useMyLocation')}
                 </button>
                 {locationCaptured && (

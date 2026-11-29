@@ -515,6 +515,14 @@ export function BusBookingForm({
               <CheckCircle2 size={16} />
               {tx('busPage.seat_confirmed')}
             </div>
+            <div style={{ fontSize: '0.78rem', color: DS.green, fontWeight: 700, marginTop: 4 }}>
+              {tx('busPage.seat_preference_saved')}
+              {seatPreference === 'window'
+                ? tx('busPage.seat_pref_window')
+                : seatPreference === 'aisle'
+                  ? tx('busPage.seat_pref_aisle')
+                  : tx('busPage.seat_pref_front_zone')}
+            </div>
             <div style={{ color: 'var(--foreground)', fontSize: '0.86rem', lineHeight: 1.5 }}>
               {passengers} {tx('busPage.seat')}
               {tx('busPage.reserved_for')}

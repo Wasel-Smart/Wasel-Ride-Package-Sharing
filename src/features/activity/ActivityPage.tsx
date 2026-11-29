@@ -97,6 +97,7 @@ export function ActivityPage() {
   const ar = language === 'ar';
   const [filter, setFilter] = useState<'all' | ItemKind>('all');
   const [scheduledItems, setScheduledItems] = useState<ScheduledPickupRow[]>([]);
+  const [scheduledError, setScheduledError] = useState(false);
 
   const rides = useMemo(() => getRideBookings(), []);
   const packages = useMemo(() => getConnectedPackages(), []);
@@ -106,12 +107,15 @@ export function ActivityPage() {
     let cancelled = false;
     async function loadScheduled() {
       if (!supabase || !user?.id) {return;}
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('scheduled_pickups')
         .select('id,item_type,status,pickup_location,dropoff_location,scheduled_at,estimated_price')
         .eq('user_id', user.id)
         .order('scheduled_at', { ascending: false });
-      if (!cancelled && data) {setScheduledItems(data as ScheduledPickupRow[]);}
+      if (cancelled) {return;}
+      if (error) {setScheduledError(true); return;}
+      setScheduledError(false);
+      if (data) {setScheduledItems(data as ScheduledPickupRow[]);}
     }
     void loadScheduled();
     return () => {
@@ -278,6 +282,29 @@ export function ActivityPage() {
             </button>
           ))}
         </div>
+
+        {/* Scheduled items fetch error */}
+        {scheduledError && (
+          <div
+            role="alert"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '10px 14px',
+              borderRadius: R.sm,
+              border: `1px solid ${C.error}44`,
+              background: `${C.error}12`,
+              color: C.error,
+              fontSize: TYPE.size.sm,
+              fontFamily: F,
+            }}
+          >
+            {ar
+              ? 'تعذّر تحميل الرحلات المجدولة. تحقق من اتصالك وأعد المحاولة.'
+              : 'Could not load scheduled items. Check your connection and try again.'}
+          </div>
+        )}
 
         {/* Timeline */}
         {filtered.length === 0 ? (

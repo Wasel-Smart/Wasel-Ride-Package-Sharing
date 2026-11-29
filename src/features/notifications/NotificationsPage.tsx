@@ -20,8 +20,8 @@ export function NotificationsPage() {
             size={22}
             color={unreadCount > 0 ? 'var(--primary)' : 'var(--muted-foreground)'}
             style={{
-              filter: unreadCount > 0 ? `drop-shadow(0 0 6px ${'var(--primary)'})` : 'none',
-              transition: 'filter 300ms',
+              opacity: unreadCount > 0 ? 1 : 0.75,
+              transition: 'opacity 200ms ease',
             }}
           />
           <h1

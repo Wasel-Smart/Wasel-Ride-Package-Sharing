@@ -134,6 +134,7 @@ export const WEBHOOK_PATH_PREFIXES = [
   '/communications/webhook',
   '/payments/webhooks/',
   '/trust/webhooks/',
+  '/verification/webhooks/',
   '/webhooks/',
   '/auth/hooks/',
   '/events',

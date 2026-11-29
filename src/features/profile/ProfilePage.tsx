@@ -18,6 +18,7 @@ import {
   Star,
   TrendingUp,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { ProtectedPagePreview } from '../../components/system/ProtectedPagePreview';
 import { PageHero, PageShell, StatusBadge } from '../../components/wasel-ui/WaselPagePrimitives';
 import { WaselButton } from '../../components/wasel-ui';
@@ -45,24 +46,7 @@ import {
 } from './useProfilePageController';
 
 function showToast(message: string) {
-  const element = document.createElement('div');
-  element.textContent = message;
-  Object.assign(element.style, {
-    position: 'fixed',
-    bottom: '24px',
-    left: '50%',
-    transform: 'translateX(-50%)',
-    background: 'var(--card)',
-    border: `1px solid ${'var(--border)'}`,
-    color: 'var(--foreground)',
-    padding: '10px 20px',
-    borderRadius: '10px',
-    fontSize: '0.85rem',
-    zIndex: '9999',
-    boxShadow: SH.md,
-  });
-  document.body.appendChild(element);
-  setTimeout(() => element.remove(), 2800);
+  toast(message);
 }
 
 export default function ProfilePage() {

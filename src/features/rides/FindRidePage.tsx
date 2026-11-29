@@ -6,7 +6,7 @@
  */
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { Brain, CheckCircle2, Network, Search, Sparkles, TrendingUp } from 'lucide-react';
+import { Brain, CheckCircle2, Loader2, Network, Search, Sparkles, TrendingUp } from 'lucide-react';
 import { MapWrapper } from '../../components/MapWrapper';
 import { PageShell, Protected, SectionHead, midpoint } from '../../pages/waselServiceShared';
 import { WaselButton, WaselInput, WaselSelect } from '../../components/wasel-ui';
@@ -125,14 +125,10 @@ export function FindRidePage() {
                   <span
                     role="status"
                     aria-label={t.searching}
-                    style={{
-                      width: 20, height: 20,
-                      border: `2px solid ${'var(--border)'}`,
-                      borderTop: `2px solid ${'var(--foreground)'}`,
-                      borderRadius: '50%',
-                      display: 'inline-block',
-                    }}
-                  />
+                    style={{ display: 'inline-flex', alignItems: 'center' }}
+                  >
+                    <Loader2 size={18} className="animate-spin" />
+                  </span>
                 ) : (
                   <Search size={18} />
                 )}

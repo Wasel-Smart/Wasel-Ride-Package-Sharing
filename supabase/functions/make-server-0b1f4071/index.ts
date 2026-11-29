@@ -117,6 +117,16 @@ import {
 } from './_handlers/payments.ts';
 
 import {
+  handleSubmitVerification,
+  handleGetVerificationProgress,
+  handleRunVerification,
+  handleVerificationWebhook,
+  handleAdminVerificationQueue,
+  handleAdminVerificationRun,
+  handleAdminVerificationReview,
+} from './_handlers/verification.ts';
+
+import {
   handleHealth,
 } from './_handlers/infrastructure.ts';
 
@@ -609,6 +619,54 @@ const ROUTES: RouteDescriptor[] = [
     methods: [ 'GET' ],
     test: ( path ) => /^\/corporate\/organizations\/[^/]+\/invoices$/.test( path ),
     handle: ( request, path ) => handleGetInvoices( request, path ),
+  },
+  // ── Driver & Vehicle Verification System ──────────────────────────────────
+  // Literal admin/worker/webhook sub-paths are registered before the generic
+  // patterns so a run id can never shadow a route name.
+  {
+    id: 'verification-submit',
+    methods: [ 'POST' ],
+    test: ( path ) => path === '/verification/submit',
+    handle: ( request ) => handleSubmitVerification( request ),
+  },
+  {
+    id: 'verification-progress',
+    methods: [ 'GET' ],
+    test: ( path ) => path === '/verification/progress',
+    handle: ( request ) => handleGetVerificationProgress( request ),
+  },
+  {
+    id: 'verification-run',
+    methods: [ 'POST' ],
+    test: ( path ) => path === '/verification/run',
+    handle: ( request ) => handleRunVerification( request ),
+  },
+  {
+    id: 'verification-webhook',
+    methods: [ 'POST' ],
+    test: ( path ) => /^\/verification\/webhooks\/[^/]+$/.test( path ),
+    handle: ( request, path ) =>
+      handleVerificationWebhook( request, decodeURIComponent( path.split( '/' )[ 3 ] ) ),
+  },
+  {
+    id: 'verification-admin-queue',
+    methods: [ 'GET' ],
+    test: ( path ) => path === '/verification/admin/queue',
+    handle: ( request ) => handleAdminVerificationQueue( request ),
+  },
+  {
+    id: 'verification-admin-review',
+    methods: [ 'POST' ],
+    test: ( path ) => /^\/verification\/admin\/runs\/[^/]+\/review$/.test( path ),
+    handle: ( request, path ) =>
+      handleAdminVerificationReview( request, decodeURIComponent( path.split( '/' )[ 4 ] ) ),
+  },
+  {
+    id: 'verification-admin-run',
+    methods: [ 'GET' ],
+    test: ( path ) => /^\/verification\/admin\/runs\/[^/]+$/.test( path ),
+    handle: ( request, path ) =>
+      handleAdminVerificationRun( request, decodeURIComponent( path.split( '/' )[ 4 ] ) ),
   },
 ];
 
