@@ -75,12 +75,28 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-          VITE_EDGE_FUNCTION_NAME: ${{ vars.VITE_EDGE_FUNCTION_NAME || 'make-server-0b1f4071' }}
-          VITE_APP_URL: ${{ vars.PRODUCTION_URL || 'https://www.wasel14.online' }}
+          VITE_EDGE_FUNCTION_NAME: ${{ vars.VITE_EDGE_FUNCTION_NAME }}
+          VITE_APP_URL: ${{ vars.PRODUCTION_URL }}
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
           VITE_STRIPE_PUBLISHABLE_KEY: ${{ secrets.VITE_STRIPE_PUBLISHABLE_KEY }}
-          VITE_APP_INSIGHTS_CONNECTION_STRING: ${{ secrets.VITE_APP_INSIGHTS_CONNECTION_STRING }}
+          VITE_ALLOW_DIRECT_SUPABASE_FALLBACK: ${{ vars.VITE_ALLOW_DIRECT_SUPABASE_FALLBACK }}
+          VITE_ENABLE_DEMO_DATA: ${{ vars.VITE_ENABLE_DEMO_DATA }}
+          VITE_ENABLE_SYNTHETIC_TRIPS: ${{ vars.VITE_ENABLE_SYNTHETIC_TRIPS }}
+          ALLOW_LOCAL_ORIGINS: ${{ vars.ALLOW_LOCAL_ORIGINS }}
+          ENABLE_RUNTIME_ADMIN_ENDPOINTS: ${{ vars.ENABLE_RUNTIME_ADMIN_ENDPOINTS }}
+          CLIQ_WEBHOOK_AMOUNT_UNIT: ${{ vars.CLIQ_WEBHOOK_AMOUNT_UNIT }}
+          CLIQ_WEBHOOK_URL: ${{ vars.CLIQ_WEBHOOK_URL }}
+          CLIQ_API_BASE_URL: ${{ vars.CLIQ_API_BASE_URL }}
         run: node scripts/production-preflight.mjs
+      - name: Verify strict observability and Twilio webhook signing
+        env:
+          CI: 'true'
+          WASEL_REQUIRE_PRODUCTION_CONFIG: 'true'
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+          VITE_APP_INSIGHTS_CONNECTION_STRING: ${{ secrets.VITE_APP_INSIGHTS_CONNECTION_STRING }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_WEBHOOK_SIGNING_SECRET: ${{ secrets.TWILIO_WEBHOOK_SIGNING_SECRET }}
+        run: node scripts/check-observability-config.mjs
       - name: Validate edge bundles and migration manifests
         run: |
           npm run edge:sync:check
@@ -91,16 +107,16 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SUPABASE_PROJECT_REF: ztsuuvetsiufqzeabfbr
           DB_DRIFT_ALLOW_SKIP: ${{ vars.DB_DRIFT_ALLOW_SKIP }}
         run: |
-          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ] || [ -z "$SUPABASE_PROJECT_REF" ]; then
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ]; then
             if [ "$DB_DRIFT_ALLOW_SKIP" = "true" ]; then
               echo "::warning::Skipping linked migration check because DB_DRIFT_ALLOW_SKIP=true."
               exit 0
             fi
-            echo "::warning::Skipping linked migration check: linked-project secrets are not set. Configure secrets to make this gate authoritative."
-            exit 0
+            echo "::error::Linked Supabase credentials are required for production readiness. No production sign-off without a real migration dry-run."
+            exit 1
           fi
           supabase link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
           node scripts/reconcile-migrations.mjs --linked
@@ -143,9 +159,24 @@ jobs:
           VITE_STRIPE_PUBLISHABLE_KEY: ${{ secrets.VITE_STRIPE_PUBLISHABLE_KEY }}
           VITE_APP_INSIGHTS_CONNECTION_STRING: ${{ secrets.VITE_APP_INSIGHTS_CONNECTION_STRING }}
         run: |
+          DB_DRIFT_ALLOW_SKIP: ${{ vars.DB_DRIFT_ALLOW_SKIP }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
+          TWILIO_VERIFY_SERVICE_SID: ${{ secrets.TWILIO_VERIFY_SERVICE_SID }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          CLIQ_API_BASE_URL: ${{ vars.CLIQ_API_BASE_URL }}
+          CLIQ_MERCHANT_ID: ${{ secrets.CLIQ_MERCHANT_ID }}
+          CLIQ_API_KEY: ${{ secrets.CLIQ_API_KEY }}
+          CLIQ_WEBHOOK_SECRET: ${{ secrets.CLIQ_WEBHOOK_SECRET }}
+        run: |
           if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_ANON_KEY" ]; then
-            echo "::warning::Supabase credentials not set — skipping live integration probes."
-            exit 0
+            if [ "$DB_DRIFT_ALLOW_SKIP" = "true" ]; then
+              echo "::warning::Skipping live integration probes because DB_DRIFT_ALLOW_SKIP=true."
+              exit 0
+            fi
+            echo "::error::Production Supabase credentials are required for live integration probes."
+            exit 1
           fi
           node scripts/verify-live-integrations.mjs
 
