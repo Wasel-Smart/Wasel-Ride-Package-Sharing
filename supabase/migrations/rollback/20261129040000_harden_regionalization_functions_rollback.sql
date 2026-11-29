@@ -1,0 +1,5 @@
+-- Rollback for 20261129040000_harden_regionalization_functions.sql.
+-- Intentionally no-op: reverting the search_path and sensitive-config filtering
+-- would restore a SECURITY DEFINER exposure. If a rollback is unavoidable,
+-- replace these functions only after a security review and retain explicit
+-- search_path plus the is_sensitive=false filter.

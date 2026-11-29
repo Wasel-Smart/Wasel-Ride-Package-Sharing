@@ -38,31 +38,9 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
       - run: npm audit --audit-level=high
 
-  # ── CodeQL Analysis ──────────────────────────────────────────────────────────
-  codeql:
-    name: CodeQL Analysis
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      actions: read
-      contents: read
-      security-events: write
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-
-      - uses: github/codeql-action/init@v3
-        with:
-          languages: javascript-typescript
-
-      - uses: github/codeql-action/autobuild@v3
-
-      - uses: github/codeql-action/analyze@v3
-        with:
-          category: '/language:javascript-typescript'
+  # CodeQL is managed by GitHub's repository default setup. Do not run an
+  # advanced CodeQL workflow in parallel: GitHub rejects advanced SARIF uploads
+  # while default setup is enabled (configuration error, not a code finding).
 
   # ── RBAC Audit ───────────────────────────────────────────────────────────────
   rbac-audit:

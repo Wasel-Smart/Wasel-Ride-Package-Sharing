@@ -30,19 +30,17 @@ jobs:
           cache: 'npm'
       - run: npm ci --legacy-peer-deps
       - run: npm run verify:coverage
-      # The floors live in vitest.config.ts (coverage.thresholds) and are enforced by the
-      # run above. This step repeats them so a weekly failure names the metric. Keep all
-      # three places (vitest.config.ts, ci.yml, here) identical and ratchet them together.
-      - name: Enforce thresholds (branches 20%, functions 25%, lines 30%, statements 28%)
+      # Keep the production gate aligned with the blocking CI coverage thresholds.
+      - name: Enforce thresholds (branches 38%, functions 45%, lines 45%, statements 45%)
         run: |
           node -e "
             const fs = require('fs');
             const s = JSON.parse(fs.readFileSync('coverage/coverage-summary.json','utf8')).total;
             const fail = [];
-            if (s.branches.pct   < 20) fail.push('branches '   + s.branches.pct.toFixed(1)   + '% < 20%');
-            if (s.functions.pct  < 25) fail.push('functions '  + s.functions.pct.toFixed(1)  + '% < 25%');
-            if (s.lines.pct      < 30) fail.push('lines '      + s.lines.pct.toFixed(1)      + '% < 30%');
-            if (s.statements.pct < 28) fail.push('statements ' + s.statements.pct.toFixed(1) + '% < 28%');
+            if (s.branches.pct   < 38) fail.push('branches '   + s.branches.pct.toFixed(1)   + '% < 38%');
+            if (s.functions.pct  < 45) fail.push('functions '  + s.functions.pct.toFixed(1)  + '% < 45%');
+            if (s.lines.pct      < 45) fail.push('lines '      + s.lines.pct.toFixed(1)      + '% < 45%');
+            if (s.statements.pct < 45) fail.push('statements ' + s.statements.pct.toFixed(1) + '% < 45%');
             if (fail.length) { console.error('Coverage gate FAILED:', fail.join(', ')); process.exit(1); }
             console.log('Coverage gate PASSED — branches=' + s.branches.pct.toFixed(1) + '%, functions=' + s.functions.pct.toFixed(1) + '%, lines=' + s.lines.pct.toFixed(1) + '%');
           "
@@ -71,16 +69,37 @@ jobs:
         with:
           version: 2.122.1
       - run: npm ci --legacy-peer-deps
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage/
       - name: Run production pre-flight checks
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-          VITE_EDGE_FUNCTION_NAME: ${{ vars.VITE_EDGE_FUNCTION_NAME || 'make-server-0b1f4071' }}
-          VITE_APP_URL: ${{ vars.PRODUCTION_URL || 'https://www.wasel14.online' }}
+          VITE_EDGE_FUNCTION_NAME: ${{ vars.VITE_EDGE_FUNCTION_NAME }}
+          VITE_APP_URL: ${{ vars.PRODUCTION_URL }}
+          APP_BASE_URL: ${{ vars.APP_BASE_URL }}
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
           VITE_STRIPE_PUBLISHABLE_KEY: ${{ secrets.VITE_STRIPE_PUBLISHABLE_KEY }}
+          VITE_ALLOW_DIRECT_SUPABASE_FALLBACK: ${{ vars.VITE_ALLOW_DIRECT_SUPABASE_FALLBACK }}
+          VITE_ENABLE_DEMO_DATA: ${{ vars.VITE_ENABLE_DEMO_DATA }}
+          VITE_ENABLE_SYNTHETIC_TRIPS: ${{ vars.VITE_ENABLE_SYNTHETIC_TRIPS }}
+          ALLOW_LOCAL_ORIGINS: ${{ vars.ALLOW_LOCAL_ORIGINS }}
+          ENABLE_RUNTIME_ADMIN_ENDPOINTS: ${{ vars.ENABLE_RUNTIME_ADMIN_ENDPOINTS }}
+          CLIQ_WEBHOOK_AMOUNT_UNIT: ${{ vars.CLIQ_WEBHOOK_AMOUNT_UNIT }}
+          CLIQ_WEBHOOK_URL: ${{ vars.CLIQ_WEBHOOK_URL }}
+          CLIQ_API_BASE_URL: ${{ vars.CLIQ_API_BASE_URL }}
+        run: node scripts/production-preflight.mjs --strict
+      - name: Verify strict observability and Twilio webhook signing
+        env:
+          CI: 'true'
+          WASEL_REQUIRE_PRODUCTION_CONFIG: 'true'
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
           VITE_APP_INSIGHTS_CONNECTION_STRING: ${{ secrets.VITE_APP_INSIGHTS_CONNECTION_STRING }}
-        run: node scripts/production-preflight.mjs
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_WEBHOOK_SIGNING_SECRET: ${{ secrets.TWILIO_WEBHOOK_SIGNING_SECRET }}
+        run: node scripts/check-observability-config.mjs
       - name: Validate edge bundles and migration manifests
         run: |
           npm run edge:sync:check
@@ -91,16 +110,11 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
-          DB_DRIFT_ALLOW_SKIP: ${{ vars.DB_DRIFT_ALLOW_SKIP }}
+          SUPABASE_PROJECT_REF: ztsuuvetsiufqzeabfbr
         run: |
-          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ] || [ -z "$SUPABASE_PROJECT_REF" ]; then
-            if [ "$DB_DRIFT_ALLOW_SKIP" = "true" ]; then
-              echo "::warning::Skipping linked migration check because DB_DRIFT_ALLOW_SKIP=true."
-              exit 0
-            fi
-            echo "::warning::Skipping linked migration check: linked-project secrets are not set. Configure secrets to make this gate authoritative."
-            exit 0
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ]; then
+            echo "::error::Linked Supabase credentials are required for production readiness. No production sign-off without a real migration dry-run."
+            exit 1
           fi
           supabase link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
           node scripts/reconcile-migrations.mjs --linked
@@ -124,7 +138,6 @@ jobs:
     name: Live Integration Probes
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Only probe live endpoints when credentials are available
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -137,15 +150,40 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_EDGE_FUNCTIONS_BASE_URL: ${{ secrets.VITE_EDGE_FUNCTIONS_BASE_URL }}
-          VITE_EDGE_FUNCTION_NAME: ${{ vars.VITE_EDGE_FUNCTION_NAME || 'make-server-0b1f4071' }}
-          VITE_APP_URL: ${{ vars.PRODUCTION_URL || 'https://www.wasel14.online' }}
+          VITE_EDGE_FUNCTION_NAME: ${{ vars.VITE_EDGE_FUNCTION_NAME }}
+          VITE_APP_URL: ${{ vars.PRODUCTION_URL }}
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
           VITE_STRIPE_PUBLISHABLE_KEY: ${{ secrets.VITE_STRIPE_PUBLISHABLE_KEY }}
           VITE_APP_INSIGHTS_CONNECTION_STRING: ${{ secrets.VITE_APP_INSIGHTS_CONNECTION_STRING }}
+          SUPABASE_AUTH_GOOGLE_CLIENT_ID: ${{ secrets.SUPABASE_AUTH_GOOGLE_CLIENT_ID }}
+          SUPABASE_AUTH_GOOGLE_CLIENT_SECRET: ${{ secrets.SUPABASE_AUTH_GOOGLE_CLIENT_SECRET }}
+          SUPABASE_AUTH_FACEBOOK_CLIENT_ID: ${{ secrets.SUPABASE_AUTH_FACEBOOK_CLIENT_ID }}
+          SUPABASE_AUTH_FACEBOOK_CLIENT_SECRET: ${{ secrets.SUPABASE_AUTH_FACEBOOK_CLIENT_SECRET }}
+          VITE_GOOGLE_MAPS_API_KEY: ${{ secrets.VITE_GOOGLE_MAPS_API_KEY }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          STRIPE_WASEL_PLUS_PRICE_ID: ${{ vars.STRIPE_WASEL_PLUS_PRICE_ID }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          RESEND_FROM_EMAIL: ${{ vars.RESEND_FROM_EMAIL }}
+          SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
+          SENDGRID_FROM_EMAIL: ${{ vars.SENDGRID_FROM_EMAIL }}
+          TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_VERIFY_SERVICE_SID: ${{ secrets.TWILIO_VERIFY_SERVICE_SID }}
+          TWILIO_WHATSAPP_FROM: ${{ vars.TWILIO_WHATSAPP_FROM }}
+          TWILIO_MESSAGING_SERVICE_SID: ${{ vars.TWILIO_MESSAGING_SERVICE_SID }}
+          TWILIO_SMS_FROM: ${{ vars.TWILIO_SMS_FROM }}
+          COMMUNICATION_WORKER_SECRET: ${{ secrets.COMMUNICATION_WORKER_SECRET }}
+          COMMUNICATION_WEBHOOK_TOKEN: ${{ secrets.COMMUNICATION_WEBHOOK_TOKEN }}
+          CLIQ_API_BASE_URL: ${{ vars.CLIQ_API_BASE_URL }}
+          CLIQ_MERCHANT_ID: ${{ secrets.CLIQ_MERCHANT_ID }}
+          CLIQ_API_KEY: ${{ secrets.CLIQ_API_KEY }}
+          CLIQ_WEBHOOK_SECRET: ${{ secrets.CLIQ_WEBHOOK_SECRET }}
+          CLIQ_CHECKOUT_URL_TEMPLATE: ${{ vars.CLIQ_CHECKOUT_URL_TEMPLATE }}
         run: |
           if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_ANON_KEY" ]; then
-            echo "::warning::Supabase credentials not set — skipping live integration probes."
-            exit 0
+            echo "::error::Production Supabase credentials are required for live integration probes."
+            exit 1
           fi
           node scripts/verify-live-integrations.mjs
 

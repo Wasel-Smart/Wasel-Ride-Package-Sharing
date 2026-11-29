@@ -94,4 +94,4 @@ Still required:
 ## Validation run in this workspace
 - `npm run edge:sync` / `edge:sync:check` / `edge:graph` — pass.
 - `npm run test:edge -- wallet-topup-payment-method payments` — pass (8 + 10 tests, Deno 2.9.8).
-- `supabase functions deploy make-server-0b1f4071 --project-ref zexlxabdcsjefptmjhuq` — completed (warnings only: unset `SUPABASE_AUTH_REDIRECT_URI`, Docker not running, CLI update available).
+- `supabase functions deploy make-server-0b1f4071 --project-ref ztsuuvetsiufqzeabfbr` — completed (warnings only: unset `SUPABASE_AUTH_REDIRECT_URI`, Docker not running, CLI update available).

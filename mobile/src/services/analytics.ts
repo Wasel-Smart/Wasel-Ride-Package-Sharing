@@ -132,7 +132,7 @@ class AnalyticsService {
   }
 
   async flushEvents(): Promise<void> {
-    await Sentry.flush(2000);
+    await Sentry.flush();
   }
 }
 

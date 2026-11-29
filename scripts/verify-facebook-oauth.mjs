@@ -31,7 +31,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, '..');
 
-const EXPECTED_SUPABASE_HOST = 'zexlxabdcsjefptmjhuq.supabase.co';
+const EXPECTED_SUPABASE_HOST = 'ztsuuvetsiufqzeabfbr.supabase.co';
 const EXPECTED_FACEBOOK_APP_ID = '2154021471813673';
 const EXPECTED_FACEBOOK_OAUTH_CALLBACK_PATH = '/auth/v1/callback';
 

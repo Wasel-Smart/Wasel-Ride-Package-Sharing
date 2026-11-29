@@ -18,31 +18,58 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 -- ENUMS
 -- =====================================================
 
-CREATE TYPE user_role AS ENUM ('passenger', 'driver', 'both', 'admin');
-CREATE TYPE trip_mode AS ENUM ('carpooling', 'on_demand', 'scheduled', 'package', 'return');
-CREATE TYPE trip_status AS ENUM (
-  'posted', 'requested', 'matched', 'accepted', 'booked', 'confirmed',
-  'pickup', 'in_progress', 'completed', 'cancelled', 'disputed'
-);
-CREATE TYPE gender AS ENUM ('male', 'female', 'unspecified');
-CREATE TYPE gender_preference AS ENUM ('mixed', 'women_only', 'men_only', 'family_only');
-CREATE TYPE vehicle_type AS ENUM ('economy', 'comfort', 'premium', 'van', 'suv');
-CREATE TYPE package_size AS ENUM ('small', 'medium', 'large', 'extra_large');
-CREATE TYPE payment_status AS ENUM ('pending', 'processing', 'completed', 'failed', 'refunded');
-CREATE TYPE payment_method AS ENUM ('cash', 'card', 'wallet', 'apple_pay', 'google_pay', 'split');
-CREATE TYPE verification_status AS ENUM ('unverified', 'pending', 'verified', 'rejected');
-CREATE TYPE driver_status AS ENUM ('offline', 'online', 'busy', 'in_trip');
-CREATE TYPE notification_type AS ENUM (
-  'trip_request', 'trip_matched', 'trip_accepted', 'trip_cancelled',
-  'payment_received', 'rating_received', 'message_received',
-  'safety_alert', 'promotion', 'system'
-);
--- =====================================================
+-- Enum types are created only when absent. The canonical baseline owns shared
+-- enums such as trip_status, payment_status, payment_method and notification_type.
+DO $types$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname='public' AND t.typname='user_role') THEN
+    EXECUTE 'CREATE TYPE public.user_role AS ENUM (''passenger'', ''driver'', ''both'', ''admin'')';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname='public' AND t.typname='trip_mode') THEN
+    EXECUTE 'CREATE TYPE public.trip_mode AS ENUM (''carpooling'', ''on_demand'', ''scheduled'', ''package'', ''return'')';
+  END IF;
+  -- Keep mobility lifecycle values separate from the canonical trip_status enum
+  -- owned by the baseline migration. The latter intentionally has a smaller set.
+  IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname='public' AND t.typname='mobility_workflow_status') THEN
+    EXECUTE 'CREATE TYPE public.mobility_workflow_status AS ENUM (''posted'', ''requested'', ''matched'', ''accepted'', ''booked'', ''confirmed'', ''pickup'', ''in_progress'', ''completed'', ''cancelled'', ''disputed'')';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname='public' AND t.typname='gender') THEN
+    EXECUTE 'CREATE TYPE public.gender AS ENUM (''male'', ''female'', ''unspecified'')';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname='public' AND t.typname='gender_preference') THEN
+    EXECUTE 'CREATE TYPE public.gender_preference AS ENUM (''mixed'', ''women_only'', ''men_only'', ''family_only'')';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname='public' AND t.typname='vehicle_type') THEN
+    EXECUTE 'CREATE TYPE public.vehicle_type AS ENUM (''economy'', ''comfort'', ''premium'', ''van'', ''suv'')';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname='public' AND t.typname='package_size') THEN
+    EXECUTE 'CREATE TYPE public.package_size AS ENUM (''small'', ''medium'', ''large'', ''extra_large'')';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname='public' AND t.typname='payment_status') THEN
+    EXECUTE 'CREATE TYPE public.payment_status AS ENUM (''pending'', ''processing'', ''completed'', ''failed'', ''refunded'')';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname='public' AND t.typname='payment_method') THEN
+    EXECUTE 'CREATE TYPE public.payment_method AS ENUM (''cash'', ''card'', ''wallet'', ''apple_pay'', ''google_pay'', ''split'')';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname='public' AND t.typname='verification_status') THEN
+    EXECUTE 'CREATE TYPE public.verification_status AS ENUM (''unverified'', ''pending'', ''verified'', ''rejected'')';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname='public' AND t.typname='driver_status') THEN
+    EXECUTE 'CREATE TYPE public.driver_status AS ENUM (''offline'', ''online'', ''busy'', ''in_trip'')';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname='public' AND t.typname='notification_type') THEN
+    EXECUTE 'CREATE TYPE public.notification_type AS ENUM (''trip_request'', ''trip_matched'', ''trip_accepted'', ''trip_cancelled'', ''payment_received'', ''rating_received'', ''message_received'', ''safety_alert'', ''promotion'', ''system'')';
+  END IF;
+END
+$types$;
+-- Keep the mobility workflow lifecycle enum separate from the canonical trip_status
+-- enum in 20260210000000_baseline_schema.sql. Do not merge the two vocabularies:
+-- baseline trip rows and mobility booking/package rows have different states.
 -- CORE TABLES
 -- =====================================================
 
 -- Users table (both passengers and drivers)
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   email TEXT UNIQUE NOT NULL,
   phone TEXT UNIQUE,
@@ -86,7 +113,7 @@ CREATE TABLE users (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 -- Driver profiles (extended info for drivers)
-CREATE TABLE driver_profiles (
+CREATE TABLE IF NOT EXISTS driver_profiles (
   user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   
   -- Vehicle information
@@ -133,12 +160,12 @@ CREATE TABLE driver_profiles (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 -- Trips table (unified for carpooling + on-demand)
-CREATE TABLE trips (
+CREATE TABLE IF NOT EXISTS trips (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   
   -- Trip type
   mode trip_mode NOT NULL,
-  status trip_status DEFAULT 'posted',
+  status mobility_workflow_status DEFAULT 'posted',
   
   -- Participants
   driver_id UUID REFERENCES users(id) ON DELETE SET NULL,
@@ -190,7 +217,7 @@ CREATE TABLE trips (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 -- Trip bookings (passenger reservations)
-CREATE TABLE trip_bookings (
+CREATE TABLE IF NOT EXISTS trip_bookings (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   trip_id UUID REFERENCES trips(id) ON DELETE CASCADE,
   passenger_id UUID REFERENCES users(id) ON DELETE CASCADE,
@@ -206,7 +233,7 @@ CREATE TABLE trip_bookings (
   dropoff_name TEXT,
   
   -- Status
-  status trip_status DEFAULT 'booked',
+  status mobility_workflow_status DEFAULT 'booked',
   confirmed_by_driver BOOLEAN DEFAULT false,
   
   -- Ratings & Reviews
@@ -222,7 +249,7 @@ CREATE TABLE trip_bookings (
   UNIQUE(trip_id, passenger_id)
 );
 -- Package deliveries
-CREATE TABLE packages (
+CREATE TABLE IF NOT EXISTS packages (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   
   -- Package details
@@ -256,7 +283,7 @@ CREATE TABLE packages (
   insurance_fee DECIMAL(10,2) DEFAULT 0.50,
   
   -- Status
-  status trip_status DEFAULT 'posted',
+  status mobility_workflow_status DEFAULT 'posted',
   picked_up_at TIMESTAMPTZ,
   delivered_at TIMESTAMPTZ,
   
@@ -276,7 +303,7 @@ CREATE TABLE packages (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 -- Real-time driver locations (for on-demand matching)
-CREATE TABLE driver_locations (
+CREATE TABLE IF NOT EXISTS driver_locations (
   driver_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   location GEOGRAPHY(Point, 4326) NOT NULL,
   heading DECIMAL(5,2), -- Direction in degrees
@@ -286,7 +313,7 @@ CREATE TABLE driver_locations (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 -- Payments
-CREATE TABLE payments (
+CREATE TABLE IF NOT EXISTS payments (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   
   -- Related entities
@@ -318,7 +345,7 @@ CREATE TABLE payments (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 -- Pricing rules (dynamic pricing configuration)
-CREATE TABLE pricing_rules (
+CREATE TABLE IF NOT EXISTS pricing_rules (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   
   -- Rule details
@@ -354,7 +381,7 @@ CREATE TABLE pricing_rules (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 -- Demand forecasting (AI predictions)
-CREATE TABLE demand_forecasts (
+CREATE TABLE IF NOT EXISTS demand_forecasts (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   
   -- Forecast details
@@ -379,7 +406,7 @@ CREATE TABLE demand_forecasts (
   UNIQUE(corridor, forecast_date, forecast_hour)
 );
 -- Corridor analytics (route performance tracking)
-CREATE TABLE corridor_analytics (
+CREATE TABLE IF NOT EXISTS corridor_analytics (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   
   -- Corridor info
@@ -411,7 +438,7 @@ CREATE TABLE corridor_analytics (
   UNIQUE(corridor, date)
 );
 -- Notifications
-CREATE TABLE notifications (
+CREATE TABLE IF NOT EXISTS notifications (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   user_id UUID REFERENCES users(id) ON DELETE CASCADE,
   
@@ -440,7 +467,7 @@ CREATE TABLE notifications (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 -- Messages (chat between users)
-CREATE TABLE messages (
+CREATE TABLE IF NOT EXISTS messages (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   
   -- Participants
@@ -459,7 +486,7 @@ CREATE TABLE messages (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 -- Reviews & Ratings
-CREATE TABLE reviews (
+CREATE TABLE IF NOT EXISTS reviews (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   trip_id UUID REFERENCES trips(id) ON DELETE CASCADE,
   
@@ -483,7 +510,7 @@ CREATE TABLE reviews (
   UNIQUE(trip_id, reviewer_id, reviewee_id)
 );
 -- Safety incidents
-CREATE TABLE safety_incidents (
+CREATE TABLE IF NOT EXISTS safety_incidents (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   
   -- Incident details
@@ -513,7 +540,7 @@ CREATE TABLE safety_incidents (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 -- Referrals
-CREATE TABLE referrals (
+CREATE TABLE IF NOT EXISTS referrals (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   referrer_id UUID REFERENCES users(id) ON DELETE CASCADE,
   referee_id UUID REFERENCES users(id) ON DELETE CASCADE,
@@ -533,7 +560,7 @@ CREATE TABLE referrals (
   UNIQUE(referrer_id, referee_id)
 );
 -- Promo codes
-CREATE TABLE promo_codes (
+CREATE TABLE IF NOT EXISTS promo_codes (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   code TEXT UNIQUE NOT NULL,
   
@@ -561,7 +588,7 @@ CREATE TABLE promo_codes (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 -- Promo code usage
-CREATE TABLE promo_code_usage (
+CREATE TABLE IF NOT EXISTS promo_code_usage (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   promo_code_id UUID REFERENCES promo_codes(id) ON DELETE CASCADE,
   user_id UUID REFERENCES users(id) ON DELETE CASCADE,
@@ -573,56 +600,18 @@ CREATE TABLE promo_code_usage (
   UNIQUE(promo_code_id, trip_id)
 );
 -- =====================================================
--- INDEXES (Performance Optimization)
--- =====================================================
+-- Canonical tables retain their baseline indexes. Add indexes only for
+-- legacy-only tables introduced by this migration.
+CREATE INDEX IF NOT EXISTS idx_legacy_driver_profiles_status ON public.driver_profiles(status);
+CREATE INDEX IF NOT EXISTS idx_legacy_driver_profiles_location ON public.driver_profiles USING GIST(current_location);
+CREATE INDEX IF NOT EXISTS idx_legacy_trip_bookings_trip ON public.trip_bookings(trip_id);
+CREATE INDEX IF NOT EXISTS idx_legacy_trip_bookings_passenger ON public.trip_bookings(passenger_id);
+CREATE INDEX IF NOT EXISTS idx_legacy_trip_bookings_status ON public.trip_bookings(status);
+CREATE INDEX IF NOT EXISTS idx_legacy_pricing_rules_mode ON public.pricing_rules(mode);
+CREATE INDEX IF NOT EXISTS idx_legacy_demand_forecasts_corridor_date ON public.demand_forecasts(corridor, forecast_date);
+CREATE INDEX IF NOT EXISTS idx_legacy_referrals_referrer ON public.referrals(referrer_id);
+CREATE INDEX IF NOT EXISTS idx_legacy_referrals_referee ON public.referrals(referee_id);
 
--- Users
-CREATE INDEX idx_users_email ON users(email);
-CREATE INDEX idx_users_phone ON users(phone);
-CREATE INDEX idx_users_role ON users(role);
-CREATE INDEX idx_users_referral_code ON users(referral_code);
--- Driver profiles
-CREATE INDEX idx_driver_status ON driver_profiles(status);
-CREATE INDEX idx_driver_location ON driver_profiles USING GIST(current_location);
--- Trips
-CREATE INDEX idx_trips_mode ON trips(mode);
-CREATE INDEX idx_trips_status ON trips(status);
-CREATE INDEX idx_trips_driver ON trips(driver_id);
-CREATE INDEX idx_trips_created_by ON trips(created_by);
-CREATE INDEX idx_trips_departure ON trips(departure_time);
-CREATE INDEX idx_trips_corridor ON trips(corridor_id);
-CREATE INDEX idx_trips_origin ON trips USING GIST(origin_location);
-CREATE INDEX idx_trips_destination ON trips USING GIST(destination_location);
-CREATE INDEX idx_trips_created_at ON trips(created_at);
--- Trip bookings
-CREATE INDEX idx_bookings_trip ON trip_bookings(trip_id);
-CREATE INDEX idx_bookings_passenger ON trip_bookings(passenger_id);
-CREATE INDEX idx_bookings_status ON trip_bookings(status);
--- Packages
-CREATE INDEX idx_packages_tracking ON packages(tracking_number);
-CREATE INDEX idx_packages_sender ON packages(sender_id);
-CREATE INDEX idx_packages_trip ON packages(trip_id);
-CREATE INDEX idx_packages_status ON packages(status);
--- Driver locations
-CREATE INDEX idx_driver_locations ON driver_locations USING GIST(location);
-CREATE INDEX idx_driver_locations_updated ON driver_locations(updated_at);
--- Payments
-CREATE INDEX idx_payments_user ON payments(user_id);
-CREATE INDEX idx_payments_trip ON payments(trip_id);
-CREATE INDEX idx_payments_status ON payments(status);
--- Notifications
-CREATE INDEX idx_notifications_user ON notifications(user_id);
-CREATE INDEX idx_notifications_read ON notifications(read);
-CREATE INDEX idx_notifications_created ON notifications(created_at);
--- Messages
-CREATE INDEX idx_messages_sender ON messages(sender_id);
-CREATE INDEX idx_messages_receiver ON messages(receiver_id);
-CREATE INDEX idx_messages_trip ON messages(trip_id);
-CREATE INDEX idx_messages_created ON messages(created_at);
--- Reviews
-CREATE INDEX idx_reviews_trip ON reviews(trip_id);
-CREATE INDEX idx_reviews_reviewee ON reviews(reviewee_id);
--- =====================================================
 -- FUNCTIONS
 -- =====================================================
 
@@ -735,209 +724,58 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 -- =====================================================
--- TRIGGERS
--- =====================================================
+-- Updated-at triggers are added only to legacy-only tables. Canonical tables
+-- already have their own baseline triggers.
+DROP TRIGGER IF EXISTS update_driver_profiles_updated_at ON public.driver_profiles;
+CREATE TRIGGER update_driver_profiles_updated_at BEFORE UPDATE ON public.driver_profiles
+  FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+DROP TRIGGER IF EXISTS update_trip_bookings_updated_at ON public.trip_bookings;
+CREATE TRIGGER update_trip_bookings_updated_at BEFORE UPDATE ON public.trip_bookings
+  FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
--- Auto-update updated_at
-CREATE TRIGGER update_users_updated_at BEFORE UPDATE ON users
-  FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
-CREATE TRIGGER update_driver_profiles_updated_at BEFORE UPDATE ON driver_profiles
-  FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
-CREATE TRIGGER update_trips_updated_at BEFORE UPDATE ON trips
-  FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
-CREATE TRIGGER update_trip_bookings_updated_at BEFORE UPDATE ON trip_bookings
-  FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
-CREATE TRIGGER update_packages_updated_at BEFORE UPDATE ON packages
-  FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
-CREATE TRIGGER update_payments_updated_at BEFORE UPDATE ON payments
-  FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
--- =====================================================
--- ROW LEVEL SECURITY (RLS)
--- =====================================================
+-- Enable RLS on canonical and legacy tables. Existing canonical policies from
+-- the baseline remain untouched. Legacy-only tables have no client policies and
+-- are accessed only through trusted service-role handlers.
+ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.driver_profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.trips ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.trip_bookings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.packages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.driver_locations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.reviews ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.safety_incidents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pricing_rules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.demand_forecasts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.corridor_analytics ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.referrals ENABLE ROW LEVEL SECURITY;
 
--- Enable RLS on all tables
-ALTER TABLE users ENABLE ROW LEVEL SECURITY;
-ALTER TABLE driver_profiles ENABLE ROW LEVEL SECURITY;
-ALTER TABLE trips ENABLE ROW LEVEL SECURITY;
-ALTER TABLE trip_bookings ENABLE ROW LEVEL SECURITY;
-ALTER TABLE packages ENABLE ROW LEVEL SECURITY;
-ALTER TABLE driver_locations ENABLE ROW LEVEL SECURITY;
-ALTER TABLE payments ENABLE ROW LEVEL SECURITY;
-ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
-ALTER TABLE messages ENABLE ROW LEVEL SECURITY;
-ALTER TABLE reviews ENABLE ROW LEVEL SECURITY;
-ALTER TABLE safety_incidents ENABLE ROW LEVEL SECURITY;
--- Users: Can view own profile, admins can view all
-CREATE POLICY users_select_own ON users
-  FOR SELECT USING (auth.uid() = id OR auth.jwt() ->> 'role' = 'admin');
-CREATE POLICY users_update_own ON users
-  FOR UPDATE USING (auth.uid() = id);
--- Driver profiles: Public read, driver can update own
-CREATE POLICY driver_profiles_select_all ON driver_profiles
-  FOR SELECT USING (true);
-CREATE POLICY driver_profiles_update_own ON driver_profiles
-  FOR UPDATE USING (auth.uid() = user_id);
--- Trips: Public read for available trips, participants can view their trips
-CREATE POLICY trips_select_available ON trips
-  FOR SELECT USING (
-    status IN ('posted', 'requested') OR
-    driver_id = auth.uid() OR
-    created_by = auth.uid() OR
-    auth.jwt() ->> 'role' = 'admin'
-  );
-CREATE POLICY trips_insert_own ON trips
-  FOR INSERT WITH CHECK (created_by = auth.uid());
-CREATE POLICY trips_update_own ON trips
-  FOR UPDATE USING (
-    driver_id = auth.uid() OR
-    created_by = auth.uid()
-  );
--- Trip bookings: Users can view their own bookings
-CREATE POLICY bookings_select_own ON trip_bookings
-  FOR SELECT USING (
-    passenger_id = auth.uid() OR
-    trip_id IN (SELECT id FROM trips WHERE driver_id = auth.uid())
-  );
-CREATE POLICY bookings_insert_own ON trip_bookings
-  FOR INSERT WITH CHECK (passenger_id = auth.uid());
--- Packages: Sender and carrier can view
-CREATE POLICY packages_select_own ON packages
-  FOR SELECT USING (
-    sender_id = auth.uid() OR
-    carrier_id = auth.uid() OR
-    auth.jwt() ->> 'role' = 'admin'
-  );
-CREATE POLICY packages_insert_own ON packages
-  FOR INSERT WITH CHECK (sender_id = auth.uid());
--- Driver locations: Public read, driver can update own
-CREATE POLICY driver_locations_select_all ON driver_locations
-  FOR SELECT USING (true);
-CREATE POLICY driver_locations_upsert_own ON driver_locations
-  FOR ALL USING (auth.uid() = driver_id);
--- Payments: Users can view their own payments
-CREATE POLICY payments_select_own ON payments
-  FOR SELECT USING (user_id = auth.uid() OR auth.jwt() ->> 'role' = 'admin');
--- Notifications: Users can view their own notifications
-CREATE POLICY notifications_select_own ON notifications
-  FOR SELECT USING (user_id = auth.uid());
-CREATE POLICY notifications_update_own ON notifications
-  FOR UPDATE USING (user_id = auth.uid());
--- Messages: Users can view their own messages
-CREATE POLICY messages_select_own ON messages
-  FOR SELECT USING (
-    sender_id = auth.uid() OR
-    receiver_id = auth.uid()
-  );
-CREATE POLICY messages_insert_own ON messages
-  FOR INSERT WITH CHECK (sender_id = auth.uid());
--- Reviews: Public read, users can create reviews for trips they participated in
-CREATE POLICY reviews_select_all ON reviews
-  FOR SELECT USING (true);
-CREATE POLICY reviews_insert_own ON reviews
-  FOR INSERT WITH CHECK (reviewer_id = auth.uid());
--- Safety incidents: Users can report incidents
-CREATE POLICY incidents_select_own ON safety_incidents
-  FOR SELECT USING (
-    reported_by = auth.uid() OR
-    reported_against = auth.uid() OR
-    auth.jwt() ->> 'role' = 'admin'
-  );
-CREATE POLICY incidents_insert_own ON safety_incidents
-  FOR INSERT WITH CHECK (reported_by = auth.uid());
--- =====================================================
--- SEED DATA (Default pricing rules)
--- =====================================================
+-- These two legacy compatibility tables are not exposed by the current API.
+-- Keep them service-role-only rather than granting broad owner access to
+-- historical driver-document and booking records.
+DROP POLICY IF EXISTS driver_profiles_service_role_access ON public.driver_profiles;
+CREATE POLICY driver_profiles_service_role_access ON public.driver_profiles
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS trip_bookings_service_role_access ON public.trip_bookings;
+CREATE POLICY trip_bookings_service_role_access ON public.trip_bookings
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
 
--- Carpooling pricing (fixed, fuel-based)
-INSERT INTO pricing_rules (name, mode, base_fare_jod, per_km_jod, per_minute_jod, surge_enabled)
-VALUES
-  ('Carpooling Default', 'carpooling', 0.00, 0.072, 0.00, false);
--- JOD 0.90/L ÷ 12.5 km/L
+-- Seed default pricing rules idempotently.
+INSERT INTO public.pricing_rules (name, mode, base_fare_jod, per_km_jod, per_minute_jod, surge_enabled)
+SELECT 'Carpooling Default', 'carpooling', 0.00, 0.072, 0.00, false
+WHERE NOT EXISTS (SELECT 1 FROM public.pricing_rules WHERE name='Carpooling Default');
 
--- On-demand pricing (dynamic)
-INSERT INTO pricing_rules (name, mode, base_fare_jod, per_km_jod, per_minute_jod, surge_enabled, max_surge)
-VALUES
-  ('On-Demand Default', 'on_demand', 1.50, 0.50, 0.10, true, 3.0);
--- Package delivery pricing
-INSERT INTO pricing_rules (name, mode, base_fare_jod, per_km_jod, per_minute_jod, surge_enabled)
-VALUES
-  ('Package Small', 'package', 2.00, 0.012, 0.00, false),
-  ('Package Medium', 'package', 3.00, 0.015, 0.00, false),
-  ('Package Large', 'package', 5.00, 0.020, 0.00, false);
--- =====================================================
--- VIEWS (Convenience queries)
--- =====================================================
+INSERT INTO public.pricing_rules (name, mode, base_fare_jod, per_km_jod, per_minute_jod, surge_enabled, max_surge)
+SELECT 'On-Demand Default', 'on_demand', 1.50, 0.50, 0.10, true, 3.0
+WHERE NOT EXISTS (SELECT 1 FROM public.pricing_rules WHERE name='On-Demand Default');
 
--- Available trips (for search)
-CREATE OR REPLACE VIEW available_trips AS
-SELECT
-  t.*,
-  u.full_name AS driver_name,
-  u.avatar_url AS driver_avatar,
-  dp.vehicle_make,
-  dp.vehicle_model,
-  dp.vehicle_color,
-  dp.vehicle_type,
-  dp.average_rating AS driver_rating,
-  dp.total_ratings AS driver_total_ratings
-FROM trips t
-JOIN users u ON t.driver_id = u.id
-JOIN driver_profiles dp ON t.driver_id = dp.user_id
-WHERE
-  t.status = 'posted'
-  AND t.available_seats > 0
-  AND t.departure_time > NOW();
--- User trip history
-CREATE OR REPLACE VIEW user_trip_history AS
-SELECT
-  t.id AS trip_id,
-  t.mode,
-  t.status,
-  t.origin_name,
-  t.destination_name,
-  t.departure_time,
-  t.completed_at,
-  tb.seats_booked,
-  tb.price_paid,
-  tb.driver_rating,
-  tb.passenger_rating,
-  driver.full_name AS driver_name,
-  driver.avatar_url AS driver_avatar,
-  passenger.id AS passenger_id,
-  passenger.full_name AS passenger_name,
-  passenger.avatar_url AS passenger_avatar
-FROM trips t
-LEFT JOIN trip_bookings tb ON t.id = tb.trip_id
-LEFT JOIN users driver ON t.driver_id = driver.id
-LEFT JOIN users passenger ON tb.passenger_id = passenger.id;
--- Driver earnings summary
-CREATE OR REPLACE VIEW driver_earnings_summary AS
-SELECT
-  u.id AS driver_id,
-  u.full_name,
-  COUNT(DISTINCT t.id) AS total_trips,
-  SUM(tb.price_paid) AS total_earnings,
-  SUM(CASE WHEN t.completed_at >= date_trunc('month', NOW()) THEN tb.price_paid ELSE 0 END) AS this_month_earnings,
-  SUM(CASE WHEN t.completed_at >= date_trunc('week', NOW()) THEN tb.price_paid ELSE 0 END) AS this_week_earnings,
-  AVG(tb.driver_rating) AS average_rating
-FROM users u
-JOIN driver_profiles dp ON u.id = dp.user_id
-LEFT JOIN trips t ON u.id = t.driver_id AND t.status = 'completed'
-LEFT JOIN trip_bookings tb ON t.id = tb.trip_id
-GROUP BY u.id, u.full_name;
--- =====================================================
--- COMMENTS (Documentation)
--- =====================================================
-
-COMMENT ON TABLE users IS 'Core user table for passengers and drivers';
-COMMENT ON TABLE driver_profiles IS 'Extended information for drivers only';
-COMMENT ON TABLE trips IS 'Unified trips table for carpooling, on-demand, and package delivery';
-COMMENT ON TABLE trip_bookings IS 'Passenger reservations for trips';
-COMMENT ON TABLE packages IS 'Package delivery requests';
-COMMENT ON TABLE driver_locations IS 'Real-time driver location tracking';
-COMMENT ON TABLE pricing_rules IS 'Dynamic pricing configuration';
-COMMENT ON TABLE demand_forecasts IS 'AI-generated demand predictions';
-COMMENT ON TABLE corridor_analytics IS 'Route performance metrics';
--- =====================================================
--- END OF SCHEMA
--- =====================================================;
+INSERT INTO public.pricing_rules (name, mode, base_fare_jod, per_km_jod, per_minute_jod, surge_enabled)
+SELECT seed.name, seed.mode::public.trip_mode, seed.base_fare_jod, seed.per_km_jod, seed.per_minute_jod, false
+FROM (VALUES
+  ('Package Small', 'package', 2.00, 0.012, 0.00),
+  ('Package Medium', 'package', 3.00, 0.015, 0.00),
+  ('Package Large', 'package', 5.00, 0.020, 0.00)
+) AS seed(name, mode, base_fare_jod, per_km_jod, per_minute_jod)
+WHERE NOT EXISTS (SELECT 1 FROM public.pricing_rules p WHERE p.name=seed.name);

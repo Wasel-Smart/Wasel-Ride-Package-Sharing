@@ -5984,15 +5984,16 @@ END $$;
 -- Wasel RLS, pricing and view hardening
 -- Date: 2026-10-17
 --
--- !! DO NOT PUSH THIS FILE TO THE PRODUCTION PROJECT AS-IS !!
--- It was written against the LEGACY local schema (profiles, kv_store_0b1f4071,
--- trips.id, v_user_bookings). Production (zexlxabdcsjefptmjhuq) has none of
--- profiles / kv_store / v_user_* and keys trips by trip_id, so:
---   * sections 2 and 3 would silently do nothing, and
---   * the section 1 trigger would raise "column t.id does not exist" at runtime.
--- Production already blocks client writes to bookings (no INSERT/UPDATE policies,
--- RESTRICTIVE require_permanent_auth_user). Sync local migrations with production
--- (supabase db pull) and re-derive any hardening against the real schema first.
+-- !! DO NOT APPLY THIS BASELINE STANDALONE TO THE LIVE PROJECT !!
+-- The confirmed live project (ztsuuvetsiufqzeabfbr) currently contains the
+-- legacy KV store and private phone-verification tables, but not the relational
+-- profiles/trips/bookings schema expected by the current application runtime.
+-- This file is a clean-database baseline and must only be applied as part of the
+-- complete, ordered migration set after the local replay, linked dry-run,
+-- backup/restore rehearsal, and explicit production cutover approval pass.
+-- The legacy KV store and phone-verification objects are preserved by the
+-- matching production migration history; do not drop or overwrite them during
+-- schema reconciliation.
 --
 -- Closes three gaps found in a code review of 20260310000000_security_performance_fixes.sql:
 --

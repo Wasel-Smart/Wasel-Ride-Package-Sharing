@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_dispatch:
   push:
     branches: [master, main]
   pull_request:
@@ -59,6 +60,8 @@ jobs:
       - run: npm ci --legacy-peer-deps
       - run: npm run secrets:check
       - run: npm run env:check
+      - name: Syntax-check manual OTP E2E test
+        run: node --check scripts/run_twilio_full_test.mjs && node --check scripts/check-observability-config.mjs && node --check scripts/production-preflight.mjs
 
   edge-functions:
     name: Edge Functions (bundle + deno check)
@@ -123,10 +126,10 @@ jobs:
             const summary = JSON.parse(fs.readFileSync('coverage/coverage-summary.json', 'utf8'));
             const t = summary.total;
             const fail = [];
-            if (t.branches.pct < 20)  fail.push('branches ' + t.branches.pct + '% < 20%');
-            if (t.functions.pct < 25) fail.push('functions ' + t.functions.pct + '% < 25%');
-            if (t.lines.pct < 30)     fail.push('lines ' + t.lines.pct + '% < 30%');
-            if (t.statements.pct < 28) fail.push('statements ' + t.statements.pct + '% < 28%');
+            if (t.branches.pct < 38)  fail.push('branches ' + t.branches.pct + '% < 38%');
+            if (t.functions.pct < 45) fail.push('functions ' + t.functions.pct + '% < 45%');
+            if (t.lines.pct < 45)     fail.push('lines ' + t.lines.pct + '% < 45%');
+            if (t.statements.pct < 45) fail.push('statements ' + t.statements.pct + '% < 45%');
             if (fail.length) { console.error('Coverage gate failed:', fail.join(', ')); process.exit(1); }
             console.log('Coverage gate passed');
           "
@@ -338,8 +341,10 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
       - run: npm ci --legacy-peer-deps
-      - name: Lint edge functions
-        run: deno lint supabase/functions/
+      - name: Lint maintained edge-function TypeScript
+        # Stripe Sync's runtime.js is generated vendor output (48k+ lines); lint
+        # maintained TS sources instead, excluding generated _vendor copies.
+        run: cd supabase/functions && deno lint
       # Runs every suite in supabase/functions/tests/, not just the webhook one.
       # Each suite gets its own process because _handlers/shared.ts reads every
       # secret at module scope, so suites needing secrets present and absent

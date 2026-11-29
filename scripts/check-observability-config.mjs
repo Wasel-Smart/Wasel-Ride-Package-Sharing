@@ -13,7 +13,11 @@
  *   node scripts/check-observability-config.mjs --warn-only   (exit 0 but print warnings)
  */
 
-const WARN_ONLY = process.argv.includes('--warn-only');
+// Pull-request CI does not receive production secrets. Keep the code-quality
+// gate useful without treating unavailable deployment credentials as a pass:
+// the protected production deploy job reruns this check in strict mode.
+const WARN_ONLY = process.argv.includes('--warn-only') ||
+  (process.env.CI === 'true' && process.env.WASEL_REQUIRE_PRODUCTION_CONFIG !== 'true');
 
 const PLACEHOLDER_PATTERNS = [
   /paste_your/i,

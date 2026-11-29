@@ -20,7 +20,8 @@ on:
 
 concurrency:
   group: deploy-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  # Keep only the newest preview per branch; stale previews waste provider build quotas.
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -49,6 +50,9 @@ jobs:
       - run: npm ci --legacy-peer-deps
       - run: npm run verify:ci
       - run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'placeholder' }}
 
   # ── Preview (pull requests) ──────────────────────────────────────────────────
   deploy-preview:
@@ -76,7 +80,9 @@ jobs:
   # Gated by the GitHub `production` environment, so required reviewers apply.
   deploy-backend:
     name: Deploy Backend (migrations + edge functions)
-    if: github.event_name != 'pull_request'
+    # Production cutover is opt-in only after the live migration history/schema
+    # has been reconciled and a reviewed backup/rollback plan exists.
+    if: github.event_name == 'workflow_dispatch' && (inputs.environment == 'staging' || (inputs.environment == 'production' && vars.WASEL_PRODUCTION_CUTOVER_APPROVED == 'true'))
     needs: [verify]
     runs-on: ubuntu-latest
     environment: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'production' }}
@@ -99,6 +105,23 @@ jobs:
           # v3 database commands target local unless explicitly passed --remote.
           version: 2.122.1
       - run: npm ci --legacy-peer-deps
+      - name: Block production while security checklist has open items
+        if: env.DEPLOY_ENV == 'production'
+        run: |
+          if [ ! -f SECURITY_CHECKLIST.md ] || grep -q '❌' SECURITY_CHECKLIST.md; then
+            echo "::error::Production deployment is blocked until all credential rotations and security checklist items are verified and closed."
+            exit 1
+          fi
+      - name: Verify production observability and Twilio webhook signing
+        if: env.DEPLOY_ENV == 'production'
+        env:
+          CI: 'true'
+          WASEL_REQUIRE_PRODUCTION_CONFIG: 'true'
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+          VITE_APP_INSIGHTS_CONNECTION_STRING: ${{ secrets.VITE_APP_INSIGHTS_CONNECTION_STRING }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_WEBHOOK_SIGNING_SECRET: ${{ secrets.TWILIO_WEBHOOK_SIGNING_SECRET }}
+        run: node scripts/check-observability-config.mjs
       - name: Select Supabase environment and check credentials
         id: creds
         run: |
@@ -108,7 +131,7 @@ jobs:
             selected_token="$STAGING_SUPABASE_ACCESS_TOKEN"
             selected_password="$STAGING_SUPABASE_DB_PASSWORD"
           else
-            selected_ref="zexlxabdcsjefptmjhuq"
+            selected_ref="ztsuuvetsiufqzeabfbr"
             selected_token="$PROD_SUPABASE_ACCESS_TOKEN"
             selected_password="$PROD_SUPABASE_DB_PASSWORD"
           fi
@@ -141,7 +164,7 @@ jobs:
   # ── Frontend (Vercel) ────────────────────────────────────────────────────────
   deploy-frontend:
     name: Deploy Frontend
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'workflow_dispatch' && (inputs.environment == 'staging' || (inputs.environment == 'production' && vars.WASEL_PRODUCTION_CUTOVER_APPROVED == 'true'))
     needs: [verify, deploy-backend]
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -155,14 +178,14 @@ jobs:
           vercel-token: ${{ secrets.VERCEL_TOKEN }}
           vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
           vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
-          # staging => preview deployment; push to main or explicit production => --prod
-          vercel-args: ${{ (github.event_name == 'push' || inputs.environment == 'production') && '--prod' || '' }}
+          # staging => preview deployment; explicit approved production dispatch => --prod
+          vercel-args: ${{ inputs.environment == 'production' && '--prod' || '' }}
           working-directory: ./
 
   # ── Smoke tests after deploy ─────────────────────────────────────────────────
   smoke-tests:
     name: Post-Deploy Smoke Tests
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'workflow_dispatch' && (inputs.environment == 'staging' || (inputs.environment == 'production' && vars.WASEL_PRODUCTION_CUTOVER_APPROVED == 'true'))
     needs: [deploy-frontend]
     runs-on: ubuntu-latest
     timeout-minutes: 15

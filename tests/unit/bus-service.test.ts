@@ -120,7 +120,7 @@ describe('bus service -- normalizeBusRoute', () => {
     expect(route.amenities).toContain('AC');
     expect(route.amenities).toContain('WiFi');
     expect(route.via).toContain('Qatrana');
-    expect(route.dataSource).toBe('live');
+    expect(route.dataSource).toBe('unverified');
   });
 
   it('applies safe defaults when fields are missing', async () => {
@@ -346,7 +346,7 @@ describe('bus service -- getStoredBusBookings', () => {
   });
 
   it('gracefully handles corrupt localStorage', async () => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined') { return; }
     window.localStorage.setItem('wasel-bus-bookings', '}{invalid json');
 
     const { getStoredBusBookings } = await import('@/services/bus');

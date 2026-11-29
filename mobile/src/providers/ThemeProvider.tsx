@@ -16,13 +16,7 @@ import React, {
   useState,
   type ReactNode,
 } from 'react';
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { Appearance } = require('react-native') as {
-  Appearance: {
-    getColorScheme(): 'light' | 'dark' | 'unspecified' | null;
-    addChangeListener(listener: (prefs: { colorScheme: 'light' | 'dark' | 'unspecified' | null }) => void): { remove(): void };
-  };
-};
+import { Appearance } from 'react-native';
 import { DARK_COLORS, LIGHT_COLORS, type WaselColors } from '../theme';
 
 interface ThemeContextValue {
@@ -39,10 +33,10 @@ export function WaselThemeProvider({ children }: { children: ReactNode }) {
   const [isDark, setIsDark] = useState(Appearance.getColorScheme() !== 'light');
 
   useEffect(() => {
-    const sub = Appearance.addChangeListener(({ colorScheme }: { colorScheme: 'light' | 'dark' | 'unspecified' | null }) => {
+    const subscription = Appearance.addChangeListener(({ colorScheme }) => {
       setIsDark(colorScheme !== 'light');
     });
-    return () => sub.remove();
+    return () => subscription.remove();
   }, []);
 
   const colors = isDark ? DARK_COLORS : (LIGHT_COLORS as unknown as WaselColors);
