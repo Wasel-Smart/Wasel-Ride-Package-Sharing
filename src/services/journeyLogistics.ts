@@ -722,6 +722,15 @@ export async function createConnectedPackage ( input: {
           },
         } );
         return createdWithCodes;
+      } else {
+        // Surface the server's error message so callers get a meaningful reason
+        // instead of the generic fallback throw below.
+        let serverMessage = `Server responded with ${ response.status }`;
+        try {
+          const errBody = await response.json() as Record<string, unknown>;
+          if ( typeof errBody.error === 'string' ) { serverMessage = errBody.error; }
+        } catch { /* ignore parse errors */ }
+        throw new Error( serverMessage );
       }
     } else {
       const createdDirect = await createDirectPackage( {

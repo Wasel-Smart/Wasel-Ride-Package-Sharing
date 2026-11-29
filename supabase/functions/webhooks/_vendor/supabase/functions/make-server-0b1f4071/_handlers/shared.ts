@@ -708,8 +708,23 @@ export async function authenticateRequest ( request: Request ): Promise<AuthResu
     userError = fallback.error;
   }
 
-  if ( userError || !canonicalUser ) {
-    return { error: json( { error: 'Canonical user profile was not found' }, 404 ) };
+  if ( userError ) {
+    console.error( '[auth] canonical user fallback lookup failed', userError.message );
+    return { error: json( { error: 'Unable to load your profile. Please try again.' }, 500 ) };
+  }
+
+  if ( !canonicalUser ) {
+    // New users: auth row exists but the public.users trigger hasn't fired yet
+    // (e.g. cold start, signup race). Create the row now so the request succeeds.
+    try {
+      canonicalUser = await ensureCanonicalUserForAuth( admin, authData.user ) as CanonicalUserRow;
+    } catch ( createError ) {
+      console.error( '[auth] auto-create canonical user failed', createError );
+      return { error: json( { error: 'Unable to create your user profile. Please try again.' }, 500 ) };
+    }
+    if ( !canonicalUser ) {
+      return { error: json( { error: 'Canonical user profile was not found' }, 404 ) };
+    }
   }
 
   const role = resolveAccessRole(canonicalUser.role);
