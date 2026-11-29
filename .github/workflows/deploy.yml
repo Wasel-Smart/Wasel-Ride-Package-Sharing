@@ -20,7 +20,8 @@ on:
 
 concurrency:
   group: deploy-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  # Keep only the newest preview per branch; stale previews waste provider build quotas.
+  cancel-in-progress: true
 
 permissions:
   contents: read
