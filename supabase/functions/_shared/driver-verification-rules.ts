@@ -5,7 +5,7 @@ export type DriverVerificationCheckStatus = 'pending'|'passed'|'failed'|'manual_
 export interface VerificationSignal { code:string; weight:number; present:boolean }
 export interface DriverVerificationRuleInput {
  documents:Array<{document_type:string;status:string}>;
- checks:Array<{check_type:string;status:DriverVerificationCheckStatus}>;
+ checks:Array<{check_type:string;status:DriverVerificationCheckStatus;provider?:string}>;
  signals?:VerificationSignal[];
  ownershipType?:'self'|'authorized';
 }
@@ -23,7 +23,19 @@ export function evaluateDriverVerification(input:DriverVerificationRuleInput):Dr
  const documentTypes=new Set(input.documents.filter(d=>['uploaded','processing','manual_review','verified'].includes(d.status)).map(d=>d.document_type));
  const missingDocuments:string[]=REQUIRED_DRIVER_DOCUMENTS.filter(type=>!documentTypes.has(type));
  if(input.ownershipType==='authorized'&&!documentTypes.has('owner_authorization')) missingDocuments.push('owner_authorization');
- const checkMap=new Map(input.checks.map(check=>[check.check_type,check.status]));
+ const checkMap=new Map<string,DriverVerificationCheckStatus>();
+ const manualOverrides=new Set<string>();
+ const priority:Record<DriverVerificationCheckStatus,number>={pending:1,retrying:2,unavailable:3,manual_review:4,passed:5,failed:6};
+ for(const check of input.checks){
+  if(check.provider==='manual_compliance_review'){
+   checkMap.set(check.check_type,check.status);
+   manualOverrides.add(check.check_type);
+   continue;
+  }
+  if(manualOverrides.has(check.check_type)) continue;
+  const current=checkMap.get(check.check_type);
+  if(current===undefined||priority[check.status]>priority[current]) checkMap.set(check.check_type,check.status);
+ }
  const missingChecks=REQUIRED_DRIVER_CHECKS.filter(type=>!checkMap.has(type));
  const failedChecks=REQUIRED_DRIVER_CHECKS.filter(type=>checkMap.get(type)==='failed');
  const unavailableChecks=REQUIRED_DRIVER_CHECKS.filter(type=>['unavailable','manual_review'].includes(checkMap.get(type)??''));
