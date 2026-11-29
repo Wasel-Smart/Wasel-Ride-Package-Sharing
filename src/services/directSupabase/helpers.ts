@@ -112,6 +112,7 @@ export function buildTrustLikeUser(profile: RawProfile) {
     role,
     verificationLevel,
     driverStatus: profile.driver_status ?? undefined,
+    verified: Boolean(profile.verified),
     driverDocumentsSubmitted:
       typeof profile.driver_documents_submitted === 'boolean'
         ? profile.driver_documents_submitted
