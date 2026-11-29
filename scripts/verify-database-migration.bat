@@ -34,4 +34,4 @@ echo ===========================================================================
 echo ==============================...VERIFICATION COMPLETE...=============================
 echo =====================================================================================
 echo.
-echo Open https://app.supabase.com/project/zexlxabdcsjefptmjhuq/editor and run the queries above.
+echo Open https://app.supabase.com/project/ztsuuvetsiufqzeabfbr/editor and run the queries above.
