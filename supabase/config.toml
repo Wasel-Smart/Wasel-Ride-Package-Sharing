@@ -174,7 +174,7 @@ max_frequency = "30s"
 # The URI is environment-specific; override for non-production projects before enabling.
 [auth.hook.send_sms]
 enabled = false
-uri = "https://zexlxabdcsjefptmjhuq.supabase.co/functions/v1/make-server-0b1f4071/auth/hooks/send-sms"
+uri = "https://ztsuuvetsiufqzeabfbr.supabase.co/functions/v1/make-server-0b1f4071/auth/hooks/send-sms"
 
 # ============================================================
 # TWILIO SMS
