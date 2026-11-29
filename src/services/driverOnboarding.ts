@@ -20,6 +20,9 @@ export interface DriverReadinessSummary {
   headline: string;
   detail: string;
   steps: DriverReadinessStep[];
+  completedSteps: number;
+  totalSteps: number;
+  progressPercent: number;
   canOfferRide: boolean;
   canCarryPackages: boolean;
 }
@@ -63,6 +66,16 @@ function buildSteps(user: WaselUser | null | undefined): DriverReadinessStep[] {
   ];
 }
 
+function getProgress(steps: DriverReadinessStep[]) {
+  const completedSteps = steps.filter(step => step.complete).length;
+  const totalSteps = steps.length;
+  return {
+    completedSteps,
+    totalSteps,
+    progressPercent: totalSteps > 0 ? Math.round((completedSteps / totalSteps) * 100) : 0,
+  };
+}
+
 export function getDriverReadinessSummary(
   user: WaselUser | null | undefined,
 ): DriverReadinessSummary {
@@ -72,6 +85,7 @@ export function getDriverReadinessSummary(
       headline: 'Sign in to start',
       detail: 'Open your Wasel account to begin trust setup.',
       steps: buildSteps(null),
+      ...getProgress(buildSteps(null)),
       canOfferRide: false,
       canCarryPackages: false,
     };
@@ -87,6 +101,7 @@ export function getDriverReadinessSummary(
       headline: 'Turn on Driver mode',
       detail: 'Switch roles first so Wasel can review your account.',
       steps,
+      ...getProgress(steps),
       canOfferRide: false,
       canCarryPackages: false,
     };
@@ -120,6 +135,7 @@ export function getDriverReadinessSummary(
       headline: 'Documents submitted — review in progress',
       detail: 'Your documents are under review. Plan your route now; publishing unlocks after approval.',
       steps,
+      ...getProgress(steps),
       canOfferRide: offerRideGate.allowed,
       canCarryPackages: false,
     };
