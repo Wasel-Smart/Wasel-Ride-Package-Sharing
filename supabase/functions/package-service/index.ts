@@ -196,7 +196,19 @@ async function authenticateRequest(request: Request) {
   if (!canonicalUser) {
     const fallback = await admin.from('users').select('*').eq('id', authData.user.id).maybeSingle();
     canonicalUser = fallback.data;
-    if (fallback.error || !canonicalUser) {return { error: json({ error: 'User not found' }, 404) };}
+    if (fallback.error || !canonicalUser) {
+      // New user: profile trigger may not have fired yet -- create the row
+      const { data: created, error: createErr } = await admin.from('users').insert({
+        id: authData.user.id,
+        auth_user_id: authData.user.id,
+        email: authData.user.email ?? '',
+        full_name: authData.user.user_metadata?.full_name ?? authData.user.email ?? '',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      }).select('*').maybeSingle();
+      if (createErr || !created) { return { error: json({ error: 'User not found' }, 404) }; }
+      canonicalUser = created;
+    }
   }
   return { admin, authUser: authData.user, canonicalUser };
 }

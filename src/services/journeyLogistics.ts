@@ -685,10 +685,7 @@ export async function createConnectedPackage ( input: {
     if ( API_URL ) {
       const response = await fetchWithRetry( `${ API_URL }/packages`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${ token }`,
-        },
+        headers: createEdgeHeaders( { 'Content-Type': 'application/json' }, token, true ),
         body: JSON.stringify( buildServerPackagePayload( pkg, requestedRide?.id ) ),
       } );
 
@@ -769,8 +766,14 @@ export async function createConnectedPackage ( input: {
       return created;
     }
   } catch (error) {
+    // Surface the real server error when available so users and operators
+    // see the actual reason (e.g. 403 missing apikey, 401 session expired).
+    const realMessage = error instanceof Error ? error.message : String(error ?? '');
+    const isGeneric = !realMessage || realMessage.startsWith('Server responded with') === false && realMessage.length < 10;
     throw new Error(
-      'Package request could not be submitted. Please check your connection and try again.',
+      isGeneric
+        ? 'Package request could not be submitted. Please check your connection and try again.'
+        : realMessage,
       { cause: error },
     );
   }
