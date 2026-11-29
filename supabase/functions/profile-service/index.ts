@@ -120,11 +120,15 @@ function toNumber(value: unknown, fallback = 0): number {
 async function buildProfilePayload(admin: ReturnType<typeof getAdminClient>, user: Record<string, unknown>) {
   const { data: wallet } = await admin.from('wallets').select('balance, wallet_status').eq('user_id', String(user.id)).maybeSingle();
   const { data: verification } = await admin.from('verification_records').select('verification_level').eq('user_id', String(user.id)).order('updated_at', { ascending: false }).limit(1).maybeSingle();
-  const { data: driver } = await admin.from('drivers').select('driver_id, rating, driver_status, verification_level').eq('user_id', String(user.id)).maybeSingle();
+  const { data: driver } = await admin.from('drivers').select('driver_id, rating, driver_status, background_check_status, verification_level').eq('user_id', String(user.id)).maybeSingle();
 
   // "Verified" means an approved driver: phone and email are confirmed and an
   // operator has cleared the submitted driver documents.
-  const verified = String(driver?.driver_status ?? '') === 'approved' || String(user.verification_level ?? '') === 'level_3';
+  const driverStatus = String(driver?.driver_status ?? '').toLowerCase();
+  const backgroundStatus = String(driver?.background_check_status ?? '').toLowerCase();
+  const verified =
+    ['approved', 'online', 'offline', 'busy'].includes(driverStatus) &&
+    ['approved', 'verified'].includes(backgroundStatus);
 
   return {
     id: String(user.auth_user_id ?? user.id),
@@ -143,6 +147,7 @@ async function buildProfilePayload(admin: ReturnType<typeof getAdminClient>, use
     wallet_status: wallet?.wallet_status ?? 'active',
     avatar_url: user.avatar_url ?? null,
     two_factor_enabled: Boolean(user.two_factor_enabled),
+    driver_status: driver?.driver_status ?? null,
     created_at: user.created_at ?? null,
   };
 }
