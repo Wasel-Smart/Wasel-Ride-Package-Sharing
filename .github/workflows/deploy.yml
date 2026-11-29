@@ -102,6 +102,16 @@ jobs:
           # v3 database commands target local unless explicitly passed --remote.
           version: 2.122.1
       - run: npm ci --legacy-peer-deps
+      - name: Verify production observability and Twilio webhook signing
+        if: env.DEPLOY_ENV == 'production'
+        env:
+          CI: 'true'
+          WASEL_REQUIRE_PRODUCTION_CONFIG: 'true'
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+          VITE_APP_INSIGHTS_CONNECTION_STRING: ${{ secrets.VITE_APP_INSIGHTS_CONNECTION_STRING }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_WEBHOOK_SIGNING_SECRET: ${{ secrets.TWILIO_WEBHOOK_SIGNING_SECRET }}
+        run: node scripts/check-observability-config.mjs
       - name: Select Supabase environment and check credentials
         id: creds
         run: |
