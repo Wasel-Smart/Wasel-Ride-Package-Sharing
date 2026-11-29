@@ -22,7 +22,7 @@ export default function VehicleFormScreen() {
   const navigation = useNavigation<NavProp>();
   const route = useRoute<RouteProps>();
   const { user } = useAuth();
-  const { vehicleId } = route.params;
+  const vehicleId = route?.params?.vehicleId;
 
   const isEdit = Boolean(vehicleId);
 
