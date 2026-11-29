@@ -18,5 +18,18 @@ describe('driver verification rules',()=>{
   const r=evaluateDriverVerification({documents:docs,checks:mixed});
   expect(r.autoApprovable).toBe(true);
  });
+ it('never approves documents that are uploaded but not verified',()=>{
+  const pending=docs.map(d=>d.document_type==='identity_front'?{...d,status:'uploaded'}:d);
+  const r=evaluateDriverVerification({documents:pending,checks});
+  expect(r.autoApprovable).toBe(false);
+  expect(r.unverifiedDocuments).toContain('identity_front');
+  expect(r.decision).toBe('processing');
+ });
+ it('never approves while a mandatory document awaits manual review',()=>{
+  const pending=docs.map(d=>d.document_type==='vehicle_registration'?{...d,status:'manual_review'}:d);
+  const r=evaluateDriverVerification({documents:pending,checks});
+  expect(r.autoApprovable).toBe(false);
+  expect(r.decision).toBe('manual_review');
+ });
  it('approves only when all documents and checks pass with low risk',()=>{const r=evaluateDriverVerification({documents:docs,checks,signals:[{code:'ok',weight:0,present:true}]});expect(r.autoApprovable).toBe(true);expect(r.decision).toBe('approved');});
 });
