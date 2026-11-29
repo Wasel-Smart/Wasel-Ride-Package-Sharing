@@ -1,0 +1,59 @@
+-- Reconcile profile history references after the canonical users table is created.
+-- The older 20260125 migration is also applied in legacy production history; this
+-- migration is idempotent for databases that already have its original FKs/trigger.
+
+CREATE OR REPLACE FUNCTION public.log_profile_change()
+RETURNS TRIGGER AS $$
+DECLARE
+  field_name TEXT;
+  old_text TEXT;
+  new_text TEXT;
+BEGIN
+  IF TG_OP = 'UPDATE' THEN
+    FOREACH field_name IN ARRAY ARRAY['full_name', 'email', 'phone_number', 'avatar_url'] LOOP
+      old_text := to_jsonb(OLD) ->> field_name;
+      new_text := to_jsonb(NEW) ->> field_name;
+      IF old_text IS DISTINCT FROM new_text THEN
+        INSERT INTO public.profile_change_history
+          (user_id, field_name, old_value, new_value, changed_by)
+        VALUES
+          (NEW.id, field_name, old_text, new_text, NEW.id);
+      END IF;
+    END LOOP;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
+
+DO $$
+BEGIN
+  IF to_regclass('public.users') IS NULL OR to_regclass('public.profile_change_history') IS NULL THEN
+    RETURN;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.profile_change_history'::regclass
+      AND conname = 'profile_change_history_user_id_fkey'
+  ) THEN
+    ALTER TABLE public.profile_change_history
+      ADD CONSTRAINT profile_change_history_user_id_fkey
+      FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.profile_change_history'::regclass
+      AND conname = 'profile_change_history_changed_by_fkey'
+  ) THEN
+    ALTER TABLE public.profile_change_history
+      ADD CONSTRAINT profile_change_history_changed_by_fkey
+      FOREIGN KEY (changed_by) REFERENCES public.users(id);
+  END IF;
+
+  DROP TRIGGER IF EXISTS trigger_log_profile_change ON public.users;
+  CREATE TRIGGER trigger_log_profile_change
+    AFTER UPDATE ON public.users
+    FOR EACH ROW
+    EXECUTE FUNCTION public.log_profile_change();
+END $$;
