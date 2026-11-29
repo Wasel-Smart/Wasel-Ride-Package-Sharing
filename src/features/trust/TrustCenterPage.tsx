@@ -182,13 +182,14 @@ export default function TrustCenterPage () {
   const [ onboardingDismissed, setOnboardingDismissed ] = useState( false );
   const [ pendingSync, setPendingSync ] = useState( false );
   const [ driverActionError, setDriverActionError ] = useState<string | null>( null );
+  const [ statusLoadError, setStatusLoadError ] = useState<string | null>( null );
   const previousStatusRef = useRef<TrustCenterStatus | null>( null );
 
   const fallbackStatus = useMemo(
     () => ( user ? buildFallbackTrustCenterStatus( user ) : null ),
     [ user ],
   );
-  const effectiveStatus = trustStatus ?? fallbackStatus;
+  const effectiveStatus = trustStatus ?? ( user?.backendMode === 'demo' ? fallbackStatus : null );
 
   useEffect( () => {
     setPhoneInput( user?.phone ?? '' );
@@ -210,12 +211,19 @@ export default function TrustCenterPage () {
       const nextStatus = await getTrustCenterStatus( user );
       setTrustStatus( nextStatus );
       previousStatusRef.current = nextStatus;
+      setStatusLoadError( null );
     } catch ( error ) {
-      const fallback = buildFallbackTrustCenterStatus( user );
-      setTrustStatus( fallback );
-      previousStatusRef.current = fallback;
+      if ( user.backendMode === 'demo' ) {
+        const fallback = buildFallbackTrustCenterStatus( user );
+        setTrustStatus( fallback );
+        previousStatusRef.current = fallback;
+      } else {
+        setTrustStatus( null );
+        previousStatusRef.current = null;
+        setStatusLoadError( toErrorMessage( error ) );
+      }
       if ( !silent ) {
-        console.warn( '[Trust Center] Using fallback status:', error );
+        console.warn( '[Trust Center] Live status could not be loaded:', error );
       }
     } finally {
       if ( !silent ) { setStatusLoading( false ); }
@@ -488,7 +496,11 @@ export default function TrustCenterPage () {
             licenseNumber: licenseNumber.trim(),
             documentReference: driverDocumentReference.trim() || undefined,
           } );
-          updateUser( { verificationLevel: 'level_2', driverStatus: 'pending_approval' } );
+          updateUser( {
+            verificationLevel: 'level_2',
+            driverStatus: 'pending_approval',
+            driverDocumentsSubmitted: true,
+          } );
           await reloadTrustStatus( true );
           await safeRefreshProfile();
           await loadReviewHistory();
@@ -651,6 +663,41 @@ export default function TrustCenterPage () {
                 { t( 'trustCenterExpanded.validationPendingSync' ) }
               </div>
             ) }
+
+            { statusLoadError && user.backendMode !== 'demo' ? (
+              <div
+                role="alert"
+                style={ {
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: SPACE[ 3 ],
+                  padding: SPACE[ 4 ],
+                  marginBottom: SPACE[ 4 ],
+                  borderRadius: R.lg,
+                  border: '1px solid var(--destructive)',
+                  color: 'var(--foreground)',
+                  background: 'var(--destructive)12',
+                  fontSize: TYPE.size.sm,
+                } }
+              >
+                <span>
+                  { ar
+                    ? 'تعذر التحقق من حالة الثقة المباشرة. لم نعرض حالة قديمة أو نفترض الموافقة.'
+                    : 'Live Trust Center status could not be verified. No cached status or assumed approval is being shown.' }
+                  { ' ' }{ statusLoadError }
+                </span>
+                <WaselButton
+                  variant="outline"
+                  onClick={ () => { void reloadTrustStatus(); } }
+                  loading={ statusLoading }
+                  disabled={ statusLoading }
+                >
+                  { ar ? 'إعادة المحاولة' : 'Retry status' }
+                </WaselButton>
+              </div>
+            ) : null }
 
             <VerificationSteps
               steps={ ( effectiveStatus?.steps ?? {} ) as Record<string, { state: string; detail?: string }> }
