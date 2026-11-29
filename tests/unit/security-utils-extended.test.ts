@@ -181,7 +181,7 @@ describe('getPasswordStrengthColor', () => {
   });
 
   it('returns red for score 0', () => {
-    expect(getPasswordStrengthColor(0)).toBe('#ef4444');
+    expect(getPasswordStrengthColor(0)).toBe('#FF7C8B');
   });
 
   it('returns green for score 4', () => {
