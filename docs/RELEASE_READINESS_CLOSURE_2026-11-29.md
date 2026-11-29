@@ -112,3 +112,14 @@ Read-only SQL checks on the live project confirmed:
 - No active `cron.job` relation is present in this project; do not assume DB cron monitoring is configured.
 
 These observations support the current service-only data-access boundary. They do not prove the full OTP user journey works; send/verify delivery, expiry, wrong-code rejection, and Auth metadata synchronization still require a real test account and provider-side execution evidence.
+
+
+## Follow-up CI findings and source fixes (2026-11-29)
+
+- The latest observed PR CI run passed the main unit suite/coverage threshold, route contracts, translation checks, static RLS coverage, web lint, Edge Function lint/tests/type-check/bundling, backend wiring, TypeScript, OAuth configuration, dependency audit, RBAC audit, and secret scans.
+- Mobile lint failed on three loose equality comparisons and three obsolete ESLint suppression comments. The PR branch now uses explicit null/undefined checks, removes obsolete suppressions, and imports React Native `Appearance` directly. These source fixes still require a fresh CI run to verify.
+- The local Supabase replay failed at the package table because `packages.status` used `trip_status DEFAULT 'posted'`. The PR branch now changes that column to `mobility_workflow_status DEFAULT 'posted'`. This source fix still requires a fresh clean replay.
+- The Supabase container startup also reported registry `Data limit exceeded` errors while pulling images. The migration replay proceeded far enough to expose the SQL enum defect, but a fresh runner with successful image pulls is still required for a complete replay.
+- The live DB drift job reported success while skipping project linking, migration-history dry run, and schema diff because provider credentials were unavailable. It is NOT evidence of zero drift.
+- The deploy workflow failed its verification gate because production observability configuration is incomplete: `VITE_SENTRY_DSN`, `VITE_APP_INSIGHTS_CONNECTION_STRING`, and `TWILIO_AUTH_TOKEN` (or `TWILIO_WEBHOOK_SIGNING_SECRET`) were absent. Configure real values in their respective providers and deployment secret stores; never substitute placeholders. No production deployment was attempted.
+- Build, Lighthouse, visual regression, and E2E smoke jobs were skipped after earlier failures. They remain unverified release gates.
