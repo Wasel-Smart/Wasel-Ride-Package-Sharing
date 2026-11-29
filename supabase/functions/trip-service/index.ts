@@ -102,7 +102,7 @@ function mapTripRow ( row: Record<string, unknown>, driverProfile?: Record<strin
 async function fetchDriverProfiles ( admin: ReturnType<typeof getAdminClient>, driverIds: string[] ): Promise<Record<string, Record<string, unknown>>> {
   const uniqueIds = Array.from( new Set( driverIds.filter( Boolean ) ) );
   if ( uniqueIds.length === 0 ) {return {};}
-  const { data: drivers } = await admin.from( 'drivers' ).select( 'driver_id, user_id, rating, driver_status, background_check_status' ).in( 'driver_id', uniqueIds );
+  const { data: drivers } = await admin.from( 'drivers' ).select( 'driver_id, user_id, rating, driver_status, background_check_status, verification_level, license_number' ).in( 'driver_id', uniqueIds );
   const driverRows = Array.isArray( drivers ) ? drivers : [];
   const userIds = driverRows.map( ( d: Record<string, unknown> ) => String( d.user_id ?? '' ) );
   if ( userIds.length === 0 ) {return {};}
@@ -121,6 +121,7 @@ async function fetchDriverProfiles ( admin: ReturnType<typeof getAdminClient>, d
         verified:
           typeof driver.license_number === 'string' &&
           driver.license_number.trim().length >= 4 &&
+          String(driver.verification_level ?? user.verification_level ?? '') === 'level_3' &&
           ['approved', 'online', 'offline', 'busy'].includes(String(driver.driver_status ?? '').toLowerCase()) &&
           ['approved', 'verified'].includes(String(driver.background_check_status ?? '').toLowerCase()),
       };
@@ -180,7 +181,7 @@ async function authorizeTripOwner (
 
   const { data: driver, error } = await auth.admin
     .from( 'drivers' )
-    .select( 'driver_id, user_id, driver_status, background_check_status, verification_level' )
+    .select( 'driver_id, user_id, driver_status, background_check_status, verification_level, license_number' )
     .eq( 'user_id', auth.canonicalUser.id )
     .maybeSingle();
   if ( error ) {return { error: json( { error: 'Internal server error' }, 500 ) };}
