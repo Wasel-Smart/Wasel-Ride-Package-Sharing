@@ -377,7 +377,7 @@ export function FindRidePage() {
                         key={corridor.id}
                         onClick={() => { setFrom(corridor.from); setTo(corridor.to); setSearched(true); }}
                         variant="outline"
-                        style={{ textAlign: 'left', padding: '0.75rem 0.875rem', height: 'auto', justifyContent: 'stretch' }}
+                        className={styles.corridorButton}
                       >
                         <div className="wsl-row-between">
                           <div>
@@ -496,7 +496,7 @@ export function FindRidePage() {
                         key={ride.id}
                         onClick={() => { void handleOpenRide(ride); }}
                         variant="outline"
-                        style={{ textAlign: 'left', padding: '0.75rem 0.875rem', height: 'auto', justifyContent: 'stretch' }}
+                        className={styles.corridorButton}
                       >
                         <div className="wsl-row-between">
                           <div>
