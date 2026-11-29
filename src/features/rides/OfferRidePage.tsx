@@ -82,6 +82,30 @@ export function OfferRidePage() {
                 : packageGate.reason ?? 'Finish the package checks before carrying packages.'}
             </div>
             {!offerGate.allowed && (
+              <div style={{ marginTop: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 6, fontSize: '0.75rem', color: DS.sub }}>
+                  <span>{ar ? 'تقدم تفعيل السائق' : 'Driver activation progress'}</span>
+                  <strong style={{ color: 'var(--foreground)', fontVariantNumeric: 'tabular-nums' }}>{driverReadiness.progressPercent}%</strong>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-label={ar ? 'تقدم تفعيل السائق' : 'Driver activation progress'}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={driverReadiness.progressPercent}
+                  aria-valuetext={`${driverReadiness.completedSteps} of ${driverReadiness.totalSteps} checks completed`}
+                  style={{ height: 8, borderRadius: 99, overflow: 'hidden', background: 'var(--secondary)' }}
+                >
+                  <div style={{ width: `${driverReadiness.progressPercent}%`, height: '100%', borderRadius: 99, background: `linear-gradient(90deg, ${DS.green}, ${DS.cyan})`, transition: 'width 220ms ease' }} />
+                </div>
+                <div style={{ color: DS.muted, fontSize: '0.68rem', marginTop: 5 }}>
+                  {ar
+                    ? 'هذه نسبة إكمال متطلبات تفعيل السائق، وليست درجة الثقة أو موافقة نهائية.'
+                    : 'This is completion of driver activation checks, not your trust score or final approval.'}
+                </div>
+              </div>
+            )}
+            {!offerGate.allowed && (
               <div style={{ color: DS.sub, fontSize: '0.78rem', lineHeight: 1.5, marginTop: 8 }}>
                 {ar
                   ? 'يتم حفظ تفاصيل المسار تلقائيًا على هذا الجهاز. يمكنك نشره فور اعتماد مستندات السائق.'
