@@ -174,6 +174,17 @@ REVOKE ALL ON TABLE public.driver_verification_progress FROM PUBLIC, anon, authe
 GRANT SELECT ON TABLE public.driver_verification_progress TO authenticated;
 GRANT ALL ON TABLE public.driver_verification_cases, public.driver_verification_progress, public.driver_verification_documents, public.driver_verification_checks, public.driver_verification_vehicles, public.driver_verification_audit_events, public.driver_verification_webhook_events, public.driver_verification_jobs TO service_role;
 
+-- Identity columns use sequences; service_role needs explicit sequence privileges
+-- when inserting audit and provider webhook events.
+REVOKE ALL ON SEQUENCE
+  public.driver_verification_audit_events_id_seq,
+  public.driver_verification_webhook_events_id_seq
+FROM PUBLIC, anon, authenticated;
+GRANT USAGE, SELECT ON SEQUENCE
+  public.driver_verification_audit_events_id_seq,
+  public.driver_verification_webhook_events_id_seq
+TO service_role;
+
 INSERT INTO storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
 VALUES ('driver-verification','driver-verification',false,15728640,ARRAY['application/pdf','image/jpeg','image/png']::text[])
 ON CONFLICT (id) DO NOTHING;
