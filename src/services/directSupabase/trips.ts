@@ -209,7 +209,9 @@ export async function getDirectTripById(tripId: string): Promise<TripSearchResul
 
 export async function getDirectDriverTrips(userId: string): Promise<TripSearchResult[]> {
   const context = await buildUserContext(userId);
-  const driver = await ensureDriverForUser(context);
+  // Users without a submitted driver record have no driver trips yet.
+  if (!context.driver) {return [];}
+  const driver = context.driver;
   const db = getDb();
   const { data, error } = await db
     .from('trips')
