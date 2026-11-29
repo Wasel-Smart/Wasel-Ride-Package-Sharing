@@ -71,12 +71,17 @@ jobs:
         with:
           version: 2.122.1
       - run: npm ci --legacy-peer-deps
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage/
       - name: Run production pre-flight checks
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_EDGE_FUNCTION_NAME: ${{ vars.VITE_EDGE_FUNCTION_NAME }}
           VITE_APP_URL: ${{ vars.PRODUCTION_URL }}
+          APP_BASE_URL: ${{ vars.APP_BASE_URL }}
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
           VITE_STRIPE_PUBLISHABLE_KEY: ${{ secrets.VITE_STRIPE_PUBLISHABLE_KEY }}
           VITE_ALLOW_DIRECT_SUPABASE_FALLBACK: ${{ vars.VITE_ALLOW_DIRECT_SUPABASE_FALLBACK }}
@@ -87,7 +92,8 @@ jobs:
           CLIQ_WEBHOOK_AMOUNT_UNIT: ${{ vars.CLIQ_WEBHOOK_AMOUNT_UNIT }}
           CLIQ_WEBHOOK_URL: ${{ vars.CLIQ_WEBHOOK_URL }}
           CLIQ_API_BASE_URL: ${{ vars.CLIQ_API_BASE_URL }}
-        run: node scripts/production-preflight.mjs
+          CLIQ_API_BASE_URL: ${{ vars.CLIQ_API_BASE_URL }}
+        run: node scripts/production-preflight.mjs --strict
       - name: Verify strict observability and Twilio webhook signing
         env:
           CI: 'true'
