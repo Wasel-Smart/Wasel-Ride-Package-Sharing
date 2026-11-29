@@ -1,5 +1,6 @@
 import {
     type getAdminClient,
+    type WalletTransactionRow,
     json,
     authenticateRequest,
     getAppBaseUrl,
