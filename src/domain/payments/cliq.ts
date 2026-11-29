@@ -37,7 +37,19 @@ export function isValidJordanCliqPhone ( phone: string ): boolean {
  */
 export function isValidJordanIban ( iban: string ): boolean {
   const cleaned = iban.replace( /\s/g, '' ).toUpperCase();
-  return /^JO\d{2}[A-Z]{4}\d{22}$/.test( cleaned );
+  if ( !/^JO\d{2}[A-Z]{4}\d{22}$/.test( cleaned ) ) { return false; }
+
+  // IBAN MOD-97 validation without converting the 30-character value to a
+  // potentially unsafe JavaScript Number.
+  const rearranged = cleaned.slice( 4 ) + cleaned.slice( 0, 4 );
+  let remainder = 0;
+  for ( const char of rearranged ) {
+    const value = char >= 'A' && char <= 'Z' ? char.charCodeAt( 0 ) - 55 : Number( char );
+    for ( const digit of String( value ) ) {
+      remainder = ( remainder * 10 + Number( digit ) ) % 97;
+    }
+  }
+  return remainder === 1;
 }
 
 /**
