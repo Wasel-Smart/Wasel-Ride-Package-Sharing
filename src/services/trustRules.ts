@@ -32,7 +32,7 @@ const CLEARED_DRIVER_STATUSES = new Set(['approved', 'online', 'offline', 'busy'
  * Missing status fails closed until the profile API returns the canonical row.
  */
 export function isDriverCleared(
-  user: Pick<WaselUser, 'verificationLevel' | 'driverStatus'>,
+  user: Pick<WaselUser, 'verificationLevel' | 'driverStatus' | 'driverDocumentsSubmitted'>,
 ): boolean {
   const status = typeof user.driverStatus === 'string' ? user.driverStatus.trim().toLowerCase() : '';
   return CLEARED_DRIVER_STATUSES.has(status);
@@ -42,6 +42,9 @@ export function isDriverCleared(
 export function hasSubmittedDriverDocuments(
   user: Pick<WaselUser, 'verificationLevel' | 'driverStatus'>,
 ): boolean {
+  if (typeof user.driverDocumentsSubmitted === 'boolean') {
+    return user.driverDocumentsSubmitted;
+  }
   const status = typeof user.driverStatus === 'string' ? user.driverStatus.trim().toLowerCase() : '';
   if (status) {
     return (
