@@ -3,6 +3,7 @@ import { evaluateTrustCapability } from '../../src/services/trustRules';
 
 const baseUser = {
     role: 'driver' as const,
+    verified: true,
     verificationLevel: 'level_3',
     walletStatus: 'active' as const,
     trustScore: 90,
