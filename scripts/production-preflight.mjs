@@ -121,7 +121,12 @@ const SERVER_ONLY_PATTERNS = [
   /AC[a-f0-9]{32}/i,
   /supabase_service_role/i,
 ];
-const viteLines = envCombined.split('\n').filter(l => l.startsWith('VITE_'));
+const viteLines = [
+  ...envCombined.split('\n').filter(l => l.startsWith('VITE_')),
+  ...Object.entries(process.env)
+    .filter(([key]) => key.startsWith('VITE_'))
+    .map(([key, value]) => `${key}=${value ?? ''}`),
+];
 let secretsInVite = false;
 for (const line of viteLines) {
   for (const pattern of SERVER_ONLY_PATTERNS) {
