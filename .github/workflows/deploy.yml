@@ -102,6 +102,13 @@ jobs:
           # v3 database commands target local unless explicitly passed --remote.
           version: 2.122.1
       - run: npm ci --legacy-peer-deps
+      - name: Block production while security checklist has open items
+        if: env.DEPLOY_ENV == 'production'
+        run: |
+          if [ ! -f SECURITY_CHECKLIST.md ] || grep -q '❌' SECURITY_CHECKLIST.md; then
+            echo "::error::Production deployment is blocked until all credential rotations and security checklist items are verified and closed."
+            exit 1
+          fi
       - name: Verify production observability and Twilio webhook signing
         if: env.DEPLOY_ENV == 'production'
         env:
