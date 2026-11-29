@@ -1,194 +1,68 @@
-# Incremental Release Guide
+# Wasel Release and Deployment Guide
 
-## Overview
+## Release versioning
 
-Wasel uses semantic versioning with automated releases. Every push to `master` triggers quality checks and can automatically create a new release.
+Wasel uses semantic versioning. Commit messages determine the release bump:
 
-## Semantic Versioning
+- **Patch**: fixes and maintenance
+- **Minor**: backward-compatible features
+- **Major**: breaking changes
 
-- **Patch** (1.0.x): Bug fixes, minor changes
-- **Minor** (1.x.0): New features, backward compatible
-- **Major** (x.0.0): Breaking changes
+Pushes to the protected `master` branch run quality checks and the automated GitHub release workflow. Creating a GitHub release does **not** deploy production.
 
-## Commit Convention
+## Validation before merge
 
-Commits determine the version bump:
-
-```bash
-# Patch release (1.0.0 → 1.0.1)
-fix: resolve authentication timeout
-chore: update dependencies
-
-# Minor release (1.0.0 → 1.1.0)
-feat: add package tracking
-feature: implement real-time notifications
-
-# Major release (1.0.0 → 2.0.0)
-feat!: redesign authentication flow
-feat: new API with BREAKING CHANGE in body
-```
-
-## Automated Release (Recommended)
-
-Push to master and let GitHub Actions handle it:
+Run locally:
 
 ```bash
-git add .
-git commit -m "feat: add driver rating system"
-git push origin master
+npm ci --legacy-peer-deps
+npm run verify
+npm run build
 ```
 
-The workflow will:
-1. Run quality checks
-2. Determine version bump from commit message
-3. Update package.json and CHANGELOG.md
-4. Create git tag and GitHub release
-5. Trigger Vercel deployment
+The pull request must also pass GitHub CI, including TypeScript, lint, unit tests and coverage, mobile checks, Edge Function bundle/type checks, Deno tests, RLS static and local-database checks, OAuth configuration, route contracts, and E2E smoke tests.
 
-## Manual Release
+The DB Drift check is not authoritative when linked production credentials are unavailable. A skipped linked check is not a production pass.
 
-For explicit control:
+## Deployment policy
 
-```bash
-# Auto-detect version bump
-npm run release
+Production deployment is intentionally **manual only**. A push to `master` does not run production database migrations, deploy Edge Functions, or publish a Vercel production build.
 
-# Specific version bump
-npm run release:patch   # 1.0.0 → 1.0.1
-npm run release:minor   # 1.0.0 → 1.1.0
-npm run release:major   # 1.0.0 → 2.0.0
-```
+The deployment workflow supports explicit staging or production dispatch:
 
-## Manual Workflow Trigger
+- **Staging** requires a separate staging Supabase project, its own credentials, a Vercel project, and a staging URL. No persistent staging branch was present at the last inspection.
+- **Production** requires all of the following:
+  - GitHub variable `WASEL_PRODUCTION_CUTOVER_APPROVED=true`, set only after DBA and project-owner sign-off.
+  - All items in `SECURITY_CHECKLIST.md` closed with evidence.
+  - Strict production observability and Twilio webhook-signing configuration.
+  - A successful linked Supabase migration dry-run and empty schema diff.
+  - Verified backup, restore rehearsal, and rollback plan.
+  - Successful local migration replay and staging integration tests.
 
-Use GitHub Actions UI:
-1. Go to Actions → Release workflow
-2. Click "Run workflow"
-3. Select version bump type
-4. Click "Run workflow"
+The workflow pins the confirmed production Supabase project ref: `ztsuuvetsiufqzeabfbr`. It cancels superseded preview builds to avoid wasting Vercel build quota.
 
-## Release Checklist
+## Required GitHub environment configuration
 
-Before releasing:
+The production deployment environment requires:
 
-- [ ] All tests pass locally: `npm run verify`
-- [ ] Working directory is clean: `git status`
-- [ ] On master branch: `git branch`
-- [ ] Latest changes pulled: `git pull`
-- [ ] Environment variables documented in `.env.example`
-- [ ] Breaking changes documented in commit message
+| Type | Names |
+|---|---|
+| Secrets | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `VITE_SENTRY_DSN`, `VITE_APP_INSIGHTS_CONNECTION_STRING`, `TWILIO_AUTH_TOKEN`, `TWILIO_WEBHOOK_SIGNING_SECRET` |
+| Variables | `PRODUCTION_URL`, `WASEL_PRODUCTION_CUTOVER_APPROVED` |
 
-## Deployment Flow
+The separate production-readiness workflow also requires provider credentials for Google/Facebook OAuth, Stripe, Twilio, communications, and CliQ. See `.github/workflows/production-readiness.yml` for the full mapping. Do not copy secret values into source files or pull requests.
 
-The deployment workflow (`.github/workflows/deploy.yml`) runs verification first,
-then applies database migrations and deploys the Supabase functions before it
-deploys the Vercel frontend. Pushes to `main` or `master` target production and
-must pass the GitHub `production` environment reviewer gate. Pull requests only
-create Vercel previews.
+## Current deployment limitation
 
-Use **Actions → Deploy → Run workflow** to deploy staging. The workflow selects
-the staging Supabase credentials and project ref and fails closed if any are
-missing; it must never share production database credentials. Configure these
-GitHub environment values before using staging:
-
-| GitHub environment | Required values |
-| --- | --- |
-| `production` | Secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`; variable `PRODUCTION_URL` |
-| `staging` | Secrets `SUPABASE_STAGING_ACCESS_TOKEN`, `SUPABASE_STAGING_DB_PASSWORD`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`; variables `SUPABASE_STAGING_PROJECT_REF`, `STAGING_URL` |
-
-The project ref for production is currently `ztsuuvetsiufqzeabfbr` in the
-workflow. Keep production reviewers enabled. The workflow pins Supabase CLI
-`2.122.1` because this repository's deployment commands use v2 semantics.
-
-Database migrations run automatically after the environment gate. Review the
-migration diff and run the database/RLS checks in staging before approving a
-production deployment. Database rollback is a forward corrective migration;
-do not force-push an older application commit over the protected branch. For a
-frontend or function regression, redeploy the previous known-good Vercel build
-or function source, then apply a reviewed database correction if needed.
+The repository is currently connected to 18 Vercel projects. Their GitHub checks are failing with Vercel build-rate-limit/account restrictions. Keep only the canonical production project and the required preview project connected to this repository, and resolve the Vercel account quota before expecting a successful preview or production deployment.
 
 ## Rollback
 
-For a frontend regression, use Vercel's dashboard to restore the previous known-good
-deployment. Keep the protected Git branch history intact. The current workflow does
-not provide an automatic Supabase rollback: migrations are forward-only in
-production, so prepare and review a corrective migration for database changes.
-Do not delete or rewrite an already-applied migration, run `db reset` against a
-hosted project, or force-push a release tag over `main`/`master`.
+- Frontend: restore the last known-good Vercel deployment.
+- Edge Functions: redeploy the last known-good, version-controlled function source only after confirming database compatibility.
+- Database: migrations are forward-only. Use a reviewed corrective migration; do not run `db reset`, mark migrations applied without executing them, or force-push an older schema over production.
+- Verify a current backup and restore rehearsal before any production DDL. The current workflow does not provide an automatic Supabase rollback.
 
-## Version History
+## Current release status
 
-View all releases:
-- GitHub: https://github.com/Wasel-Smart/Wasel-Ride-Package-Sharing/releases
-- Tags: `git tag -l`
-- Changelog: [CHANGELOG.md](../CHANGELOG.md)
-
-## Hotfix Process
-
-For urgent production fixes:
-
-```bash
-# Create hotfix branch from production tag
-git checkout -b hotfix/critical-fix v1.2.3
-
-# Make fix
-git commit -m "fix: resolve critical payment issue"
-
-# Merge to master
-git checkout master
-git merge hotfix/critical-fix
-
-# Release
-npm run release:patch
-
-# Clean up
-git branch -d hotfix/critical-fix
-```
-
-## Pre-release Versions
-
-For beta/alpha releases:
-
-```bash
-npm version prerelease --preid=beta
-git push origin master --tags
-```
-
-## Environment-Specific Releases
-
-- **Pull requests**: Vercel preview only; no Supabase changes.
-- **Staging**: Manual workflow dispatch with the `staging` environment.
-- **Production**: Push to `main` or `master`, gated by the protected `production` environment.
-
-## Monitoring Releases
-
-Track deployment status:
-- Vercel Dashboard: https://vercel.com/dashboard
-- GitHub Actions: Repository → Actions tab
-- Sentry: Monitor error rates post-release
-
-## Release Notes
-
-Automatically generated from commits. Enhance with:
-
-```bash
-# Edit CHANGELOG.md before release
-# Add manual notes under version heading
-```
-
-## Troubleshooting
-
-**Release workflow fails:**
-- Check CI logs in GitHub Actions
-- Ensure GITHUB_TOKEN has write permissions
-- Verify no uncommitted changes
-
-**Version conflict:**
-- Pull latest: `git pull --rebase`
-- Resolve conflicts in package.json
-- Continue: `git rebase --continue`
-
-**Vercel deployment fails:**
-- Check Vercel dashboard logs
-- Verify environment variables
-- Review build command output
+Production is **not release-ready**. The live database still lacks the relational schema expected by the current application runtime; the deployed main Edge Function is an older KV-backed implementation; credentials previously committed in historical environment files still require provider-side rotation; real OTP and payment-provider tests remain outstanding. See `docs/DBA_MIGRATION_RECONCILIATION_PLAN.md` and `SECURITY_CHECKLIST.md`.
