@@ -121,7 +121,8 @@ export async function ensureDriverForUser(context: UserContext): Promise<DriverR
       .from('drivers')
       .insert({
         user_id: context.user.id,
-        driver_status: 'pending_approval',
+        // A provisioned row is only a draft until a real license is submitted.
+        driver_status: 'draft',
         verification_level: context.user.verification_level ?? 'level_0',
       })
       .select('*')
@@ -136,7 +137,7 @@ export async function ensureDriverForUser(context: UserContext): Promise<DriverR
 
   // Keep pending profiles available to the UI so the driver can review setup
   // status. The trip INSERT RLS policy independently requires operator approval.
-  const allowedStatuses = ['approved', 'online', 'offline', 'busy', 'pending_approval'];
+  const allowedStatuses = ['draft', 'approved', 'online', 'offline', 'busy', 'pending_approval'];
   if (!allowedStatuses.includes(context.driver.driver_status ?? '')) {
     throw new Error(
       'Driver profile is pending approval. You can offer rides after driver verification is approved.',
