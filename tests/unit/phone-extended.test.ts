@@ -66,7 +66,7 @@ describe('normalizePhoneNumber', () => {
   });
 
   it('handles null', () => {
-    expect(normalizePhoneNumber(null)).toBe('null');
+    expect(normalizePhoneNumber(null)).toBe('');
   });
 
   it('handles undefined', () => {
