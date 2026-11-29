@@ -138,7 +138,7 @@
     "@radix-ui/react-tooltip": "^1.1.8",
     "@react-three/drei": "^10.7.8",
     "@react-three/fiber": "^9.7.0",
-    "@sentry/browser": "^8.55.2",
+    "@sentry/browser": "^11.18.0",
     "@sentry/core": "^8.55.2",
     "@sentry/react": "^8.55.2",
     "@stripe/stripe-js": "9.14.0",
