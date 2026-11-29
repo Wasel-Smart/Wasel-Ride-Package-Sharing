@@ -238,7 +238,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
           # Pinned to the same version deploy.yml uses so CI validates migrations
           # against the CLI that actually applies them. `latest` can jump to v3,

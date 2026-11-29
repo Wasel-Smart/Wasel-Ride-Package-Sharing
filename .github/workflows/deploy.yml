@@ -93,7 +93,7 @@ jobs:
         with:
           node-version: '22'
           cache: 'npm'
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
           # Keep the hosted deploy on the v2 semantics used by this repo's CLI.
           # v3 database commands target local unless explicitly passed --remote.
