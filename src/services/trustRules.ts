@@ -32,7 +32,7 @@ const CLEARED_DRIVER_STATUSES = new Set(['approved', 'online', 'offline', 'busy'
  * Missing status fails closed until the profile API returns the canonical row.
  */
 export function isDriverCleared(
-  user: Pick<WaselUser, 'verificationLevel' | 'driverStatus' | 'driverDocumentsSubmitted'>,
+  user: Pick<WaselUser, 'verificationLevel' | 'driverStatus'>,
 ): boolean {
   const status = typeof user.driverStatus === 'string' ? user.driverStatus.trim().toLowerCase() : '';
   return CLEARED_DRIVER_STATUSES.has(status);
@@ -40,7 +40,7 @@ export function isDriverCleared(
 
 /** True once a license submission is recorded, including rejected submissions that need correction. */
 export function hasSubmittedDriverDocuments(
-  user: Pick<WaselUser, 'verificationLevel' | 'driverStatus'>,
+  user: Pick<WaselUser, 'verificationLevel' | 'driverStatus' | 'driverDocumentsSubmitted'>,
 ): boolean {
   if (typeof user.driverDocumentsSubmitted === 'boolean') {
     return user.driverDocumentsSubmitted;
@@ -59,7 +59,7 @@ export function hasSubmittedDriverDocuments(
   return verificationRank(user.verificationLevel) >= 2;
 }
 
-function evaluateOfferRide(user: Pick<WaselUser, 'role' | 'phoneVerified' | 'emailVerified' | 'verificationLevel' | 'driverStatus'>): TrustGateResult {
+function evaluateOfferRide(user: Pick<WaselUser, 'role' | 'phoneVerified' | 'emailVerified' | 'verificationLevel' | 'driverStatus' | 'driverDocumentsSubmitted'>): TrustGateResult {
   if (user.role !== 'driver' && user.role !== 'both') {
     return { allowed: false, reason: 'Turn on Driver mode first.', recommendation: 'Open Driver to start.' };
   }
@@ -111,6 +111,7 @@ export function evaluateTrustCapability(
       | 'phoneVerified'
       | 'emailVerified'
       | 'driverStatus'
+      | 'driverDocumentsSubmitted'
     >
     | null
     | undefined,
