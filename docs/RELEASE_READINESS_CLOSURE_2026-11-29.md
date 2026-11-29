@@ -80,3 +80,24 @@ Do not mark 100% release-ready until all P0/P1 blockers are closed with evidence
 - After the legacy performance migration was made schema-compatible, clean Supabase startup reached `20260320000000_w_mobility_platform_complete.sql` and failed because it used the canonical `trip_status` enum with values such as `booked` and `posted`, which that enum does not define.
 - Introduced a dedicated `mobility_workflow_status` enum for mobility-specific booking/package lifecycle columns, leaving the baseline-owned `trip_status` unchanged.
 - The new commit must pass a fresh full migration replay before this fix is considered validated.
+
+
+## Live Supabase inspection (2026-11-29)
+
+Project `ztsuuvetsiufqzeabfbr` (Wasel14.online) is ACTIVE_HEALTHY, but its recorded migration history currently contains only:
+- `20260714021551_create_kv_table_0b1f4071`
+- `20261120003817_secure_phone_verification_private_storage`
+- `20261120003829_enable_rls_phone_verification_private_tables`
+- `20261120004911_remove_duplicate_kv_store_index`
+- `20261129004437_restrict_legacy_kv_store_grants`
+
+The live public schema currently has only `public.kv_store_0b1f4071`; the phone verification schema contains `rate_limits` and `verified_phones`. The relational `profiles`, `trips`, `bookings`, payments and related tables expected by the repository's current Edge Function code are not present in the live database. Do not deploy the repository's relational Edge Function or push its baseline/feature migrations to production until a separately reviewed, ordered cutover plan and verified backup/restore are in place.
+
+The live deployed `make-server-0b1f4071` Edge Function (version 4) is also not the repository's current implementation: its deployed source is a small Hono wrapper around an older KV-backed mobility snapshot and a demo booking endpoint, while the repository's `supabase/functions/make-server-0b1f4071/index.ts` routes trips, bookings, payments, identity, trust, GDPR, chat, moderation and communications. This deployment/source divergence is a release blocker. A function deploy without the required live schema would risk runtime failures and data loss; no production deployment was attempted.
+
+Live Supabase advisor observations:
+- RLS enabled with no policies on `phone_verification_private.rate_limits` and `verified_phones`; direct anon/authenticated SELECT grants are absent. This is expected for service-only private tables, but confirm all intended RPC/function execution privileges remain tightly scoped.
+- RLS enabled with no policies on `public.kv_store_0b1f4071`; anon/authenticated SELECT grants are absent and service_role SELECT is present. This matches the service-only access design; continue validating write/delete privileges and function-only access.
+- One unused KV index is reported. Do not drop it solely from one snapshot; confirm workload and usage window first.
+
+Supabase project access is available, but the other previously referenced project ID was not accessible. Use `ztsuuvetsiufqzeabfbr` as the live Wasel14.online project for subsequent checks.
