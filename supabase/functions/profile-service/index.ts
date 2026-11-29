@@ -120,7 +120,7 @@ function toNumber(value: unknown, fallback = 0): number {
 async function buildProfilePayload(admin: ReturnType<typeof getAdminClient>, user: Record<string, unknown>) {
   const { data: wallet } = await admin.from('wallets').select('balance, wallet_status').eq('user_id', String(user.id)).maybeSingle();
   const { data: verification } = await admin.from('verification_records').select('verification_level').eq('user_id', String(user.id)).order('updated_at', { ascending: false }).limit(1).maybeSingle();
-  const { data: driver } = await admin.from('drivers').select('driver_id, rating, driver_status, background_check_status, verification_level').eq('user_id', String(user.id)).maybeSingle();
+  const { data: driver } = await admin.from('drivers').select('driver_id, rating, driver_status, background_check_status, verification_level, license_number').eq('user_id', String(user.id)).maybeSingle();
 
   // "Verified" means an approved driver: phone and email are confirmed and an
   // operator has cleared the submitted driver documents.
@@ -148,6 +148,8 @@ async function buildProfilePayload(admin: ReturnType<typeof getAdminClient>, use
     avatar_url: user.avatar_url ?? null,
     two_factor_enabled: Boolean(user.two_factor_enabled),
     driver_status: driver?.driver_status ?? null,
+    driver_documents_submitted:
+      typeof driver?.license_number === 'string' && driver.license_number.trim().length >= 4,
     created_at: user.created_at ?? null,
   };
 }
