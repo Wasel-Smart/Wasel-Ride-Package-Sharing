@@ -118,7 +118,7 @@ Write-Host "  git push --force-with-lease origin --all          # coordinate wit
 # ---------------------------------------------------------------- 4. Webhook gate probe
 Write-Host "`n== 4. Does the Supabase gateway block webhooks? ==" -ForegroundColor Cyan
 
-$base = 'https://zexlxabdcsjefptmjhuq.supabase.co/functions/v1/make-server-0b1f4071'
+$base = 'https://ztsuuvetsiufqzeabfbr.supabase.co/functions/v1/make-server-0b1f4071'
 foreach ($route in '/payments/webhooks/stripe', '/communications/webhooks/twilio') {
   $body = ''
   $status = 'n/a'
