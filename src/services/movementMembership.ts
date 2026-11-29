@@ -273,3 +273,56 @@ export function getMembershipCorridor(routeId?: string | null): CorridorOpportun
   if (!routeId) {return getCorridorOpportunityById(DEFAULT_CORRIDOR_ID);}
   return getCorridorOpportunityById(routeId);
 }
+
+// ── Referral code flow ────────────────────────────────────────────────────────
+
+/**
+ * Generates a referral code for the user (deterministic from their user ID).
+ * Format: WSL-XXXXXXXX (8 uppercase alphanumeric chars).
+ */
+export function generateReferralCode(userId: string): string {
+  const hash = userId.replace(/-/g, '').slice(0, 8).toUpperCase();
+  return `WSL-${hash}`;
+}
+
+/**
+ * Redeems a referral code and credits both the referrer and the new user.
+ * Returns the number of credits awarded to this user.
+ */
+export async function redeemReferralCode(
+  userId: string,
+  referralCode: string,
+): Promise<{ creditsAwarded: number; referrerCode: string }> {
+  if (!supabase) { throw new Error('Referral redemption requires a Supabase connection.'); }
+  // Normalize code
+  const code = referralCode.trim().toUpperCase();
+  if (!/^WSL-[A-Z0-9]{8}$/.test(code)) {
+    throw new Error('Invalid referral code format. Codes look like WSL-XXXXXXXX.');
+  }
+  const { error } = await supabase.rpc('redeem_referral_code', {
+    p_user_id: userId,
+    p_referral_code: code,
+  });
+  if (error) { throw new Error(`Could not redeem referral code: ${error.message}`); }
+  // Award credits locally
+  recordMovementActivity('referral_unlocked', null, DEFAULT_POINTS.referral_unlocked, userId);
+  return { creditsAwarded: DEFAULT_POINTS.referral_unlocked, referrerCode: code };
+}
+
+// ── Credit expiry ─────────────────────────────────────────────────────────────
+
+/**
+ * Credits expire if no activity is recorded for 180 days.
+ * This function checks last activity and zeroes expired credits,
+ * then syncs the update. Call on app load after `hydrateMovementMembership`.
+ */
+export function expireStaleCredits(userId?: string | null): MovementMembershipSnapshot {
+  const current = readSnapshot();
+  if (!current.lastActivityDate) { return current; }
+  const daysSince = Math.floor(
+    (Date.now() - new Date(current.lastActivityDate).getTime()) / 86_400_000,
+  );
+  if (daysSince < 180) { return current; }
+  const next = { ...current, movementCredits: 0, loyaltyTier: resolveTier(0) as LoyaltyTier };
+  return writeSnapshotWithSync(next, userId);
+}

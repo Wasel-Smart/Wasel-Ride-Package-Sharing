@@ -129,3 +129,30 @@ export const bookingsAPI = {
     });
   },
 };
+
+// ── Return-trip helpers ───────────────────────────────────────────────────────
+
+/**
+ * Creates a return booking for an existing outbound booking.
+ * Swaps from/to and uses a new departure date supplied by the caller.
+ */
+export async function createReturnBooking(input: {
+  outboundBookingId: string;
+  tripId: string;
+  from: string;
+  to: string;
+  returnDate: string;
+  seatsRequested: number;
+}): Promise<BookingRecord> {
+  return bookingsAPI.createBooking({
+    tripId: input.tripId,
+    seatsRequested: input.seatsRequested,
+    pickup: input.to,    // return direction: original destination is new pickup
+    dropoff: input.from, // original origin is new dropoff
+    metadata: {
+      is_return: true,
+      outbound_booking_id: input.outboundBookingId,
+      departure_date: input.returnDate,
+    },
+  });
+}
