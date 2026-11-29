@@ -1,4 +1,5 @@
 import { supabase } from '@/utils/supabase/client';
+import { supabase } from '@/utils/supabase/client';
 import { apiGet, apiPost } from '@/utils/api';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 
@@ -136,7 +137,6 @@ class ChatService {
     );
     return Math.max(0, Number(response.count) || 0);
   }
-}
 
   /**
    * Archives all messages for a trip once it ends.
@@ -174,4 +174,6 @@ class ChatService {
       return [];
     }
   }
+
+}
 export const chatService = new ChatService();
