@@ -119,6 +119,8 @@ async function fetchDriverProfiles ( admin: ReturnType<typeof getAdminClient>, d
         email: user.email ?? null,
         rating: toNumber( driver.rating ?? user.rating, 0 ),
         verified:
+          typeof driver.license_number === 'string' &&
+          driver.license_number.trim().length >= 4 &&
           ['approved', 'online', 'offline', 'busy'].includes(String(driver.driver_status ?? '').toLowerCase()) &&
           ['approved', 'verified'].includes(String(driver.background_check_status ?? '').toLowerCase()),
       };
@@ -154,8 +156,10 @@ function isApprovedDriver (
 ): boolean {
   const role = String( user.role ?? 'passenger' );
   const verificationLevel = String( driver.verification_level ?? user.verification_level ?? 'level_0' );
-  const driverStatus = String( driver.driver_status ?? 'pending_approval' );
+  const driverStatus = String( driver.driver_status ?? 'draft' );
   const backgroundStatus = String( driver.background_check_status ?? 'pending' );
+  const hasLicense =
+    typeof driver.license_number === 'string' && driver.license_number.trim().length >= 4;
 
   return (
     ( role === 'driver' || role === 'both' ) &&
@@ -163,6 +167,7 @@ function isApprovedDriver (
     emailConfirmed &&
     verificationLevel === 'level_3' &&
     driverStatus === 'approved' &&
+    hasLicense &&
     ( backgroundStatus === 'approved' || backgroundStatus === 'verified' )
   );
 }
