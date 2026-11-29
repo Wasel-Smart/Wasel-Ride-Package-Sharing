@@ -31,26 +31,53 @@ BEGIN
     RETURN;
   END IF;
 
+  -- Earlier deployments may have these constraints pointing at the renamed
+  -- legacy_users_segments table. Rebind them to the canonical users table.
+  IF EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.profile_change_history'::regclass
+      AND conname = 'profile_change_history_user_id_fkey'
+      AND confrelid <> 'public.users'::regclass
+  ) THEN
+    ALTER TABLE public.profile_change_history
+      DROP CONSTRAINT profile_change_history_user_id_fkey;
+  END IF;
+
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
     WHERE conrelid = 'public.profile_change_history'::regclass
       AND conname = 'profile_change_history_user_id_fkey'
+      AND confrelid = 'public.users'::regclass
   ) THEN
     ALTER TABLE public.profile_change_history
       ADD CONSTRAINT profile_change_history_user_id_fkey
       FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
   END IF;
 
+  IF EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.profile_change_history'::regclass
+      AND conname = 'profile_change_history_changed_by_fkey'
+      AND confrelid <> 'public.users'::regclass
+  ) THEN
+    ALTER TABLE public.profile_change_history
+      DROP CONSTRAINT profile_change_history_changed_by_fkey;
+  END IF;
+
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
     WHERE conrelid = 'public.profile_change_history'::regclass
       AND conname = 'profile_change_history_changed_by_fkey'
+      AND confrelid = 'public.users'::regclass
   ) THEN
     ALTER TABLE public.profile_change_history
       ADD CONSTRAINT profile_change_history_changed_by_fkey
       FOREIGN KEY (changed_by) REFERENCES public.users(id);
   END IF;
 
+  IF to_regclass('public.legacy_users_segments') IS NOT NULL THEN
+    DROP TRIGGER IF EXISTS trigger_log_profile_change ON public.legacy_users_segments;
+  END IF;
   DROP TRIGGER IF EXISTS trigger_log_profile_change ON public.users;
   CREATE TRIGGER trigger_log_profile_change
     AFTER UPDATE ON public.users
