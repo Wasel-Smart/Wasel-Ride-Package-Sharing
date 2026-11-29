@@ -30,6 +30,7 @@ import {
   getSupportPhoneUrl,
   getWhatsAppSupportUrl,
 } from '../../utils/env';
+import { createSupportTicket, type SupportTopic } from '../../services/supportInbox';
 import { C,  F, R, SH, SPACE, TYPE  } from '../../utils/wasel-ds';
 
 const supportTopics = [
@@ -276,6 +277,8 @@ export function SupportPage() {
   const [formTopic, setFormTopic] = useState('');
   const [formMessage, setFormMessage] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const recommendedChannel = formTopic ? TOPIC_CHANNEL[formTopic] : null;
 
@@ -290,10 +293,32 @@ export function SupportPage() {
     legalFormAr: 'ذات مسؤولية محدودة',
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const TOPIC_MAP: Record<string, SupportTopic> = {
+    'Ride issue': 'ride_issue',
+    'Package issue': 'package_issue',
+    'Wallet question': 'payment',
+    'Account access': 'general',
+    'Driver verification': 'verification',
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formEmail || !formTopic || !formMessage) {return;}
-    setSubmitted(true);
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      await createSupportTicket(user?.id ?? null, {
+        topic: TOPIC_MAP[formTopic] ?? 'general',
+        subject: formTopic,
+        detail: formMessage,
+        channel: 'in_app',
+      });
+      setSubmitted(true);
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Could not send your message. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -573,7 +598,7 @@ export function SupportPage() {
               </button>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 12 }}>
+            <form onSubmit={(e) => { void handleSubmit(e); }} style={{ display: 'grid', gap: 12 }}>
               <input
                 required
                 type="email"
@@ -657,8 +682,11 @@ export function SupportPage() {
                   boxSizing: 'border-box',
                 }}
               />
-              <WaselButton type="submit" variant="primary">
-                {t('supportPage.send_message')}
+              {submitError && (
+                <p style={{ color: 'var(--destructive)', fontSize: TYPE.size.sm, fontFamily: F }}>{submitError}</p>
+              )}
+              <WaselButton type="submit" variant="primary" disabled={submitting}>
+                {submitting ? (ar ? 'جارٍ الإرسال...' : 'Sending...') : t('supportPage.send_message')}
               </WaselButton>
             </form>
           )}

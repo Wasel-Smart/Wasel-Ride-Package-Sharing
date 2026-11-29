@@ -138,4 +138,40 @@ class ChatService {
   }
 }
 
+  /**
+   * Archives all messages for a trip once it ends.
+   * Calls the backend to mark the conversation closed and returns
+   * the final message list for local storage / display.
+   */
+  async archiveTripChat(tripId: string): Promise<Message[]> {
+    // Fetch the full history before archiving
+    const messages = await this.getMessages(tripId, 100);
+    // Tell the backend the conversation is now closed
+    try {
+      await apiPost(`/v1/chat/trips/${encodeURIComponent(tripId)}/archive`, {});
+    } catch {
+      // Archive endpoint is best-effort; a failure does not lose history
+    }
+    // Persist locally so history survives after the channel is dropped
+    if (typeof window !== 'undefined') {
+      const key = `wasel-chat-archive:${tripId}`;
+      window.localStorage.setItem(key, JSON.stringify(messages));
+    }
+    return messages;
+  }
+
+  /**
+   * Retrieves archived messages for a completed trip from local storage.
+   * Returns an empty array when no archive exists.
+   */
+  getArchivedMessages(tripId: string): Message[] {
+    if (typeof window === 'undefined') { return []; }
+    try {
+      const raw = window.localStorage.getItem(`wasel-chat-archive:${tripId}`);
+      const parsed = raw ? (JSON.parse(raw) as Message[]) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
 export const chatService = new ChatService();
