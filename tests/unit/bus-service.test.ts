@@ -347,7 +347,7 @@ describe('bus service -- getStoredBusBookings', () => {
   });
 
   it('gracefully handles corrupt localStorage', async () => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined') { return; }
     window.localStorage.setItem('wasel-bus-bookings', '}{invalid json');
 
     const { getStoredBusBookings } = await import('@/services/bus');
