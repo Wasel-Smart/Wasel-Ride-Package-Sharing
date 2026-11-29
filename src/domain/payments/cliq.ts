@@ -37,7 +37,7 @@ export function isValidJordanCliqPhone ( phone: string ): boolean {
  */
 export function isValidJordanIban ( iban: string ): boolean {
   const cleaned = iban.replace( /\s/g, '' ).toUpperCase();
-  return /^JO\d{2}[A-Z]{4}\d{20}$/.test( cleaned );
+  return /^JO\d{2}[A-Z]{4}\d{22}$/.test( cleaned );
 }
 
 /**
