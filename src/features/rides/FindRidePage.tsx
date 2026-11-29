@@ -18,6 +18,7 @@ import { FindRideCard } from './components/FindRideCard';
 import { FindRidePackagePanel } from './components/FindRidePackagePanel';
 import { FindRideTripDetailModal } from './components/FindRideTripDetailModal';
 import { useFindRideController } from './hooks/useFindRideController';
+import styles from './FindRidePage.module.css';
 
 export function FindRidePage() {
   const ctrl = useFindRideController();
@@ -96,8 +97,8 @@ export function FindRidePage() {
                       value={field.value}
                       onChange={field.setter}
                       options={CITIES.map(city => ({ value: city, label: city }))}
-                      containerStyle={{ gap: 0 }}
-                      style={{ height: 46, paddingLeft: 42 }}
+                      containerClassName={styles.searchSelectContainer}
+                      className={styles.searchSelect}
                     />
                   </div>
                 ))}
@@ -108,13 +109,13 @@ export function FindRidePage() {
                     type="date"
                     value={date}
                     onChange={setDate}
-                    style={{ height: 46 }}
+                    className={styles.searchInput}
                   />
                 </div>
               </div>
 
               {searchError && (
-                <p role="alert" style={{ color: DS.gold, fontSize: '0.8rem', marginBottom: '0.5rem' }}>
+                <p role="alert" className={styles.searchWarning} style={{ color: DS.gold }}>
                   {searchError}
                 </p>
               )}
@@ -124,13 +125,7 @@ export function FindRidePage() {
                   <span
                     role="status"
                     aria-label={t.searching}
-                    style={{
-                      width: 20, height: 20,
-                      border: `2px solid ${'var(--border)'}`,
-                      borderTop: `2px solid ${'var(--foreground)'}`,
-                      borderRadius: '50%',
-                      display: 'inline-block',
-                    }}
+                    className={styles.searchSpinner}
                   />
                 ) : (
                   <Search size={18} />
@@ -237,8 +232,7 @@ export function FindRidePage() {
                     key="ride-inventory-loading"
                     role="status" aria-live="polite" aria-label={t.searching}
                     initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-                    className="wsl-card"
-                    style={{ textAlign: 'center', padding: '2rem 1.5rem', color: DS.sub }}
+                    className={`wsl-card ${styles.loadingPanel}`}
                   >
                     {t.searching}
                   </motion.div>
@@ -274,7 +268,7 @@ export function FindRidePage() {
                     <WaselButton
                       onClick={() => { void handleDemandCapture(); }}
                       fullWidth variant="outline"
-                      style={{ marginTop: '0.625rem' }}
+                      className={styles.notifyButton}
                     >
                       {copy.notifyMe}
                     </WaselButton>
@@ -294,7 +288,7 @@ export function FindRidePage() {
                               key={ride.id}
                               onClick={() => { void handleOpenRide(ride); }}
                               variant="outline"
-                              style={{ textAlign: 'left', padding: '0.75rem 0.875rem', height: 'auto', justifyContent: 'stretch' }}
+                              className={styles.corridorButton}
                             >
                               <div className="wsl-row-between">
                                 <div>
