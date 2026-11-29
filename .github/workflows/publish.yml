@@ -11,11 +11,21 @@ on:
       - master
 
 jobs:
+  # GitHub may still create a workflow run for feature-branch pushes. Give those
+  # runs an explicit successful no-op instead of a zero-job failure.
+  skip_publish:
+    name: Skip non-release push
+    runs-on: ubuntu-latest
+    if: ${{ github.ref != 'refs/heads/master' || !startsWith(github.event.head_commit.message, 'chore(release): prepare for') }}
+    steps:
+      - name: Explain release gate
+        run: echo "Release publishing runs only for prepared release commits on master."
+
   publish:
     name: Tag and Publish Release
     runs-on: ubuntu-latest
-    # This job should only run for commits coming from merged release branches
-    if: startsWith(github.event.head_commit.message, 'chore(release): prepare for')
+    # Only a prepared release commit on master can create a tag or GitHub release.
+    if: ${{ github.ref == 'refs/heads/master' && startsWith(github.event.head_commit.message, 'chore(release): prepare for') }}
 
     steps:
       - name: Checkout code
