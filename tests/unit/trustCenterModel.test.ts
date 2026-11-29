@@ -52,9 +52,23 @@ describe('trustCenterModel: buildFallbackTrustCenterStatus', () => {
 
   it('treats an approved driver as complete', () => {
     const status = buildFallbackTrustCenterStatus(
-      user({ role: 'both', driverStatus: 'approved' }),
+      user({ role: 'both', driverStatus: 'approved', verified: true }),
     );
     expect(status.steps.driverDocuments.state).toBe('completed');
+  });
+
+  it('does not treat stale level_3 as document approval while review is pending', () => {
+    const status = buildFallbackTrustCenterStatus(
+      user({ role: 'driver', verificationLevel: 'level_3', driverStatus: 'pending_approval', driverDocumentsSubmitted: true }),
+    );
+    expect(status.steps.driverDocuments.state).toBe('in_progress');
+  });
+
+  it('does not count an empty placeholder driver row as a document submission', () => {
+    const status = buildFallbackTrustCenterStatus(
+      user({ role: 'driver', verificationLevel: 'level_3', driverStatus: 'draft', driverDocumentsSubmitted: false }),
+    );
+    expect(status.steps.driverDocuments.state).toBe('not_started');
   });
 
   it('asks a driver with no review to submit documents', () => {
@@ -68,6 +82,8 @@ describe('trustCenterModel: buildFallbackTrustCenterStatus', () => {
       user({
         role: 'driver',
         verificationLevel: 'level_3',
+        driverStatus: 'approved',
+        verified: true,
         email: 'a@example.com',
         emailVerified: true,
         phone: '+962790000000',
