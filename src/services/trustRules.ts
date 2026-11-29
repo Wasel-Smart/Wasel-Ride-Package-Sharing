@@ -27,32 +27,33 @@ function verificationRank ( level?: string ): number {
 const CLEARED_DRIVER_STATUSES = new Set(['approved', 'online', 'offline', 'busy']);
 
 /**
- * A driver is cleared once an operator has approved the submitted driver
- * documents. The backend driver status is the source of truth (it is what
- * `POST /trips` enforces), so a known status always wins: a `pending_approval`
- * or `rejected` driver is NOT cleared even if a stale level_3 is cached.
- * level_3 is only trusted as an equivalent when the status is unknown, so a
- * profile that has no status field never locks out an approved driver.
+ * Driver clearance is an operational approval, not a trust-score or
+ * verification-level threshold. Only the persisted driver status can grant it.
+ * Missing status fails closed until the profile API returns the canonical row.
  */
 export function isDriverCleared(
   user: Pick<WaselUser, 'verificationLevel' | 'driverStatus'>,
 ): boolean {
-  const status = typeof user.driverStatus === 'string' ? user.driverStatus.trim() : '';
-  if (status) {
-    return CLEARED_DRIVER_STATUSES.has(status);
-  }
-  return verificationRank(user.verificationLevel) >= 3;
+  const status = typeof user.driverStatus === 'string' ? user.driverStatus.trim().toLowerCase() : '';
+  return CLEARED_DRIVER_STATUSES.has(status);
 }
 
-/** True once the driver has sent documents that are waiting for (or past) review. */
+/** True once a license submission is recorded, including rejected submissions that need correction. */
 export function hasSubmittedDriverDocuments(
   user: Pick<WaselUser, 'verificationLevel' | 'driverStatus'>,
 ): boolean {
-  return (
-    isDriverCleared(user) ||
-    user.driverStatus === 'pending_approval' ||
-    verificationRank(user.verificationLevel) >= 2
-  );
+  const status = typeof user.driverStatus === 'string' ? user.driverStatus.trim().toLowerCase() : '';
+  if (status) {
+    return (
+      CLEARED_DRIVER_STATUSES.has(status) ||
+      status === 'pending_approval' ||
+      status === 'rejected' ||
+      status === 'suspended'
+    );
+  }
+  // Older profile payloads may not include driver_status. Level 2 means a
+  // submission is being reviewed; level 3 alone never proves approval.
+  return verificationRank(user.verificationLevel) >= 2;
 }
 
 function evaluateOfferRide(user: Pick<WaselUser, 'role' | 'phoneVerified' | 'emailVerified' | 'verificationLevel' | 'driverStatus'>): TrustGateResult {
