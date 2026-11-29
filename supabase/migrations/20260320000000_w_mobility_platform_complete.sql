@@ -62,6 +62,9 @@ BEGIN
   END IF;
 END
 $types$;
+-- Keep the mobility workflow lifecycle enum separate from the canonical trip_status
+-- enum in 20260210000000_baseline_schema.sql. Do not merge the two vocabularies:
+-- baseline trip rows and mobility booking/package rows have different states.
 -- CORE TABLES
 -- =====================================================
 
