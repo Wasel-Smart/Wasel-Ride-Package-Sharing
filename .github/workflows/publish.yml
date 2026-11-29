@@ -7,8 +7,6 @@ permissions:
 
 on:
   push:
-    branches:
-      - master
 
 jobs:
   # GitHub may still create a workflow run for feature-branch pushes. Give those
