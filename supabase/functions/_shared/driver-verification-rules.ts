@@ -1,0 +1,40 @@
+export const REQUIRED_DRIVER_DOCUMENTS = ['identity_front','selfie','driving_license_front','vehicle_registration','insurance_certificate','vehicle_inspection'] as const;
+export const OPTIONAL_DRIVER_DOCUMENTS = ['identity_back','driving_license_back','owner_authorization'] as const;
+export const REQUIRED_DRIVER_CHECKS = ['identity','liveness','face_match','document_authenticity','driving_license_registry','vehicle_registry','insurance_registry','vehicle_inspection_registry','ownership_or_authorization'] as const;
+export type DriverVerificationCheckStatus = 'pending'|'passed'|'failed'|'manual_review'|'unavailable'|'retrying';
+export interface VerificationSignal { code:string; weight:number; present:boolean }
+export interface DriverVerificationRuleInput {
+ documents:Array<{document_type:string;status:string}>;
+ checks:Array<{check_type:string;status:DriverVerificationCheckStatus}>;
+ signals?:VerificationSignal[];
+ ownershipType?:'self'|'authorized';
+}
+export interface DriverVerificationDecision {
+ riskScore:number; riskReasons:string[]; missingDocuments:string[]; missingChecks:string[];
+ failedChecks:string[]; unavailableChecks:string[];
+ decision:'processing'|'manual_review'|'rejected'|'approved'; autoApprovable:boolean;
+}
+export function calculateDriverVerificationRisk(signals:VerificationSignal[]=[]):{score:number;reasons:string[]} {
+ const present=signals.filter(signal=>signal.present);
+ const score=Math.min(100,present.reduce((sum,signal)=>sum+(Number.isFinite(signal.weight)?Math.max(0,signal.weight):0),0));
+ return {score,reasons:present.map(signal=>signal.code).slice(0,20)};
+}
+export function evaluateDriverVerification(input:DriverVerificationRuleInput):DriverVerificationDecision {
+ const documentTypes=new Set(input.documents.filter(d=>['uploaded','processing','manual_review','verified'].includes(d.status)).map(d=>d.document_type));
+ const missingDocuments:string[]=REQUIRED_DRIVER_DOCUMENTS.filter(type=>!documentTypes.has(type));
+ if(input.ownershipType==='authorized'&&!documentTypes.has('owner_authorization')) missingDocuments.push('owner_authorization');
+ const checkMap=new Map(input.checks.map(check=>[check.check_type,check.status]));
+ const missingChecks=REQUIRED_DRIVER_CHECKS.filter(type=>!checkMap.has(type));
+ const failedChecks=REQUIRED_DRIVER_CHECKS.filter(type=>checkMap.get(type)==='failed');
+ const unavailableChecks=REQUIRED_DRIVER_CHECKS.filter(type=>['unavailable','manual_review'].includes(checkMap.get(type)??''));
+ const risk=calculateDriverVerificationRisk(input.signals);
+ const allChecksPassed=REQUIRED_DRIVER_CHECKS.every(type=>checkMap.get(type)==='passed');
+ const allDocumentsPresent=missingDocuments.length===0;
+ const autoApprovable=allDocumentsPresent&&allChecksPassed&&risk.score<20;
+ let decision:DriverVerificationDecision['decision']='processing';
+ if(failedChecks.length>0) decision='manual_review';
+ else if(unavailableChecks.length>0||missingChecks.length>0) decision=allDocumentsPresent?'manual_review':'processing';
+ else if(autoApprovable) decision='approved';
+ else if(risk.score>=20) decision='manual_review';
+ return {riskScore:risk.score,riskReasons:risk.reasons,missingDocuments,missingChecks,failedChecks,unavailableChecks,decision,autoApprovable};
+}
