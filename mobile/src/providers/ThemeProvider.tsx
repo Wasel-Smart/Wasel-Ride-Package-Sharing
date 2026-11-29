@@ -16,13 +16,13 @@ import React, {
   useState,
   type ReactNode,
 } from 'react';
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { Appearance } = require('react-native') as {
+import { Appearance } from 'react-native';
+/* const { Appearance } = require('react-native') as {
   Appearance: {
     getColorScheme(): 'light' | 'dark' | 'unspecified' | null;
     addChangeListener(listener: (prefs: { colorScheme: 'light' | 'dark' | 'unspecified' | null }) => void): { remove(): void };
   };
-};
+}; */
 import { DARK_COLORS, LIGHT_COLORS, type WaselColors } from '../theme';
 
 interface ThemeContextValue {
