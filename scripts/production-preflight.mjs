@@ -85,7 +85,7 @@ function getEnvValue(key) {
 for (const key of REQUIRED_PROD_VARS) {
   const val = getEnvValue(key);
   if (!val) {
-    warn(`${key} is not set — must be configured in Vercel before deploy`);
+    fail(`${key} is not set — configure it in Vercel before production deploy`);
   } else if (PLACEHOLDER_PATTERNS.some(p => p.test(val))) {
     fail(`${key} contains a placeholder value — replace with real credentials`);
   } else {
