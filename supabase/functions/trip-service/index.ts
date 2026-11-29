@@ -284,15 +284,79 @@ async function handleTripRequest ( request: Request, path: string ) {
     if ( 'error' in auth ) {return auth.error;}
     const ownership = await authorizeTripOwner( auth, tripRoute.id );
     if ( 'error' in ownership ) {return ownership.error;}
+
     if ( request.method === 'DELETE' ) {
-      const { error } = await auth.admin.from( 'trips' ).update( { trip_status: 'cancelled', deleted_at: new Date().toISOString() } ).eq( 'trip_id', tripRoute.id ).eq( 'driver_id', ownership.driver.driver_id );
-      return error ? json( { error: 'Internal server error' }, 500 ) : json( { success: true } );
+      // Route through state machine — 'cancelled' is an allowed transition from open/booked/in_progress/draft.
+      const { error } = await auth.admin.rpc( 'app_transition_trip_status', {
+        p_trip_id:    tripRoute.id,
+        p_new_status: 'cancelled',
+        p_actor_id:   auth.canonicalUser.id,
+        p_actor_role: 'driver',
+        p_reason:     'driver_cancelled',
+      } );
+      if ( error ) {
+        const msg = typeof error === 'object' && 'message' in error ? String( (error as { message: unknown }).message ) : '';
+        if ( msg.includes( 'trip_status_illegal_transition' ) ) {
+          return json( { error: 'Trip cannot be cancelled from its current status.' }, 409 );
+        }
+        return json( { error: 'Internal server error' }, 500 );
+      }
+      // Soft-delete tombstone (does not change trip_status — guard allows this).
+      await auth.admin.from( 'trips' ).update( { deleted_at: new Date().toISOString() } ).eq( 'trip_id', tripRoute.id );
+      return json( { success: true } );
     }
-    if ( request.method === 'POST' ) {
-      const { error } = await auth.admin.from( 'trips' ).update( { trip_status: 'open' } ).eq( 'trip_id', tripRoute.id ).eq( 'driver_id', ownership.driver.driver_id );
-      return error ? json( { error: 'Internal server error' }, 500 ) : json( { success: true } );
+
+    if ( request.method === 'POST' && tripRoute?.action === 'publish' ) {
+      // draft → open
+      const { error } = await auth.admin.rpc( 'app_transition_trip_status', {
+        p_trip_id:    tripRoute.id,
+        p_new_status: 'open',
+        p_actor_id:   auth.canonicalUser.id,
+        p_actor_role: 'driver',
+        p_reason:     'driver_published',
+      } );
+      if ( error ) {
+        const msg = typeof error === 'object' && 'message' in error ? String( (error as { message: unknown }).message ) : '';
+        if ( msg.includes( 'trip_status_illegal_transition' ) ) {
+          return json( { error: 'Trip cannot be published from its current status.' }, 409 );
+        }
+        return json( { error: 'Internal server error' }, 500 );
+      }
+      return json( { success: true } );
     }
+
+    // PUT — edit non-status fields, or trigger a status transition if body.status is set.
     const body = await request.json().catch( () => ( {} ) );
+
+    // If the caller wants a status change, go through the state machine.
+    if ( typeof body.status === 'string' ) {
+      const targetStatus = body.status === 'active' ? 'open' : body.status;
+      const { error } = await auth.admin.rpc( 'app_transition_trip_status', {
+        p_trip_id:    tripRoute.id,
+        p_new_status: targetStatus,
+        p_actor_id:   auth.canonicalUser.id,
+        p_actor_role: 'driver',
+        p_reason:     body.reason ?? null,
+      } );
+      if ( error ) {
+        const msg = typeof error === 'object' && 'message' in error ? String( (error as { message: unknown }).message ) : '';
+        if ( msg.includes( 'trip_status_illegal_transition' ) ) {
+          return json( { error: `Transition to '${targetStatus}' is not allowed from the current status.` }, 409 );
+        }
+        if ( msg.includes( 'trip_status_no_change' ) ) {
+          return json( { error: 'Trip is already in that status.' }, 409 );
+        }
+        return json( { error: 'Internal server error' }, 500 );
+      }
+      // If that was the only change, return the updated trip.
+      if ( !body.from && !body.to && !body.date && !body.time && body.seats === undefined && body.price === undefined && body.note === undefined ) {
+        const { data: updated } = await auth.admin.from( 'trips' ).select( '*' ).eq( 'trip_id', tripRoute.id ).single();
+        const profiles = await fetchDriverProfiles( auth.admin, [ String( updated?.driver_id ?? '' ) ] );
+        return json( mapTripRow( updated ?? {}, profiles[ String( updated?.driver_id ?? '' ) ] ) );
+      }
+    }
+
+    // Apply non-status field edits (never touches trip_status — trigger allows it).
     const patch: Record<string, unknown> = {};
     if ( body.from ) {patch.origin_city = body.from;}
     if ( body.to ) {patch.destination_city = body.to;}
@@ -300,12 +364,42 @@ async function handleTripRequest ( request: Request, path: string ) {
     if ( body.date ) {patch.departure_date = body.date;}
     if ( typeof body.seats === 'number' ) {patch.available_seats = body.seats;}
     if ( typeof body.price === 'number' ) {patch.price_per_seat = body.price;}
-    if ( typeof body.status === 'string' ) {patch.trip_status = body.status === 'active' ? 'open' : body.status;}
     if ( typeof body.note === 'string' ) {patch.notes = body.note;}
+
+    if ( Object.keys( patch ).length === 0 ) {
+      const { data: existing } = await auth.admin.from( 'trips' ).select( '*' ).eq( 'trip_id', tripRoute.id ).single();
+      const profiles = await fetchDriverProfiles( auth.admin, [ String( existing?.driver_id ?? '' ) ] );
+      return json( mapTripRow( existing ?? {}, profiles[ String( existing?.driver_id ?? '' ) ] ) );
+    }
+
     const { data, error } = await auth.admin.from( 'trips' ).update( patch ).eq( 'trip_id', tripRoute.id ).eq( 'driver_id', ownership.driver.driver_id ).select( '*' ).single();
     if ( error ) {return json( { error: 'Internal server error' }, 500 );}
     const profiles = await fetchDriverProfiles( auth.admin, [ String( data.driver_id ?? '' ) ] );
     return json( mapTripRow( data, profiles[ String( data.driver_id ?? '' ) ] ) );
+  }
+
+  // Driver lifecycle actions: start and complete a trip.
+  if ( request.method === 'POST' && tripRoute?.id && ( tripRoute.action === 'start' || tripRoute.action === 'complete' ) ) {
+    const auth = await authenticateRequest( request );
+    if ( 'error' in auth ) {return auth.error;}
+    const ownership = await authorizeTripOwner( auth, tripRoute.id );
+    if ( 'error' in ownership ) {return ownership.error;}
+    const targetStatus = tripRoute.action === 'start' ? 'in_progress' : 'completed';
+    const { error } = await auth.admin.rpc( 'app_transition_trip_status', {
+      p_trip_id:    tripRoute.id,
+      p_new_status: targetStatus,
+      p_actor_id:   auth.canonicalUser.id,
+      p_actor_role: 'driver',
+      p_reason:     `driver_${tripRoute.action}`,
+    } );
+    if ( error ) {
+      const msg = typeof error === 'object' && 'message' in error ? String( (error as { message: unknown }).message ) : '';
+      if ( msg.includes( 'trip_status_illegal_transition' ) ) {
+        return json( { error: `Cannot ${tripRoute.action} trip from its current status.` }, 409 );
+      }
+      return json( { error: 'Internal server error' }, 500 );
+    }
+    return json( { success: true, status: targetStatus } );
   }
 
   return undefined;
