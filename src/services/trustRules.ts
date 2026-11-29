@@ -29,7 +29,8 @@ const CLEARED_DRIVER_STATUSES = new Set(['approved', 'online', 'offline', 'busy'
 /**
  * Driver clearance is an operational approval, not a trust-score or
  * verification-level threshold. Only the persisted driver status can grant it.
- * Missing status fails closed until the profile API returns the canonical row.
+ * Missing, stale, or unverified status fails closed until the profile API returns
+ * the canonical operator-approved driver row.
  */
 export function isDriverCleared(
   user: Pick<WaselUser, 'verificationLevel' | 'driverStatus' | 'verified'>,
@@ -162,6 +163,7 @@ export function getTrustReadinessSummary (
       | 'emailVerified'
       | 'driverStatus'
       | 'driverDocumentsSubmitted'
+      | 'verified'
     >
     | null
     | undefined,
