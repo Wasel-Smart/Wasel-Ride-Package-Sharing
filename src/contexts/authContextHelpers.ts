@@ -27,6 +27,7 @@ export type Profile = {
   two_factor_enabled?: boolean | null;
   driver_status?: string | null;
   driver_documents_submitted?: boolean | null;
+  backend_mode?: 'supabase' | 'demo';
 };
 
 export type AuthOperationError = AuthError | Error | null;
@@ -51,7 +52,7 @@ export interface WaselUser {
   trustScore: number;
   driverStatus?: string;
   driverDocumentsSubmitted?: boolean;
-  backendMode: 'supabase';
+  backendMode: 'supabase' | 'demo';
 }
 
 export function createLocalAuthUser(localUser: WaselUser): User {
@@ -85,6 +86,7 @@ export function createLocalAuthProfile(localUser: WaselUser): Profile {
     role: localUser.role,
     driver_status: localUser.driverStatus ?? null,
     driver_documents_submitted: localUser.driverDocumentsSubmitted ?? false,
+    backend_mode: localUser.backendMode,
   };
 }
 
@@ -270,7 +272,7 @@ export function mapBackendProfile({
       typeof profile?.driver_documents_submitted === 'boolean'
         ? profile.driver_documents_submitted
         : undefined,
-    backendMode: 'supabase',
+    backendMode: profile?.backend_mode === 'demo' ? 'demo' : 'supabase',
   };
 
   return {
