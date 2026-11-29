@@ -261,9 +261,8 @@ CREATE INDEX IF NOT EXISTS idx_profiles_email
 CREATE INDEX IF NOT EXISTS idx_profiles_phone 
   ON profiles(phone) 
   WHERE phone IS NOT NULL;
--- Index for location queries
-CREATE INDEX IF NOT EXISTS idx_profiles_city_country 
-  ON profiles(city, country);
+-- The canonical profiles table does not contain city/country columns.
+-- Location is stored in trip/region records; do not create an invalid profile index.
 -- Index for verification status
 CREATE INDEX IF NOT EXISTS idx_profiles_verified 
   ON profiles(is_verified) 
