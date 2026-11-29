@@ -47,8 +47,8 @@ export interface DriverDocumentsPayload {
 
 export async function getTrustCenterStatus ( user?: WaselUser | null ): Promise<TrustCenterStatus> {
   if ( !supabase ) {
-    if ( user ) { return buildFallbackTrustCenterStatus( user ); }
-    throw new Error( 'Supabase client is not initialised' );
+    if ( user?.backendMode === 'demo' ) { return buildFallbackTrustCenterStatus( user ); }
+    throw new Error( 'Live Trust Center is unavailable because Supabase is not initialised.' );
   }
 
   let session;
@@ -56,13 +56,13 @@ export async function getTrustCenterStatus ( user?: WaselUser | null ): Promise<
     const result = await supabase.auth.getSession();
     session = result.data?.session ?? null;
   } catch {
-    if ( user ) { return buildFallbackTrustCenterStatus( user ); }
-    throw new Error( 'Unable to verify your session. Please sign in again.' );
+    if ( user?.backendMode === 'demo' ) { return buildFallbackTrustCenterStatus( user ); }
+    throw new Error( 'Unable to verify your live session. Please sign in again.' );
   }
 
   if ( !session ) {
-    if ( user ) { return buildFallbackTrustCenterStatus( user ); }
-    throw new Error( 'Not authenticated' );
+    if ( user?.backendMode === 'demo' ) { return buildFallbackTrustCenterStatus( user ); }
+    throw new Error( 'Not authenticated. Live driver status cannot be verified.' );
   }
 
   try {
@@ -73,7 +73,9 @@ export async function getTrustCenterStatus ( user?: WaselUser | null ): Promise<
     } );
     return payload.status;
   } catch ( error ) {
-    if ( user ) {
+    // Never substitute cached client state for the live compliance decision.
+    // In production, an unavailable status endpoint must remain visibly unknown.
+    if ( user?.backendMode === 'demo' ) {
       return buildFallbackTrustCenterStatus( user );
     }
     throw new Error( toErrorMessage( error ), { cause: error } );
