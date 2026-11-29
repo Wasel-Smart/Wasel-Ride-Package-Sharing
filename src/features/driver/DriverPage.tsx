@@ -5,8 +5,7 @@ import { useLocalAuth } from '../../contexts/LocalAuth';
 import { useIframeSafeNavigate } from '../../hooks/useIframeSafeNavigate';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { DS, PageShell, Protected, r, SectionHead } from '../../pages/waselServiceShared';
-import { domainEventBus } from '../../platform/event-bus';
-import { createDomainEvent } from '../../platform/createDomainEvent';
+import { createDomainEvent, domainEventBus } from '../../platform/event-bus';
 import { C,  R, SH  } from '../../utils/wasel-ds'
 import { GRAD_HERO } from '../../utils/wasel-ds';;
 import { getDriverReadinessSummary } from '../../services/driverOnboarding';
@@ -19,6 +18,20 @@ export default function DriverPage() {
   const { t } = useLanguage();
 
   const [offlineMode, setOfflineMode] = useState(false);
+
+  const handleOfflineToggle = () => {
+    const next = !offlineMode;
+    setOfflineMode(next);
+    if (user) {
+      domainEventBus.publish(
+        createDomainEvent('DriverAvailabilityChanged', {
+          driverId: user.id,
+          previousStatus: offlineMode ? 'offline' : 'online',
+          nextStatus: next ? 'offline' : 'online',
+        }),
+      );
+    }
+  };
 
   const membership = useMemo(() => getMovementMembershipSnapshot(), []);
   const marketplaceNodes = useMemo(() => getMarketplaceNodes().slice(1, 4), []);
@@ -315,7 +328,7 @@ export default function DriverPage() {
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 16 }}>
               <button
-                onClick={() => { void setOfflineMode(!offlineMode); }}
+                onClick={handleOfflineToggle}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
