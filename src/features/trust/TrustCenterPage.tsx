@@ -56,6 +56,7 @@ import {
   type TrustStepState,
 } from '../../services/trustCenterModel';
 import { evaluateTrustCapability } from '../../services/trustRules';
+import { getDriverReadinessSummary } from '../../services/driverOnboarding';
 import { C, F, R, SH, SPACE, TYPE, GRAD_AURORA } from '../../utils/wasel-ds';
 
 function toErrorMessage ( error: unknown ): string {
@@ -298,6 +299,7 @@ export default function TrustCenterPage () {
   ];
   const unlockedCount = capabilityRows.filter( item => item.gate.allowed ).length;
   const lockedCapabilities = capabilityRows.filter( item => !item.gate.allowed );
+  const driverReadiness = getDriverReadinessSummary( user );
   const walletStep = effectiveStatus?.steps.walletStanding;
   const walletTone =
     walletStep?.meta.walletStatus === 'closed'
@@ -697,6 +699,58 @@ export default function TrustCenterPage () {
                   { ar ? 'إعادة المحاولة' : 'Retry status' }
                 </WaselButton>
               </div>
+            ) : null }
+
+            { ( user.role === 'driver' || user.role === 'both' ) ? (
+              <section
+                aria-label={ ar ? 'تقدم تفعيل السائق' : 'Driver activation progress' }
+                style={ {
+                  display: 'grid',
+                  gap: SPACE[ 2 ],
+                  padding: SPACE[ 4 ],
+                  marginBottom: SPACE[ 4 ],
+                  borderRadius: R.lg,
+                  border: '1px solid var(--border)',
+                  background: 'var(--card)',
+                } }
+              >
+                <div style={ { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: SPACE[ 3 ] } }>
+                  <div style={ { display: 'grid', gap: 4 } }>
+                    <strong style={ { color: 'var(--foreground)', fontFamily: F, fontSize: TYPE.size.sm } }>
+                      { ar ? 'تقدم تفعيل السائق' : 'Driver activation progress' }
+                    </strong>
+                    <span style={ { color: 'var(--muted-foreground)', fontFamily: F, fontSize: TYPE.size.xs } }>
+                      { driverReadiness.completedSteps } / { driverReadiness.totalSteps } { ar ? 'فحوصات مكتملة' : 'checks completed' }
+                    </span>
+                  </div>
+                  <strong style={ { color: C.green, fontVariantNumeric: 'tabular-nums', fontSize: TYPE.size.lg } }>
+                    { driverReadiness.progressPercent }%
+                  </strong>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-valuemin={ 0 }
+                  aria-valuemax={ 100 }
+                  aria-valuenow={ driverReadiness.progressPercent }
+                  aria-valuetext={ `${ driverReadiness.completedSteps } of ${ driverReadiness.totalSteps } activation checks completed` }
+                  style={ { height: 8, borderRadius: 99, overflow: 'hidden', background: 'var(--secondary)' } }
+                >
+                  <div
+                    style={ {
+                      width: `${ driverReadiness.progressPercent }%`,
+                      height: '100%',
+                      borderRadius: 99,
+                      background: C.green,
+                      transition: 'width 220ms ease',
+                    } }
+                  />
+                </div>
+                <span style={ { color: 'var(--muted-foreground)', fontFamily: F, fontSize: TYPE.size.xs, lineHeight: 1.5 } }>
+                  { ar
+                    ? 'هذه النسبة تقيس اكتمال خطوات تفعيل السائق فقط. درجة الثقة منفصلة، ولا تمنح الموافقة على المستندات.'
+                    : 'This percentage measures completed driver-activation checks only. Your trust score is separate and does not grant document approval.' }
+                </span>
+              </section>
             ) : null }
 
             <VerificationSteps
