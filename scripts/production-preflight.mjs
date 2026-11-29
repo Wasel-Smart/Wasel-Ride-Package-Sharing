@@ -43,9 +43,9 @@ if (!summary) {
 } else {
   const t = summary.total;
   const checks = [
-    ['branches', t.branches?.pct, 20],
-    ['functions', t.functions?.pct, 25],
-    ['lines', t.lines?.pct, 30],
+    ['branches', t.branches?.pct, 38],
+    ['functions', t.functions?.pct, 45],
+    ['lines', t.lines?.pct, 45],
   ];
   for (const [name, pct, threshold] of checks) {
     if (pct == null) { warn(`Coverage ${name} missing`); continue; }
@@ -104,10 +104,12 @@ const dangerousFlags = [
 ];
 for (const [key, expected] of dangerousFlags) {
   const val = getEnvValue(key);
-  if (val && val !== expected) {
+  if (!val) {
+    fail(`${key} must be explicitly set to ${expected} in production`);
+  } else if (val !== expected) {
     fail(`${key}=${val} — must be ${expected} in production`);
   } else {
-    pass(`${key} is safe (${val ?? 'unset = default safe'})`);
+    pass(`${key} is explicitly set to ${expected}`);
   }
 }
 
@@ -163,7 +165,9 @@ console.log('\n[7/8] Security checklist');
 const checklist = readFile(resolve(ROOT, 'SECURITY_CHECKLIST.md')) ?? '';
 const openItems = (checklist.match(/❌/g) ?? []).length;
 const warnItems = (checklist.match(/⚠️/g) ?? []).length;
-if (openItems > 0) {
+if (!checklist) {
+  fail('SECURITY_CHECKLIST.md is missing — credential rotation cannot be verified');
+} else if (openItems > 0) {
   fail(`${openItems} credential rotation item(s) still marked ❌ in SECURITY_CHECKLIST.md`);
 } else {
   pass('All ❌ items in SECURITY_CHECKLIST.md resolved');
@@ -188,7 +192,11 @@ for (const f of mustBeIgnored) {
 console.log('\n[9/9] CliQ payment configuration');
 const cliqAmountUnit = getEnvValue('CLIQ_WEBHOOK_AMOUNT_UNIT');
 if (!cliqAmountUnit) {
-  warn('CLIQ_WEBHOOK_AMOUNT_UNIT is not set — CliQ webhook amount conversion will fail closed.');
+  if (getEnvValue('CLIQ_WEBHOOK_URL') || getEnvValue('CLIQ_API_BASE_URL')) {
+    fail('CLIQ_WEBHOOK_AMOUNT_UNIT is required when CliQ callbacks are configured; confirm jod or fils from a signed sandbox payload.');
+  } else {
+    warn('CliQ is not configured; keep live CliQ payments disabled until its signed sandbox contract is verified.');
+  }
 } else if (cliqAmountUnit === 'jod' || cliqAmountUnit === 'fils') {
   pass(`CLIQ_WEBHOOK_AMOUNT_UNIT=${cliqAmountUnit} is set.`);
 } else {
