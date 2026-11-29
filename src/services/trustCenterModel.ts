@@ -60,6 +60,8 @@ type FallbackTrustUser = {
   role: 'rider' | 'driver' | 'both' | 'admin' | 'support' | 'operator' | 'finance' | 'trust';
   verificationLevel: string;
   driverStatus?: string;
+  driverDocumentsSubmitted?: boolean;
+  verified?: boolean;
   email?: string;
   emailVerified: boolean;
   phone?: string;
@@ -116,15 +118,33 @@ function buildDriverDocsStep(
     });
   }
 
-  if (verificationLevel === 'level_3' || user.driverStatus === 'approved') {
+  const driverStatus = String(user.driverStatus ?? '').trim().toLowerCase();
+  if (['rejected', 'suspended'].includes(driverStatus)) {
+    const failureReason =
+      driverStatus === 'rejected'
+        ? 'Driver documents were rejected. Review the failed items and resubmit.'
+        : 'Driver account is suspended and needs review.';
+    return buildStatus('driver_documents', 'failed', meta, {
+      detail: 'Driver documents need attention before approval can continue.',
+      failureReason,
+    });
+  }
+
+  if (
+    user.verified === true &&
+    ['approved', 'online', 'offline', 'busy'].includes(driverStatus)
+  ) {
     return buildStatus('driver_documents', 'completed', meta, {
       detail: 'Driver documents are approved.',
     });
   }
 
-  const inReview = verificationLevel === 'level_2' || user.driverStatus === 'pending_approval';
-  return buildStatus('driver_documents', inReview ? 'in_progress' : 'not_started', meta, {
-    detail: inReview
+  const submitted =
+    typeof user.driverDocumentsSubmitted === 'boolean'
+      ? user.driverDocumentsSubmitted
+      : driverStatus === 'pending_approval' || verificationLevel === 'level_2';
+  return buildStatus('driver_documents', submitted ? 'in_progress' : 'not_started', meta, {
+    detail: submitted
       ? 'Driver documents are waiting for final review.'
       : 'Submit driver license and compliance documents.',
   });
