@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View, Pressable } from 'react-native';
+import { FlatList, ScrollView, StyleSheet, View, Pressable } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   InfoCard,
@@ -118,87 +118,104 @@ export default function NotificationsScreen() {
 
   if (isLoading) return <NotificationsSkeleton />;
 
+  const listHeader = (
+    <View style={styles.listHeader}>
+      <View style={styles.statusRow}>
+        <StatusPill
+          label={`${unreadCount} غير مقروءة`}
+          tone={unreadCount > 0 ? colors.amber : colors.green}
+          icon="notifications"
+        />
+        <StatusPill
+          label={`${notifications.length} بالمجموع`}
+          tone={colors.teal}
+          icon="list"
+        />
+      </View>
+
+      <SectionHeader
+        eyebrow="الإشعارات"
+        title="تغذية نشاطك"
+        body="تحديثات المشاوير والطرود والمحفظة بتظهر هون مباشرة."
+      />
+
+      {!user ? (
+        <StateNotice
+          icon="person"
+          title="سجّل دخولك لتشوف الإشعارات"
+          body="إشعاراتك بتظهر هون بعد تسجيل الدخول."
+          tone={colors.amber}
+        />
+      ) : error ? (
+        <StateNotice
+          icon="alert-circle"
+          title="فشل تحميل الإشعارات"
+          body="تحقق من الاتصال وجرّب مرة ثانية."
+          tone={colors.red}
+        />
+      ) : notifications.length === 0 ? (
+        <StateNotice
+          icon="notifications-off"
+          title="لسه ما في إشعارات"
+          body="مطابقات المشاوير وتحديثات الطرود وأحداث المحفظة بتظهر هون."
+          tone={colors.muted}
+        />
+      ) : unreadCount > 0 ? (
+        <PrimaryButton
+          label={`علّم ${unreadCount} كمقروءة`}
+          icon="checkmark-done"
+          tone={colors.blue}
+          onPress={markAllRead}
+          testID="mark-all-read-button"
+          accessibilityHint="علّم جميع الإشعارات غير المقروءة كمقروءة دفعة واحدة"
+          disabled={markAllReadMutation.isPending}
+        />
+      ) : null}
+    </View>
+  );
+
+  const listFooter = (
+    <InfoCard
+      icon="notifications"
+      title="إشعارات فورية"
+      body="فعّل الإشعارات من الإعدادات لتوصلك مطابقات المشاوير ووصول السائق وتنبيهات المحفظة مباشرة."
+      tone={colors.blue}
+    />
+  );
+
   return (
     <ScreenShell testID="notifications-screen">
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={styles.statusRow}>
-          <StatusPill
-            label={`${unreadCount} غير مقروءة`}
-            tone={unreadCount > 0 ? colors.amber : colors.green}
-            icon="notifications"
-          />
-          <StatusPill
-            label={`${notifications.length} بالمجموع`}
-            tone={colors.teal}
-            icon="list"
-          />
-        </View>
-
-        <SectionHeader
-          eyebrow="الإشعارات"
-          title="تغذية نشاطك"
-          body="تحديثات المشاوير والطرود والمحفظة بتظهر هون مباشرة."
-        />
-
-        {!user ? (
-          <StateNotice
-            icon="person"
-            title="سجّل دخولك لتشوف الإشعارات"
-            body="إشعاراتك بتظهر هون بعد تسجيل الدخول."
-            tone={colors.amber}
-          />
-        ) : error ? (
-          <StateNotice
-            icon="alert-circle"
-            title="فشل تحميل الإشعارات"
-            body="تحقق من الاتصال وجرّب مرة ثانية."
-            tone={colors.red}
-          />
-        ) : notifications.length === 0 ? (
-          <StateNotice
-            icon="notifications-off"
-            title="لسه ما في إشعارات"
-            body="مطابقات المشاوير وتحديثات الطرود وأحداث المحفظة بتظهر هون."
-            tone={colors.muted}
-          />
-        ) : (
-          <>
-            {unreadCount > 0 && (
-              <PrimaryButton
-                label={`علّم ${unreadCount} كمقروءة`}
-                icon="checkmark-done"
-                tone={colors.blue}
-                onPress={markAllRead}
-                testID="mark-all-read-button"
-                disabled={markAllReadMutation.isPending}
-              />
-            )}
-
-            {notifications.map(notif => (
-              <Pressable
-                key={notif.id}
-                onPress={() => !notif.read && markRead(notif.id)}
-                disabled={notif.read}
-              >
-                <StateNotice
-                  icon={TYPE_ICON[notif.type]}
-                  title={notif.read ? notif.title : `● ${notif.title}`}
-                  body={`${notif.body}  ·  ${formatRelative(notif.createdAt)}`}
-                  tone={notif.read ? colors.muted : TYPE_COLOR[notif.type]}
-                  testID={`notification-${notif.id}`}
-                />
-              </Pressable>
-            ))}
-          </>
+      <FlatList
+        data={notifications}
+        keyExtractor={item => item.id}
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        ListHeaderComponent={listHeader}
+        ListFooterComponent={listFooter}
+        initialNumToRender={15}
+        maxToRenderPerBatch={15}
+        windowSize={5}
+        removeClippedSubviews
+        renderItem={({ item: notif }) => (
+          <Pressable
+            onPress={() => !notif.read && markRead(notif.id)}
+            disabled={notif.read}
+            accessible
+            accessibilityRole="button"
+            accessibilityLabel={notif.title}
+            accessibilityHint={notif.read ? undefined : 'اضغط لتعليم هذا الإشعار كمقروء'}
+            accessibilityState={{ disabled: notif.read }}
+          >
+            <StateNotice
+              icon={TYPE_ICON[notif.type]}
+              title={notif.read ? notif.title : `● ${notif.title}`}
+              body={`${notif.body}  ·  ${formatRelative(notif.createdAt)}`}
+              tone={notif.read ? colors.muted : TYPE_COLOR[notif.type]}
+              testID={`notification-${notif.id}`}
+            />
+          </Pressable>
         )}
-
-        <InfoCard
-          icon="notifications"
-          title="إشعارات فورية"
-          body="فعّل الإشعارات من الإعدادات لتوصلك مطابقات المشاوير ووصول السائق وتنبيهات المحفظة مباشرة."
-          tone={colors.blue}
-        />
-      </ScrollView>
+      />
     </ScreenShell>
   );
 }
@@ -207,6 +224,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   scroll: { gap: spacing.lg, paddingBottom: spacing.xxl },
   statusRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'space-between' },
+  listHeader: { gap: spacing.lg, marginBottom: spacing.sm },
   skeletonCard: {
     flexDirection: 'row',
     alignItems: 'center',

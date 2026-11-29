@@ -290,6 +290,7 @@ export function PrimaryButton({
   variant = 'solid',
   onPress,
   testID,
+  accessibilityHint,
 }: {
   label: string;
   icon?: IconName;
@@ -299,6 +300,7 @@ export function PrimaryButton({
   variant?: 'solid' | 'outline' | 'ghost';
   onPress?: (event: GestureResponderEvent) => void;
   testID?: string;
+  accessibilityHint?: string;
 }) {
   const isDisabled = Boolean(disabled || loading);
 
@@ -328,6 +330,7 @@ export function PrimaryButton({
     <Pressable
       accessibilityLabel={label}
       accessibilityRole="button"
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ busy: Boolean(loading), disabled: isDisabled }}
       disabled={isDisabled}
       hitSlop={hitSlop}
