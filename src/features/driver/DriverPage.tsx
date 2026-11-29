@@ -25,7 +25,7 @@ export default function DriverPage() {
   const readiness = getDriverReadinessSummary(user);
   const completedSteps = readiness.steps.filter(step => step.complete).length;
   const pendingSteps = readiness.steps.filter(step => !step.complete).slice(0, 4);
-  const readinessPercent = Math.round((completedSteps / Math.max(1, readiness.steps.length)) * 100);
+  const readinessPercent = readiness.progressPercent;
   const primaryCorridor = membership.dailyRoute;
   const driverPlan = primaryCorridor
     ? buildDriverRoutePlan(
