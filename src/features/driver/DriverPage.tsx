@@ -5,6 +5,8 @@ import { useLocalAuth } from '../../contexts/LocalAuth';
 import { useIframeSafeNavigate } from '../../hooks/useIframeSafeNavigate';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { DS, PageShell, Protected, r, SectionHead } from '../../pages/waselServiceShared';
+import { domainEventBus } from '../../platform/event-bus';
+import { createDomainEvent } from '../../platform/createDomainEvent';
 import { C,  R, SH  } from '../../utils/wasel-ds'
 import { GRAD_HERO } from '../../utils/wasel-ds';;
 import { getDriverReadinessSummary } from '../../services/driverOnboarding';

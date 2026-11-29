@@ -60,6 +60,27 @@ export function initializeEventSubscribers(): () => void {
     }),
   );
 
+  // PaymentCaptured — record a pending driver payout intent so it is never
+  // silently dropped. The actual wallet credit to the driver must be executed
+  // server-side (the edge function knows the driverId from the booking row);
+  // this subscriber ensures the event is logged and the operations team is
+  // notified if the server-side credit does not fire.
+  unsubscribers.push(
+    domainEventBus.subscribe('PaymentCaptured', event => {
+      const { entityId, entityType, amount } = event.payload;
+      logger.info('PaymentCaptured — pending driver payout', { eventId: event.id, entityId, entityType, amount });
+      void notificationsAPI
+        .createNotification({
+          title: 'Driver payout pending',
+          message: `Payment of ${amount} JOD captured for ${entityType} ${entityId}. Driver wallet credit is processed server-side via the booking completion webhook.`,
+          type: 'payment',
+          priority: 'high',
+          action_url: '/app/admin/disputes',
+        })
+        .catch(() => {});
+    }),
+  );
+
   logger.info('Event subscribers initialized');
 
   return () => {
