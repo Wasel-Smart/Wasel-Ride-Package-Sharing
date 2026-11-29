@@ -28,6 +28,7 @@ interface WaselSelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>,
   dir?: 'ltr' | 'rtl';
   onChange?: (value: string) => void;
   containerStyle?: CSSProperties;
+  containerClassName?: string;
 }
 
 function SelectLabel({ label, description, selectId }: {
@@ -176,6 +177,7 @@ export function WaselSelect({
   disabled,
   style,
   containerStyle,
+  containerClassName,
   ...rest
 }: WaselSelectProps) {
   const generatedId = useId();
@@ -197,6 +199,7 @@ export function WaselSelect({
 
   return (
     <div
+      className={containerClassName}
       dir={dir}
       style={{
         display: 'flex',
