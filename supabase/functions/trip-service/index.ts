@@ -138,16 +138,24 @@ function parseEntityRoute ( path: string, prefix: string ) {
 }
 
 async function ensureDriverForUser ( admin: ReturnType<typeof getAdminClient>, user: Record<string, unknown> ) {
-  const { data: existing } = await admin.from( 'drivers' ).select( '*' ).eq( 'user_id', String( user.id ) ).maybeSingle();
-  if ( existing ) {return existing;}
-  const { data, error } = await admin.from( 'drivers' ).insert( {
-    user_id: user.id,
-    // Creating the row is not a document submission; keep onboarding in draft.
-    driver_status: 'draft',
-    verification_level: user.verification_level ?? 'level_0',
-  } ).select( '*' ).single();
+  const { data: existing, error } = await admin
+    .from( 'drivers' )
+    .select( '*' )
+    .eq( 'user_id', String( user.id ) )
+    .maybeSingle();
   if ( error ) {throw error;}
-  return data;
+  if ( existing ) {return existing;}
+
+  // drivers.license_number is NOT NULL. Never create an empty placeholder row;
+  // the real driver record is created atomically by document submission.
+  return {
+    driver_id: null,
+    user_id: user.id,
+    license_number: null,
+    driver_status: 'draft',
+    background_check_status: 'pending',
+    verification_level: user.verification_level ?? 'level_0',
+  } as Record<string, unknown>;
 }
 
 function isApprovedDriver (
@@ -167,7 +175,7 @@ function isApprovedDriver (
     Boolean( user.phone_verified_at ) &&
     emailConfirmed &&
     verificationLevel === 'level_3' &&
-    driverStatus === 'approved' &&
+    [ 'approved', 'online', 'offline', 'busy' ].includes( driverStatus.toLowerCase() ) &&
     hasLicense &&
     ( backgroundStatus === 'approved' || backgroundStatus === 'verified' )
   );
@@ -245,6 +253,7 @@ async function handleTripRequest ( request: Request, path: string ) {
     const auth = await authenticateRequest( request );
     if ( 'error' in auth ) {return auth.error;}
     const driver = await ensureDriverForUser( auth.admin, auth.canonicalUser );
+    if ( !driver.driver_id ) {return json( [] );}
     const { data, error } = await auth.admin.from( 'trips' ).select( '*' ).eq( 'driver_id', driver.driver_id ).order( 'departure_time', { ascending: false } );
     if ( error ) {return json( { error: 'Internal server error' }, 500 );}
     return json( ( Array.isArray( data ) ? data : [] ).map( ( r: Record<string, unknown> ) => mapTripRow( r, null ) ) );
