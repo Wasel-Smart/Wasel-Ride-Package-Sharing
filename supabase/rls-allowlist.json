@@ -24,5 +24,12 @@
   "refunds": "Refund records are financial data and are accessible only through authorized payment handlers.",
   "route_restrictions": "Route restriction administration is server-only; clients receive filtered route results.",
   "system_alerts": "Internal system alerts are restricted to trusted monitoring and operations handlers.",
-  "trip_analytics": "Trip-level analytics are service-role-only to protect user and operational data."
+  "trip_analytics": "Trip-level analytics are service-role-only to protect user and operational data.",
+  "driver_verification_cases": "Sensitive verification case details are encrypted and accessed only by authenticated server-side verification and compliance handlers.",
+  "driver_verification_documents": "Document object paths, OCR extracts and identity evidence are restricted to trusted server workflows and authorized reviewers.",
+  "driver_verification_checks": "Provider responses, risk evidence and eligibility decisions are private server-side verification records.",
+  "driver_verification_vehicles": "Vehicle plates and ownership details are encrypted and accessed only by trusted verification services.",
+  "driver_verification_audit_events": "Verification audit history is immutable operational evidence and is accessible only to trusted server and compliance operations.",
+  "driver_verification_webhook_events": "Webhook replay and signature records are restricted to provider callback handlers and service-role processing.",
+  "driver_verification_jobs": "OCR and retention queue contents are restricted to server-side worker processes; clients cannot enqueue or alter jobs."
 }
