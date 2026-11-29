@@ -47,7 +47,7 @@ const DEFAULT_PREFERENCES: NotificationPreferences = {
   promotions: false,
   prayerReminders: true,
   criticalAlerts: true,
-  preferredLanguage: 'en',
+  preferredLanguage: 'ar',
 };
 
 function normalizePreferences(row: Record<string, unknown> | null | undefined): NotificationPreferences {

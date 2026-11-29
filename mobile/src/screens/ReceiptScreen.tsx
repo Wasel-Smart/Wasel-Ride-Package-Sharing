@@ -1,6 +1,16 @@
 import React from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+
+import {
+  PremiumPanel,
+  PrimaryButton,
+  ScreenShell,
+  SectionHeader,
+  StatusPill,
+} from '../components/MobilePrimitives';
 import type { RootStackParamList } from '../navigation/types';
+import { colors, radii, spacing, typography } from '../theme';
 
 interface ReceiptData {
   rideId?: string;
@@ -16,77 +26,192 @@ interface ReceiptData {
 
 interface ReceiptScreenProps {
   route: { params: Partial<RootStackParamList[keyof RootStackParamList]> };
+  navigation?: { goBack: () => void };
 }
 
-export default function ReceiptScreen({ route }: ReceiptScreenProps) {
-  const receiptData = (route.params as { receiptData?: ReceiptData } | undefined)?.receiptData;
+function formatAmount(value: string | number | undefined): string {
+  if (value === undefined || value === '') return '0.000';
+  const n = typeof value === 'string' ? parseFloat(value) : value;
+  return isNaN(n) ? '0.000' : n.toFixed(3);
+}
+
+const ReceiptRow = React.memo(function ReceiptRow({
+  label,
+  value,
+  strong,
+}: {
+  label: string;
+  value: string;
+  strong?: boolean;
+}) {
+  return (
+    <View style={styles.row}>
+      <Text style={strong ? styles.rowLabelStrong : styles.rowLabel}>{label}</Text>
+      <Text style={strong ? styles.rowValueStrong : styles.rowValue}>{value}</Text>
+    </View>
+  );
+});
+
+export default function ReceiptScreen({ route, navigation }: ReceiptScreenProps) {
+  const receiptData = (route.params as { receiptData?: ReceiptData } | undefined)
+    ?.receiptData;
+
+  const rideId = receiptData?.rideId;
+  const date = receiptData?.date
+    ? new Date(receiptData.date).toLocaleDateString('ar-JO', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      })
+    : new Date().toLocaleDateString('ar-JO', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      });
 
   return (
-    <ScrollView style={styles.container}>
-      <View style={styles.card}>
-        <Text style={styles.title}>الإيصال</Text>
-        
-        <View style={styles.section}>
-          <Text style={styles.label}>رقم المشوار</Text>
-          <Text style={styles.value}>{receiptData?.rideId || 'N/A'}</Text>
+    <ScreenShell
+      footer={
+        navigation ? (
+          <PrimaryButton
+            label="تم"
+            icon="checkmark-circle"
+            tone={colors.teal}
+            onPress={navigation.goBack}
+            testID="receipt-done-button"
+          />
+        ) : undefined
+      }
+      testID="receipt-screen"
+    >
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Header */}
+        <View style={styles.headerRow}>
+          <SectionHeader eyebrow="إيصال المشوار" title="تفاصيل الدفع" />
+          <StatusPill label="مكتمل" tone={colors.green} icon="checkmark-circle" />
         </View>
 
-        <View style={styles.section}>
-          <Text style={styles.label}>التاريخ</Text>
-          <Text style={styles.value}>{receiptData?.date || new Date().toLocaleDateString()}</Text>
-        </View>
+        {/* Trip info */}
+        <PremiumPanel testID="receipt-trip-panel">
+          <View style={styles.sectionLabel}>
+            <Ionicons name="car" size={16} color={colors.teal} />
+            <Text style={styles.sectionLabelText}>معلومات المشوار</Text>
+          </View>
+          {rideId ? (
+            <ReceiptRow label="رقم المشوار" value={`#${rideId}`} />
+          ) : null}
+          <ReceiptRow label="التاريخ" value={date} />
+          {receiptData?.origin ? (
+            <ReceiptRow label="نقطة الانطلاق" value={receiptData.origin} />
+          ) : null}
+          {receiptData?.destination ? (
+            <ReceiptRow label="نقطة الوصول" value={receiptData.destination} />
+          ) : null}
+        </PremiumPanel>
 
-        <View style={styles.section}>
-          <Text style={styles.label}>من</Text>
-          <Text style={styles.value}>{receiptData?.origin || 'موقع الانطلاق'}</Text>
-        </View>
+        {/* Fare breakdown */}
+        <PremiumPanel testID="receipt-fare-panel">
+          <View style={styles.sectionLabel}>
+            <Ionicons name="receipt" size={16} color={colors.gold} />
+            <Text style={styles.sectionLabelText}>تفصيل الأجرة</Text>
+          </View>
+          <ReceiptRow
+            label="الأجرة الأساسية"
+            value={`${formatAmount(receiptData?.baseFare)} JOD`}
+          />
+          <ReceiptRow
+            label="رسوم المسافة"
+            value={`${formatAmount(receiptData?.distanceFare)} JOD`}
+          />
+          <ReceiptRow
+            label="رسوم الوقت"
+            value={`${formatAmount(receiptData?.timeFare)} JOD`}
+          />
+          <View style={styles.divider} />
+          <ReceiptRow
+            label="المجموع"
+            value={`${formatAmount(receiptData?.total)} JOD`}
+            strong
+          />
+        </PremiumPanel>
 
-        <View style={styles.section}>
-          <Text style={styles.label}>إلى</Text>
-          <Text style={styles.value}>{receiptData?.destination || 'موقع الوصول'}</Text>
-        </View>
-
-        <View style={styles.divider} />
-
-        <View style={styles.section}>
-          <Text style={styles.label}>الأجرة الأساسية</Text>
-          <Text style={styles.value}>JOD {receiptData?.baseFare || '0.00'}</Text>
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.label}>المسافة</Text>
-          <Text style={styles.value}>JOD {receiptData?.distanceFare || '0.00'}</Text>
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.label}>الوقت</Text>
-          <Text style={styles.value}>JOD {receiptData?.timeFare || '0.00'}</Text>
-        </View>
-
-        <View style={styles.divider} />
-
-        <View style={styles.section}>
-          <Text style={styles.totalLabel}>المجموع</Text>
-          <Text style={styles.totalValue}>JOD {receiptData?.total || '0.00'}</Text>
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.label}>وسيلة الدفع</Text>
-          <Text style={styles.value}>{receiptData?.paymentMethod || 'المحفظة'}</Text>
-        </View>
-      </View>
-    </ScrollView>
+        {/* Payment method */}
+        <PremiumPanel testID="receipt-payment-panel">
+          <View style={styles.sectionLabel}>
+            <Ionicons name="wallet" size={16} color={colors.cyan} />
+            <Text style={styles.sectionLabelText}>وسيلة الدفع</Text>
+          </View>
+          <ReceiptRow
+            label="طريقة الدفع"
+            value={receiptData?.paymentMethod ?? 'المحفظة'}
+          />
+        </PremiumPanel>
+      </ScrollView>
+    </ScreenShell>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f5f5f5' },
-  card: { backgroundColor: '#fff', margin: 16, padding: 20, borderRadius: 12 },
-  title: { fontSize: 24, fontWeight: 'bold', marginBottom: 20, textAlign: 'center' },
-  section: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 },
-  label: { fontSize: 14, color: '#666' },
-  value: { fontSize: 14, color: '#333', fontWeight: '500' },
-  divider: { height: 1, backgroundColor: '#e0e0e0', marginVertical: 12 },
-  totalLabel: { fontSize: 18, fontWeight: 'bold', color: '#333' },
-  totalValue: { fontSize: 18, fontWeight: 'bold', color: '#2ecc71' },
+  scroll: {
+    gap: spacing.lg,
+    paddingBottom: spacing.xxl,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+  },
+  sectionLabel: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginBottom: spacing.sm,
+  },
+  sectionLabelText: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  row: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.line,
+  },
+  rowLabel: {
+    ...typography.body,
+    color: colors.muted,
+    fontWeight: '700',
+  },
+  rowValue: {
+    ...typography.body,
+    color: colors.ink,
+    fontWeight: '800',
+  },
+  rowLabelStrong: {
+    ...typography.body,
+    color: colors.ink,
+    fontWeight: '900',
+    fontSize: 16,
+  },
+  rowValueStrong: {
+    ...typography.body,
+    color: colors.teal,
+    fontWeight: '900',
+    fontSize: 18,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: colors.lineStrong,
+    marginVertical: spacing.sm,
+  },
 });

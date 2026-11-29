@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   ScrollView,
@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { FormField } from '../components/FormField';
 
 import {
   MetricTile,
@@ -21,6 +22,9 @@ import {
 import { useAuth } from '../providers/AuthProvider';
 import { apiClient } from '../lib/api';
 import { useLanguage } from '../contexts/LanguageContext';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../navigation/types';
 import { colors, radii, spacing, typography } from '../theme';
 
 type TrustStepState = 'not_started' | 'in_progress' | 'completed' | 'failed';
@@ -63,6 +67,7 @@ const TrustCenterScreen = React.memo(function TrustCenterScreen() {
   const { user, loading } = useAuth();
   const { t, language } = useLanguage();
   const isRTL = language === 'ar';
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [status, setStatus] = useState<TrustStatus | null>(null);
   const [loadingStatus, setLoadingStatus] = useState(false);
   const [phone, setPhone] = useState('');
@@ -341,23 +346,38 @@ const TrustCenterScreen = React.memo(function TrustCenterScreen() {
                         : t('trustCenterExpanded.sendConfirmation')
                     }
                     tone={colors.cyan}
-                    disabled={step.state === 'completed'}
-                    onPress={() => {}}
+                    disabled={step.state === 'completed' || actionKey === 'email-send'}
+                    loading={actionKey === 'email-send'}
+                    onPress={() =>
+                      run('email-send', async () => {
+                        const response = await apiClient.request('/trust/email/send-confirmation', {
+                          method: 'POST',
+                        });
+                        if (response.error) throw new Error(response.error);
+                        Alert.alert(
+                          isRTL ? 'تم الإرسال' : 'Sent',
+                          isRTL
+                            ? 'تحقق من بريدك الإلكتروني لتأكيد عنوانك.'
+                            : 'Check your inbox to confirm your email.',
+                        );
+                      })
+                    }
                     testID="trust-email-action"
                   />
                 )}
 
                 {isNext && stepId === 'phone' && (
                   <View style={styles.actionStack}>
-                    <TextInput
+                    <FormField
+                      label={isRTL ? 'رقم الهاتف' : 'Phone number'}
+                      icon="call-outline"
                       value={phone}
                       onChangeText={setPhone}
                       placeholder="+962791234567"
                       keyboardType="phone-pad"
-                      style={[styles.input, errors.phone ? { borderColor: colors.error } : {}]}
-                      placeholderTextColor={colors.muted}
+                      error={errors.phone ?? undefined}
+                      testID="trust-phone-input"
                     />
-                    {errors.phone ? <Text style={styles.errorText}>{errors.phone}</Text> : null}
                     <PrimaryButton
                       label={step.state === 'in_progress' ? t('trustCenterExpanded.resendCode') : t('trustCenterExpanded.sendCode')}
                       tone={colors.cyan}
@@ -368,15 +388,16 @@ const TrustCenterScreen = React.memo(function TrustCenterScreen() {
                     />
                     {step.state === 'in_progress' && (
                       <View style={styles.actionStack}>
-                        <TextInput
+                        <FormField
+                          label={isRTL ? 'رمز التحقق' : 'Verification code'}
+                          icon="keypad-outline"
                           value={phoneCode}
                           onChangeText={setPhoneCode}
                           placeholder={t('trustCenterExpanded.enterVerificationCode')}
                           keyboardType="number-pad"
-                          style={[styles.input, errors.phoneCode ? { borderColor: colors.error } : {}]}
-                          placeholderTextColor={colors.muted}
+                          error={errors.phoneCode ?? undefined}
+                          testID="trust-phone-code-input"
                         />
-                        {errors.phoneCode ? <Text style={styles.errorText}>{errors.phoneCode}</Text> : null}
                         <PrimaryButton
                           label={t('trustCenterExpanded.confirmPhone')}
                           tone={colors.cyan}
@@ -403,20 +424,22 @@ const TrustCenterScreen = React.memo(function TrustCenterScreen() {
                       />
                     ) : (
                       <>
-                        <TextInput
+                        <FormField
+                          label={isRTL ? 'رقم رخصة القيادة' : 'Driver license number'}
+                          icon="document-text-outline"
                           value={licenseNumber}
                           onChangeText={setLicenseNumber}
                           placeholder={t('trustCenterExpanded.driverLicenseNumber')}
-                          style={[styles.input, errors.licenseNumber ? { borderColor: colors.error } : {}]}
-                          placeholderTextColor={colors.muted}
+                          error={errors.licenseNumber ?? undefined}
+                          testID="trust-license-input"
                         />
-                        {errors.licenseNumber ? <Text style={styles.errorText}>{errors.licenseNumber}</Text> : null}
-                        <TextInput
+                        <FormField
+                          label={isRTL ? 'مرجع الوثيقة (اختياري)' : 'Document reference (optional)'}
+                          icon="document-outline"
                           value={driverDocRef}
                           onChangeText={setDriverDocRef}
                           placeholder={t('trustCenterExpanded.documentReferenceOptional')}
-                          style={styles.input}
-                          placeholderTextColor={colors.muted}
+                          testID="trust-docref-input"
                         />
                         <PrimaryButton
                           label={step.state === 'failed' ? t('trustCenterExpanded.resubmit') : t('trustCenterExpanded.submitDocuments')}
@@ -433,7 +456,12 @@ const TrustCenterScreen = React.memo(function TrustCenterScreen() {
 
                 {isNext && stepId === 'walletStanding' && (
                   <View style={styles.actionStack}>
-                    <PrimaryButton label={t('trustCenterExpanded.openWallet')} tone={colors.teal} onPress={() => {}} testID="trust-wallet" />
+                    <PrimaryButton
+                      label={t('trustCenterExpanded.openWallet')}
+                      tone={colors.teal}
+                      onPress={() => navigation.navigate('Wallet')}
+                      testID="trust-wallet"
+                    />
                   </View>
                 )}
               </View>

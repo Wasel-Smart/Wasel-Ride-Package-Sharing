@@ -1,14 +1,15 @@
-import React, { useCallback, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import React, { useCallback, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, TextInput } from 'react-native';
+
+import { FormField } from '../components/FormField';
 import {
-  PremiumPanel,
   PrimaryButton,
   ScreenShell,
   SectionHeader,
   StateNotice,
 } from '../components/MobilePrimitives';
 import { useAuth } from '../providers/AuthProvider';
-import { colors, radii, spacing } from '../theme';
+import { colors, spacing } from '../theme';
 import { validateEmail, validatePhone } from '../utils/security';
 
 export default function ProfileEditScreen() {
@@ -20,6 +21,9 @@ export default function ProfileEditScreen() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
+  const emailRef = useRef<TextInput>(null);
+  const phoneRef = useRef<TextInput>(null);
+
   const handleSave = useCallback(async () => {
     setError(null);
     if (!name.trim()) { setError('الاسم مطلوب.'); return; }
@@ -30,7 +34,6 @@ export default function ProfileEditScreen() {
     try {
       await updateUser({ name, email, phone: phone.trim() || undefined });
       setSuccess(true);
-      Alert.alert('تم الحفظ', 'تم تحديث الملف الشخصي بنجاح.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'فشل تحديث الملف الشخصي.');
     } finally {
@@ -39,26 +42,90 @@ export default function ProfileEditScreen() {
   }, [name, email, phone, updateUser]);
 
   return (
-    <ScreenShell testID="profile-edit-screen">
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <SectionHeader eyebrow="الملف الشخصي" title="تعديل البيانات" body="حدّث اسمك وبريدك ورقم هاتفك." />
-        <PremiumPanel>
-          <View style={styles.form}>
-            <TextInput accessibilityLabel="الاسم الكامل" autoCapitalize="words" onChangeText={setName} placeholder="الاسم الكامل" placeholderTextColor={colors.muted} style={styles.input} testID="edit-name" value={name} />
-            <TextInput accessibilityLabel="البريد الإلكتروني" autoCapitalize="none" autoComplete="email" keyboardType="email-address" onChangeText={setEmail} placeholder="البريد الإلكتروني" placeholderTextColor={colors.muted} style={styles.input} testID="edit-email" value={email} />
-            <TextInput accessibilityLabel="رقم الهاتف" autoCapitalize="none" keyboardType="phone-pad" onChangeText={setPhone} placeholder="+962 79 123 4567" placeholderTextColor={colors.muted} style={styles.input} testID="edit-phone" value={phone} />
-          </View>
-        </PremiumPanel>
-        {error ? <StateNotice icon="warning" title="خطأ" body={error} tone={colors.red} testID="edit-error" /> : null}
-        {success ? <StateNotice icon="checkmark-circle" title="تم التحديث" body="تم تحديث الملف الشخصي بنجاح." tone={colors.green} /> : null}
-        <PrimaryButton label="حفظ التغييرات" icon="checkmark" loading={loading} disabled={success} onPress={handleSave} testID="save-profile-button" />
+    <ScreenShell
+      footer={
+        <PrimaryButton
+          label="حفظ التغييرات"
+          icon="checkmark"
+          loading={loading}
+          disabled={success}
+          onPress={handleSave}
+          testID="save-profile-button"
+        />
+      }
+      testID="profile-edit-screen"
+    >
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <SectionHeader
+          eyebrow="الملف الشخصي"
+          title="تعديل البيانات"
+          body="حدّث اسمك وبريدك ورقم هاتفك."
+        />
+
+        {error ? (
+          <StateNotice icon="warning" title="خطأ" body={error} tone={colors.red} testID="edit-error" />
+        ) : null}
+        {success ? (
+          <StateNotice
+            icon="checkmark-circle"
+            title="تم التحديث"
+            body="تم تحديث الملف الشخصي بنجاح."
+            tone={colors.green}
+          />
+        ) : null}
+
+        <FormField
+          label="الاسم الكامل"
+          icon="person-outline"
+          autoCapitalize="words"
+          autoComplete="name"
+          returnKeyType="next"
+          onChangeText={setName}
+          onSubmitEditing={() => emailRef.current?.focus()}
+          placeholder="اسمك الكامل"
+          value={name}
+          testID="edit-name"
+        />
+
+        <FormField
+          ref={emailRef}
+          label="البريد الإلكتروني"
+          icon="mail-outline"
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+          textContentType="emailAddress"
+          returnKeyType="next"
+          onChangeText={setEmail}
+          onSubmitEditing={() => phoneRef.current?.focus()}
+          placeholder="name@example.com"
+          value={email}
+          testID="edit-email"
+        />
+
+        <FormField
+          ref={phoneRef}
+          label="رقم الهاتف"
+          icon="call-outline"
+          keyboardType="phone-pad"
+          textContentType="telephoneNumber"
+          returnKeyType="done"
+          onChangeText={setPhone}
+          onSubmitEditing={handleSave}
+          placeholder="+962 79 123 4567"
+          hint="اختياري — +962XXXXXXXXX"
+          value={phone}
+          testID="edit-phone"
+        />
       </ScrollView>
     </ScreenShell>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { gap: spacing.lg, paddingBottom: spacing.xxl },
-  form: { gap: spacing.sm },
-  input: { backgroundColor: colors.surfaceAlt, borderColor: colors.line, borderRadius: radii.lg, borderWidth: 1, color: colors.ink, fontSize: 16, fontWeight: '700', minHeight: 54, paddingHorizontal: spacing.md },
+  scroll: { gap: spacing.lg, paddingBottom: spacing.xl },
 });

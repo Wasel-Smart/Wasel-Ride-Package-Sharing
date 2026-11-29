@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View, Pressable, Text } from 'react-native';
+import { FlatList, ScrollView, StyleSheet, TextInput, View, Pressable, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useQuery } from '@tanstack/react-query';
@@ -292,7 +292,7 @@ const AdvancedSearchScreen = React.memo(function AdvancedSearchScreen() {
             </View>
 
             {/* Min Rating */}
-            <Text style={styles.filterLabel}>Minimum rating: {minRating.toFixed(1)} ⭐</Text>
+            <Text style={styles.filterLabel}>الحد الأدنى للتقييم: {minRating.toFixed(1)} ⭐</Text>
             <View style={styles.ratingButtons}>
               {[4.0, 4.5, 4.7, 4.9].map(rating => (
                 <Pressable
@@ -371,9 +371,17 @@ const AdvancedSearchScreen = React.memo(function AdvancedSearchScreen() {
             tone={colors.amber}
           />
         ) : (
-          filteredRides.map(ride => (
-            <RideCard key={ride.id} ride={ride} />
-          ))
+          <FlatList
+            data={filteredRides}
+            keyExtractor={(item) => item.id}
+            renderItem={({ item }) => <RideCard ride={item} />}
+            scrollEnabled={false}
+            initialNumToRender={10}
+            maxToRenderPerBatch={10}
+            windowSize={5}
+            removeClippedSubviews
+            ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
+          />
         )}
 
         <InfoCard

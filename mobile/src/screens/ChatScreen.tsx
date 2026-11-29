@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Alert,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -184,15 +185,6 @@ const ChatScreen = React.memo(function ChatScreen({ route }: ChatScreenProps) {
     [sendMessage],
   );
 
-  const formatTime = (iso: string) => {
-    const date = new Date(iso);
-    return date.toLocaleTimeString('ar-JO', {
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: true,
-    });
-  };
-
   const renderMessage = (message: TripMessage, index: number) => {
     const isOwn = message.senderId === currentUserId;
     const isSystem = message.type === 'system';
@@ -354,7 +346,7 @@ const ChatScreen = React.memo(function ChatScreen({ route }: ChatScreenProps) {
               key={reply.id}
               style={styles.quickReply}
               onPress={() => handleQuickReply(reply.text)}
-              disabled={loading || sending || Boolean(error)}
+              disabled={loading || sending}
               hitSlop={hitSlop}
             >
               <Ionicons name={reply.icon} size={16} color={colors.teal} />
@@ -365,7 +357,14 @@ const ChatScreen = React.memo(function ChatScreen({ route }: ChatScreenProps) {
 
         {/* Input */}
         <View style={styles.inputContainer}>
-          <Pressable style={styles.inputAction} hitSlop={hitSlop}>
+          <Pressable
+            style={styles.inputAction}
+            hitSlop={hitSlop}
+            accessibilityLabel="إرفاق صورة"
+            accessibilityRole="button"
+            accessibilityHint="إرفاق صورة للرسالة — قريباً"
+            onPress={() => Alert.alert('قريباً', 'إرفاق الصور سيكون متاحاً قريباً.')}
+          >
             <Ionicons name="image" size={22} color={colors.muted} />
           </Pressable>
 
