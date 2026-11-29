@@ -133,7 +133,7 @@ async function buildTrustStatus(auth: Awaited<ReturnType<typeof authenticateRequ
   if ('error' in auth) {return null;}
 
   const [verificationResult, driverResult, walletResult, otpResult] = await Promise.all([
-    auth.admin.from('verification_records').select('verification_id, document_status, verification_level, verification_timestamp, provider_reference, document_reference, failure_reason, updated_at').eq('user_id', auth.canonicalUser.id).order('verification_timestamp', { ascending: false }).limit(1).maybeSingle(),
+    auth.admin.from('verification_records').select('verification_id, document_status, verification_level, verification_timestamp, provider_reference, document_reference, failure_reason, updated_at').eq('user_id', auth.canonicalUser.id).eq('provider_reference', 'driver_documents').order('verification_timestamp', { ascending: false }).limit(1).maybeSingle(),
     auth.admin.from('drivers').select('driver_id, license_number, driver_status, verification_level, background_check_status, created_at, updated_at').eq('user_id', auth.canonicalUser.id).maybeSingle(),
     auth.admin.from('wallets').select('wallet_id, wallet_status, updated_at').eq('user_id', auth.canonicalUser.id).maybeSingle(),
     auth.admin.from('otp_sessions').select('otp_session_id, phone_number, attempts, max_attempts, expires_at, consumed_at, created_at').eq('user_id', auth.canonicalUser.id).eq('purpose', 'driver_action').order('created_at', { ascending: false }).limit(1).maybeSingle(),
@@ -168,14 +168,30 @@ async function buildTrustStatus(auth: Awaited<ReturnType<typeof authenticateRequ
   const staleDriverReview = (driver?.background_check_status === 'pending' || verification?.document_status === 'pending' || driver?.driver_status === 'pending_approval') && isOlderThanHours(driverReviewUpdatedAt, DRIVER_DOCUMENT_TIMEOUT_HOURS);
   const driverFailureReason = staleDriverReview ? 'Driver document review timed out. Resubmit the documents.' : driver?.background_check_status === 'rejected' || driver?.driver_status === 'rejected' ? 'Driver documents were rejected. Review the failed items and resubmit.' : driver?.background_check_status === 'expired' ? 'Driver documents expired and must be submitted again.' : driver?.driver_status === 'suspended' ? 'Driver account is suspended and cannot be approved until reviewed.' : verification?.document_status === 'rejected' ? verification?.failure_reason ?? 'Driver documents were rejected.' : null;
 
-  const driverDocuments = canonicalRole !== 'driver'
+  const driverStatus = String(driver?.driver_status ?? '').toLowerCase();
+  const backgroundStatus = String(driver?.background_check_status ?? '').toLowerCase();
+  const hasLicense = typeof driver?.license_number === 'string' && driver.license_number.trim().length > 0;
+  const isDriverRole = canonicalRole === 'driver' || canonicalRole === 'both';
+  const driverApproved =
+    hasLicense &&
+    ['approved', 'offline', 'online', 'busy'].includes(driverStatus) &&
+    ['approved', 'verified'].includes(backgroundStatus);
+  const driverSubmissionExists =
+    hasLicense &&
+    (
+      ['pending_approval', 'rejected', 'suspended', 'approved', 'offline', 'online', 'busy'].includes(driverStatus) ||
+      verification?.document_status === 'pending' ||
+      verification?.document_status === 'rejected' ||
+      verification?.document_status === 'approved'
+    );
+  const driverDocuments = !isDriverRole
     ? buildTrustStep('driver_documents', 'not_started', 'Enable Driver mode before submitting driver documents.', { role: canonicalRole === 'admin' ? 'driver' : 'rider', licenseNumber: driver?.license_number ?? null })
-    : (driver?.background_check_status === 'verified' && ['approved', 'offline', 'online', 'busy'].includes(String(driver?.driver_status))) || verificationLevel === 'level_3'
-      ? buildTrustStep('driver_documents', 'completed', 'Driver documents are approved.', { role: 'driver', licenseNumber: driver?.license_number ?? null }, { updatedAt: driverReviewUpdatedAt })
-      : driverFailureReason
-        ? buildTrustStep('driver_documents', 'failed', 'Driver documents need attention before approval can continue.', { role: 'driver', licenseNumber: driver?.license_number ?? null }, { failureReason: driverFailureReason, updatedAt: driverReviewUpdatedAt })
-        : driver?.background_check_status === 'pending' || verification?.document_status === 'pending' || driver?.driver_status === 'pending_approval'
-          ? buildTrustStep('driver_documents', 'in_progress', 'Driver documents are under review.', { role: 'driver', licenseNumber: driver?.license_number ?? null }, { updatedAt: driverReviewUpdatedAt })
+    : driverFailureReason
+      ? buildTrustStep('driver_documents', 'failed', 'Driver documents need attention before approval can continue.', { role: 'driver', licenseNumber: driver?.license_number ?? null }, { failureReason: driverFailureReason, updatedAt: driverReviewUpdatedAt })
+      : driverApproved
+        ? buildTrustStep('driver_documents', 'completed', 'Driver documents are approved.', { role: 'driver', licenseNumber: driver?.license_number ?? null }, { updatedAt: driverReviewUpdatedAt })
+        : driverSubmissionExists || driver?.background_check_status === 'pending' || verification?.document_status === 'pending'
+          ? buildTrustStep('driver_documents', 'in_progress', 'Driver documents are under review. Publishing remains locked until approval.', { role: 'driver', licenseNumber: driver?.license_number ?? null }, { updatedAt: driverReviewUpdatedAt })
           : buildTrustStep('driver_documents', 'not_started', 'Submit driver license and compliance documents.', { role: 'driver', licenseNumber: driver?.license_number ?? null });
 
   const walletStatus = String(wallet?.wallet_status ?? 'unavailable');
