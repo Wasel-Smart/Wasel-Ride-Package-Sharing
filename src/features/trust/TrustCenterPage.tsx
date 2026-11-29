@@ -706,7 +706,6 @@ export default function TrustCenterPage () {
                   { ar
                     ? 'تعذر التحقق من حالة الثقة المباشرة. لم نعرض حالة قديمة أو نفترض الموافقة.'
                     : 'Live Trust Center status could not be verified. No cached status or assumed approval is being shown.' }
-                  { ' ' }{ statusLoadError }
                 </span>
                 <WaselButton
                   variant="outline"
