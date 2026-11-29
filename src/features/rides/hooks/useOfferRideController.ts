@@ -15,6 +15,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useLocalAuth } from '../../../contexts/LocalAuth';
+import { useAuth } from '../../../contexts/AuthContext';
 import { useIframeSafeNavigate } from '../../../hooks/useIframeSafeNavigate';
 import { usePushNotifications } from '../../../hooks/usePushNotifications';
 import { useLocale } from '../../../hooks/useLocale';
@@ -47,6 +48,7 @@ export const GENDER_META_OFFER = createGenderMeta(DS);
 export function useOfferRideController() {
   const nav = useIframeSafeNavigate();
   const { user } = useLocalAuth();
+  const { refreshProfile } = useAuth();
   const defaultForm = createOfferRideDefaultForm();
   const { notifyTripConfirmed, requestPermission, permission } = usePushNotifications();
   const locale = useLocale();
@@ -73,6 +75,26 @@ export function useOfferRideController() {
   const offerGate = evaluateTrustCapability(user, 'offer_ride');
   const packageGate = evaluateTrustCapability(user, 'carry_packages');
   const driverReadiness = getDriverReadinessSummary(user);
+
+  // Driver approval can change while this page is open. Re-read the canonical
+  // profile when the page regains focus so the checklist and publish gate react.
+  useEffect(() => {
+    const refresh = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return;
+      }
+      void refreshProfile().catch(() => {
+        // The server-side publish gate remains authoritative if refresh is offline.
+      });
+    };
+    refresh();
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [refreshProfile]);
 
   // ── Localised readiness copy (keeps page component clean) ─────────────────
   const readinessHeadline = ar
