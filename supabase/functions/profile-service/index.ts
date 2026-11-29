@@ -126,8 +126,10 @@ async function buildProfilePayload(admin: ReturnType<typeof getAdminClient>, use
   // operator has cleared the submitted driver documents.
   const driverStatus = String(driver?.driver_status ?? '').toLowerCase();
   const backgroundStatus = String(driver?.background_check_status ?? '').toLowerCase();
+  const driverVerificationLevel = String(driver?.verification_level ?? user.verification_level ?? 'level_0');
   const verified =
     ['approved', 'online', 'offline', 'busy'].includes(driverStatus) &&
+    driverVerificationLevel === 'level_3' &&
     ['approved', 'verified'].includes(backgroundStatus) &&
     typeof driver?.license_number === 'string' &&
     driver.license_number.trim().length >= 4;
