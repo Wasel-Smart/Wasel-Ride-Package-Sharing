@@ -204,6 +204,21 @@ export default function TrustCenterPage () {
     if ( existingLicense && !licenseNumber ) { setLicenseNumber( existingLicense ); }
   }, [ effectiveStatus, licenseNumber ] );
 
+  useEffect( () => {
+    const refreshProfileOnReturn = () => {
+      if ( document.visibilityState === 'hidden' ) { return; }
+      void refreshProfile().catch( () => {
+        // Keep the server-side trust decision authoritative when offline.
+      } );
+    };
+    window.addEventListener( 'focus', refreshProfileOnReturn );
+    document.addEventListener( 'visibilitychange', refreshProfileOnReturn );
+    return () => {
+      window.removeEventListener( 'focus', refreshProfileOnReturn );
+      document.removeEventListener( 'visibilitychange', refreshProfileOnReturn );
+    };
+  }, [ refreshProfile ] );
+
   const reloadTrustStatus = useCallback( async ( silent = false ) => {
     if ( !user ) { return; }
     if ( !silent ) { setStatusLoading( true ); }
@@ -503,8 +518,8 @@ export default function TrustCenterPage () {
             driverStatus: 'pending_approval',
             driverDocumentsSubmitted: true,
           } );
-          await reloadTrustStatus( true );
           await safeRefreshProfile();
+          await reloadTrustStatus( true );
           await loadReviewHistory();
           toast.success( t( 'trustCenterExpanded.submitDocuments' ) );
         }, ( current ) => applyOptimisticStepUpdate( current, 'driver_documents', 'in_progress' ) );
@@ -579,7 +594,10 @@ export default function TrustCenterPage () {
                     variant="outline"
                     loading={ statusLoading }
                     onClick={ () => {
-                      void reloadTrustStatus();
+                      void ( async () => {
+                        await safeRefreshProfile();
+                        await reloadTrustStatus();
+                      } )();
                     } }
                   >
                     { t( 'trustCenterExpanded.refreshStatus' ) }
@@ -732,7 +750,11 @@ export default function TrustCenterPage () {
                   aria-valuemin={ 0 }
                   aria-valuemax={ 100 }
                   aria-valuenow={ driverReadiness.progressPercent }
-                  aria-valuetext={ `${ driverReadiness.completedSteps } of ${ driverReadiness.totalSteps } activation checks completed` }
+                  aria-valuetext={
+                    ar
+                      ? `${ driverReadiness.completedSteps } من ${ driverReadiness.totalSteps } فحوصات تفعيل مكتملة`
+                      : `${ driverReadiness.completedSteps } of ${ driverReadiness.totalSteps } activation checks completed`
+                  }
                   style={ { height: 8, borderRadius: 99, overflow: 'hidden', background: 'var(--secondary)' } }
                 >
                   <div
