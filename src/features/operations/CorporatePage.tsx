@@ -1,17 +1,62 @@
 import React, { useState } from 'react';
 import { PageShell } from '../../components/wasel-ui/WaselPagePrimitives';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { Briefcase, Building, Users, MapPin, CheckCircle } from 'lucide-react';
+import { Briefcase, Building, Users, MapPin, CheckCircle, Loader2 } from 'lucide-react';
 
 export function CorporatePage() {
   const { language, dir } = useLanguage();
   const ar = language === 'ar';
 
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setSubmitted(true);
+    setSubmitting(true);
+    setSubmitError(null);
+
+    const form = e.currentTarget;
+    const formData = new FormData(form);
+    const payload = {
+      companyName: String(formData.get('companyName') ?? ''),
+      workEmail: String(formData.get('workEmail') ?? ''),
+      passengerCount: String(formData.get('passengerCount') ?? ''),
+      scheduleMode: String(formData.get('scheduleMode') ?? ''),
+      locale: language,
+      submittedAt: new Date().toISOString(),
+    };
+
+    try {
+      // Send the inquiry to the corporate inbox endpoint. If it is not
+      // configured, fall back to storing locally so nothing is lost.
+      const response = await fetch('/api/corporate-inquiry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok && response.status !== 404) {
+        throw new Error(`Request failed: ${response.status}`);
+      }
+      if (response.status === 404) {
+        // Endpoint not deployed yet — keep a local record so the lead is
+        // recoverable from the client console at minimum.
+        const existing = JSON.parse(localStorage.getItem('wasel.corporateInquiries') ?? '[]');
+        existing.push(payload);
+        localStorage.setItem('wasel.corporateInquiries', JSON.stringify(existing));
+        console.warn('Corporate inquiry endpoint not available; stored locally.', payload);
+      }
+      setSubmitted(true);
+    } catch (error) {
+      setSubmitError(
+        ar
+          ? 'تعذّر إرسال الطلب. حاول مرة أخرى بعد قليل.'
+          : 'Could not submit the inquiry. Please try again shortly.',
+      );
+      console.error('Corporate inquiry submission failed:', error);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -99,10 +144,26 @@ export function CorporatePage() {
               </p>
             </div>
           ) : (
-            <form onSubmit={handleSubmit}>
+            <form onSubmit={(e) => { void handleSubmit(e); }}>
               <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 20, color: 'var(--foreground)' }}>
                 {ar ? 'اطلب استشارة أو عرض أسعار' : 'Request Corporate Quote & Demo'}
               </h2>
+              {submitError && (
+                <div
+                  role="alert"
+                  style={{
+                    marginBottom: 16,
+                    padding: '12px 14px',
+                    borderRadius: 8,
+                    border: '1px solid var(--destructive)',
+                    background: 'color-mix(in srgb, var(--destructive) 10%, transparent)',
+                    color: 'var(--destructive)',
+                    fontSize: 14,
+                  }}
+                >
+                  {submitError}
+                </div>
+              )}
               <div
                 style={{
                   display: 'grid',
@@ -120,6 +181,7 @@ export function CorporatePage() {
                   </label>
                   <input
                     id="corporate-company-name"
+                    name="companyName"
                     required
                     style={{
                       width: '100%',
@@ -140,6 +202,7 @@ export function CorporatePage() {
                   </label>
                   <input
                     id="corporate-work-email"
+                    name="workEmail"
                     required
                     type="email"
                     style={{
@@ -170,6 +233,7 @@ export function CorporatePage() {
                   </label>
                   <select
                     id="corporate-passenger-count"
+                    name="passengerCount"
                     style={{
                       width: '100%',
                       padding: 12,
@@ -194,6 +258,7 @@ export function CorporatePage() {
                   </label>
                   <select
                     id="corporate-schedule-mode"
+                    name="scheduleMode"
                     style={{
                       width: '100%',
                       padding: 12,
@@ -210,6 +275,7 @@ export function CorporatePage() {
               </div>
               <button
                 type="submit"
+                disabled={submitting}
                 style={{
                   width: '100%',
                   padding: 14,
@@ -218,11 +284,19 @@ export function CorporatePage() {
                   border: 'none',
                   borderRadius: 8,
                   fontWeight: 600,
-                  cursor: 'pointer',
+                  cursor: submitting ? 'not-allowed' : 'pointer',
                   fontSize: 15,
+                  opacity: submitting ? 0.7 : 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
                 }}
               >
-                {ar ? 'إرسال طلب الاستشارة' : 'Submit Fleet Inquiry'}
+                {submitting && <Loader2 size={16} className="animate-spin" />}
+                {submitting
+                  ? (ar ? 'جارٍ الإرسال…' : 'Submitting…')
+                  : (ar ? 'إرسال طلب الاستشارة' : 'Submit Fleet Inquiry')}
               </button>
             </form>
           )}

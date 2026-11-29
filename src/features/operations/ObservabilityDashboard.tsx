@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { tx } from '../../locales/tx';
+import { useLocalAuth } from '../../contexts/LocalAuth';
 
 interface SystemMetrics {
   apiLatency: { p50: number; p95: number; p99: number };
@@ -11,8 +12,25 @@ interface SystemMetrics {
 }
 
 export function ObservabilityDashboard() {
+  const { user } = useLocalAuth();
   const [metrics, setMetrics] = useState<SystemMetrics | null>(null);
   const isLive = Boolean(metrics);
+
+  if (!user || user.role !== 'admin') {
+    return (
+      <div className="flex min-h-screen items-center justify-center p-8 text-center">
+        <div>
+          <div className="mb-3 text-4xl">🔒</div>
+          <div className="text-lg font-semibold" style={{ color: 'var(--foreground)' }}>
+            Admin access required
+          </div>
+          <div className="mt-2 text-sm" style={{ color: 'var(--muted-foreground)' }}>
+            This page is restricted to Wasel administrators.
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   useEffect(() => {
     const fetchMetrics = async () => {

@@ -1,5 +1,5 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
-import { BadgeDollarSign, Brain, Route, Sparkles, CheckCircle } from 'lucide-react';
+import { BadgeDollarSign, Brain, Route, Sparkles, CheckCircle, Loader2 } from 'lucide-react';
 import { useLocalAuth } from '../../contexts/LocalAuth';
 import { useIframeSafeNavigate } from '../../hooks/useIframeSafeNavigate';
 import { DS, PageShell, Protected, r, SectionHead } from '../../pages/waselServiceShared';
@@ -23,6 +23,7 @@ import {
 import { useLiveRouteIntelligence } from '../../services/routeDemandIntelligence';
 import { getFeaturedCorridors, getHabitLoopPrograms } from '../../config/wasel-movement-network';
 import { tx } from '../../locales/tx';
+import { authAPI } from '../../services/auth';
 
 function tierLabel(tier: MovementMembershipSnapshot['loyaltyTier']) {
   if (tier === 'infrastructure') {return 'Infrastructure';}
@@ -74,15 +75,31 @@ export default function WaselPlusPage() {
     return (dailySignal.priceQuote.discountJod * 22).toFixed(0);
   }, [dailySignal]);
 
+  const [plusPending, setPlusPending] = useState(false);
+
   const handleActivatePlus = () => {
     activateWaselPlus();
     setMembership(getMovementMembershipSnapshot());
+    // Persist to Supabase so the subscription survives a page refresh.
+    // Run in the background -- the local state update is immediate.
+    if (user) {
+      setPlusPending(true);
+      void authAPI
+        .updateProfile({ wasel_plus_active: true, wasel_plus_activated_at: new Date().toISOString() })
+        .finally(() => { setPlusPending(false); });
+    }
   };
 
   const handleCancelPlus = () => {
     setWaselPlusActive(false);
     setMembership(getMovementMembershipSnapshot());
     setMembershipMessage(tx('waselPlusPage.plus_cancelled'));
+    if (user) {
+      setPlusPending(true);
+      void authAPI
+        .updateProfile({ wasel_plus_active: false, wasel_plus_cancelled_at: new Date().toISOString() })
+        .finally(() => { setPlusPending(false); });
+    }
   };
 
   const handleStartPass = (routeId: string) => {
@@ -261,6 +278,7 @@ export default function WaselPlusPage() {
                   handleActivatePlus();
                 }
               }}
+              disabled={plusPending}
               style={{
                 width: '100%',
                 height: 50,
@@ -271,7 +289,8 @@ export default function WaselPlusPage() {
                 color: 'var(--foreground)',
                 fontWeight: 800,
                 fontFamily: DS.F,
-                cursor: 'pointer',
+                cursor: plusPending ? 'not-allowed' : 'pointer',
+                opacity: plusPending ? 0.7 : 1,
                 boxShadow: `0 8px 24px ${DS.gold}35`,
                 display: 'flex',
                 alignItems: 'center',
@@ -279,13 +298,12 @@ export default function WaselPlusPage() {
                 gap: 8,
               }}
             >
-              {membership.plusActive ? (
-                <>
-                  <CheckCircle size={16} /> {tx('waselPlusPage.cancel_plan')}
-                </>
-              ) : (
-                `Activate Wasel Plus · ${PLUS_PRICE_JOD} JOD/mo`
-              )}
+              {plusPending ? (
+                <Loader2 size={16} className="animate-spin" />
+              ) : membership.plusActive ? (
+                <CheckCircle size={16} />
+              ) : null}
+              {membership.plusActive ? tx('waselPlusPage.cancel_plan') : `Activate Wasel Plus · ${PLUS_PRICE_JOD} JOD/mo`}
             </button>
           </div>
 
