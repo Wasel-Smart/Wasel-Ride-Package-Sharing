@@ -165,6 +165,8 @@ export default tseslint.config(
       // This file is intentionally outside the type-check project; keep its
       // syntax linted without running rules that require type services.
       '@typescript-eslint/consistent-type-exports': 'off',
+      '@typescript-eslint/consistent-type-imports': 'off',
+      '@typescript-eslint/no-misused-promises': 'off',
     },
   },
 );
