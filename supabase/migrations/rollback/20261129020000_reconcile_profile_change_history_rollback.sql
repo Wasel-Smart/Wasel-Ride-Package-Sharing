@@ -1,13 +1,7 @@
 -- Rollback for 20261129020000_reconcile_profile_change_history.sql.
-DO $$
-BEGIN
-  IF to_regclass('public.users') IS NOT NULL THEN
-    DROP TRIGGER IF EXISTS trigger_log_profile_change ON public.users;
-  END IF;
-  IF to_regclass('public.profile_change_history') IS NOT NULL THEN
-    ALTER TABLE public.profile_change_history
-      DROP CONSTRAINT IF EXISTS profile_change_history_changed_by_fkey;
-    ALTER TABLE public.profile_change_history
-      DROP CONSTRAINT IF EXISTS profile_change_history_user_id_fkey;
-  END IF;
-END $$;
+-- Intentionally no-op: the original production migration may already own
+-- profile_change_history FKs and the trigger, and legacy cutover may have
+-- rebound them to legacy_users_segments. Dropping these objects blindly would
+-- remove existing audit integrity. If rollback is required, inspect the actual
+-- FK targets and trigger owner in the target database and restore the prior
+-- target explicitly before applying a rollback.
