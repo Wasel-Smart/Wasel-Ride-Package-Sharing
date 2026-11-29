@@ -59,8 +59,10 @@ export function mapProfileFromContext(
   // driver documents. There is no third-party identity provider in this flow.
   const driverStatus = String(context.driver?.driver_status ?? '').toLowerCase();
   const backgroundStatus = String(context.driver?.background_check_status ?? '').toLowerCase();
+  const driverVerificationLevel = String(context.driver?.verification_level ?? context.user.verification_level ?? 'level_0');
   const verifiedDriver =
     Boolean(context.driver?.license_number?.trim()) &&
+    driverVerificationLevel === 'level_3' &&
     ['approved', 'online', 'offline', 'busy'].includes(driverStatus) &&
     ['approved', 'verified'].includes(backgroundStatus);
   const walletBalance = toNumber(context.wallet?.balance, 0);
