@@ -338,8 +338,10 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
       - run: npm ci --legacy-peer-deps
-      - name: Lint edge functions
-        run: deno lint supabase/functions/
+      - name: Lint maintained edge-function TypeScript
+        # Stripe Sync's runtime.js is generated vendor output (48k+ lines); lint
+        # maintained TS sources instead, excluding generated _vendor copies.
+        run: find supabase/functions -type f -name '*.ts' ! -path '*/_vendor/*' -print0 | xargs -0 deno lint
       # Runs every suite in supabase/functions/tests/, not just the webhook one.
       # Each suite gets its own process because _handlers/shared.ts reads every
       # secret at module scope, so suites needing secrets present and absent
