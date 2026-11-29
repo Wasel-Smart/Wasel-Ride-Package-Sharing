@@ -1,6 +1,6 @@
 export const REQUIRED_DRIVER_DOCUMENTS = ['identity_front','selfie','driving_license_front','vehicle_registration','insurance_certificate','vehicle_inspection'] as const;
 export const OPTIONAL_DRIVER_DOCUMENTS = ['identity_back','driving_license_back','owner_authorization'] as const;
-export const REQUIRED_DRIVER_CHECKS = ['identity','liveness','face_match','document_authenticity','driving_license_registry','vehicle_registry','insurance_registry','vehicle_inspection_registry','ownership_or_authorization'] as const;
+export const REQUIRED_DRIVER_CHECKS = ['identity','liveness','face_match','document_ocr','document_authenticity','driving_license_registry','vehicle_registry','insurance_registry','vehicle_inspection_registry','ownership_or_authorization'] as const;
 export type DriverVerificationCheckStatus = 'pending'|'passed'|'failed'|'manual_review'|'unavailable'|'retrying';
 export interface VerificationSignal { code:string; weight:number; present:boolean }
 export interface DriverVerificationRuleInput {

@@ -22,6 +22,19 @@ import {
 } from '../_shared/pricing.ts';
 
 
+async function currentDriverVerification ( admin: ReturnType<typeof getAdminClient>, authUserId: string ): Promise<{ allowed: boolean; unavailable: boolean }> {
+  const { data, error } = await admin
+    .from( 'driver_verification_cases' )
+    .select( 'id' )
+    .eq( 'user_id', authUserId )
+    .eq( 'status', 'approved' )
+    .gt( 'expires_at', new Date().toISOString() )
+    .order( 'expires_at', { ascending: false } )
+    .limit( 1 )
+    .maybeSingle();
+  return { allowed: !error && Boolean( data ), unavailable: Boolean( error ) };
+}
+
 export async function handleTripRequest ( request: Request, path: string ) {
   const admin = getAdminClient();
   const url = new URL( request.url );
@@ -101,6 +114,13 @@ export async function handleTripRequest ( request: Request, path: string ) {
     if ( !isApprovedDriver( auth.canonicalUser, driver, Boolean( auth.authUser.email_confirmed_at ) ) ) {
       return json( { error: 'Driver approval is required before publishing rides' }, 403 );
     }
+    const verification = await currentDriverVerification( auth.admin, auth.authUser.id );
+    if ( verification.unavailable ) {
+      return json( { error: 'Driver verification status cannot be confirmed right now. Please retry shortly.' }, 503 );
+    }
+    if ( !verification.allowed ) {
+      return json( { error: 'Complete current Wasel driver and vehicle verification before publishing a ride.' }, 403 );
+    }
     const departureTime = new Date( `${ body.date }T${ body.time }:00` ).toISOString();
     const vehicleParts = String( body.carModel ?? '' ).trim().split( /\s+/ ).filter( Boolean );
     const [ vehicleMake = null, ...vehicleRest ] = vehicleParts;
@@ -147,6 +167,15 @@ export async function handleTripRequest ( request: Request, path: string ) {
     }
     if ( isOwner && ( !driver || !isApprovedDriver( auth.canonicalUser, driver, Boolean( auth.authUser.email_confirmed_at ) ) ) ) {
       return json( { error: 'Driver approval is required before publishing rides' }, 403 );
+    }
+    if ( isOwner && request.method === 'POST' ) {
+      const verification = await currentDriverVerification( auth.admin, auth.authUser.id );
+      if ( verification.unavailable ) {
+        return json( { error: 'Driver verification status cannot be confirmed right now. Please retry shortly.' }, 503 );
+      }
+      if ( !verification.allowed ) {
+        return json( { error: 'Complete current Wasel driver and vehicle verification before publishing a ride.' }, 403 );
+      }
     }
     if ( request.method === 'DELETE' ) {
       const { error } = await auth.admin
