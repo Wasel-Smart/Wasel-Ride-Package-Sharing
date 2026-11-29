@@ -1,7 +1,8 @@
 // VehicleFormScreen – allows driver to add or edit car information
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, StyleSheet, Alert, ScrollView } from 'react-native';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { Text, TextInput, StyleSheet, Alert, ScrollView } from 'react-native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import type { RouteProp } from '@react-navigation/core';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { apiClient } from '../lib/api';
 import { colors, spacing } from '../theme';
@@ -10,6 +11,7 @@ import { useAuth } from '../providers/AuthProvider';
 // Types for navigation
 type RootStackParamList = {
   VehicleForm: { vehicleId?: string }; // optional existing vehicle id for edit mode
+  DriverScreen: undefined;
 };
 
 type NavProp = NativeStackNavigationProp<RootStackParamList, 'VehicleForm'>;
@@ -72,7 +74,7 @@ export default function VehicleFormScreen() {
         await apiClient.post('vehicles', { driver_id: user.id, ...payload });
       }
       // Notify parent screen (DriverScreen) to refresh steps
-      navigation.navigate('DriverScreen' as any);
+      navigation.navigate('DriverScreen');
     } catch (e) {
       Alert.alert('خطأ', 'فشل حفظ بيانات المركبة');
     }
