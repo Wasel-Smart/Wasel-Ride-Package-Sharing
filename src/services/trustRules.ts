@@ -160,6 +160,7 @@ export function getTrustReadinessSummary (
       | 'phoneVerified'
       | 'emailVerified'
       | 'driverStatus'
+      | 'driverDocumentsSubmitted'
     >
     | null
     | undefined,
