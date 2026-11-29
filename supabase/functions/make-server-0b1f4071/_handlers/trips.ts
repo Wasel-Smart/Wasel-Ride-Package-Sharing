@@ -35,6 +35,36 @@ async function currentDriverVerification ( admin: ReturnType<typeof getAdminClie
   return { allowed: !error && Boolean( data ), unavailable: Boolean( error ) };
 }
 
+async function currentTripOwnerVerification (
+  admin: ReturnType<typeof getAdminClient>,
+  driverId: string,
+): Promise<{ allowed: boolean; unavailable: boolean }> {
+  const { data: driver, error: driverError } = await admin
+    .from( 'drivers' )
+    .select( 'user_id, driver_status, background_check_status, verification_level' )
+    .eq( 'driver_id', driverId )
+    .maybeSingle();
+  if ( driverError ) {return { allowed: false, unavailable: true };}
+  if ( !driver ) {return { allowed: false, unavailable: false };}
+  const { data: owner, error: ownerError } = await admin
+    .from( 'users' )
+    .select( 'auth_user_id, role' )
+    .eq( 'id', driver.user_id )
+    .maybeSingle();
+  if ( ownerError ) {return { allowed: false, unavailable: true };}
+  if ( !owner?.auth_user_id || ![ 'driver', 'both' ].includes( String( owner.role ?? '' ).toLowerCase() ) ) {
+    return { allowed: false, unavailable: false };
+  }
+  if (
+    driver.driver_status !== 'approved' ||
+    ![ 'approved', 'verified' ].includes( String( driver.background_check_status ?? '' ) ) ||
+    driver.verification_level !== 'level_3'
+  ) {
+    return { allowed: false, unavailable: false };
+  }
+  return currentDriverVerification( admin, String( owner.auth_user_id ) );
+}
+
 export async function handleTripRequest ( request: Request, path: string ) {
   const admin = getAdminClient();
   const url = new URL( request.url );
@@ -168,13 +198,15 @@ export async function handleTripRequest ( request: Request, path: string ) {
     if ( isOwner && ( !driver || !isApprovedDriver( auth.canonicalUser, driver, Boolean( auth.authUser.email_confirmed_at ) ) ) ) {
       return json( { error: 'Driver approval is required before publishing rides' }, 403 );
     }
-    if ( isOwner && request.method === 'POST' ) {
-      const verification = await currentDriverVerification( auth.admin, auth.authUser.id );
+    if ( request.method === 'POST' ) {
+      // Check the actual trip owner, including privileged operators publishing on
+      // another driver's behalf. Never authorize based on the acting operator.
+      const verification = await currentTripOwnerVerification( auth.admin, String( tripOwner.driver_id ) );
       if ( verification.unavailable ) {
         return json( { error: 'Driver verification status cannot be confirmed right now. Please retry shortly.' }, 503 );
       }
       if ( !verification.allowed ) {
-        return json( { error: 'Complete current Wasel driver and vehicle verification before publishing a ride.' }, 403 );
+        return json( { error: 'The trip owner must complete current Wasel driver and vehicle verification before this ride can be published.' }, 403 );
       }
     }
     if ( request.method === 'DELETE' ) {
