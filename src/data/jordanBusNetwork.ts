@@ -1,6 +1,6 @@
 import type { BusRoute } from '../services/bus';
 
-const SOURCE_URL = 'https://www.jett.com.jo/en/schedule';
+const SOURCE_URL = 'https://jett.com.jo/en/live-schedule';
 const LAST_VERIFIED_AT = '2026-03-30';
 
 /**
