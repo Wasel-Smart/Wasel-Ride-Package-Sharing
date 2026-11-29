@@ -385,6 +385,7 @@ export async function createBusBooking(payload: BusBookingPayload): Promise<BusB
     // state is unknown after a failed request, so report a safe non-confirmation.
     throw new Error(
       'Your bus seat could not be confirmed. No charge was made — please try again.',
+      { cause: error },
     );
   }
 }
