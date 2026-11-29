@@ -125,6 +125,16 @@ import {
 } from './_handlers/events.ts';
 
 import {
+  handleGetPlusMembership,
+  handleActivatePlusMembership,
+  handleCancelPlusMembership,
+  handleGetCommuterPass,
+  handleStartCommuterPass,
+  handleCancelCommuterPass,
+  handleRecordMovementCredits,
+} from './_handlers/plus.ts';
+
+import {
   handleCreateOrganization,
   handleGetOrganization,
   handleListOrganizations,
@@ -567,6 +577,49 @@ const ROUTES: RouteDescriptor[] = [
     methods: [ 'POST' ],
     test: ( path ) => path === '/events',
     handle: ( request ) => handleEventRequest( request ),
+  },
+  // ── WaselPlus membership & commuter pass ──────────────────────────────────
+  {
+    id: 'plus-membership-get',
+    methods: [ 'GET' ],
+    test: ( path, method ) => method === 'GET' && path === '/plus/membership',
+    handle: ( request ) => handleGetPlusMembership( request ),
+  },
+  {
+    id: 'plus-membership-activate',
+    methods: [ 'POST' ],
+    test: ( path, method ) => method === 'POST' && path === '/plus/membership/activate',
+    handle: ( request ) => handleActivatePlusMembership( request ),
+  },
+  {
+    id: 'plus-membership-cancel',
+    methods: [ 'POST' ],
+    test: ( path, method ) => method === 'POST' && path === '/plus/membership/cancel',
+    handle: ( request ) => handleCancelPlusMembership( request ),
+  },
+  {
+    id: 'plus-pass-get',
+    methods: [ 'GET' ],
+    test: ( path, method ) => method === 'GET' && path === '/plus/pass',
+    handle: ( request ) => handleGetCommuterPass( request ),
+  },
+  {
+    id: 'plus-pass-start',
+    methods: [ 'POST' ],
+    test: ( path, method ) => method === 'POST' && path === '/plus/pass/start',
+    handle: ( request ) => handleStartCommuterPass( request ),
+  },
+  {
+    id: 'plus-pass-cancel',
+    methods: [ 'POST' ],
+    test: ( path, method ) => method === 'POST' && path === '/plus/pass/cancel',
+    handle: ( request ) => handleCancelCommuterPass( request ),
+  },
+  {
+    id: 'plus-credits',
+    methods: [ 'POST' ],
+    test: ( path, method ) => method === 'POST' && path === '/plus/credits',
+    handle: ( request ) => handleRecordMovementCredits( request ),
   },
   {
     id: 'corporate-create-org',

@@ -12,6 +12,13 @@ import {
   type MovementMembershipSnapshot,
 } from '../../services/movementMembership';
 import {
+  activatePlusMembership,
+  cancelPlusMembership,
+  startCommuterPass as apiStartCommuterPass,
+  cancelCommuterPass as apiCancelCommuterPass,
+  fetchPlusMembershipStatus,
+} from '../../services/plusApi';
+import {
   areRouteRemindersEqual,
   createReminderFromSuggestion,
   formatRouteReminderSchedule,
@@ -56,6 +63,20 @@ export default function WaselPlusPage() {
 
   const dailySignal = routeIntelligence.selectedSignal;
 
+  // Sync membership state from DB on mount so cross-device / post-reload state is correct
+  useEffect( () => {
+    void fetchPlusMembershipStatus().then( remote => {
+      if ( !remote ) { return; }
+      // Reconcile: DB is the authority for plusActive and credit balance
+      const local = getMovementMembershipSnapshot();
+      const dbActive = remote.membership?.status === 'active';
+      if ( dbActive !== local.plusActive ) {
+        setWaselPlusActive( dbActive );
+        setMembership( getMovementMembershipSnapshot() );
+      }
+    } );
+  }, [ user?.id ] );
+
   // Merged into one effect to prevent double-sync on updatedAt change
   useEffect(() => {
     const refresh = () => {
@@ -74,27 +95,50 @@ export default function WaselPlusPage() {
     return (dailySignal.priceQuote.discountJod * 22).toFixed(0);
   }, [dailySignal]);
 
-  const handleActivatePlus = () => {
-    activateWaselPlus();
-    setMembership(getMovementMembershipSnapshot());
+  const handleActivatePlus = async () => {
+    try {
+      await activatePlusMembership();
+    } catch {
+      // API unavailable — local state was already updated by the API helper fallback
+      activateWaselPlus();
+    }
+    setMembership( getMovementMembershipSnapshot() );
+    setMembershipMessage( null );
   };
 
-  const handleCancelPlus = () => {
-    setWaselPlusActive(false);
-    setMembership(getMovementMembershipSnapshot());
-    setMembershipMessage(tx('waselPlusPage.plus_cancelled'));
+  const handleCancelPlus = async () => {
+    try {
+      await cancelPlusMembership();
+    } catch {
+      setWaselPlusActive( false );
+    }
+    setMembership( getMovementMembershipSnapshot() );
+    setMembershipMessage( tx( 'waselPlusPage.plus_cancelled' ) );
   };
 
-  const handleStartPass = (routeId: string) => {
-    startCommuterPass(routeId);
-    setMembership(getMovementMembershipSnapshot());
-    setMembershipMessage(tx('waselPlusPage.pass_started'));
+  const handleStartPass = async ( routeId: string ) => {
+    const corridor = featuredCorridors.find( c => c.id === routeId );
+    try {
+      await apiStartCommuterPass( {
+        corridor_id: routeId,
+        corridor_label: corridor?.label ?? routeId,
+        price_jod: corridor?.subscriptionPriceJod ?? PLUS_PRICE_JOD,
+      } );
+    } catch {
+      startCommuterPass( routeId );
+    }
+    setMembership( getMovementMembershipSnapshot() );
+    setMembershipMessage( tx( 'waselPlusPage.pass_started' ) );
   };
 
-  const handleCancelPass = () => {
-    cancelCommuterPass();
-    setMembership(getMovementMembershipSnapshot());
-    setMembershipMessage(tx('waselPlusPage.pass_cancelled'));
+  const handleCancelPass = async () => {
+    try {
+      await apiCancelCommuterPass();
+    } catch {
+      cancelCommuterPass();
+    }
+    setMembership( getMovementMembershipSnapshot() );
+    setMembershipMessage( tx( 'waselPlusPage.pass_cancelled' ) );
   };
 
   const handleSaveReminder = (corridorId: string) => {
@@ -256,9 +300,9 @@ export default function WaselPlusPage() {
             <button
               onClick={() => {
                 if (membership.plusActive) {
-                  handleCancelPlus();
+                  void handleCancelPlus();
                 } else {
-                  handleActivatePlus();
+                  void handleActivatePlus();
                 }
               }}
               style={{
@@ -447,9 +491,9 @@ export default function WaselPlusPage() {
                   <button
                     onClick={() => {
                       if (active) {
-                        handleCancelPass();
+                        void handleCancelPass();
                       } else {
-                        handleStartPass(corridor.id);
+                        void handleStartPass(corridor.id);
                       }
                     }}
                     style={{
