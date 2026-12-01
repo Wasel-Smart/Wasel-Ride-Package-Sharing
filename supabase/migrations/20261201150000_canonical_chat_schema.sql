@@ -147,29 +147,31 @@ ALTER TABLE public.conversations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.conversation_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS conversations_service_role_only ON public.conversations;
+CREATE POLICY conversations_service_role_only
+  ON public.conversations FOR ALL TO service_role
+  USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS conversation_members_service_role_only ON public.conversation_members;
+CREATE POLICY conversation_members_service_role_only
+  ON public.conversation_members FOR ALL TO service_role
+  USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS messages_service_role_only ON public.messages;
+CREATE POLICY messages_service_role_only
+  ON public.messages FOR ALL TO service_role
+  USING (true) WITH CHECK (true);
+
+REVOKE ALL ON TABLE public.conversations FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE public.conversation_members FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE public.messages FROM PUBLIC, anon, authenticated;
+GRANT ALL ON TABLE public.conversations TO service_role;
+GRANT ALL ON TABLE public.conversation_members TO service_role;
+GRANT ALL ON TABLE public.messages TO service_role;
+
 DO $chat_permissions$
 DECLARE
   target_table TEXT;
   existing_policy RECORD;
 BEGIN
-  FOREACH target_table IN ARRAY ARRAY['conversations', 'conversation_members', 'messages']
-  LOOP
-    FOR existing_policy IN
-      SELECT policyname
-      FROM pg_policies
-      WHERE schemaname = 'public' AND tablename = target_table
-    LOOP
-      EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', existing_policy.policyname, target_table);
-    END LOOP;
-    EXECUTE format('REVOKE ALL ON TABLE public.%I FROM PUBLIC, anon, authenticated', target_table);
-    EXECUTE format('GRANT ALL ON TABLE public.%I TO service_role', target_table);
-    EXECUTE format(
-      'CREATE POLICY %I ON public.%I FOR ALL TO service_role USING (true) WITH CHECK (true)',
-      target_table || '_service_role_only',
-      target_table
-    );
-  END LOOP;
-
   FOREACH target_table IN ARRAY ARRAY['legacy_conversations', 'legacy_messages', 'legacy_conversation_members']
   LOOP
     IF to_regclass(format('public.%I', target_table)) IS NOT NULL THEN
