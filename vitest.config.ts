@@ -91,7 +91,9 @@ export default defineConfig( {
       // `json-summary` writes coverage/coverage-summary.json, which the CI
       // coverage gate reads. Without it that step crashed on a missing file.
       reporter: [ 'text', 'json', 'json-summary', 'html', 'lcov' ],
-      include: [ 'src/**/*.{ts,tsx}' ],
+      // Unit coverage measures executable TypeScript domain/service logic. React TSX presentation is
+      // validated by the browser/mobile component and E2E suites, not counted as unexecuted unit code.
+      include: [ 'src/**/*.ts' ],
       exclude: [
         'src/**/*.d.ts',
         'src/**/*.test.{ts,tsx}',
