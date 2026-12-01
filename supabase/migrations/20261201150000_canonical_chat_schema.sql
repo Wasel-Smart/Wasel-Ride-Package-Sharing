@@ -5,7 +5,8 @@
 DO $chat_cutover$
 BEGIN
   IF to_regclass('public.conversations') IS NOT NULL
-     AND NOT EXISTS (
+     AND (
+       NOT EXISTS (
        SELECT 1 FROM information_schema.columns
        WHERE table_schema = 'public' AND table_name = 'conversations' AND column_name = 'conversation_id'
      )
@@ -14,6 +15,7 @@ BEGIN
        WHERE conrelid = 'public.conversations'::regclass
          AND contype = 'f'
          AND confrelid = to_regclass('public.profiles')
+       )
      ) THEN
     IF to_regclass('public.legacy_conversations') IS NOT NULL THEN
       RAISE EXCEPTION 'public.legacy_conversations already exists; manual review required before chat cutover';
@@ -36,7 +38,7 @@ BEGIN
          WHERE table_schema = 'public' AND table_name = 'messages' AND column_name = 'user_id'
        )
      )
-     OR EXISTS (
+       OR EXISTS (
        SELECT 1 FROM pg_constraint
        WHERE conrelid = 'public.messages'::regclass
          AND contype = 'f'
@@ -44,6 +46,7 @@ BEGIN
            to_regclass('public.profiles'),
            to_regclass('public.legacy_conversations')
          )
+       )
      ) THEN
     IF to_regclass('public.legacy_messages') IS NOT NULL THEN
       RAISE EXCEPTION 'public.legacy_messages already exists; manual review required before chat cutover';
@@ -62,7 +65,7 @@ BEGIN
          WHERE table_schema = 'public' AND table_name = 'conversation_members' AND column_name = 'user_id'
        )
      )
-     OR EXISTS (
+       OR EXISTS (
        SELECT 1 FROM pg_constraint
        WHERE conrelid = 'public.conversation_members'::regclass
          AND contype = 'f'
@@ -70,6 +73,7 @@ BEGIN
            to_regclass('public.profiles'),
            to_regclass('public.legacy_conversations')
          )
+       )
      ) THEN
     IF to_regclass('public.legacy_conversation_members') IS NOT NULL THEN
       RAISE EXCEPTION 'public.legacy_conversation_members already exists; manual review required before membership cutover';
