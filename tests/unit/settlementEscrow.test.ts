@@ -152,7 +152,7 @@ describe('SettlementLedger: escrow integrity', () => {
       totalFareJod: 10,
       platformCommissionJod: 1,
       now: NOW,
-    })[0];
+    })[0]!;
 
     expect(SettlementLedger.verifyZeroSum([{ ...valid, amountJod: Number.NaN }])).toBe(false);
     expect(SettlementLedger.verifyZeroSum([{ ...valid, amountJod: -1 }])).toBe(false);
