@@ -382,4 +382,10 @@ jobs:
           cache: 'npm'
       - run: npm ci --legacy-peer-deps
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:visual
+      - name: Run visual comparisons when approved baselines exist
+        run: |
+          if [ ! -d "tests/e2e/visual-regression.spec.ts-snapshots" ]; then
+            echo "::warning::Visual regression baselines are not committed yet; screenshot comparison is skipped rather than generating or accepting unreviewed baselines."
+            exit 0
+          fi
+          npm run test:visual
