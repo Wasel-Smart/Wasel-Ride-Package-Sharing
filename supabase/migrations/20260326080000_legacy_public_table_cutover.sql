@@ -197,3 +197,36 @@ begin
       'Legacy transaction table preserved during canonical Wasel contract cutover.';
   end if;
 end $$;
+
+-- Legacy tables may contain identity, trip, vehicle, and financial records.
+-- Preserve them for controlled reconciliation, but deny direct client access.
+DO $legacy_security$
+DECLARE
+  legacy_table TEXT;
+  existing_policy RECORD;
+BEGIN
+  FOREACH legacy_table IN ARRAY ARRAY[
+    'legacy_users_segments',
+    'legacy_catalog_trips',
+    'legacy_catalog_bookings',
+    'legacy_vehicle_catalog',
+    'legacy_driver_profiles',
+    'legacy_wallets',
+    'legacy_transactions'
+  ]
+  LOOP
+    IF to_regclass(format('public.%I', legacy_table)) IS NOT NULL THEN
+      EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', legacy_table);
+      FOR existing_policy IN
+        SELECT p.policyname
+        FROM pg_policies p
+        WHERE p.schemaname = 'public' AND p.tablename = legacy_table
+      LOOP
+        EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', existing_policy.policyname, legacy_table);
+      END LOOP;
+      EXECUTE format('REVOKE ALL ON TABLE public.%I FROM anon, authenticated', legacy_table);
+      EXECUTE format('GRANT ALL ON TABLE public.%I TO service_role', legacy_table);
+    END IF;
+  END LOOP;
+END
+$legacy_security$;
