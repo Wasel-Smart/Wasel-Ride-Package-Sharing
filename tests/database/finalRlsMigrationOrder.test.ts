@@ -12,6 +12,10 @@ const finalGuard = fs.readFileSync(
   path.join(migrationsDir, '20261201170000_enforce_public_table_rls.sql'),
   'utf8',
 );
+const rlsAllowlist = JSON.parse(fs.readFileSync(
+  path.resolve(__dirname, '../../supabase/rls-allowlist.json'),
+  'utf8',
+)) as Record<string, string>;
 
 describe('final public-table RLS migration ordering', () => {
   it('does not fail before later migrations have created the remaining tables', () => {
@@ -28,11 +32,11 @@ describe('final public-table RLS migration ordering', () => {
     expect(finalGuard).toContain('disputes');
   });
 
-  it('keeps university and PostGIS reference data read-only for clients', () => {
+  it('keeps university data public-read and exempts extension-owned PostGIS metadata', () => {
     expect(finalGuard).toContain('universities_select_public');
-    expect(finalGuard).toContain('spatial_ref_sys_select_public');
     expect(finalGuard).toContain('GRANT SELECT ON TABLE public.universities TO anon, authenticated');
-    expect(finalGuard).toContain('GRANT SELECT ON TABLE public.spatial_ref_sys TO anon, authenticated');
+    expect(finalGuard).toContain("c.relname <> 'spatial_ref_sys'");
+    expect(rlsAllowlist.spatial_ref_sys).toContain('PostGIS-owned');
   });
 
   it('asserts complete RLS coverage only after all table migrations', () => {
