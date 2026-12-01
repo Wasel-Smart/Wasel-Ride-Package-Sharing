@@ -36,7 +36,7 @@
     "expo-image-picker": "~55.0.24",
     "expo-linking": "~55.0.17",
     "expo-local-authentication": "~55.0.18",
-    "expo-location": "~55.1.14",
+    "expo-location": "~55.1.15",
     "expo-notifications": "~55.0.27",
     "expo-secure-store": "~55.0.18",
     "expo-splash-screen": "~55.0.25",
