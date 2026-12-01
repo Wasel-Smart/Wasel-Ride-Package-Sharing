@@ -144,4 +144,27 @@ describe('SettlementLedger: escrow integrity', () => {
     expect(postings).toHaveLength(1);
     expect(SettlementLedger.verifyZeroSum(postings)).toBe(true);
   });
+  it('rejects malformed ledger postings instead of treating them as balanced', () => {
+    const valid = SettlementLedger.recordCashRideCompletion({
+      tripId: 'T-3',
+      driverId: 'D-1',
+      riderId: 'R-1',
+      totalFareJod: 10,
+      platformCommissionJod: 1,
+      now: NOW,
+    })[0];
+
+    expect(SettlementLedger.verifyZeroSum([{ ...valid, amountJod: Number.NaN }])).toBe(false);
+    expect(SettlementLedger.verifyZeroSum([{ ...valid, amountJod: -1 }])).toBe(false);
+    expect(SettlementLedger.verifyZeroSum([{
+      ...valid,
+      debitAccount: 'PLATFORM_ESCROW',
+      creditAccount: 'PLATFORM_ESCROW',
+    }])).toBe(false);
+    expect(SettlementLedger.verifyZeroSum([{
+      ...valid,
+      debitAccount: 'UNRECOGNIZED_ACCOUNT' as AccountType,
+    }])).toBe(false);
+  });
+
 });
