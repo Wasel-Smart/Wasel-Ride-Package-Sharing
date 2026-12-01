@@ -1,25 +1,10 @@
--- Production already has RLS enabled on every public base table.
--- This migration records that verified state and fails closed on future drift.
--- Tables with RLS but no client policies remain private; do not add placeholder
--- policies to suppress the Supabase advisor INFO findings.
-BEGIN;
-
-DO $$
-DECLARE
-  unprotected_tables text;
+-- Historical compatibility marker.
+-- This version originally asserted complete RLS coverage before the later
+-- 20261126010000 migration enabled RLS on the remaining legacy public tables.
+-- That ordering made clean database replays fail before the remediation could
+-- run. Final coverage is now asserted by 20261201170000_enforce_public_table_rls.
+DO $migration$
 BEGIN
-  SELECT string_agg(format('%I.%I', n.nspname, c.relname), ', ' ORDER BY c.relname)
-  INTO unprotected_tables
-  FROM pg_class c
-  JOIN pg_namespace n ON n.oid = c.relnamespace
-  WHERE n.nspname = 'public'
-    AND c.relkind IN ('r', 'p')
-    AND c.relrowsecurity = false;
-
-  IF unprotected_tables IS NOT NULL THEN
-    RAISE EXCEPTION 'Public base tables without RLS: %', unprotected_tables;
-  END IF;
-END;
-$$;
-
-COMMIT;
+  RAISE NOTICE 'Final public-table RLS verification is deferred until all table migrations have completed.';
+END
+$migration$;
