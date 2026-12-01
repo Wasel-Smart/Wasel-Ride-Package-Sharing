@@ -119,7 +119,7 @@ export function FindRidePage() {
                 </p>
               )}
 
-              <WaselButton onClick={handleSearch} fullWidth variant="primary">
+              <WaselButton data-testid="find-ride-search" onClick={handleSearch} fullWidth variant="primary">
                 {inventoryLoading ? (
                   <span
                     role="status"
