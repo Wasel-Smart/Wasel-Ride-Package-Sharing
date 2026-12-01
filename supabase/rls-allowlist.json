@@ -37,6 +37,7 @@
   "referrals": "Referral attribution and rewards are written and validated by authenticated Edge Functions.",
   "refunds": "Refund records are financial data and are accessible only through authorized payment handlers.",
   "route_restrictions": "Route restriction administration is server-only; clients receive filtered route results.",
+  "spatial_ref_sys": "PostGIS-owned spatial reference metadata; maintained by the PostGIS extension and intentionally excluded from application-table RLS migrations.",
   "student_verifications": "Student identity documents, verification codes and approval state are service-managed; clients use the authenticated verification API.",
   "system_alerts": "Internal system alerts are restricted to trusted monitoring and operations handlers.",
   "trip_analytics": "Trip-level analytics are service-role-only to protect user and operational data."
