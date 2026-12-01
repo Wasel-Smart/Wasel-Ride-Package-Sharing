@@ -218,3 +218,30 @@ BEGIN
   END IF;
 END
 $trip_publication_guard$;
+
+
+-- Ratings must be tied to a completed booking and protected from identity spoofing.
+DO $ratings_privilege_guard$
+BEGIN
+  IF has_column_privilege('authenticated', 'public.ratings', 'driver_id', 'INSERT')
+     OR has_column_privilege('authenticated', 'public.ratings', 'rider_id', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.ratings', 'booking_id', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.ratings', 'created_at', 'UPDATE') THEN
+    RAISE EXCEPTION 'Authenticated clients can alter protected rating ownership fields';
+  END IF;
+
+  IF NOT has_function_privilege('authenticated', 'public.can_rate_completed_booking(uuid,uuid,uuid,uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Authenticated clients cannot evaluate completed-booking rating eligibility';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'ratings'
+      AND policyname = 'ratings_insert_own_completed_booking'
+      AND COALESCE(with_check, '') ILIKE '%can_rate_completed_booking%'
+  ) THEN
+    RAISE EXCEPTION 'Rating insert policy does not enforce completed-booking eligibility';
+  END IF;
+END
+$ratings_privilege_guard$;
