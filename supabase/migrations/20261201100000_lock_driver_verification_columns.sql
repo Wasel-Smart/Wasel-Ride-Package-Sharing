@@ -7,8 +7,7 @@ REVOKE ALL ON TABLE public.drivers FROM anon, authenticated;
 REVOKE ALL ON TABLE public.vehicles FROM anon, authenticated;
 
 GRANT SELECT ON TABLE public.drivers TO authenticated;
-GRANT INSERT (user_id, license_number) ON TABLE public.drivers TO authenticated;
-GRANT UPDATE (license_number) ON TABLE public.drivers TO authenticated;
+-- Driver records are created and changed only by trusted verification services.
 
 GRANT SELECT ON TABLE public.vehicles TO authenticated;
 GRANT INSERT (driver_id, vehicle_type, plate_number, capacity) ON TABLE public.vehicles TO authenticated;
