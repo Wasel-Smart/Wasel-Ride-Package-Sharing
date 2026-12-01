@@ -137,6 +137,23 @@ CREATE POLICY ratings_update_own_recent
 
 -- Clients may read ratings, but may only submit or edit their own rating fields.
 REVOKE ALL ON TABLE public.ratings FROM PUBLIC, anon, authenticated;
+DO $revoke_rating_column_grants$
+DECLARE
+  target_column RECORD;
+BEGIN
+  FOR target_column IN
+    SELECT column_name
+    FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'ratings'
+  LOOP
+    EXECUTE format('REVOKE SELECT (%I) ON TABLE public.ratings FROM PUBLIC, anon, authenticated', target_column.column_name);
+    EXECUTE format('REVOKE INSERT (%I) ON TABLE public.ratings FROM PUBLIC, anon, authenticated', target_column.column_name);
+    EXECUTE format('REVOKE UPDATE (%I) ON TABLE public.ratings FROM PUBLIC, anon, authenticated', target_column.column_name);
+    EXECUTE format('REVOKE REFERENCES (%I) ON TABLE public.ratings FROM PUBLIC, anon, authenticated', target_column.column_name);
+  END LOOP;
+END
+$revoke_rating_column_grants$;
+
 GRANT SELECT ON TABLE public.ratings TO authenticated;
 GRANT INSERT (booking_id, trip_id, rider_id, driver_id, rating, review, tags)
   ON TABLE public.ratings TO authenticated;
