@@ -305,6 +305,8 @@ jobs:
       # Applies every migration to a real Postgres, so this also proves the
       # migrations run cleanly from scratch.
       - run: supabase start
+      - name: Verify local migration history
+        run: supabase migration list --local
       - name: Tables, views, functions and policies are safe
         run: |
           DB_URL="$(supabase status -o env | sed -n 's/^DB_URL=//p' | tr -d '"')"
