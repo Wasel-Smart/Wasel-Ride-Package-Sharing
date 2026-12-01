@@ -150,6 +150,9 @@ GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
 -- 10k→100k MAU scaling tier. The BRIN indexes are cheap to maintain and
 -- dramatically speed up retention deletes and time-range scans on large tables.
 
+DROP INDEX IF EXISTS public.idx_notifications_created_brin;
+DROP INDEX IF EXISTS public.idx_notifications_user_unread_covering;
+
 CREATE INDEX IF NOT EXISTS idx_notifications_created_brin
   ON public.notifications USING brin (created_at)
   WITH (pages_per_range = 128);
