@@ -170,8 +170,22 @@ GRANT ALL ON TABLE public.messages TO service_role;
 DO $chat_permissions$
 DECLARE
   target_table TEXT;
+  target_column RECORD;
   existing_policy RECORD;
 BEGIN
+  FOREACH target_table IN ARRAY ARRAY['conversations', 'conversation_members', 'messages']
+  LOOP
+    FOR target_column IN
+      SELECT column_name FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = target_table
+    LOOP
+      EXECUTE format('REVOKE SELECT (%I) ON TABLE public.%I FROM PUBLIC, anon, authenticated', target_column.column_name, target_table);
+      EXECUTE format('REVOKE INSERT (%I) ON TABLE public.%I FROM PUBLIC, anon, authenticated', target_column.column_name, target_table);
+      EXECUTE format('REVOKE UPDATE (%I) ON TABLE public.%I FROM PUBLIC, anon, authenticated', target_column.column_name, target_table);
+      EXECUTE format('REVOKE REFERENCES (%I) ON TABLE public.%I FROM PUBLIC, anon, authenticated', target_column.column_name, target_table);
+    END LOOP;
+  END LOOP;
+
   FOREACH target_table IN ARRAY ARRAY['legacy_conversations', 'legacy_messages', 'legacy_conversation_members']
   LOOP
     IF to_regclass(format('public.%I', target_table)) IS NOT NULL THEN
