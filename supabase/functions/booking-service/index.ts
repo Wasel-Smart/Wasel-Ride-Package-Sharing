@@ -106,8 +106,9 @@ async function handleBookingRequest(request: Request, path: string) {
     const body = await request.json().catch(() => ({}));
     const tripId = String(body.trip_id ?? '');
     const seatsRequested = Math.max(1, toNumber(body.seats_requested, 1));
-    const status = String(body.status ?? body.booking_status ?? 'confirmed');
-    const totalPrice = toNumber(body.total_price, 0);
+    // Booking status and price are server-owned. Ignore caller-supplied values.
+    const status = 'pending_driver';
+    const totalPrice = 0;
 
     // Call atomic multi‑seat booking RPC
     const { data, error } = await auth.admin.rpc('app_create_ride_booking', {
