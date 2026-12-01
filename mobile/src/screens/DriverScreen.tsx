@@ -128,13 +128,13 @@ const DriverScreen = React.memo(function DriverScreen() {
   const canOfferRide = steps.every(step => step.complete);
   const statusColor = canOfferRide ? colors.green : readinessPercent >= 50 ? colors.amber : colors.red;
 
-  const openStep = (id: DriverStep['id']) => {
+  const openStep = useCallback((id: DriverStep['id']) => {
     if (id === 'vehicle') {
       navigation.navigate('VehicleForm');
       return;
     }
     navigation.navigate('TrustCenter');
-  };
+  }, [navigation]);
 
   const offerRide = useCallback(() => {
     if (!canOfferRide) {
@@ -146,7 +146,7 @@ const DriverScreen = React.memo(function DriverScreen() {
       return;
     }
     navigation.navigate('AdvancedSearch');
-  }, [canOfferRide, navigation, steps]);
+  }, [canOfferRide, navigation, steps, openStep]);
 
   return (
     <ScreenShell testID="driver-screen">
