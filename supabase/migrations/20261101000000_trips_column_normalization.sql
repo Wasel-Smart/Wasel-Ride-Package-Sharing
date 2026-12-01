@@ -50,52 +50,26 @@ ALTER TABLE public.trips
   DROP COLUMN IF EXISTS origin,
   DROP COLUMN IF EXISTS destination;
 
--- ── 2. Ensure the GEOGRAPHY columns exist and are kept in sync ───────────────
--- The trigger update_trip_geography() was defined in schema.sql but may not
--- exist on all environments. Re-create it idempotently so the GEOGRAPHY
--- columns are always derived from the canonical lat/lng pair.
-
-CREATE OR REPLACE FUNCTION public.sync_trip_geography()
-RETURNS TRIGGER AS $$
+-- ── 2. Retire the legacy geography trigger ───────────────────────────────────
+-- The canonical trips table uses its own route/location contract and does not
+-- contain the retired from_lat/from_lng/to_lat/to_lng columns. The original
+-- trigger was attached to the legacy trips table before the schema cutover.
+DO $legacy_trip_geo$
 BEGIN
-  IF NEW.from_lat IS NOT NULL AND NEW.from_lng IS NOT NULL THEN
-    NEW.from_location_geom :=
-      ST_SetSRID(ST_MakePoint(NEW.from_lng, NEW.from_lat), 4326)::geography;
+  IF to_regclass('public.trips') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS trg_sync_trip_geography ON public.trips';
   END IF;
-  IF NEW.to_lat IS NOT NULL AND NEW.to_lng IS NOT NULL THEN
-    NEW.to_location_geom :=
-      ST_SetSRID(ST_MakePoint(NEW.to_lng, NEW.to_lat), 4326)::geography;
+  IF to_regclass('public.legacy_catalog_trips') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS trg_sync_trip_geography ON public.legacy_catalog_trips';
   END IF;
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
+END
+$legacy_trip_geo$;
+DROP FUNCTION IF EXISTS public.sync_trip_geography();
 
-DROP TRIGGER IF EXISTS trg_sync_trip_geography ON public.trips;
-CREATE TRIGGER trg_sync_trip_geography
-  BEFORE INSERT OR UPDATE OF from_lat, from_lng, to_lat, to_lng
-  ON public.trips
-  FOR EACH ROW EXECUTE FUNCTION public.sync_trip_geography();
-
--- ── 3. Schedule trip_search_cache refresh ────────────────────────────────────
--- The baseline migration left the pg_cron schedule commented out. Wire it up
--- now. The CONCURRENTLY flag means reads are never blocked during refresh.
-
-DO $$
-BEGIN
-  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
-    -- Remove any stale schedule first (idempotent).
-    PERFORM cron.unschedule('refresh-trip-search-cache')
-      WHERE EXISTS (
-        SELECT 1 FROM cron.job WHERE jobname = 'refresh-trip-search-cache'
-      );
-
-    PERFORM cron.schedule(
-      'refresh-trip-search-cache',
-      '*/5 * * * *',
-      $$REFRESH MATERIALIZED VIEW CONCURRENTLY public.trip_search_cache$$
-    );
-  END IF;
-END $$;
+-- ── 3. Retire the stale legacy trip search cache ────────────────────────────
+-- This materialized view was built from the pre-cutover trips schema and is
+-- not referenced by application code. It can expose stale legacy trip data.
+DROP MATERIALIZED VIEW IF EXISTS public.trip_search_cache CASCADE;
 
 -- ── 4. Replace broad authenticated grant with explicit per-table grants ───────
 -- The GRANT ... ON ALL TABLES IN SCHEMA public TO authenticated issued in the
@@ -113,8 +87,6 @@ GRANT SELECT, INSERT, UPDATE ON public.bookings         TO authenticated;
 GRANT SELECT, INSERT         ON public.reviews          TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.messages         TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.notifications    TO authenticated;
-GRANT SELECT                 ON public.trip_search_cache TO authenticated;
-GRANT SELECT                 ON public.trip_search_cache TO anon;
 
 -- Wallet: column-level grant already applied by 20261028000000; keep it.
 -- (No table-level grant here — the column grant from that migration stands.)
@@ -188,8 +160,8 @@ CREATE INDEX IF NOT EXISTS idx_error_logs_created_brin
 -- "unread notifications for user X, newest first"
 CREATE INDEX IF NOT EXISTS idx_notifications_user_unread_covering
   ON public.notifications (user_id, created_at DESC)
-  INCLUDE (type, title, read)
-  WHERE read = FALSE;
+  INCLUDE (type, title, is_read)
+  WHERE is_read = FALSE;
 
 DO $$
 BEGIN
