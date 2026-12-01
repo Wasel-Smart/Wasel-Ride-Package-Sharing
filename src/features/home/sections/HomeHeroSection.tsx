@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import {
   ArrowRight,
@@ -28,6 +28,34 @@ import { C, InlineCurrencySwitcher } from '../HomePageShared';
 const MobilityOSLandingMap = lazy( () =>
   import( '../MobilityOSLandingMap' ).then( m => ( { default: m.MobilityOSLandingMap } ) ),
 );
+
+/**
+ * Mounts children only once the wrapper is near the viewport. The hero map pulls
+ * in Leaflet and cost ~400 ms of main-thread scripting on mobile, where the map
+ * is stacked below the fold. The wrapper reserves the same height as the map so
+ * deferring it cannot cause layout shift. Falls back to immediate render when
+ * IntersectionObserver is unavailable (old browsers, jsdom).
+ */
+function DeferUntilVisible ( { minHeight, children }: { minHeight: number; children: ReactNode } ) {
+  const ref = useRef<HTMLDivElement | null>( null );
+  const [ visible, setVisible ] = useState( () => typeof IntersectionObserver === 'undefined' );
+
+  useEffect( () => {
+    if ( visible ) { return; }
+    const node = ref.current;
+    if ( !node ) { return; }
+    const observer = new IntersectionObserver( entries => {
+      if ( entries.some( entry => entry.isIntersecting ) ) {
+        setVisible( true );
+        observer.disconnect();
+      }
+    }, { rootMargin: '300px 0px' } );
+    observer.observe( node );
+    return () => observer.disconnect();
+  }, [ visible ] );
+
+  return <div ref={ ref } style={ { minHeight } }>{ visible ? children : null }</div>;
+}
 interface HomeHeroSectionProps {
   ar: boolean;
   user: User | null;
@@ -181,17 +209,19 @@ function ProductCommandPreview ( { ar }: { ar: boolean } ) {
       </div>
 
       <div className="wasel-home-map-frame">
-        <Suspense fallback={ <div className="wasel-home-map-frame" style={ { minHeight: 330 } } /> }>
-          <MobilityOSLandingMap
-            focusRouteId="amman-aqaba"
-            focusLabel={ ar ? 'عمان إلى العقبة' : 'Amman to Aqaba' }
-            demandPressure={ live.demandPressure }
-            utilization={ live.utilization }
-            preferredHeight={ 330 }
-            minimalText
-            showOverlay={ false }
-          />
-        </Suspense>
+        <DeferUntilVisible minHeight={ 330 }>
+          <Suspense fallback={ <div className="wasel-home-map-frame" style={ { minHeight: 330 } } /> }>
+            <MobilityOSLandingMap
+              focusRouteId="amman-aqaba"
+              focusLabel={ ar ? 'عمان إلى العقبة' : 'Amman to Aqaba' }
+              demandPressure={ live.demandPressure }
+              utilization={ live.utilization }
+              preferredHeight={ 330 }
+              minimalText
+              showOverlay={ false }
+            />
+          </Suspense>
+        </DeferUntilVisible>
       </div>
 
       <div className="wasel-home-product-stage">

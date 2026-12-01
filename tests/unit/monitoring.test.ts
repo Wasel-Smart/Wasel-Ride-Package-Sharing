@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type * as MonitoringModule from '../../src/utils/monitoring';
 
-// Mock Sentry before importing monitoring
-vi.mock('@sentry/react', () => ({
+// Mock Sentry before importing monitoring (monitoring lazy-loads the named-export wrapper)
+vi.mock('../../src/utils/sentryClient', () => ({
   init: vi.fn(),
   addBreadcrumb: vi.fn(),
   captureException: vi.fn(),
@@ -25,14 +25,14 @@ describe('monitoring', () => {
 
   describe('initSentry', () => {
     it('skips init when DSN is empty', async () => {
-      const { init } = await import('@sentry/react');
+      const { init } = await import('../../src/utils/sentryClient');
       await monitoring.initSentry();
       expect(init).not.toHaveBeenCalled();
     });
 
     it('skips init when DSN is a placeholder', async () => {
       vi.stubEnv('VITE_SENTRY_DSN', '<SET_REAL_SENTRY_DSN>');
-      const { init } = await import('@sentry/react');
+      const { init } = await import('../../src/utils/sentryClient');
       await monitoring.initSentry();
       expect(init).not.toHaveBeenCalled();
       vi.unstubAllEnvs();

@@ -1,4 +1,4 @@
-import { API_URL, createEdgeHeaders, fetchWithRetry, getAuthDetails, publicAnonKey } from './core';
+import { API_URL, createEdgeHeaders, fetchWithRetry, getAuthDetails, publicAnonKey, resetApiCircuitBreaker } from './core';
 import { getConfig } from '../utils/env';
 import { validateApiUrl } from '../utils/sanitization';
 import {
@@ -293,7 +293,12 @@ export async function runBackendWorkflow<T>({
     }
 
     if (isCircuitBreakerOpenError(error)) {
-      throw getSecureBackendFallbackError(operation);
+      resetApiCircuitBreaker();
+      try {
+        return await edge(context);
+      } catch (retryError) {
+        throw retryError;
+      }
     }
 
     throw error;

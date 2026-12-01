@@ -1,5 +1,5 @@
 import type { DomainEventEnvelope } from '../domain/events';
-import type * as SentryModule from '@sentry/react';
+import type * as SentryModule from './sentryClient';
 import { createCorrelationId, createStructuredLogEntry } from '../platform/observability';
 import { sanitizeLogMessage } from './sanitization';
 
@@ -64,7 +64,8 @@ export async function initSentry(): Promise<void> {
   sentryInitializationStarted = true;
 
   try {
-    const sdk = await import('@sentry/react');
+    // Named-export wrapper (see sentryClient.ts) keeps Replay/Feedback out of the bundle.
+    const sdk = await import('./sentryClient');
     sdk.init({
       dsn,
       environment,

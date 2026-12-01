@@ -1,3 +1,5 @@
+// Must stay the FIRST import: it starts the language JSON fetch before the app graph evaluates.
+import './utils/preloadLocale';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';

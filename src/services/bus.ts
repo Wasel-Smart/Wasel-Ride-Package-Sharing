@@ -1,6 +1,7 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { bookingsAPI } from './bookings';
 import { supabase } from '../utils/supabase/client';
-import { BackendRequestError } from './backendWorkflow';
+import { BackendRequestError, requestEdgeJson } from './backendWorkflow';
 import { trackGrowthEvent } from './growthEngine';
 import { tripsAPI } from './trips';
 import { OFFICIAL_JORDAN_BUS_ROUTES } from '../data/jordanBusNetwork';
@@ -201,7 +202,11 @@ function cacheRoutes(key: string, routes: BusRoute[]): void {
 async function fetchBusRoutesFromDB(query: BusRouteQuery): Promise<BusRoute[] | null> {
   if (!supabase) { return null; }
   try {
-    let q = supabase
+    // `bus_routes` is an optional table that is not part of the generated `Database` types (no
+    // migration creates it), so query it through an untyped client and describe rows locally.
+    // A missing table simply yields an error here, and the caller falls back to the static routes.
+    const untyped = supabase as unknown as SupabaseClient;
+    let q = untyped
       .from('bus_routes')
       .select('*')
       .eq('is_active', true);
@@ -210,7 +215,7 @@ async function fetchBusRoutesFromDB(query: BusRouteQuery): Promise<BusRoute[] | 
     if (query.seats) { q = q.gte('seats_available', query.seats); }
     const { data, error } = await q.order('from_city').limit(50);
     if (error || !data || data.length === 0) { return null; }
-    return data.map((row, index) => ({
+    return (data as Array<Record<string, unknown>>).map((row, index) => ({
       id: String(row.route_id ?? `db-bus-${index}`),
       from: String(row.from_city ?? ''),
       to: String(row.to_city ?? ''),
@@ -459,19 +464,44 @@ export async function cancelBusBooking(
   bookingId: string,
   reason = 'User cancelled',
 ): Promise<BusCancellationResult> {
-  try {
-    const response = await apiPost<{ refund_jod?: number; policy_label?: string }>(
-      `/v1/bus/bookings/${encodeURIComponent(bookingId)}/cancel`,
-      { reason },
-    );
-    return {
-      refundJOD: Number(response.refund_jod ?? 0),
-      policyLabel: String(response.policy_label ?? 'Refund subject to operator policy'),
-    };
-  } catch {
-    // Server unreachable -- return a pessimistic no-refund result
-    return { refundJOD: 0, policyLabel: 'Cancellation recorded locally; refund pending operator confirmation' };
+  const stored = getStoredBusBookings().find(
+    item => item.id === bookingId || item.backend_booking_id === bookingId,
+  );
+  const markCancelledLocally = () => {
+    if (stored) {
+      persistBusBooking({ ...stored, status: 'cancelled' });
+    }
+  };
+
+  // Seeded demo / E2E sessions carry no backend token, so there is nothing to cancel server-side.
+  if (isLocalOnlySession() || stored?.source === 'local') {
+    markCancelledLocally();
+    return { refundJOD: 0, policyLabel: 'Demo booking cancelled locally; no payment was taken' };
   }
+
+  // Fail closed (same stance as createBusBooking): a real booking only counts as cancelled once
+  // the server confirms it. A swallowed failure would leave the seat held and the payment live
+  // while the user believes it is cancelled.
+  const trimmedReason = reason.trim();
+  const response = await requestEdgeJson<{ ok?: boolean; refundRequired?: boolean }>({
+    path: '/cancellations/bookings',
+    operation: 'Bus booking cancellation',
+    authMode: 'required',
+    method: 'POST',
+    body: {
+      bookingId: stored?.backend_booking_id ?? bookingId,
+      reason: trimmedReason.length >= 2 ? trimmedReason.slice(0, 500) : 'User cancelled',
+    },
+  });
+
+  markCancelledLocally();
+  const refundRequired = Boolean(response?.refundRequired);
+  return {
+    refundJOD: refundRequired ? Number(stored?.totalPrice ?? 0) : 0,
+    policyLabel: refundRequired
+      ? 'Refund will be returned to your original payment method'
+      : 'Cancelled. No refund is due for this booking.',
+  };
 }
 
 // ── Ticket barcode data URL ────────────────────────────────────────────────────
@@ -494,7 +524,7 @@ export function generateTicketBarcodeDataUrl(ticketCode: string): string | null 
   ctx.fillRect(0, 0, 320, 80);
   ctx.fillStyle = '#000000';
   // Render simplified barcode bars based on char codes (visual only, not scannable)
-  const chars = ticketCode.replace(/[^A-Z0-9\-]/g, '');
+  const chars = ticketCode.replace(/[^A-Z0-9-]/g, '');
   const barWidth = Math.floor(300 / (chars.length * 4 + 2));
   let x = 10;
   for (let i = 0; i < chars.length; i++) {

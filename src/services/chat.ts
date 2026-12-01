@@ -1,5 +1,4 @@
 import { supabase } from '@/utils/supabase/client';
-import { supabase } from '@/utils/supabase/client';
 import { apiGet, apiPost } from '@/utils/api';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 

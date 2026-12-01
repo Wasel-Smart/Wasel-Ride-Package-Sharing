@@ -137,6 +137,26 @@ jobs:
       - name: Deploy Stripe payments function
         if: steps.creds.outputs.ready == 'true'
         run: supabase functions deploy stripe-payments-v2 --project-ref "$SUPABASE_PROJECT_REF"
+      # outbox-worker fans events out to matching-worker, package-service and
+      # make-server-0b1f4071 (see TOPIC_FUNCTION_MAP in outbox-worker/index.ts), so
+      # all of them must ship together or events fail with a 404 and retry into the
+      # dead-letter queue. webhooks and gdpr-deletion-scheduler are referenced by
+      # supabase/config.toml and the Vercel cron. verify_jwt per function comes from
+      # config.toml. Deployed by name on purpose: a bare `functions deploy` would
+      # also publish every legacy function directory.
+      - name: Deploy worker, webhook and scheduler edge functions
+        if: steps.creds.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          for fn in outbox-worker matching-worker package-service webhooks gdpr-deletion-scheduler; do
+            if [ ! -d "supabase/functions/$fn" ]; then
+              echo "::error::supabase/functions/$fn is missing; refusing to deploy a partial backend."
+              exit 1
+            fi
+            echo "::group::deploy $fn"
+            supabase functions deploy "$fn" --project-ref "$SUPABASE_PROJECT_REF"
+            echo "::endgroup::"
+          done
 
   # ── Frontend (Vercel) ────────────────────────────────────────────────────────
   deploy-frontend:

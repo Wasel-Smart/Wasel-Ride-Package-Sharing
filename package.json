@@ -102,7 +102,8 @@
     "edge:sync:check": "node scripts/prepare-edge-bundles.mjs --check",
     "edge:graph": "node scripts/check-edge-module-graph.mjs",
     "edge:types": "node scripts/check-edge-types.mjs",
-    "edge:deploy": "npm run edge:sync && npm run edge:graph && npm run edge:types && supabase functions deploy $EDGE_FUNCTION_NAME --project-ref $SUPABASE_PROJECT_REF"
+    "edge:deploy": "npm run edge:sync && npm run edge:graph && npm run edge:types && supabase functions deploy $EDGE_FUNCTION_NAME --project-ref $SUPABASE_PROJECT_REF",
+    "db:types": "supabase gen types typescript --local > src/utils/supabase/database.types.ts"
   },
   "dependencies": {
     "@google/genai": "^2.19.0",
@@ -155,6 +156,7 @@
     "input-otp": "^1.4.2",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.54.0",
+    "psql": "^0.0.1",
     "react": "19.2.8",
     "react-day-picker": "^8.10.1",
     "react-dom": "19.2.8",

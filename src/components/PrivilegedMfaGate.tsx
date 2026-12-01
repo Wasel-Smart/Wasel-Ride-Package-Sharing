@@ -186,7 +186,7 @@ async function loadPrivilegedMfaState(
   );
   if (pendingTotp) {
     const pending = readPendingEnrollment(userId);
-    if (pending?.factorId !== pendingTotp.id) {
+    if (!pending || pending.factorId !== pendingTotp.id) {
       throw new Error(copy.setupPending);
     }
     return {

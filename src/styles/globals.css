@@ -1880,30 +1880,10 @@ section.content-visibility-auto,
   perspective: 1000px;
 }
 
-/* Optimize font loading */
-@font-face {
-  font-family: 'Plus Jakarta Sans';
-  font-style: normal;
-  font-weight: 400 800;
-  font-display: swap;
-  src: local('Plus Jakarta Sans'), local('PlusJakartaSans');
-}
-
-@font-face {
-  font-family: 'Cairo';
-  font-style: normal;
-  font-weight: 400 800;
-  font-display: swap;
-  src: local('Cairo');
-}
-
-@font-face {
-  font-family: 'Tajawal';
-  font-style: normal;
-  font-weight: 400 800;
-  font-display: swap;
-  src: local('Tajawal');
-}
+/* Fonts: Plus Jakarta Sans / Cairo / Tajawal are loaded from index.html with
+   display=optional. Do NOT redeclare them here: local()-only @font-face rules
+   with font-display: swap override that policy and caused a 0.276 layout shift
+   in the hero when the web font landed (Lighthouse cls-culprits). */
 
 /* ========================================
    BASE LAYER

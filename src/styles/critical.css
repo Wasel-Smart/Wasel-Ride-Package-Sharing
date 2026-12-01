@@ -12,9 +12,11 @@ body,
    theme-color meta so first paint never flashes an off-brand shade. */
 html {
   background: #081d39;
-  /* Contain paint to the viewport — prevents off-screen content from
-     triggering layout recalculations during scroll. */
-  contain: paint;
+  /* NOTE: do not add `contain: paint` (or `layout`) here. Containment on the
+     root makes <html> the containing block for position:fixed descendants, so
+     fixed UI (cookie banner, install prompt, sticky mobile CTA) gets laid out
+     against the full document height instead of the viewport. Lighthouse
+     measured the PWA prompt at y=7358 and attributed 0.106 CLS to it. */
 }
 
 body {

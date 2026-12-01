@@ -556,9 +556,9 @@ export function FindRidePage() {
                             onClick={() => {
                               if (!card.clickable) { openMyTrips(); return; }
                               const parts = item.label.split(' to ');
-                              if (parts[0]) setFrom(parts[0]);
+                              if (parts[0]) { setFrom(parts[0]); }
                               const toPart = parts[1]?.split(' on ')[0];
-                              if (toPart) setTo(toPart);
+                              if (toPart) { setTo(toPart); }
                               setSearched(true);
                             }}
                           >

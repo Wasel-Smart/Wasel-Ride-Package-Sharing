@@ -384,7 +384,7 @@ export async function saveCorridorPlanToDB(plan: CorridorBetaPlan): Promise<void
       savings_percent: c.savingsPercent,
       updated_at: plan.updatedAt,
     }));
-    await supabase.from('corridor_metrics').upsert(rows, { onConflict: 'route_id' });
+    await supabase.from('corridor_metrics').upsert(rows as unknown as Record<string, unknown>[], { onConflict: 'route_id' });
   } catch (err) {
     console.warn('[corridorBeta] DB save failed:', err instanceof Error ? err.message : String(err));
   }

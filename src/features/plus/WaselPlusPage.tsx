@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BadgeDollarSign, Brain, Route, Sparkles, CheckCircle, Loader2 } from 'lucide-react';
 import { useLocalAuth } from '../../contexts/LocalAuth';
 import { useIframeSafeNavigate } from '../../hooks/useIframeSafeNavigate';
@@ -6,9 +6,9 @@ import { DS, PageShell, Protected, r, SectionHead } from '../../pages/waselServi
 import {
   activateWaselPlus,
   cancelCommuterPass,
-  generateReferralCode,
+  // generateReferralCode, // not used currently
   getMovementMembershipSnapshot,
-  redeemReferralCode,
+  // redeemReferralCode, // not used currently
   setWaselPlusActive,
   startCommuterPass,
   type MovementMembershipSnapshot,
@@ -35,6 +35,12 @@ function tierLabel(tier: MovementMembershipSnapshot['loyaltyTier']) {
 }
 
 const PLUS_PRICE_JOD = 4.99;
+
+// Placeholder: the referral UI is not built yet (backend helpers live in services/directSupabase/referrals.ts).
+// Accepts `userId` so the call site type-checks; renders nothing until the real component exists.
+function ReferralSection(_props: { userId: string | null }) {
+  return null;
+}
 
 export default function WaselPlusPage() {
   const nav = useIframeSafeNavigate();

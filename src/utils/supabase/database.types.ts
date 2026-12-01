@@ -1,4 +1,10 @@
 /**
+ * GENERATED FILE — do not edit manually.
+ * Regenerate with: npm run db:types
+ * Source: Supabase database schema (public)
+ */
+
+/**
  * Canonical Supabase database types for the current Wasel app.
  *
  * This file intentionally merges:
@@ -611,6 +617,31 @@ export interface Database {
         sample_count: number | null;
         updated_at: string | null;
       }>;
+
+      corridor_metrics: RowSet<{
+        route_id: string;
+        stage: string;
+        weekly_rides: number;
+        weekly_ride_goal: number;
+        repeat_ride_rate: number;
+        repeat_ride_goal: number;
+        supply_reliability: number;
+        savings_percent: number;
+        updated_at: string;
+      }>;
+
+      movement_membership: RowSet<{
+        user_id: string;
+        plus_active: boolean;
+        commuter_pass_route_id: string | null;
+        movement_credits: number;
+        streak_days: number;
+        daily_route_id: string | null;
+        loyalty_tier: string;
+        last_activity_date: string | null;
+        created_at: string;
+        updated_at: string;
+      }>;
     };
 
     Views: {
@@ -709,6 +740,17 @@ export interface Database {
         };
         Returns: void;
       };
+
+      redeem_referral_code: {
+        Args: {
+          p_user_id: string;
+          p_referral_code: string;
+        };
+        Returns: {
+          credits_awarded: number;
+          referrer_code: string;
+        };
+      };
     };
 
     Enums: {
@@ -750,3 +792,4 @@ export interface Database {
     };
   };
 }
+
