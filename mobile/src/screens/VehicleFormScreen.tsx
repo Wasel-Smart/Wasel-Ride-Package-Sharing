@@ -90,8 +90,6 @@ export default function VehicleFormScreen() {
         vehicle_type: normalizedType,
         plate_number: normalizedPlate,
         capacity: parsedCapacity,
-        // A driver may submit a vehicle, but cannot self-approve its registration.
-        registration_status: 'pending' as const,
       };
 
       if (vehicleId) {
@@ -101,7 +99,6 @@ export default function VehicleFormScreen() {
             vehicle_type: payload.vehicle_type,
             plate_number: payload.plate_number,
             capacity: payload.capacity,
-            registration_status: 'pending',
           })
           .eq('vehicle_id', vehicleId);
         if (error) throw error;
