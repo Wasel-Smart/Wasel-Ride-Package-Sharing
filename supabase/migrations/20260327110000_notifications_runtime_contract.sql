@@ -95,6 +95,24 @@ begin
     end;
   end if;
 end $$;
+-- Users may read their own notifications and update only read-state fields.
+-- Trusted Edge Functions use service_role for notification creation.
+alter table public.notifications enable row level security;
+drop policy if exists notifications_select_own on public.notifications;
+create policy notifications_select_own
+  on public.notifications for select
+  using (user_id = public.current_user_id());
+drop policy if exists notifications_update_own on public.notifications;
+create policy notifications_update_own
+  on public.notifications for update
+  using (user_id = public.current_user_id())
+  with check (user_id = public.current_user_id());
+
+revoke all on table public.notifications from anon, authenticated;
+grant select on table public.notifications to authenticated;
+grant update (is_read, read_at) on table public.notifications to authenticated;
+grant all on table public.notifications to service_role;
+
 create index if not exists idx_notifications_user_created_at
   on public.notifications (user_id, created_at desc);
 create index if not exists idx_notifications_read
