@@ -169,6 +169,64 @@ jobs:
       # jest.config.js). Thresholds apply only with COVERAGE_ENFORCE=1.
       - run: npm run test:coverage -- --runInBand --coverageReporters=text-summary
 
+  mobile-lockfile-sync:
+    name: Sync mobile lockfile (PR #277)
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.number == 277 &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.sender.login != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm install --legacy-peer-deps
+      - run: npx expo install --fix
+      - name: Commit regenerated lockfile through the GitHub API
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const fs = require('fs');
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const branch = context.payload.pull_request.head.ref;
+            const path = 'mobile/package-lock.json';
+            const content = fs.readFileSync(path, 'utf8');
+            const current = await github.rest.repos.getContent({
+              owner, repo, path, ref: branch
+            });
+            if (Array.isArray(current.data) || !current.data.sha) {
+              throw new Error('Could not resolve the current mobile lockfile SHA');
+            }
+            const existing = Buffer.from(current.data.content, 'base64').toString('utf8');
+            if (existing === content) {
+              core.info('Mobile lockfile already matches the Expo SDK manifest.');
+              return;
+            }
+            await github.rest.repos.createOrUpdateFileContents({
+              owner,
+              repo,
+              path,
+              message: 'fix(mobile): sync lockfile with Expo SDK 55 manifest',
+              content: Buffer.from(content, 'utf8').toString('base64'),
+              sha: current.data.sha,
+              branch
+            });
+            core.info('Committed regenerated mobile/package-lock.json to the PR branch.');
   route-contract:
     name: Route Contract
     runs-on: ubuntu-latest
