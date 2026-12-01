@@ -62,17 +62,10 @@ REVOKE ALL ON TABLE public.universities FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON TABLE public.universities TO anon, authenticated;
 GRANT ALL ON TABLE public.universities TO service_role;
 
--- PostGIS reference metadata is non-sensitive and required by spatial clients.
--- Permit reads only; never allow client writes.
-ALTER TABLE public.spatial_ref_sys ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS spatial_ref_sys_select_public ON public.spatial_ref_sys;
-CREATE POLICY spatial_ref_sys_select_public
-  ON public.spatial_ref_sys
-  FOR SELECT TO anon, authenticated
-  USING (true);
-REVOKE ALL ON TABLE public.spatial_ref_sys FROM PUBLIC, anon, authenticated;
-GRANT SELECT ON TABLE public.spatial_ref_sys TO anon, authenticated;
-GRANT ALL ON TABLE public.spatial_ref_sys TO service_role;
+-- public.spatial_ref_sys is owned by the PostGIS extension. Do not ALTER,
+-- REVOKE, or CREATE POLICY on an extension-owned relation from this migration.
+-- PostGIS manages its own read-only privileges; extension members are excluded
+-- from the application-table RLS completeness assertion below.
 
 -- Fail closed only after every table-producing migration has completed.
 DO $rls_final_guard$
@@ -85,7 +78,15 @@ BEGIN
     JOIN pg_namespace n ON n.oid = c.relnamespace
    WHERE n.nspname = 'public'
      AND c.relkind IN ('r', 'p')
-     AND c.relrowsecurity = false;
+     AND c.relrowsecurity = false
+     AND NOT EXISTS (
+       SELECT 1
+       FROM pg_depend d
+       WHERE d.classid = 'pg_class'::regclass
+         AND d.objid = c.oid
+         AND d.refclassid = 'pg_extension'::regclass
+         AND d.deptype = 'e'
+     );
 
   IF unprotected_tables IS NOT NULL THEN
     RAISE EXCEPTION 'Public base tables without RLS after final hardening: %', unprotected_tables;
