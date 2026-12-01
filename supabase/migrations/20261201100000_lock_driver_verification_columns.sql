@@ -5,6 +5,27 @@
 
 REVOKE ALL ON TABLE public.drivers FROM anon, authenticated;
 REVOKE ALL ON TABLE public.vehicles FROM anon, authenticated;
+DO $revoke_driver_vehicle_column_grants$
+DECLARE
+  target_table TEXT;
+  target_column RECORD;
+BEGIN
+  FOREACH target_table IN ARRAY ARRAY['drivers', 'vehicles']
+  LOOP
+    FOR target_column IN
+      SELECT column_name
+      FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = target_table
+    LOOP
+      EXECUTE format('REVOKE SELECT (%I) ON TABLE public.%I FROM PUBLIC, anon, authenticated', target_column.column_name, target_table);
+      EXECUTE format('REVOKE INSERT (%I) ON TABLE public.%I FROM PUBLIC, anon, authenticated', target_column.column_name, target_table);
+      EXECUTE format('REVOKE UPDATE (%I) ON TABLE public.%I FROM PUBLIC, anon, authenticated', target_column.column_name, target_table);
+      EXECUTE format('REVOKE REFERENCES (%I) ON TABLE public.%I FROM PUBLIC, anon, authenticated', target_column.column_name, target_table);
+    END LOOP;
+  END LOOP;
+END
+$revoke_driver_vehicle_column_grants$;
+
 REVOKE INSERT (driver_status, verification_level, background_check_status) ON TABLE public.drivers FROM anon, authenticated;
 REVOKE UPDATE (driver_status, verification_level, background_check_status) ON TABLE public.drivers FROM anon, authenticated;
 REVOKE INSERT (registration_status) ON TABLE public.vehicles FROM anon, authenticated;
