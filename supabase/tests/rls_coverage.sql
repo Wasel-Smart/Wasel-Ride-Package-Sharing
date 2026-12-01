@@ -298,3 +298,38 @@ BEGIN
   END IF;
 END
 $public_driver_summary_guard$;
+
+
+-- The transactional event outbox is a worker queue, not a client-facing feed.
+DO $event_outbox_privilege_guard$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relname = 'event_outbox' AND c.relrowsecurity
+  ) THEN
+    RAISE EXCEPTION 'event_outbox must have row-level security enabled';
+  END IF;
+
+  IF has_table_privilege('anon', 'public.event_outbox', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.event_outbox', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.event_outbox', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.event_outbox', 'UPDATE') THEN
+    RAISE EXCEPTION 'Client roles have direct access to the private event outbox';
+  END IF;
+
+  IF NOT has_table_privilege('service_role', 'public.event_outbox', 'SELECT')
+     OR NOT has_table_privilege('service_role', 'public.event_outbox', 'UPDATE') THEN
+    RAISE EXCEPTION 'Service role cannot process the event outbox';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'event_outbox'
+      AND policyname = 'event_outbox_service_role_only'
+  ) THEN
+    RAISE EXCEPTION 'event_outbox service-role-only policy is missing';
+  END IF;
+END
+$event_outbox_privilege_guard$;
