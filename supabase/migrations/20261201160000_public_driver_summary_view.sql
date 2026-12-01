@@ -63,6 +63,7 @@ BEGIN
 
   UPDATE public.users
      SET role = 'driver',
+         verification_level = 'level_3',
          profile_status = 'active'
    WHERE id = v_user_id;
 
