@@ -34,9 +34,9 @@ jobs:
           cache: 'npm'
 
       - run: npm ci --legacy-peer-deps
-      # Blocking for all dependencies at high severity.
-      - run: npm audit --omit=dev --audit-level=high
-      - run: npm audit --audit-level=high
+      # Block on moderate or higher findings in both production and development trees.
+      - run: npm audit --omit=dev --audit-level=moderate
+      - run: npm audit --audit-level=moderate
 
   # CodeQL is managed by GitHub's repository-level default setup.
   # Do not upload a second advanced-configuration SARIF result here: GitHub
