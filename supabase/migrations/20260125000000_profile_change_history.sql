@@ -6,7 +6,7 @@
 -- on clean installs the consolidated baseline owns this feature.
 DO $legacy_profile_history$
 BEGIN
-  IF to_regclass('public.users') IS NOT NULL THEN
+  IF to_regclass('public.users') IS NOT NULL AND to_regclass('public.profiles') IS NULL THEN
     EXECUTE $legacy_sql$
     -- Migration: Profile Change History Tracking
     -- Description: Adds comprehensive audit trail for profile updates
