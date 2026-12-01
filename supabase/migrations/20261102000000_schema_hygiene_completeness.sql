@@ -15,13 +15,10 @@
 --      wallet_transactions and intercept balance reads.
 --
 --   2. Views running with owner rights (bypass RLS)
---      v_user_bookings and v_user_stats were created in
---      20261017000000_rls_price_and_view_hardening.sql without
---      SECURITY INVOKER. PostgreSQL views default to owner (definer) rights,
---      meaning any role that can SELECT the view reads rows the RLS policies
---      would otherwise deny. Both views are re-created with
---      security_invoker = true so they execute with the calling role's
---      privileges and RLS applies normally.
+--      v_user_bookings and v_user_stats were built against retired columns and
+--      could expose cross-user data. Both regular/materialized variants are
+--      removed; the current app reads canonical records through owner-scoped
+--      APIs instead of these legacy views.
 --
 --   3. Duplicate migration timestamp 20261018000000
 --      Two files share the timestamp 20261018000000:
@@ -70,32 +67,39 @@ GRANT EXECUTE ON FUNCTION public.get_authoritative_wallet_balance(UUID) TO servi
 
 COMMIT;
 
--- ── Fix 2: Re-create views with SECURITY INVOKER ─────────────────────────────
--- Views must be dropped and re-created; ALTER VIEW cannot change security mode.
+-- ── Fix 2: Remove legacy cross-user views ───────────────────────────────────
+-- The old v_user_bookings and v_user_stats definitions expose legacy fields
+-- and do not match canonical user IDs. Neither view is used by the application.
+-- Remove either regular or materialized variants rather than trying to replace
+-- a view with a different column layout (which PostgreSQL rejects).
 
 BEGIN;
 
-DROP VIEW IF EXISTS public.v_user_bookings;
-CREATE VIEW public.v_user_bookings
-  WITH (security_invoker = true)
-AS
-  SELECT b.*
-  FROM public.bookings b
-  WHERE b.passenger_id = auth.uid();
+DO $legacy_views$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_matviews
+    WHERE schemaname = 'public' AND matviewname = 'v_user_bookings'
+  ) THEN
+    DROP MATERIALIZED VIEW public.v_user_bookings CASCADE;
+  ELSIF to_regclass('public.v_user_bookings') IS NOT NULL THEN
+    DROP VIEW public.v_user_bookings CASCADE;
+  END IF;
 
-DROP VIEW IF EXISTS public.v_user_stats;
-CREATE VIEW public.v_user_stats
-  WITH (security_invoker = true)
-AS
-  SELECT p.*
-  FROM public.profiles p
-  WHERE p.id = auth.uid();
+  IF EXISTS (
+    SELECT 1 FROM pg_matviews
+    WHERE schemaname = 'public' AND matviewname = 'v_user_stats'
+  ) THEN
+    DROP MATERIALIZED VIEW public.v_user_stats CASCADE;
+  ELSIF to_regclass('public.v_user_stats') IS NOT NULL THEN
+    DROP VIEW public.v_user_stats CASCADE;
+  END IF;
+END
+$legacy_views$;
 
--- Restore the grants that existed before the drop.
-REVOKE ALL ON public.v_user_bookings FROM PUBLIC, anon;
-REVOKE ALL ON public.v_user_stats    FROM PUBLIC, anon;
-GRANT SELECT ON public.v_user_bookings TO authenticated;
-GRANT SELECT ON public.v_user_stats    TO authenticated;
+-- Remove the obsolete broad booking policy. Canonical participant policies
+-- govern booking visibility; server-owned booking writes are hardened separately.
+DROP POLICY IF EXISTS "Client roles cannot see booking pricing" ON public.bookings;
 
 COMMIT;
 
@@ -274,7 +278,7 @@ DO $$
 BEGIN
   RAISE NOTICE '✅ 20261102000000: schema hygiene completeness applied';
   RAISE NOTICE '   Fix 1: get_authoritative_wallet_balance search_path pinned';
-  RAISE NOTICE '   Fix 2: v_user_bookings + v_user_stats rebuilt as SECURITY INVOKER';
+  RAISE NOTICE '   Fix 2: legacy v_user_bookings + v_user_stats removed';
   RAISE NOTICE '   Fix 3: communication_deliveries lock re-applied under unique timestamp';
   RAISE NOTICE '   Fix 4: update_wallet_balance_serialized search_path pinned';
   RAISE NOTICE '   Fix 5: reconcile_wallet_balances search_path pinned (attribute form)';
