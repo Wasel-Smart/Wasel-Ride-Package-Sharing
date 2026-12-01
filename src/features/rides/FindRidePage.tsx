@@ -338,6 +338,28 @@ export function FindRidePage() {
               </AnimatePresence>
             </div>
 
+            {/* Secondary tools — progressive disclosure keeps search → results → book uncluttered */}
+            <details className="wsl-more-tools" style={{ marginTop: '1.5rem' }}>
+              <summary
+                style={{
+                  cursor: 'pointer',
+                  listStyle: 'none',
+                  padding: '0.875rem 1rem',
+                  marginBottom: '1rem',
+                  borderRadius: 14,
+                  border: '1px solid var(--border)',
+                  fontWeight: 700,
+                  fontSize: '0.9rem',
+                  color: 'var(--foreground)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <span>{ar ? 'مزيد من الأدوات: المؤشرات والتذكيرات والسجل' : 'More tools: insights, reminders & history'}</span>
+                <span aria-hidden="true">+</span>
+              </summary>
+
             {/* Intelligence + Popular corridors + Marketplace nodes */}
             <div className="wsl-two-col">
               {/* Intelligence panel */}
@@ -574,6 +596,9 @@ export function FindRidePage() {
                 ))}
               </div>
             </div>
+
+            <ServiceFlowPlaybook focusService="find-ride" />
+            </details>
           </>
         )}
 
@@ -581,7 +606,7 @@ export function FindRidePage() {
           <FindRidePackagePanel ar={ar} copy={copy} t={t} pkg={pkg} setPkg={setPkg} />
         )}
 
-        <ServiceFlowPlaybook focusService={tab === 'ride' ? 'find-ride' : 'send-package'} />
+        {tab === 'package' && <ServiceFlowPlaybook focusService="send-package" />}
 
         {/* Detail modal */}
         {ctrl.selected && (

@@ -1,4 +1,4 @@
-import React, { memo, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Menu } from 'lucide-react';
 import { Outlet, useLocation } from 'react-router';
 import { CORE_NAV_ITEMS } from '../config/user-navigation';
@@ -26,14 +26,14 @@ const MobileBottomNav = lazy( async () => {
   return { default: module.MobileBottomNav };
 } );
 
-const HEADER_STYLE: React.CSSProperties = {
+const HEADER_STYLE: CSSProperties = {
   position: 'sticky',
   top: 0,
   zIndex: Z.sticky,
   transition: 'background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease',
 };
 
-const HEADER_INNER_STYLE: React.CSSProperties = {
+const HEADER_INNER_STYLE: CSSProperties = {
   maxWidth: 1320,
   margin: '0 auto',
   padding: '0 20px',
@@ -43,12 +43,12 @@ const HEADER_INNER_STYLE: React.CSSProperties = {
   gap: 18,
 };
 
-const MAIN_CONTENT_STYLE: React.CSSProperties = {
+const MAIN_CONTENT_STYLE: CSSProperties = {
   position: 'relative',
   isolation: 'isolate',
 };
 
-const BACKGROUND_OVERLAY_STYLE: React.CSSProperties = {
+const BACKGROUND_OVERLAY_STYLE: CSSProperties = {
   position: 'absolute',
   inset: 0,
   pointerEvents: 'none',

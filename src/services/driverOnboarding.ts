@@ -74,12 +74,12 @@ function buildSteps(user: WaselUser | null | undefined): DriverReadinessStep[] {
     {
       id: 'driver_clearance',
       label: 'Driver clearance',
-      description: Boolean(user && hasSubmittedDriverDocuments(user))
+      description: user && hasSubmittedDriverDocuments(user)
         ? 'Your documents are under review. The Wasel team will approve your account — usually within 24 hours. You will be notified once cleared.'
         : 'Submit your driver documents first. After submission the Wasel team reviews and approves your account for live rides.',
       complete: Boolean(user && isDriverCleared(user)),
       // Only show the link before documents are submitted; once pending, there's nothing left to do
-      actionLink: Boolean(user && !hasSubmittedDriverDocuments(user)) ? '/app/trust' : undefined,
+      actionLink: user && !hasSubmittedDriverDocuments(user) ? '/app/trust' : undefined,
       actionLabel: 'Go to Trust Center',
       actionLabelAr: 'اذهب إلى مركز الثقة',
     },

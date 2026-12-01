@@ -9,7 +9,7 @@
  *  - Shared primitives extracted to src/features/shared/pageShared.tsx
  *  - WaselServicePage.tsx now a compatibility barrel only (re-exports from feature files)
  */
-import React, { memo, Suspense, useEffect } from 'react';
+import { memo, Suspense, useEffect, type ComponentType } from 'react';
 import { AlertTriangle, LoaderCircle, SearchX } from 'lucide-react';
 import {
   createBrowserRouter,
@@ -44,12 +44,12 @@ const PageLoader = memo(() => {
 });
 
 function lazy(
-  importFn: () => Promise<Record<string, React.ComponentType<Record<string, unknown>>>>,
+  importFn: () => Promise<Record<string, ComponentType<Record<string, unknown>>>>,
   exportName?: string,
 ) {
   return async () => {
     const mod = await importFn();
-    const Component = (exportName ? mod[exportName] : mod.default) as React.ComponentType<
+    const Component = (exportName ? mod[exportName] : mod.default) as ComponentType<
       Record<string, unknown>
     >;
     return {

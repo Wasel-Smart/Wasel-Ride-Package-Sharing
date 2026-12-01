@@ -15,24 +15,10 @@ export function ObservabilityDashboard() {
   const { user } = useLocalAuth();
   const [metrics, setMetrics] = useState<SystemMetrics | null>(null);
   const isLive = Boolean(metrics);
-
-  if (!user || user.role !== 'admin') {
-    return (
-      <div className="flex min-h-screen items-center justify-center p-8 text-center">
-        <div>
-          <div className="mb-3 text-4xl">🔒</div>
-          <div className="text-lg font-semibold" style={{ color: 'var(--foreground)' }}>
-            Admin access required
-          </div>
-          <div className="mt-2 text-sm" style={{ color: 'var(--muted-foreground)' }}>
-            This page is restricted to Wasel administrators.
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const isAdmin = Boolean(user && user.role === 'admin');
 
   useEffect(() => {
+    if (!isAdmin) return;
     const fetchMetrics = async () => {
       try {
         const response = await fetch('/api/metrics/summary');
@@ -49,7 +35,23 @@ export function ObservabilityDashboard() {
     }, 5000); // Refresh every 5s
 
     return () => clearInterval(interval);
-  }, []);
+  }, [isAdmin]);
+
+  if (!isAdmin) {
+    return (
+      <div className="flex min-h-screen items-center justify-center p-8 text-center">
+        <div>
+          <div className="mb-3 text-4xl">🔒</div>
+          <div className="text-lg font-semibold" style={{ color: 'var(--foreground)' }}>
+            Admin access required
+          </div>
+          <div className="mt-2 text-sm" style={{ color: 'var(--muted-foreground)' }}>
+            This page is restricted to Wasel administrators.
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!metrics) {
     return <div className="p-8">{tx('observabilityDashboard.loading_metrics')}</div>;

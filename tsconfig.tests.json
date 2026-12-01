@@ -21,7 +21,6 @@
     "node_modules",
     "build",
     "dist",
-    "src/supabase/functions",
-    "tests/unit/pure-helpers.test.ts"
+    "src/supabase/functions"
   ]
 }

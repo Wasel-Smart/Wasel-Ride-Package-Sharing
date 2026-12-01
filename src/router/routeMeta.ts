@@ -113,6 +113,15 @@ export const ROUTE_META: WaselRouteMeta[] = [
     analyticsKey: 'trust',
   },
   {
+    path: '/app/verify',
+    requiresAuth: true,
+    title: 'Verification',
+    titleAr: 'التحقق',
+    description: 'Verify your identity to unlock trusted rides and deliveries.',
+    descriptionAr: 'تحقق من هويتك للحصول على رحلات وتوصيلات موثوقة.',
+    analyticsKey: 'verify',
+  },
+  {
     path: '/app/driver',
     requiresAuth: true,
     title: 'Driver',

@@ -35,7 +35,7 @@ describe('isValidJordanCliqPhone', () => {
 
 describe('isValidJordanIban', () => {
   it('passes a valid Jordan IBAN', () => {
-    // JO: country (2) + check (2) + bank (4) + account (20) = 28 chars
+    // JO: country (2) + check (2) + bank (4) + branch (4) + account (18) = 30 chars
     expect(isValidJordanIban('JO94CBJO0010000000000131000302')).toBe(true);
   });
 

@@ -766,12 +766,17 @@ export async function createConnectedPackage ( input: {
       return created;
     }
   } catch (error) {
-    // Surface the real server error when available so users and operators
-    // see the actual reason (e.g. 403 missing apikey, 401 session expired).
+    // Surface the real server error when it carries a human-readable reason (e.g. 401 session
+    // expired, 403 missing apikey). Bare status lines and transport failures are technical noise,
+    // so riders get the friendly message instead.
     const realMessage = error instanceof Error ? error.message : String(error ?? '');
-    const isGeneric = !realMessage || realMessage.startsWith('Server responded with') === false && realMessage.length < 10;
+    const isTechnical =
+      !realMessage.trim() ||
+      realMessage.startsWith('Server responded with') ||
+      error instanceof TypeError ||
+      /network|failed to fetch|fetch failed|timed? ?out/i.test(realMessage);
     throw new Error(
-      isGeneric
+      isTechnical
         ? 'Package request could not be submitted. Please check your connection and try again.'
         : realMessage,
       { cause: error },

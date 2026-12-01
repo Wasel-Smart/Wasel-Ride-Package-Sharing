@@ -6,7 +6,7 @@
  * - Layering uses the shared Z scale (never hard-coded values).
  * - Logical CSS properties only, so Arabic (RTL) mirrors correctly.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Activity, Settings, ShieldCheck, Sparkles, UserCircle2, Wallet, X } from 'lucide-react';
 import { WaselLogo } from '../../components/wasel-ui/WaselLogo';
 import { useIframeSafeNavigate } from '../../hooks/useIframeSafeNavigate';
@@ -23,7 +23,7 @@ import { Badge, SocialLinks, getDrawerSectionLabel } from './shared';
 
 const FOCUSABLE = 'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
-function moveFocusInMenu(e: React.KeyboardEvent<HTMLElement>) {
+function moveFocusInMenu(e: KeyboardEvent<HTMLElement>) {
   if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {return;}
   const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'));
   if (!items.length) {return;}
@@ -92,7 +92,7 @@ export function UserMenu({
     { label: ar ? 'واصل بلس' : 'Wasel Plus', icon: Sparkles, path: '/plus', color: C.gold },
   ];
 
-  const itemStyle: React.CSSProperties = {
+  const itemStyle: CSSProperties = {
     display: 'flex',
     alignItems: 'center',
     gap: 10,
@@ -334,7 +334,7 @@ export function MobileDrawer({
     { label: ar ? 'الإعدادات' : 'Settings', path: '/settings' },
   ];
 
-  const sectionLabelStyle: React.CSSProperties = {
+  const sectionLabelStyle: CSSProperties = {
     fontSize: '0.72rem',
     fontWeight: 700,
     color: 'var(--muted-foreground)',
@@ -344,7 +344,7 @@ export function MobileDrawer({
     fontFamily: F,
   };
 
-  const rowStyle: React.CSSProperties = {
+  const rowStyle: CSSProperties = {
     display: 'flex',
     alignItems: 'center',
     gap: 12,

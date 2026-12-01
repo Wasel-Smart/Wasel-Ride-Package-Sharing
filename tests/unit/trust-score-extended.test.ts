@@ -96,8 +96,8 @@ describe('deriveAccountTrustScoreFactors — individual factors', () => {
     const nanTrips: TrustScoreInput = { trips: NaN };
     const infTrips: TrustScoreInput = { trips: Infinity };
     expect(deriveAccountTrustScoreFactors(nanTrips).find(f => f.key === 'trips')!.value).toBe(0);
-    // Infinity trips should cap at max (50 trips × 0.4 = 20)
-    expect(deriveAccountTrustScoreFactors(infTrips).find(f => f.key === 'trips')!.value).toBe(20);
+    // Non-finite input is treated as missing data (0 points), never as maximum trust.
+    expect(deriveAccountTrustScoreFactors(infTrips).find(f => f.key === 'trips')!.value).toBe(0);
   });
 
   it('returns exactly 6 factors', () => {

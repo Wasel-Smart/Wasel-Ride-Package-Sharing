@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { CreditCard, Landmark, Smartphone, Zap } from 'lucide-react';
 import { Label } from '../../../components/ui/label';
 import { WaselButton } from '../../../components/wasel-ui/WaselButton';

@@ -1,4 +1,4 @@
-import { API_URL, createEdgeHeaders, fetchWithRetry, getAuthDetails, publicAnonKey, resetApiCircuitBreaker } from './core';
+import { API_URL, createEdgeHeaders, fetchWithRetry, getAuthDetails, publicAnonKey } from './core';
 import { getConfig } from '../utils/env';
 import { validateApiUrl } from '../utils/sanitization';
 import {
@@ -292,13 +292,11 @@ export async function runBackendWorkflow<T>({
       return fallback(context);
     }
 
+    // The API circuit breaker is OPEN and no permitted fallback could take over. Never surface
+    // the raw breaker message, and never force-reset the breaker to retry: that defeats its
+    // purpose (it protects a failing backend). It recovers on its own via HALF_OPEN.
     if (isCircuitBreakerOpenError(error)) {
-      resetApiCircuitBreaker();
-      try {
-        return await edge(context);
-      } catch (retryError) {
-        throw retryError;
-      }
+      throw getSecureBackendFallbackError(operation);
     }
 
     throw error;

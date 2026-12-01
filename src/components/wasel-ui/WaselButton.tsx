@@ -55,7 +55,8 @@ const variantStyles: Record<
 > = {
   primary: {
     background: GRAD,
-    color: 'var(--background)',
+    // Brand ink on cyan: fixed (not var(--background)) so contrast holds in light AND dark themes.
+    color: '#081D39',
     border: 'none',
     boxShadow: SH.blue,
     hoverShadow: SH.blueL,
@@ -76,7 +77,7 @@ const variantStyles: Record<
   },
   gold: {
     background: GRAD_GOLD,
-    color: 'var(--background)',
+    color: '#081D39',
     border: 'none',
     boxShadow: SH.gold,
     hoverShadow: SH.gold,

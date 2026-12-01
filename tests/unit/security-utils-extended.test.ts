@@ -180,12 +180,14 @@ describe('getPasswordStrengthColor', () => {
     }
   });
 
-  it('returns red for score 0', () => {
-    expect(getPasswordStrengthColor(0)).toBe('#ef4444');
+  // The strength meter uses the Wasel brand error/success tokens (see src/tokens + wasel-ds),
+  // not generic Tailwind red/green.
+  it('returns the brand error colour for score 0', () => {
+    expect(getPasswordStrengthColor(0)).toBe('#FF7C8B');
   });
 
-  it('returns green for score 4', () => {
-    expect(getPasswordStrengthColor(4)).toBe('#10b981');
+  it('returns the brand success colour for score 4', () => {
+    expect(getPasswordStrengthColor(4)).toBe('#72C70D');
   });
 });
 

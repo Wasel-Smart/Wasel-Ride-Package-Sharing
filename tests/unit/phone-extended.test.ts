@@ -66,11 +66,12 @@ describe('normalizePhoneNumber', () => {
   });
 
   it('handles null', () => {
-    expect(normalizePhoneNumber(null)).toBe('null');
+    // Missing values normalise to an empty string, never the literal text "null".
+    expect(normalizePhoneNumber(null)).toBe('');
   });
 
   it('handles undefined', () => {
-    expect(normalizePhoneNumber(undefined)).toBe('undefined');
+    expect(normalizePhoneNumber(undefined)).toBe('');
   });
 
   it('handles numbers', () => {

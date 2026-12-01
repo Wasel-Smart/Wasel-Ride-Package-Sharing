@@ -1,5 +1,22 @@
+import { useSyncExternalStore } from 'react';
 import type { CSSProperties } from 'react';
 import { C } from '@/utils/wasel-ds';
+
+/** Tracks <html data-theme> so the wordmark stays legible when the user switches theme. */
+function subscribeToTheme(onChange: () => void): () => void {
+  if (typeof MutationObserver === 'undefined' || typeof document === 'undefined') {
+    return () => undefined;
+  }
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  return () => observer.disconnect();
+}
+
+function getActiveLogoTheme(): 'dark' | 'light' {
+  // 'dark' asset = ink wordmark for LIGHT surfaces; 'light' asset = white wordmark for DARK surfaces.
+  if (typeof document === 'undefined') { return 'light'; }
+  return document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+}
 
 interface WaselLogoProps {
   size?: number;
@@ -91,9 +108,9 @@ export function WaselLogo(props: WaselLogoProps) {
     typeof document !== 'undefined' && document.documentElement.lang === 'ar' ? 'ar' : 'en';
   const compact = variant === 'compact' || !showWordmark || size < 22;
   const lockupH = Math.max(compact ? 18 : 28, size);
-  // Default to 'light' (white mark) so it renders correctly on the dark app
-  // shell. Pass theme="dark" explicitly when placing on a light background.
-  const resolvedTheme = (props as WaselLogoProps).theme ?? 'light';
+  // Follow the active theme unless a theme is passed explicitly (e.g. hero marks that always sit on navy).
+  const activeTheme = useSyncExternalStore(subscribeToTheme, getActiveLogoTheme, () => 'light' as const);
+  const resolvedTheme = (props as WaselLogoProps).theme ?? activeTheme;
 
   return (
     <div
