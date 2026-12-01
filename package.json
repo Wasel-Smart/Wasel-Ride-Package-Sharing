@@ -21,7 +21,8 @@
     "protobufjs": "^8.8.0",
     "postcss": "$postcss",
     "brace-expansion": "^5.0.12",
-    "ip-address": "^10.7.0"
+    "ip-address": "^10.7.0",
+    "cross-spawn": "^7.1.0"
   },
   "version": "1.0.1",
   "type": "module",
