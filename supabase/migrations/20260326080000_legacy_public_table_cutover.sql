@@ -81,6 +81,17 @@ BEGIN
     IF to_regclass('public.legacy_transactions') IS NOT NULL THEN
       RAISE EXCEPTION 'public.legacy_transactions already exists; manual review required before transaction cutover';
     END IF;
+  
+  IF to_regclass('public.notifications') IS NOT NULL
+     AND NOT EXISTS (
+       SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'notifications' AND column_name = 'related_booking_id'
+     ) THEN
+    IF to_regclass('public.legacy_notifications') IS NOT NULL THEN
+      RAISE EXCEPTION 'public.legacy_notifications already exists; manual review required before notification cutover';
+    END IF;
+    ALTER TABLE public.notifications RENAME TO legacy_notifications;
+  END IF;
     ALTER TABLE public.transactions RENAME TO legacy_transactions;
   END IF;
 END
@@ -109,6 +120,9 @@ BEGIN
   IF to_regclass('public.legacy_transactions') IS NOT NULL THEN
     COMMENT ON TABLE public.legacy_transactions IS 'Legacy transaction data preserved during canonical Wasel contract cutover.';
   END IF;
+  IF to_regclass('public.legacy_notifications') IS NOT NULL THEN
+    COMMENT ON TABLE public.legacy_notifications IS 'Legacy notifications preserved during canonical runtime contract cutover.';
+  END IF;
 END
 $comments$;
 
@@ -126,7 +140,8 @@ BEGIN
     'legacy_vehicle_catalog',
     'legacy_driver_profiles',
     'legacy_wallets',
-    'legacy_transactions'
+    'legacy_transactions',
+    'legacy_notifications'
   ]
   LOOP
     IF to_regclass(format('public.%I', legacy_table)) IS NOT NULL THEN
