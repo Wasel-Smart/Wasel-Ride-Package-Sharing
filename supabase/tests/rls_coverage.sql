@@ -177,3 +177,19 @@ BEGIN
   END IF;
 END
 $vehicle_verification_privileges$;
+
+
+-- Approved vehicles must return to pending review after identity/capacity edits.
+DO $vehicle_reapproval_guard$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_trigger
+    WHERE tgrelid = 'public.vehicles'::regclass
+      AND tgname = 'trg_reset_vehicle_registration_on_change'
+      AND NOT tgisinternal
+  ) THEN
+    RAISE EXCEPTION 'Vehicle reapproval trigger is missing';
+  END IF;
+END
+$vehicle_reapproval_guard$;
