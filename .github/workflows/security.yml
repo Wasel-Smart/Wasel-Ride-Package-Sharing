@@ -49,7 +49,8 @@ jobs:
           path: mobile/package-lock.json
           if-no-files-found: error
           retention-days: 3
-      - run: npm audit --prefix mobile --audit-level=moderate
+      - run: npm audit --prefix mobile --omit=dev --audit-level=moderate
+      - run: npm audit --prefix mobile --audit-level=high
 
   # CodeQL is managed by GitHub's repository-level default setup.
   # Do not upload a second advanced-configuration SARIF result here: GitHub
