@@ -206,7 +206,7 @@ BEGIN
     WHERE schemaname = 'public'
       AND tablename = 'trips'
       AND policyname = 'trips_driver_or_admin_insert'
-      AND COALESCE(with_check, '') NOT ILIKE '%can_publish_driver%'
+      AND (COALESCE(with_check, '') NOT ILIKE '%can_publish_driver%' OR COALESCE(with_check, '') NOT ILIKE '%open%')
   ) OR NOT EXISTS (
     SELECT 1 FROM pg_policies
     WHERE schemaname = 'public'
