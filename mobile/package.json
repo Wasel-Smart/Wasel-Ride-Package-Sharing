@@ -93,7 +93,6 @@
     "undici": "^7.29.0",
     "protobufjs": "^8.8.0",
     "postcss": "^8.5.26",
-    "brace-expansion": "^2.0.1",
     "ip-address": "^10.7.0",
     "cross-spawn": "^7.1.0",
     "stream-json": "^3.5.1"
