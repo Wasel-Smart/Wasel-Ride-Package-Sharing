@@ -245,3 +245,28 @@ BEGIN
   END IF;
 END
 $ratings_privilege_guard$;
+
+
+-- Booking records are participant-readable but server-write-only.
+DO $booking_write_privilege_guard$
+BEGIN
+  IF has_table_privilege('authenticated', 'public.bookings', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.bookings', 'UPDATE')
+     OR has_table_privilege('authenticated', 'public.bookings', 'DELETE') THEN
+    RAISE EXCEPTION 'Authenticated clients can write booking rows directly';
+  END IF;
+  IF NOT has_table_privilege('authenticated', 'public.bookings', 'SELECT') THEN
+    RAISE EXCEPTION 'Authenticated users cannot read participant-scoped bookings';
+  END IF;
+
+  IF to_regclass('public.kv_store_0b1f4071') IS NOT NULL
+     AND (
+       has_table_privilege('authenticated', 'public.kv_store_0b1f4071', 'SELECT')
+       OR has_table_privilege('authenticated', 'public.kv_store_0b1f4071', 'INSERT')
+       OR has_table_privilege('authenticated', 'public.kv_store_0b1f4071', 'UPDATE')
+       OR has_table_privilege('authenticated', 'public.kv_store_0b1f4071', 'DELETE')
+     ) THEN
+    RAISE EXCEPTION 'Authenticated clients can access the legacy shared KV store';
+  END IF;
+END
+$booking_write_privilege_guard$;
