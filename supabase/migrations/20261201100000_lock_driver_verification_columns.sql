@@ -24,3 +24,29 @@ COMMENT ON COLUMN public.drivers.background_check_status IS
   'Verification-controlled status. Authenticated clients cannot write this column.';
 COMMENT ON COLUMN public.vehicles.registration_status IS
   'Admin/provider-controlled registration status. Authenticated clients cannot write this column.';
+
+-- Any material vehicle-identity change invalidates the previous approval.
+-- A trusted reviewer/provider must approve the edited record again.
+CREATE OR REPLACE FUNCTION public.reset_vehicle_registration_on_change()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public
+AS $function$
+BEGIN
+  IF ROW(NEW.vehicle_type, NEW.plate_number, NEW.capacity)
+     IS DISTINCT FROM
+     ROW(OLD.vehicle_type, OLD.plate_number, OLD.capacity) THEN
+    NEW.registration_status := 'pending';
+  END IF;
+  RETURN NEW;
+END
+$function$;
+
+REVOKE ALL ON FUNCTION public.reset_vehicle_registration_on_change() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.reset_vehicle_registration_on_change() TO service_role;
+
+DROP TRIGGER IF EXISTS trg_reset_vehicle_registration_on_change ON public.vehicles;
+CREATE TRIGGER trg_reset_vehicle_registration_on_change
+BEFORE UPDATE OF vehicle_type, plate_number, capacity ON public.vehicles
+FOR EACH ROW
+EXECUTE FUNCTION public.reset_vehicle_registration_on_change();
