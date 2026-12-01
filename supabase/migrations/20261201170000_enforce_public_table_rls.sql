@@ -79,6 +79,7 @@ BEGIN
    WHERE n.nspname = 'public'
      AND c.relkind IN ('r', 'p')
      AND c.relrowsecurity = false
+     AND c.relname <> 'spatial_ref_sys'
      AND NOT EXISTS (
        SELECT 1
        FROM pg_depend d
