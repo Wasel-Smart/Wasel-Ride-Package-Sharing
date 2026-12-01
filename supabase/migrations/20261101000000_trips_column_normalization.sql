@@ -8,14 +8,13 @@
 --        Set A (baseline):  from_lat/from_lng, to_lat/to_lng
 --        Set B (production_schema): origin_lat/origin_lng, destination_lat/destination_lng
 --        Set C (wasel_complete_schema): pickup_location GEOGRAPHY, dropoff_location GEOGRAPHY
---      The canonical runtime uses Set A + the GEOGRAPHY columns derived from
---      them via trigger. Sets B are aliases that duplicate Set A with different
---      names; they are populated by the same trigger and never read by any
---      handler. Removing them shrinks the row width, eliminates confusion, and
---      prevents future code from accidentally writing to the wrong column.
+--      The canonical runtime uses its own route/location contract. The legacy
+--      from_lat/from_lng and derived geography trigger were attached to the old
+--      trips table and are not part of the canonical table. Alias columns are
+--      removed when present; the obsolete trigger and cache are retired below.
 --
---   2. trip_search_cache MATERIALIZED VIEW refresh was commented out in the
---      baseline migration, leaving the cache permanently stale.
+--   2. trip_search_cache MATERIALIZED VIEW was built from the legacy trips
+--      schema and is not used by current application code; it is removed.
 --
 --   3. The broad GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA
 --      public TO authenticated issued in 20260223000000 (embedded in baseline)
@@ -31,11 +30,9 @@
 -- Rollback: supabase/migrations/rollback/20261101000000_trips_column_normalization_rollback.sql
 -- ============================================================================
 
--- ── 1. Drop redundant alias coordinate columns from trips ────────────────────
--- These columns duplicate from_lat/from_lng and to_lat/to_lng. The GEOGRAPHY
--- columns (from_location_geom / to_location_geom) are the canonical spatial
--- representation and are kept. The trigger update_trip_geography() already
--- derives them from from_lat/from_lng on every INSERT/UPDATE.
+-- ── 1. Drop redundant route aliases when present ─────────────────────────────
+-- Canonical trip route data is maintained by the trip write service. These
+-- legacy aliases are not used by current handlers.
 
 ALTER TABLE public.trips
   DROP COLUMN IF EXISTS origin_lat,
@@ -80,53 +77,55 @@ DROP MATERIALIZED VIEW IF EXISTS public.trip_search_cache CASCADE;
 -- Revoke the catch-all first.
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM authenticated;
 
--- Core user-facing tables: authenticated users need SELECT + limited DML.
-GRANT SELECT, INSERT, UPDATE ON public.profiles         TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.trips            TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.bookings         TO authenticated;
-GRANT SELECT, INSERT         ON public.reviews          TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.messages         TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.notifications    TO authenticated;
-
--- Wallet: column-level grant already applied by 20261028000000; keep it.
--- (No table-level grant here — the column grant from that migration stands.)
-
--- Financial tables: read-only for authenticated; writes go through service_role.
-GRANT SELECT ON public.wallet_transactions  TO authenticated;
-GRANT SELECT ON public.transactions         TO authenticated;
-GRANT SELECT ON public.subscriptions        TO authenticated;
-GRANT SELECT ON public.payments             TO authenticated;
-
--- Reference / lookup tables: read-only.
-GRANT SELECT ON public.countries            TO authenticated;
-GRANT SELECT ON public.currencies           TO authenticated;
-GRANT SELECT ON public.exchange_rates       TO authenticated;
-GRANT SELECT ON public.service_zones        TO authenticated;
-GRANT SELECT ON public.country_services     TO authenticated;
-GRANT SELECT ON public.country_feature_flags TO authenticated;
-GRANT SELECT ON public.universities         TO authenticated;
-
--- User-owned tables: full DML scoped by RLS.
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.favorites          TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.saved_searches     TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.emergency_contacts TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.fcm_tokens         TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.push_tokens        TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.devices            TO authenticated;
-GRANT SELECT, INSERT                 ON public.ratings            TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_regional_preferences TO authenticated;
-
--- Reporting / moderation: insert-only for authenticated; reads via service_role.
-GRANT INSERT ON public.reported_content   TO authenticated;
-GRANT INSERT ON public.safety_incidents   TO authenticated;
-GRANT SELECT ON public.reported_content   TO authenticated;
-GRANT SELECT ON public.safety_incidents   TO authenticated;
-
--- Analytics: insert-only (no read-back needed from client).
-GRANT INSERT ON public.analytics_events   TO authenticated;
-
--- Audit / ops tables: service_role only — no authenticated grant.
--- (audit_logs, backup_logs, config_audit_log, api_logs, error_logs)
+-- Explicit grants are conditional because this repository supports multiple
+-- deployment generations. Missing optional tables must not break a clean reset.
+DO $explicit_authenticated_grants$
+DECLARE
+  grant_spec RECORD;
+BEGIN
+  FOR grant_spec IN
+    SELECT * FROM (VALUES
+      ('profiles', 'SELECT, INSERT, UPDATE'),
+      ('users', 'SELECT'),
+      ('trips', 'SELECT, INSERT, UPDATE'),
+      ('bookings', 'SELECT, INSERT, UPDATE'),
+      ('reviews', 'SELECT, INSERT'),
+      ('messages', 'SELECT, INSERT, UPDATE'),
+      ('notifications', 'SELECT, INSERT, UPDATE'),
+      ('wallet_transactions', 'SELECT'),
+      ('transactions', 'SELECT'),
+      ('subscriptions', 'SELECT'),
+      ('payments', 'SELECT'),
+      ('countries', 'SELECT'),
+      ('currencies', 'SELECT'),
+      ('exchange_rates', 'SELECT'),
+      ('service_zones', 'SELECT'),
+      ('country_services', 'SELECT'),
+      ('country_feature_flags', 'SELECT'),
+      ('universities', 'SELECT'),
+      ('favorites', 'SELECT, INSERT, UPDATE, DELETE'),
+      ('saved_searches', 'SELECT, INSERT, UPDATE, DELETE'),
+      ('emergency_contacts', 'SELECT, INSERT, UPDATE, DELETE'),
+      ('fcm_tokens', 'SELECT, INSERT, UPDATE, DELETE'),
+      ('push_tokens', 'SELECT, INSERT, UPDATE, DELETE'),
+      ('devices', 'SELECT, INSERT, UPDATE, DELETE'),
+      ('ratings', 'SELECT, INSERT'),
+      ('user_regional_preferences', 'SELECT, INSERT, UPDATE, DELETE'),
+      ('reported_content', 'SELECT, INSERT'),
+      ('safety_incidents', 'SELECT, INSERT'),
+      ('analytics_events', 'INSERT')
+    ) AS grants(table_name, privileges)
+  LOOP
+    IF to_regclass(format('public.%I', grant_spec.table_name)) IS NOT NULL THEN
+      EXECUTE format(
+        'GRANT %s ON TABLE public.%I TO authenticated',
+        grant_spec.privileges,
+        grant_spec.table_name
+      );
+    END IF;
+  END LOOP;
+END
+$explicit_authenticated_grants$;
 
 -- Sequences: authenticated needs USAGE for INSERT on tables with serial PKs.
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
@@ -166,8 +165,8 @@ CREATE INDEX IF NOT EXISTS idx_notifications_user_unread_covering
 DO $$
 BEGIN
   RAISE NOTICE '✅ 20261101000000: trips column normalization complete';
-  RAISE NOTICE '   - Dropped redundant origin_lat/lng, destination_lat/lng, origin, destination columns';
-  RAISE NOTICE '   - Wired trip_search_cache pg_cron refresh (every 5 min)';
+  RAISE NOTICE '   - Dropped redundant route alias columns when present';
+  RAISE NOTICE '   - Retired stale legacy trip_search_cache materialized view';
   RAISE NOTICE '   - Replaced broad authenticated grant with explicit per-table grants';
   RAISE NOTICE '   - Added BRIN indexes on high-volume append-only tables';
 END $$;
