@@ -1,202 +1,116 @@
--- Live-safe cutover for older public table families that conflict with the
--- canonical Wasel runtime contract introduced in the operating-model era.
---
--- This migration preserves legacy data by renaming conflicting tables before
--- the canonical tables are created by later migrations.
+-- Live-safe cutover for legacy public tables whose primary-key and ownership
+-- contracts conflict with the canonical Wasel operating model.
+-- Data is preserved under legacy_* names; no legacy rows are silently dropped.
 
-create extension if not exists "pgcrypto";
-create extension if not exists "uuid-ossp";
-do $$
-begin
-  if exists (
-    select 1
-    from information_schema.tables
-    where table_schema = 'public'
-      and table_name = 'users'
-  ) and not exists (
-    select 1
-    from information_schema.columns
-    where table_schema = 'public'
-      and table_name = 'users'
-      and column_name = 'auth_user_id'
-  ) then
-    if exists (
-      select 1
-      from information_schema.tables
-      where table_schema = 'public'
-        and table_name = 'legacy_users_segments'
-    ) then
-      raise exception 'public.legacy_users_segments already exists; manual review required before cutover';
-    end if;
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
-    alter table public.users rename to legacy_users_segments;
-  end if;
-
-  if exists (
-    select 1
-    from information_schema.tables
-    where table_schema = 'public'
-      and table_name = 'trips'
-  ) and not exists (
-    select 1
-    from information_schema.columns
-    where table_schema = 'public'
-      and table_name = 'trips'
-      and column_name = 'trip_id'
-  ) then
-    if exists (
-      select 1
-      from information_schema.tables
-      where table_schema = 'public'
-        and table_name = 'legacy_catalog_trips'
-    ) then
-      raise exception 'public.legacy_catalog_trips already exists; manual review required before cutover';
-    end if;
-
-    alter table public.trips rename to legacy_catalog_trips;
-  end if;
-
-  if exists (
-    select 1
-    from information_schema.tables
-    where table_schema = 'public'
-      and table_name = 'bookings'
-  ) and not exists (
-    select 1
-    from information_schema.columns
-    where table_schema = 'public'
-      and table_name = 'bookings'
-      and column_name = 'booking_id'
-  ) then
-    if exists (
-      select 1
-      from information_schema.tables
-      where table_schema = 'public'
-        and table_name = 'legacy_catalog_bookings'
-    ) then
-      raise exception 'public.legacy_catalog_bookings already exists; manual review required before cutover';
-    end if;
-
-    alter table public.bookings rename to legacy_catalog_bookings;
-  end if;
-
-  if exists (
-    select 1
-    from information_schema.tables
-    where table_schema = 'public'
-      and table_name = 'vehicles'
-  ) and not exists (
-    select 1
-    from information_schema.columns
-    where table_schema = 'public'
-      and table_name = 'vehicles'
-      and column_name = 'vehicle_id'
-  ) then
-    if exists (
-      select 1
-      from information_schema.tables
-      where table_schema = 'public'
-        and table_name = 'legacy_vehicle_catalog'
-    ) then
-      raise exception 'public.legacy_vehicle_catalog already exists; manual review required before cutover';
-    end if;
-
-    alter table public.vehicles rename to legacy_vehicle_catalog;
-  end if;
-
-DO $$
+DO $cutover$
 BEGIN
-  if exists (
-    select 1 from information_schema.tables
-    where table_schema = 'public' and table_name = 'drivers'
-  ) and not exists (
-    select 1 from information_schema.columns
-    where table_schema = 'public' and table_name = 'drivers' and column_name = 'driver_id'
-  ) then
-    if to_regclass('public.legacy_driver_profiles') is not null then
-      raise exception 'public.legacy_driver_profiles already exists; manual review required before driver cutover';
-    end if;
-    alter table public.drivers rename to legacy_driver_profiles;
-  end if;
+  IF to_regclass('public.users') IS NOT NULL
+     AND NOT EXISTS (
+       SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'auth_user_id'
+     ) THEN
+    IF to_regclass('public.legacy_users_segments') IS NOT NULL THEN
+      RAISE EXCEPTION 'public.legacy_users_segments already exists; manual review required before user cutover';
+    END IF;
+    ALTER TABLE public.users RENAME TO legacy_users_segments;
+  END IF;
 
-  if exists (
-    select 1 from information_schema.tables
-    where table_schema = 'public' and table_name = 'wallets'
-  ) and not exists (
-    select 1 from information_schema.columns
-    where table_schema = 'public' and table_name = 'wallets' and column_name = 'wallet_id'
-  ) then
-    if to_regclass('public.legacy_wallets') is not null then
-      raise exception 'public.legacy_wallets already exists; manual review required before wallet cutover';
-    end if;
-    alter table public.wallets rename to legacy_wallets;
-  end if;
+  IF to_regclass('public.trips') IS NOT NULL
+     AND NOT EXISTS (
+       SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'trips' AND column_name = 'trip_id'
+     ) THEN
+    IF to_regclass('public.legacy_catalog_trips') IS NOT NULL THEN
+      RAISE EXCEPTION 'public.legacy_catalog_trips already exists; manual review required before trip cutover';
+    END IF;
+    ALTER TABLE public.trips RENAME TO legacy_catalog_trips;
+  END IF;
 
-  if exists (
-    select 1 from information_schema.tables
-    where table_schema = 'public' and table_name = 'transactions'
-  ) and not exists (
-    select 1 from information_schema.columns
-    where table_schema = 'public' and table_name = 'transactions' and column_name = 'transaction_id'
-  ) then
-    if to_regclass('public.legacy_transactions') is not null then
-      raise exception 'public.legacy_transactions already exists; manual review required before transaction cutover';
-    end if;
-    alter table public.transactions rename to legacy_transactions;
-  end if;
-end $$;
-END $$;
+  IF to_regclass('public.bookings') IS NOT NULL
+     AND NOT EXISTS (
+       SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'bookings' AND column_name = 'booking_id'
+     ) THEN
+    IF to_regclass('public.legacy_catalog_bookings') IS NOT NULL THEN
+      RAISE EXCEPTION 'public.legacy_catalog_bookings already exists; manual review required before booking cutover';
+    END IF;
+    ALTER TABLE public.bookings RENAME TO legacy_catalog_bookings;
+  END IF;
 
-do $$
-begin
-  if exists (
-    select 1 from information_schema.tables
-    where table_schema = 'public'
-      and table_name = 'legacy_users_segments'
-  ) then
-    comment on table public.legacy_users_segments is
-      'Legacy segmentation table preserved during canonical Wasel contract cutover.';
-  end if;
+  IF to_regclass('public.vehicles') IS NOT NULL
+     AND NOT EXISTS (
+       SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'vehicles' AND column_name = 'vehicle_id'
+     ) THEN
+    IF to_regclass('public.legacy_vehicle_catalog') IS NOT NULL THEN
+      RAISE EXCEPTION 'public.legacy_vehicle_catalog already exists; manual review required before vehicle cutover';
+    END IF;
+    ALTER TABLE public.vehicles RENAME TO legacy_vehicle_catalog;
+  END IF;
 
-  if exists (
-    select 1 from information_schema.tables
-    where table_schema = 'public'
-      and table_name = 'legacy_catalog_trips'
-  ) then
-    comment on table public.legacy_catalog_trips is
-      'Legacy catalog trips table preserved during canonical Wasel contract cutover.';
-  end if;
+  IF to_regclass('public.drivers') IS NOT NULL
+     AND NOT EXISTS (
+       SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'drivers' AND column_name = 'driver_id'
+     ) THEN
+    IF to_regclass('public.legacy_driver_profiles') IS NOT NULL THEN
+      RAISE EXCEPTION 'public.legacy_driver_profiles already exists; manual review required before driver cutover';
+    END IF;
+    ALTER TABLE public.drivers RENAME TO legacy_driver_profiles;
+  END IF;
 
-  if exists (
-    select 1 from information_schema.tables
-    where table_schema = 'public'
-      and table_name = 'legacy_catalog_bookings'
-  ) then
-    comment on table public.legacy_catalog_bookings is
-      'Legacy bookings table preserved during canonical Wasel contract cutover.';
-  end if;
+  IF to_regclass('public.wallets') IS NOT NULL
+     AND NOT EXISTS (
+       SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'wallets' AND column_name = 'wallet_id'
+     ) THEN
+    IF to_regclass('public.legacy_wallets') IS NOT NULL THEN
+      RAISE EXCEPTION 'public.legacy_wallets already exists; manual review required before wallet cutover';
+    END IF;
+    ALTER TABLE public.wallets RENAME TO legacy_wallets;
+  END IF;
 
-  if exists (
-    select 1 from information_schema.tables
-    where table_schema = 'public'
-      and table_name = 'legacy_vehicle_catalog'
-  ) then
-    comment on table public.legacy_vehicle_catalog is
-      'Legacy vehicle catalog preserved during canonical Wasel contract cutover.';
-  end if;
-  if to_regclass('public.legacy_driver_profiles') is not null then
-    comment on table public.legacy_driver_profiles is
-      'Legacy driver profile table preserved during canonical Wasel contract cutover.';
-  end if;
-  if to_regclass('public.legacy_wallets') is not null then
-    comment on table public.legacy_wallets is
-      'Legacy wallet table preserved during canonical Wasel contract cutover.';
-  end if;
-  if to_regclass('public.legacy_transactions') is not null then
-    comment on table public.legacy_transactions is
-      'Legacy transaction table preserved during canonical Wasel contract cutover.';
-  end if;
-end $$;
+  IF to_regclass('public.transactions') IS NOT NULL
+     AND NOT EXISTS (
+       SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'transactions' AND column_name = 'transaction_id'
+     ) THEN
+    IF to_regclass('public.legacy_transactions') IS NOT NULL THEN
+      RAISE EXCEPTION 'public.legacy_transactions already exists; manual review required before transaction cutover';
+    END IF;
+    ALTER TABLE public.transactions RENAME TO legacy_transactions;
+  END IF;
+END
+$cutover$;
+
+DO $comments$
+BEGIN
+  IF to_regclass('public.legacy_users_segments') IS NOT NULL THEN
+    COMMENT ON TABLE public.legacy_users_segments IS 'Legacy user data preserved during canonical Wasel contract cutover.';
+  END IF;
+  IF to_regclass('public.legacy_catalog_trips') IS NOT NULL THEN
+    COMMENT ON TABLE public.legacy_catalog_trips IS 'Legacy trip data preserved during canonical Wasel contract cutover.';
+  END IF;
+  IF to_regclass('public.legacy_catalog_bookings') IS NOT NULL THEN
+    COMMENT ON TABLE public.legacy_catalog_bookings IS 'Legacy booking data preserved during canonical Wasel contract cutover.';
+  END IF;
+  IF to_regclass('public.legacy_vehicle_catalog') IS NOT NULL THEN
+    COMMENT ON TABLE public.legacy_vehicle_catalog IS 'Legacy vehicle data preserved during canonical Wasel contract cutover.';
+  END IF;
+  IF to_regclass('public.legacy_driver_profiles') IS NOT NULL THEN
+    COMMENT ON TABLE public.legacy_driver_profiles IS 'Legacy driver profile data preserved during canonical Wasel contract cutover.';
+  END IF;
+  IF to_regclass('public.legacy_wallets') IS NOT NULL THEN
+    COMMENT ON TABLE public.legacy_wallets IS 'Legacy wallet data preserved during canonical Wasel contract cutover.';
+  END IF;
+  IF to_regclass('public.legacy_transactions') IS NOT NULL THEN
+    COMMENT ON TABLE public.legacy_transactions IS 'Legacy transaction data preserved during canonical Wasel contract cutover.';
+  END IF;
+END
+$comments$;
 
 -- Legacy tables may contain identity, trip, vehicle, and financial records.
 -- Preserve them for controlled reconciliation, but deny direct client access.
