@@ -85,6 +85,18 @@ CREATE TABLE IF NOT EXISTS public.messages (
 
 ALTER TABLE public.conversations
   ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE public.conversations
+  ADD COLUMN IF NOT EXISTS created_by UUID,
+  ADD COLUMN IF NOT EXISTS title TEXT,
+  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE public.messages
+  ADD COLUMN IF NOT EXISTS content TEXT,
+  ADD COLUMN IF NOT EXISTS conversation_id UUID,
+  ADD COLUMN IF NOT EXISTS user_id UUID,
+  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE public.conversation_members
+  ADD COLUMN IF NOT EXISTS conversation_id UUID,
+  ADD COLUMN IF NOT EXISTS user_id UUID;
 ALTER TABLE public.conversation_members
   ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'member',
   ADD COLUMN IF NOT EXISTS last_read_at TIMESTAMPTZ,
@@ -95,38 +107,110 @@ ALTER TABLE public.messages
   ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
 
 DO $chat_constraints$
+DECLARE
+  constraint_record RECORD;
 BEGIN
+  -- Replace any stale foreign keys that still point at the legacy profile or
+  -- conversation tables, preserving the PostgREST relationship names used by
+  -- the Edge chat API.
+  FOR constraint_record IN
+    SELECT conname
+    FROM pg_constraint
+    WHERE conrelid = 'public.conversations'::regclass
+      AND conname = 'conversations_created_by_fkey'
+      AND confrelid <> 'public.users'::regclass
+  LOOP
+    EXECUTE format('ALTER TABLE public.conversations DROP CONSTRAINT %I', constraint_record.conname);
+  END LOOP;
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
-    WHERE conrelid = 'public.messages'::regclass AND conname = 'messages_user_id_fkey'
+    WHERE conrelid = 'public.conversations'::regclass
+      AND conname = 'conversations_created_by_fkey'
+      AND confrelid = 'public.users'::regclass
+  ) THEN
+    ALTER TABLE public.conversations
+      ADD CONSTRAINT conversations_created_by_fkey
+      FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE CASCADE;
+  END IF;
+
+  FOR constraint_record IN
+    SELECT conname
+    FROM pg_constraint
+    WHERE conrelid = 'public.messages'::regclass
+      AND conname = 'messages_user_id_fkey'
+      AND confrelid <> 'public.users'::regclass
+  LOOP
+    EXECUTE format('ALTER TABLE public.messages DROP CONSTRAINT %I', constraint_record.conname);
+  END LOOP;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.messages'::regclass
+      AND conname = 'messages_user_id_fkey'
+      AND confrelid = 'public.users'::regclass
   ) THEN
     ALTER TABLE public.messages
       ADD CONSTRAINT messages_user_id_fkey
       FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
   END IF;
+
+  FOR constraint_record IN
+    SELECT conname
+    FROM pg_constraint
+    WHERE conrelid = 'public.messages'::regclass
+      AND conname = 'messages_conversation_id_fkey'
+      AND confrelid <> 'public.conversations'::regclass
+  LOOP
+    EXECUTE format('ALTER TABLE public.messages DROP CONSTRAINT %I', constraint_record.conname);
+  END LOOP;
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
-    WHERE conrelid = 'public.messages'::regclass AND conname = 'messages_conversation_id_fkey'
+    WHERE conrelid = 'public.messages'::regclass
+      AND conname = 'messages_conversation_id_fkey'
+      AND confrelid = 'public.conversations'::regclass
   ) THEN
     ALTER TABLE public.messages
       ADD CONSTRAINT messages_conversation_id_fkey
       FOREIGN KEY (conversation_id) REFERENCES public.conversations(conversation_id) ON DELETE CASCADE;
   END IF;
+
+  FOR constraint_record IN
+    SELECT conname
+    FROM pg_constraint
+    WHERE conrelid = 'public.conversation_members'::regclass
+      AND conname = 'conversation_members_user_id_fkey'
+      AND confrelid <> 'public.users'::regclass
+  LOOP
+    EXECUTE format('ALTER TABLE public.conversation_members DROP CONSTRAINT %I', constraint_record.conname);
+  END LOOP;
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
-    WHERE conrelid = 'public.conversation_members'::regclass AND conname = 'conversation_members_conversation_id_fkey'
-  ) THEN
-    ALTER TABLE public.conversation_members
-      ADD CONSTRAINT conversation_members_conversation_id_fkey
-      FOREIGN KEY (conversation_id) REFERENCES public.conversations(conversation_id) ON DELETE CASCADE;
-  END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint
-    WHERE conrelid = 'public.conversation_members'::regclass AND conname = 'conversation_members_user_id_fkey'
+    WHERE conrelid = 'public.conversation_members'::regclass
+      AND conname = 'conversation_members_user_id_fkey'
+      AND confrelid = 'public.users'::regclass
   ) THEN
     ALTER TABLE public.conversation_members
       ADD CONSTRAINT conversation_members_user_id_fkey
       FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+  END IF;
+
+  FOR constraint_record IN
+    SELECT conname
+    FROM pg_constraint
+    WHERE conrelid = 'public.conversation_members'::regclass
+      AND conname = 'conversation_members_conversation_id_fkey'
+      AND confrelid <> 'public.conversations'::regclass
+  LOOP
+    EXECUTE format('ALTER TABLE public.conversation_members DROP CONSTRAINT %I', constraint_record.conname);
+  END LOOP;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.conversation_members'::regclass
+      AND conname = 'conversation_members_conversation_id_fkey'
+      AND confrelid = 'public.conversations'::regclass
+  ) THEN
+    ALTER TABLE public.conversation_members
+      ADD CONSTRAINT conversation_members_conversation_id_fkey
+      FOREIGN KEY (conversation_id) REFERENCES public.conversations(conversation_id) ON DELETE CASCADE;
   END IF;
 END
 $chat_constraints$;
