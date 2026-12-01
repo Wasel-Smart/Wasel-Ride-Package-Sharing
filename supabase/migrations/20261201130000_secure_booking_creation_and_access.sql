@@ -228,6 +228,29 @@ $revoke_booking_column_grants$;
 GRANT SELECT ON TABLE public.bookings TO authenticated;
 GRANT ALL ON TABLE public.bookings TO service_role;
 
+-- Re-apply notification least-privilege after the broad legacy grant reset.
+ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.notifications FROM PUBLIC, anon, authenticated;
+DO $revoke_notification_column_grants$
+DECLARE
+  target_column RECORD;
+BEGIN
+  FOR target_column IN
+    SELECT column_name
+    FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'notifications'
+  LOOP
+    EXECUTE format('REVOKE SELECT (%I) ON TABLE public.notifications FROM PUBLIC, anon, authenticated', target_column.column_name);
+    EXECUTE format('REVOKE INSERT (%I) ON TABLE public.notifications FROM PUBLIC, anon, authenticated', target_column.column_name);
+    EXECUTE format('REVOKE UPDATE (%I) ON TABLE public.notifications FROM PUBLIC, anon, authenticated', target_column.column_name);
+    EXECUTE format('REVOKE REFERENCES (%I) ON TABLE public.notifications FROM PUBLIC, anon, authenticated', target_column.column_name);
+  END LOOP;
+END
+$revoke_notification_column_grants$;
+GRANT SELECT ON TABLE public.notifications TO authenticated;
+GRANT UPDATE (is_read, read_at) ON TABLE public.notifications TO authenticated;
+GRANT ALL ON TABLE public.notifications TO service_role;
+
 -- The legacy KV store is not a client API. If present on an older deployment,
 -- make it service-role-only and remove all broad policies.
 DO $kv_store_security$
