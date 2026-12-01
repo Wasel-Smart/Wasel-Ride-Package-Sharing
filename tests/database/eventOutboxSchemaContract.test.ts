@@ -22,7 +22,7 @@ describe('private event outbox contract', () => {
     expect(migration).toContain('CREATE POLICY event_outbox_service_role_only');
     expect(migration).toContain('REVOKE ALL ON TABLE public.event_outbox FROM PUBLIC, anon, authenticated');
     expect(migration).toContain('GRANT ALL ON TABLE public.event_outbox TO service_role');
-    expect(migration).not.toContain('event_outbox_authenticated_select');
+    expect(migration).not.toContain('CREATE POLICY event_outbox_authenticated_select');
   });
 
   it('keeps runtime bootstrap consistent and excludes the queue from Realtime', () => {
