@@ -153,3 +153,27 @@ BEGIN
   RAISE NOTICE 'RLS coverage check passed.';
 END
 $$;
+
+
+-- Verification status must never be writable by a driver-facing client.
+DO $vehicle_verification_privileges$
+BEGIN
+  IF has_table_privilege('authenticated', 'public.drivers', 'INSERT')
+     OR has_column_privilege('authenticated', 'public.drivers', 'driver_status', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.drivers', 'driver_status', 'INSERT')
+     OR has_column_privilege('authenticated', 'public.drivers', 'verification_level', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.drivers', 'background_check_status', 'UPDATE') THEN
+    RAISE EXCEPTION 'Authenticated clients can mutate protected driver verification state';
+  END IF;
+
+  IF has_column_privilege('authenticated', 'public.vehicles', 'registration_status', 'INSERT')
+     OR has_column_privilege('authenticated', 'public.vehicles', 'registration_status', 'UPDATE') THEN
+    RAISE EXCEPTION 'Authenticated clients can self-approve vehicle registration';
+  END IF;
+
+  IF NOT has_column_privilege('authenticated', 'public.vehicles', 'plate_number', 'INSERT')
+     OR NOT has_column_privilege('authenticated', 'public.vehicles', 'capacity', 'INSERT') THEN
+    RAISE EXCEPTION 'Authenticated drivers cannot submit ordinary vehicle details';
+  END IF;
+END
+$vehicle_verification_privileges$;
