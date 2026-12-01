@@ -22,8 +22,8 @@ describe( 'Jordan CliQ Payments (JoPACC Standard)', () => {
   } );
 
   it( 'validates Jordanian IBAN format', () => {
-    expect( isValidJordanIban( 'JO21ABCO00000000000000000000' ) ).toBe( true );
-    expect( isValidJordanIban( 'JO99ETHB12345678901234567890' ) ).toBe( true );
+    expect( isValidJordanIban( 'JO94CBJO0010000000000131000302' ) ).toBe( true );
+    expect( isValidJordanIban( 'JO95CBJO0010000000000131000302' ) ).toBe( false ); // Invalid MOD-97 checksum
     expect( isValidJordanIban( 'US21ABCO00000000000000000000' ) ).toBe( false ); // Not JO
     expect( isValidJordanIban( 'JO21ABCO123' ) ).toBe( false );                      // Too short
   } );
