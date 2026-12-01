@@ -333,3 +333,30 @@ BEGIN
   END IF;
 END
 $event_outbox_privilege_guard$;
+
+
+-- Final public-table exposure contract: sensitive operational/verification
+-- records are service-only; reference directories remain read-only.
+DO $public_table_access_guard$
+BEGIN
+  IF has_table_privilege('anon', 'public.analytics_events', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.analytics_events', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.disputes', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.student_verifications', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.student_verifications', 'INSERT') THEN
+    RAISE EXCEPTION 'Sensitive analytics, disputes, or student verification tables are directly accessible to clients';
+  END IF;
+
+  IF NOT has_table_privilege('anon', 'public.universities', 'SELECT')
+     OR NOT has_table_privilege('authenticated', 'public.universities', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.universities', 'INSERT') THEN
+    RAISE EXCEPTION 'University directory is not read-only public data';
+  END IF;
+
+  IF NOT has_table_privilege('anon', 'public.spatial_ref_sys', 'SELECT')
+     OR NOT has_table_privilege('authenticated', 'public.spatial_ref_sys', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.spatial_ref_sys', 'UPDATE') THEN
+    RAISE EXCEPTION 'PostGIS spatial reference metadata is not read-only';
+  END IF;
+END
+$public_table_access_guard$;
