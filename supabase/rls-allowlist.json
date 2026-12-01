@@ -1,4 +1,5 @@
 {
+  "analytics_events": "Analytics events may contain IP, location, device and behavioral metadata; all reads and writes are mediated by trusted server handlers.",
   "api_logs": "Service-role-only operational logs; client access is intentionally denied and writes are mediated by authenticated Edge Functions.",
   "api_rate_limits": "Service-role-only rate-limit counters; client access would permit bypassing or manipulating throttling.",
   "audit_logs": "Immutable audit records are written and read by trusted server handlers only.",
@@ -13,7 +14,7 @@
   "country_services": "Country-service configuration is managed by trusted server-side configuration handlers.",
   "dead_letter_messages": "Dead-letter queue records contain internal event payloads and are restricted to worker/admin operations.",
   "demand_forecasts": "Demand forecasting data is generated and consumed by trusted mobility services.",
-  "disputes": "Dispute evidence and case state are accessed through authenticated, ownership-checked Edge Functions.",
+  "disputes": "Dispute evidence and case state are accessed through authenticated, ownership-checked Edge Functions; direct client table access is disabled.",
   "error_logs": "Internal error logs may contain sensitive diagnostics and are service-role-only.",
   "health_checks": "Infrastructure health records are written and read by trusted monitoring handlers.",
   "kv_store_0b1f4071": "Legacy shared KV storage is service-role-only; direct anon/authenticated access and policies are revoked by the booking hardening migration.",
@@ -36,6 +37,7 @@
   "referrals": "Referral attribution and rewards are written and validated by authenticated Edge Functions.",
   "refunds": "Refund records are financial data and are accessible only through authorized payment handlers.",
   "route_restrictions": "Route restriction administration is server-only; clients receive filtered route results.",
+  "student_verifications": "Student identity documents, verification codes and approval state are service-managed; clients use the authenticated verification API.",
   "system_alerts": "Internal system alerts are restricted to trusted monitoring and operations handlers.",
   "trip_analytics": "Trip-level analytics are service-role-only to protect user and operational data."
 }
