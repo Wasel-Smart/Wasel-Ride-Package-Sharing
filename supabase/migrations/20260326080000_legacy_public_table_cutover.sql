@@ -104,6 +104,8 @@ begin
     alter table public.vehicles rename to legacy_vehicle_catalog;
   end if;
 
+DO $$
+BEGIN
   if exists (
     select 1 from information_schema.tables
     where table_schema = 'public' and table_name = 'drivers'
@@ -143,6 +145,8 @@ begin
     alter table public.transactions rename to legacy_transactions;
   end if;
 end $$;
+END $$;
+
 do $$
 begin
   if exists (
