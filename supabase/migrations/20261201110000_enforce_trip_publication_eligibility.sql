@@ -40,7 +40,10 @@ CREATE POLICY trips_driver_or_admin_insert
   FOR INSERT
   WITH CHECK (
     public.is_admin()
-    OR public.can_publish_driver(driver_id)
+    OR (
+      trip_status = 'open'
+      AND public.can_publish_driver(driver_id)
+    )
   );
 
 DROP POLICY IF EXISTS trips_driver_or_admin_update ON public.trips;
@@ -67,7 +70,10 @@ CREATE POLICY trips_driver_or_admin_update
       )
       AND (
         trip_status IN ('draft', 'cancelled')
-        OR public.can_publish_driver(driver_id)
+        OR (
+          trip_status = 'open'
+          AND public.can_publish_driver(driver_id)
+        )
       )
     )
   );
