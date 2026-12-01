@@ -77,9 +77,14 @@ const TrustCenterScreen = React.memo(function TrustCenterScreen() {
     if (!user) return;
     setLoadingStatus(true);
     try {
-      const response = await apiClient.request<{ status: TrustStatus }>('/trust/status');
-      if (response.data?.status) {
-        setStatus(response.data.status);
+      const response = await apiClient.request<TrustStatus | { status: TrustStatus }>('/trust/status');
+      const payload = response.data;
+      // trust-service returns the status object directly; older API deployments
+      // wrapped it in { status }. Accept both while the edge route migration settles.
+      if (payload && 'steps' in payload) {
+        setStatus(payload);
+      } else if (payload && 'status' in payload && payload.status?.steps) {
+        setStatus(payload.status);
       } else {
         setStatus(buildLocalFallback(user));
       }
