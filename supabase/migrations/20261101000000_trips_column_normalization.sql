@@ -61,12 +61,23 @@ BEGIN
   END IF;
 END
 $legacy_trip_geo$;
-DROP FUNCTION IF EXISTS public.sync_trip_geography();
+DROP FUNCTION IF EXISTS public.sync_trip_geography() CASCADE;
 
 -- ── 3. Retire the stale legacy trip search cache ────────────────────────────
 -- This materialized view was built from the pre-cutover trips schema and is
 -- not referenced by application code. It can expose stale legacy trip data.
-DROP MATERIALIZED VIEW IF EXISTS public.trip_search_cache CASCADE;
+DO $legacy_trip_cache$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_matviews
+    WHERE schemaname = 'public' AND matviewname = 'trip_search_cache'
+  ) THEN
+    DROP MATERIALIZED VIEW public.trip_search_cache CASCADE;
+  ELSIF to_regclass('public.trip_search_cache') IS NOT NULL THEN
+    DROP VIEW public.trip_search_cache CASCADE;
+  END IF;
+END
+$legacy_trip_cache$;
 
 -- ── 4. Replace broad authenticated grant with explicit per-table grants ───────
 -- The GRANT ... ON ALL TABLES IN SCHEMA public TO authenticated issued in the
