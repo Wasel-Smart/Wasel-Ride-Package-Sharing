@@ -361,10 +361,10 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
       - run: npm ci --legacy-peer-deps
+      # Build without fake backend credentials. The landing page then uses
+      # its labelled static sample data and does not issue requests to a
+      # placeholder Supabase host during Lighthouse measurement.
       - run: npm run build
-        env:
-          VITE_SUPABASE_URL: 'https://placeholder.supabase.co'
-          VITE_SUPABASE_ANON_KEY: 'placeholder'
       - run: npx @lhci/cli autorun --config=lighthouserc.cjs
         env:
           LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}
