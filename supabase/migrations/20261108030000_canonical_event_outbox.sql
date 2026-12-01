@@ -1,3 +1,5 @@
+BEGIN;
+
 -- Create the canonical outbox table before retry/claim migrations alter it.
 -- Outbox payloads may contain personal and payment-adjacent event metadata;
 -- clients must never read them directly or subscribe through Realtime.
@@ -62,3 +64,5 @@ BEGIN
   END IF;
 END
 $outbox_publication$;
+
+COMMIT;
