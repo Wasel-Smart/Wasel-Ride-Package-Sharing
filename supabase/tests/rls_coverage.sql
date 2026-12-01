@@ -270,3 +270,31 @@ BEGIN
   END IF;
 END
 $booking_write_privilege_guard$;
+
+
+-- Driver lookup exposes only a minimal approved-driver summary; private
+-- license/background-check columns and administrative approval RPC stay server-only.
+DO $public_driver_summary_guard$
+BEGIN
+  IF NOT has_column_privilege('authenticated', 'public.drivers', 'driver_id', 'SELECT')
+     OR NOT has_column_privilege('authenticated', 'public.drivers', 'user_id', 'SELECT')
+     OR NOT has_column_privilege('authenticated', 'public.drivers', 'driver_status', 'SELECT') THEN
+    RAISE EXCEPTION 'Authenticated clients cannot read the minimal public driver summary fields';
+  END IF;
+
+  IF has_column_privilege('authenticated', 'public.drivers', 'license_number', 'SELECT')
+     OR has_column_privilege('authenticated', 'public.drivers', 'background_check_status', 'SELECT')
+     OR has_column_privilege('authenticated', 'public.drivers', 'verification_level', 'SELECT') THEN
+    RAISE EXCEPTION 'Authenticated clients can read private driver verification fields';
+  END IF;
+
+  IF NOT has_table_privilege('authenticated', 'public.v_drivers_public', 'SELECT') THEN
+    RAISE EXCEPTION 'Authenticated clients cannot read the approved-driver summary view';
+  END IF;
+
+  IF has_function_privilege('authenticated', 'public.app_approve_driver(uuid,uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.app_approve_driver(uuid,uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Driver approval RPC is not service-role-only';
+  END IF;
+END
+$public_driver_summary_guard$;
