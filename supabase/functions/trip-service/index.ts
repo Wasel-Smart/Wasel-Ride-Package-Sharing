@@ -207,6 +207,17 @@ async function authorizeTripOwner (
   if ( !isApprovedDriver( auth.canonicalUser, driver, Boolean( auth.authUser.email_confirmed_at ) ) ) {
     return { error: json( { error: 'Driver approval is required before publishing rides' }, 403 ) };
   }
+  const { data: activeVehicle, error: vehicleError } = await auth.admin
+    .from( 'vehicles' )
+    .select( 'vehicle_id' )
+    .eq( 'driver_id', driver.driver_id )
+    .eq( 'registration_status', 'active' )
+    .limit( 1 )
+    .maybeSingle();
+  if ( vehicleError ) {return { error: json( { error: 'Unable to verify vehicle approval' }, 500 ) };}
+  if ( !activeVehicle ) {
+    return { error: json( { error: 'An approved vehicle is required before publishing rides' }, 403 ) };
+  }
 
   return { driver, trip };
 }
@@ -274,6 +285,17 @@ async function handleTripRequest ( request: Request, path: string ) {
     const driver = await ensureDriverForUser( auth.admin, auth.canonicalUser );
     if ( !isApprovedDriver( auth.canonicalUser, driver, Boolean( auth.authUser.email_confirmed_at ) ) ) {
       return json( { error: 'Driver approval is required before publishing rides' }, 403 );
+    }
+    const { data: activeVehicle, error: vehicleError } = await auth.admin
+      .from( 'vehicles' )
+      .select( 'vehicle_id' )
+      .eq( 'driver_id', driver.driver_id )
+      .eq( 'registration_status', 'active' )
+      .limit( 1 )
+      .maybeSingle();
+    if ( vehicleError ) {return json( { error: 'Unable to verify vehicle approval' }, 500 );}
+    if ( !activeVehicle ) {
+      return json( { error: 'An approved vehicle is required before publishing rides' }, 403 );
     }
     const departureTime = new Date( `${ body.date }T${ body.time }:00` ).toISOString();
     const vehicleParts = String( body.carModel ?? '' ).trim().split( /\s+/ ).filter( Boolean );
