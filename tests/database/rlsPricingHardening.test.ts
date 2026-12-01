@@ -3,59 +3,66 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const migrationPath = path.resolve(
-  __dirname,
-  '../../supabase/migrations/20261017000000_rls_price_and_view_hardening.sql',
+const readMigration = (name: string) =>
+  fs.readFileSync(path.resolve(__dirname, `../../supabase/migrations/${name}`), 'utf8');
+
+const legacyMigration = readMigration('20261017000000_rls_price_and_view_hardening.sql');
+const bookingMigration = readMigration('20261201130000_secure_booking_creation_and_access.sql');
+const viewMigration = readMigration('20261102000000_schema_hygiene_completeness.sql');
+const bookingHandler = fs.readFileSync(
+  path.resolve(__dirname, '../../supabase/functions/booking-service/index.ts'),
+  'utf8',
 );
-const rollbackPath = path.resolve(
-  __dirname,
-  '../../supabase/migrations/rollback/20261017_rls_price_and_view_hardening_rollback.sql',
-);
 
-describe('RLS / pricing / view hardening migration', () => {
-  const sql = fs.readFileSync(migrationPath, 'utf8');
-
-  it('detects client roles and protects server-owned booking fields', () => {
-    expect(sql).toContain('guard_booking_pricing');
-    expect(sql).toContain('a_bookings_pricing_guard');
-    expect(sql).toContain("current_user IN ('anon', 'authenticated')");
-    expect(sql).toContain("current_user LIKE 'anon%'");
-    expect(sql).toContain("current_user LIKE 'authenticated%'");
-    for (const column of ['price_per_seat', 'total_price', 'payment_status', 'stripe_payment_intent_id']) {
-      expect(sql).toContain(`NEW.${column} IS DISTINCT FROM OLD.${column}`);
-    }
+describe('canonical booking and RLS hardening', () => {
+  it('does not replay the quarantined legacy pricing/view migration', () => {
+    expect(legacyMigration).toContain('explicitly quarantined');
+    expect(legacyMigration).not.toMatch(/CREATE\s+TRIGGER/i);
+    expect(legacyMigration).not.toMatch(/CREATE\s+OR\s+REPLACE\s+VIEW/i);
   });
 
-  it('derives the booking price from the trip, never the client', () => {
-    expect(sql).toContain('SELECT t.price_per_seat');
-    expect(sql).toContain('NEW.price_per_seat := trip_unit_price');
-    expect(sql).toContain('NEW.total_price := trip_unit_price * NEW.seats_requested');
-    expect(sql).toContain("NEW.payment_status := 'pending'");
-    expect(sql).toContain('NEW.stripe_payment_intent_id := NULL');
-    expect(sql).toContain("RAISE EXCEPTION 'Trip has no valid server-owned price'");
+  it('derives booking price and commission from the locked trip, not client input', () => {
+    expect(bookingMigration).toContain('FOR UPDATE');
+    expect(bookingMigration).toContain('v_amount := ROUND(v_trip.price_per_seat * p_seats_requested, 2)');
+    expect(bookingMigration).toContain('v_platform_fee := ROUND(v_amount * v_rate_pct / 100.0, 3)');
+    expect(bookingMigration).toContain("'pending_driver'::booking_status_v2");
+    expect(bookingMigration).not.toContain('p_total_price *');
+    expect(bookingMigration).not.toContain('p_booking_status::booking_status_v2');
   });
 
-  it('keeps the guard trigger function out of reach of client roles', () => {
-    expect(sql).toContain('REVOKE ALL ON FUNCTION public.guard_booking_pricing() FROM PUBLIC, anon, authenticated');
+  it('revalidates passenger identity, driver approval, and active vehicle at booking time', () => {
+    expect(bookingMigration).toContain('u.phone_verified_at IS NOT NULL');
+    expect(bookingMigration).toContain('au.email_confirmed_at IS NOT NULL');
+    expect(bookingMigration).toContain("d.verification_level = 'level_3'");
+    expect(bookingMigration).toContain("v.registration_status = 'active'");
+    expect(bookingMigration).toContain('drivers cannot book their own trips');
   });
 
-  it('removes client access to shared KV instead of trusting caller-controlled key prefixes', () => {
-    expect(sql).toContain('DROP POLICY IF EXISTS "System can access shared KV data"');
-    expect(sql).toContain('REVOKE ALL ON TABLE public.shared_kv FROM PUBLIC, anon, authenticated');
-    expect(sql).not.toMatch(/CREATE POLICY[\s\S]*ON public\.shared_kv/);
+  it('keeps the booking RPC service-role-only and removes direct client writes', () => {
+    expect(bookingMigration).toContain('REVOKE ALL ON FUNCTION public.app_create_ride_booking');
+    expect(bookingMigration).toContain('TO service_role');
+    expect(bookingMigration).toContain('REVOKE ALL ON TABLE public.bookings FROM PUBLIC, anon, authenticated');
+    expect(bookingMigration).toContain('GRANT SELECT ON TABLE public.bookings TO authenticated');
+    expect(bookingMigration).toContain("cmd IN ('INSERT', 'UPDATE', 'DELETE', 'ALL')");
   });
 
-  it('filters per-user views to the caller and revokes anonymous access', () => {
-    expect(sql).toContain('WHERE b.passenger_id = auth.uid()');
-    expect(sql).toContain('WHERE p.id = auth.uid()');
-    expect(sql).toContain('WITH (security_invoker = true)');
-    expect(sql).toContain('REVOKE ALL ON public.v_user_bookings FROM PUBLIC, anon');
-    expect(sql).toContain('REVOKE ALL ON public.v_user_stats FROM PUBLIC, anon');
+  it('ignores client-supplied booking status and price in the Edge handler', () => {
+    expect(bookingHandler).toContain("const status = 'pending_driver'");
+    expect(bookingHandler).toContain('const totalPrice = 0');
+    expect(bookingHandler).not.toContain('body.status ?? body.booking_status');
+    expect(bookingHandler).not.toContain('toNumber(body.total_price');
   });
 
-  it('ships a rollback', () => {
-    const rollback = fs.readFileSync(rollbackPath, 'utf8');
-    expect(rollback).toContain('DROP TRIGGER IF EXISTS a_bookings_pricing_guard');
-    expect(rollback).toContain('DROP FUNCTION IF EXISTS public.guard_booking_pricing()');
+  it('restricts legacy shared KV storage to service_role', () => {
+    expect(bookingMigration).toContain("to_regclass('public.kv_store_0b1f4071')");
+    expect(bookingMigration).toContain('ALTER TABLE public.kv_store_0b1f4071 ENABLE ROW LEVEL SECURITY');
+    expect(bookingMigration).toContain('REVOKE ALL ON TABLE public.kv_store_0b1f4071 FROM PUBLIC, anon, authenticated');
+    expect(bookingMigration).toContain('GRANT ALL ON TABLE public.kv_store_0b1f4071 TO service_role');
+  });
+
+  it('removes legacy cross-user views rather than recreating incompatible columns', () => {
+    expect(viewMigration).toContain('DROP VIEW public.v_user_bookings CASCADE');
+    expect(viewMigration).toContain('DROP MATERIALIZED VIEW public.v_user_stats CASCADE');
+    expect(viewMigration).not.toMatch(/CREATE\s+OR\s+REPLACE\s+VIEW\s+public\.v_user_bookings/i);
   });
 });
