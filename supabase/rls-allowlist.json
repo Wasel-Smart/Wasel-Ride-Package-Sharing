@@ -20,6 +20,7 @@
   "legacy_catalog_trips": "Legacy trip records preserved during schema cutover; RLS enabled and direct anon/authenticated access revoked.",
   "legacy_driver_profiles": "Legacy driver identity and document metadata preserved during schema cutover; RLS enabled and direct anon/authenticated access revoked.",
   "legacy_notifications": "Legacy notifications retained for reconciliation after canonical notifications cutover; RLS enabled and direct anon/authenticated access revoked.",
+  "legacy_ratings": "Legacy ratings retained for reconciliation after canonical ratings cutover; RLS enabled and direct anon/authenticated access revoked.",
   "legacy_transactions": "Legacy financial transaction records preserved during schema cutover; RLS enabled and direct anon/authenticated access revoked.",
   "legacy_users_segments": "Legacy user identity and segmentation records preserved during schema cutover; RLS enabled and direct anon/authenticated access revoked.",
   "legacy_vehicle_catalog": "Legacy vehicle and registration records preserved during schema cutover; RLS enabled and direct anon/authenticated access revoked.",
