@@ -90,6 +90,17 @@ BEGIN
     IF to_regclass('public.legacy_notifications') IS NOT NULL THEN
       RAISE EXCEPTION 'public.legacy_notifications already exists; manual review required before notification cutover';
     END IF;
+
+  IF to_regclass('public.ratings') IS NOT NULL
+     AND NOT EXISTS (
+       SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'ratings' AND column_name = 'driver_id'
+     ) THEN
+    IF to_regclass('public.legacy_ratings') IS NOT NULL THEN
+      RAISE EXCEPTION 'public.legacy_ratings already exists; manual review required before ratings cutover';
+    END IF;
+    ALTER TABLE public.ratings RENAME TO legacy_ratings;
+  END IF;
     ALTER TABLE public.notifications RENAME TO legacy_notifications;
   END IF;
     ALTER TABLE public.transactions RENAME TO legacy_transactions;
@@ -123,6 +134,9 @@ BEGIN
   IF to_regclass('public.legacy_notifications') IS NOT NULL THEN
     COMMENT ON TABLE public.legacy_notifications IS 'Legacy notifications preserved during canonical runtime contract cutover.';
   END IF;
+  IF to_regclass('public.legacy_ratings') IS NOT NULL THEN
+    COMMENT ON TABLE public.legacy_ratings IS 'Legacy rating records preserved during canonical ratings contract cutover.';
+  END IF;
 END
 $comments$;
 
@@ -141,7 +155,8 @@ BEGIN
     'legacy_driver_profiles',
     'legacy_wallets',
     'legacy_transactions',
-    'legacy_notifications'
+    'legacy_notifications',
+    'legacy_ratings'
   ]
   LOOP
     IF to_regclass(format('public.%I', legacy_table)) IS NOT NULL THEN
