@@ -208,6 +208,23 @@ END
 $booking_write_policies$;
 
 REVOKE ALL ON TABLE public.bookings FROM PUBLIC, anon, authenticated;
+DO $revoke_booking_column_grants$
+DECLARE
+  target_column RECORD;
+BEGIN
+  FOR target_column IN
+    SELECT column_name
+    FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'bookings'
+  LOOP
+    EXECUTE format('REVOKE SELECT (%I) ON TABLE public.bookings FROM PUBLIC, anon, authenticated', target_column.column_name);
+    EXECUTE format('REVOKE INSERT (%I) ON TABLE public.bookings FROM PUBLIC, anon, authenticated', target_column.column_name);
+    EXECUTE format('REVOKE UPDATE (%I) ON TABLE public.bookings FROM PUBLIC, anon, authenticated', target_column.column_name);
+    EXECUTE format('REVOKE REFERENCES (%I) ON TABLE public.bookings FROM PUBLIC, anon, authenticated', target_column.column_name);
+  END LOOP;
+END
+$revoke_booking_column_grants$;
+
 GRANT SELECT ON TABLE public.bookings TO authenticated;
 GRANT ALL ON TABLE public.bookings TO service_role;
 
