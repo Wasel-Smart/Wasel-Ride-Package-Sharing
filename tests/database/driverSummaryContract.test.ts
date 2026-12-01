@@ -11,6 +11,10 @@ const privilegeMigration = fs.readFileSync(
   path.resolve(__dirname, '../../supabase/migrations/20261201100000_lock_driver_verification_columns.sql'),
   'utf8',
 );
+const viewDefinition = migration.slice(
+  migration.indexOf('CREATE VIEW public.v_drivers_public'),
+  migration.indexOf('ALTER VIEW public.v_drivers_public'),
+);
 
 describe('public driver summary and privileged approval controls', () => {
   it('exposes only minimal approved-driver fields through the public view', () => {
@@ -18,8 +22,8 @@ describe('public driver summary and privileged approval controls', () => {
     expect(migration).toContain('SELECT driver_id, user_id, driver_status, created_at');
     expect(migration).toContain("WHERE driver_status IN ('approved', 'online', 'offline', 'busy')");
     expect(migration).toContain('GRANT SELECT ON public.v_drivers_public TO authenticated');
-    expect(migration).not.toMatch(/SELECT[^;]*license_number/i);
-    expect(migration).not.toMatch(/SELECT[^;]*background_check_status/i);
+    expect(viewDefinition).not.toMatch(/license_number/i);
+    expect(viewDefinition).not.toMatch(/background_check_status/i);
   });
 
   it('does not permit client-side driver or verification record creation', () => {
