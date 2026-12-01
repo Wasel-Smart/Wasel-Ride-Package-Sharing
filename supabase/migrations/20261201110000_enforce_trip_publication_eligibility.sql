@@ -18,7 +18,7 @@ AS $function$
       AND d.user_id = public.current_user_id()
       AND d.driver_status IN ('approved', 'online', 'offline', 'busy')
       AND d.verification_level = 'level_3'
-      AND d.background_check_status IN ('approved', 'verified')
+      AND d.background_check_status = 'verified'
       AND NULLIF(BTRIM(d.license_number), '') IS NOT NULL
       AND u.phone_verified_at IS NOT NULL
       AND au.email_confirmed_at IS NOT NULL
