@@ -4,79 +4,70 @@
 
 DO $chat_cutover$
 BEGIN
-  IF to_regclass('public.conversations') IS NOT NULL
-     AND (
-       NOT EXISTS (
-         SELECT 1 FROM information_schema.columns
-         WHERE table_schema = 'public' AND table_name = 'conversations' AND column_name = 'conversation_id'
-       )
-       OR EXISTS (
-         SELECT 1 FROM pg_constraint
-         WHERE conrelid = 'public.conversations'::regclass
-           AND contype = 'f'
-           AND confrelid = to_regclass('public.profiles')
-       )
-     ) THEN
-    IF to_regclass('public.legacy_conversations') IS NOT NULL THEN
-      RAISE EXCEPTION 'public.legacy_conversations already exists; manual review required before chat cutover';
+  IF to_regclass('public.conversations') IS NOT NULL THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'conversations' AND column_name = 'conversation_id'
+    ) OR EXISTS (
+      SELECT 1 FROM pg_constraint
+      WHERE conrelid = 'public.conversations'::regclass
+        AND contype = 'f'
+        AND confrelid = to_regclass('public.profiles')
+    ) THEN
+      IF to_regclass('public.legacy_conversations') IS NOT NULL THEN
+        RAISE EXCEPTION 'public.legacy_conversations already exists; manual review required before chat cutover';
+      END IF;
+      ALTER TABLE public.conversations RENAME TO legacy_conversations;
     END IF;
-    ALTER TABLE public.conversations RENAME TO legacy_conversations;
   END IF;
 
-  IF to_regclass('public.messages') IS NOT NULL
-     AND (
-       NOT EXISTS (
-         SELECT 1 FROM information_schema.columns
-         WHERE table_schema = 'public' AND table_name = 'messages' AND column_name = 'message_id'
-       )
-       OR NOT EXISTS (
-         SELECT 1 FROM information_schema.columns
-         WHERE table_schema = 'public' AND table_name = 'messages' AND column_name = 'conversation_id'
-       )
-       OR NOT EXISTS (
-         SELECT 1 FROM information_schema.columns
-         WHERE table_schema = 'public' AND table_name = 'messages' AND column_name = 'user_id'
-       )
-       OR EXISTS (
-         SELECT 1 FROM pg_constraint
-         WHERE conrelid = 'public.messages'::regclass
-           AND contype = 'f'
-           AND confrelid IN (
-             to_regclass('public.profiles'),
-             to_regclass('public.legacy_conversations')
-           )
-       )
-     ) THEN
-    IF to_regclass('public.legacy_messages') IS NOT NULL THEN
-      RAISE EXCEPTION 'public.legacy_messages already exists; manual review required before chat cutover';
+  IF to_regclass('public.messages') IS NOT NULL THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'messages' AND column_name = 'message_id'
+    ) OR NOT EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'messages' AND column_name = 'conversation_id'
+    ) OR NOT EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'messages' AND column_name = 'user_id'
+    ) OR EXISTS (
+      SELECT 1 FROM pg_constraint
+      WHERE conrelid = 'public.messages'::regclass
+        AND contype = 'f'
+        AND confrelid IN (
+          to_regclass('public.profiles'),
+          to_regclass('public.legacy_conversations')
+        )
+    ) THEN
+      IF to_regclass('public.legacy_messages') IS NOT NULL THEN
+        RAISE EXCEPTION 'public.legacy_messages already exists; manual review required before chat cutover';
+      END IF;
+      ALTER TABLE public.messages RENAME TO legacy_messages;
     END IF;
-    ALTER TABLE public.messages RENAME TO legacy_messages;
   END IF;
 
-  IF to_regclass('public.conversation_members') IS NOT NULL
-     AND (
-       NOT EXISTS (
-         SELECT 1 FROM information_schema.columns
-         WHERE table_schema = 'public' AND table_name = 'conversation_members' AND column_name = 'conversation_id'
-       )
-       OR NOT EXISTS (
-         SELECT 1 FROM information_schema.columns
-         WHERE table_schema = 'public' AND table_name = 'conversation_members' AND column_name = 'user_id'
-       )
-       OR EXISTS (
-         SELECT 1 FROM pg_constraint
-         WHERE conrelid = 'public.conversation_members'::regclass
-           AND contype = 'f'
-           AND confrelid IN (
-             to_regclass('public.profiles'),
-             to_regclass('public.legacy_conversations')
-           )
-       )
-     ) THEN
-    IF to_regclass('public.legacy_conversation_members') IS NOT NULL THEN
-      RAISE EXCEPTION 'public.legacy_conversation_members already exists; manual review required before membership cutover';
+  IF to_regclass('public.conversation_members') IS NOT NULL THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'conversation_members' AND column_name = 'conversation_id'
+    ) OR NOT EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'conversation_members' AND column_name = 'user_id'
+    ) OR EXISTS (
+      SELECT 1 FROM pg_constraint
+      WHERE conrelid = 'public.conversation_members'::regclass
+        AND contype = 'f'
+        AND confrelid IN (
+          to_regclass('public.profiles'),
+          to_regclass('public.legacy_conversations')
+        )
+    ) THEN
+      IF to_regclass('public.legacy_conversation_members') IS NOT NULL THEN
+        RAISE EXCEPTION 'public.legacy_conversation_members already exists; manual review required before membership cutover';
+      END IF;
+      ALTER TABLE public.conversation_members RENAME TO legacy_conversation_members;
     END IF;
-    ALTER TABLE public.conversation_members RENAME TO legacy_conversation_members;
   END IF;
 END
 $chat_cutover$;
