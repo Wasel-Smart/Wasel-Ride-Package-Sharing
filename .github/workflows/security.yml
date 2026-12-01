@@ -37,18 +37,9 @@ jobs:
       # Block on moderate or higher findings in both production and development trees.
       - run: npm audit --omit=dev --audit-level=moderate
       - run: npm audit --audit-level=moderate
-      # Regenerate the mobile lockfile in CI because its committed lock is
-      # out of sync with mobile/package.json. The artifact is reviewed and
-      # committed separately; CI never writes back to the PR branch.
-      - run: npm install --package-lock-only --prefix mobile --legacy-peer-deps
-      - name: Upload regenerated mobile lockfile for review
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: mobile-lockfile
-          path: mobile/package-lock.json
-          if-no-files-found: error
-          retention-days: 3
+      # Install strictly from the committed Expo lockfile, then audit
+      # production dependencies at moderate severity and the full tree at high.
+      - run: npm ci --prefix mobile --legacy-peer-deps
       - run: npm audit --prefix mobile --omit=dev --audit-level=moderate
       - run: npm audit --prefix mobile --audit-level=high
 
