@@ -184,4 +184,16 @@ begin
     comment on table public.legacy_vehicle_catalog is
       'Legacy vehicle catalog preserved during canonical Wasel contract cutover.';
   end if;
+  if to_regclass('public.legacy_driver_profiles') is not null then
+    comment on table public.legacy_driver_profiles is
+      'Legacy driver profile table preserved during canonical Wasel contract cutover.';
+  end if;
+  if to_regclass('public.legacy_wallets') is not null then
+    comment on table public.legacy_wallets is
+      'Legacy wallet table preserved during canonical Wasel contract cutover.';
+  end if;
+  if to_regclass('public.legacy_transactions') is not null then
+    comment on table public.legacy_transactions is
+      'Legacy transaction table preserved during canonical Wasel contract cutover.';
+  end if;
 end $$;
