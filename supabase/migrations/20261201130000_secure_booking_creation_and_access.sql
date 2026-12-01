@@ -245,6 +245,22 @@ BEGIN
       EXECUTE format('DROP POLICY IF EXISTS %I ON public.kv_store_0b1f4071', existing_policy.policyname);
     END LOOP;
     REVOKE ALL ON TABLE public.kv_store_0b1f4071 FROM PUBLIC, anon, authenticated;
+    DO $kv_column_revokes$
+    DECLARE
+      target_column RECORD;
+    BEGIN
+      FOR target_column IN
+        SELECT column_name
+        FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'kv_store_0b1f4071'
+      LOOP
+        EXECUTE format('REVOKE SELECT (%I) ON TABLE public.kv_store_0b1f4071 FROM PUBLIC, anon, authenticated', target_column.column_name);
+        EXECUTE format('REVOKE INSERT (%I) ON TABLE public.kv_store_0b1f4071 FROM PUBLIC, anon, authenticated', target_column.column_name);
+        EXECUTE format('REVOKE UPDATE (%I) ON TABLE public.kv_store_0b1f4071 FROM PUBLIC, anon, authenticated', target_column.column_name);
+        EXECUTE format('REVOKE REFERENCES (%I) ON TABLE public.kv_store_0b1f4071 FROM PUBLIC, anon, authenticated', target_column.column_name);
+      END LOOP;
+    END
+    $kv_column_revokes$;
     GRANT ALL ON TABLE public.kv_store_0b1f4071 TO service_role;
   END IF;
 END
