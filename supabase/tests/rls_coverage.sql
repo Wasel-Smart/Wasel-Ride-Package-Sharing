@@ -193,3 +193,28 @@ BEGIN
   END IF;
 END
 $vehicle_reapproval_guard$;
+
+
+-- Direct trip writes must use the same verified-driver/active-vehicle gate.
+DO $trip_publication_guard$
+BEGIN
+  IF NOT has_function_privilege('authenticated', 'public.can_publish_driver(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Authenticated trip policy cannot evaluate driver publication eligibility';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'trips'
+      AND policyname = 'trips_driver_or_admin_insert'
+      AND COALESCE(with_check, '') NOT ILIKE '%can_publish_driver%'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'trips'
+      AND policyname = 'trips_driver_or_admin_insert'
+      AND COALESCE(with_check, '') ILIKE '%can_publish_driver%'
+  ) THEN
+    RAISE EXCEPTION 'Trip insert policy does not enforce verified driver and active vehicle eligibility';
+  END IF;
+END
+$trip_publication_guard$;
