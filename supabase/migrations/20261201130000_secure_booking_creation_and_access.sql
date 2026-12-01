@@ -1,8 +1,4 @@
 -- Server-owned booking creation and pricing.
--- The canonical enum omitted the pending-driver review state used by the booking
--- workflow; add it idempotently before the RPC begins writing it.
-ALTER TYPE public.booking_status_v2 ADD VALUE IF NOT EXISTS 'pending_driver' AFTER 'pending_payment';
-
 -- The Edge Function is the only caller of app_create_ride_booking; clients
 -- cannot write booking rows directly or choose their own amount/status.
 
