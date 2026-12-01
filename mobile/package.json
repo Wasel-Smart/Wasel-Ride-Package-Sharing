@@ -86,6 +86,9 @@
     }
   },
   "overrides": {
+    "babel-plugin-module-resolver": {
+      "glob": "^7.2.3"
+    },
     "uuid": "^9.0.1",
     "decode-uri-component": "^0.2.2",
     "zod": "^3.25.76",

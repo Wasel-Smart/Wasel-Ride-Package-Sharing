@@ -14,6 +14,8 @@
  * All stale times are defined here — never hardcoded in components.
  */
 
+import { shouldRetryQuery } from './retryPolicy';
+
 // ─── Stale Times (ms) ─────────────────────────────────────────────────────────
 
 export const STALE_TIMES = {
@@ -265,7 +267,9 @@ export const DEFAULT_QUERY_OPTIONS = {
     refetchOnWindowFocus: false,
     refetchOnReconnect: true,
     refetchOnMount: false,
-    retry: RETRY_CONFIG.READ.retry,
+    // Reads retry transient failures only; a 401/403/404 can never succeed on retry.
+    retry: (failureCount: number, error: unknown) =>
+      shouldRetryQuery(failureCount, error, RETRY_CONFIG.READ.retry),
     retryDelay: RETRY_CONFIG.READ.retryDelay,
     // Structural sharing avoids re-renders when the data reference changes
     // but the value is deeply equal — critical for list pages.
@@ -274,7 +278,9 @@ export const DEFAULT_QUERY_OPTIONS = {
     throwOnError: false,
   },
   mutations: {
-    retry: RETRY_CONFIG.CRITICAL.retry,
-    retryDelay: RETRY_CONFIG.CRITICAL.retryDelay,
+    // Never retry mutations by default: a retried booking, payment or wallet send after a
+    // timeout can run twice. A mutation that sends an idempotency key may opt in explicitly
+    // with RETRY_CONFIG.CRITICAL.
+    retry: RETRY_CONFIG.NONE.retry,
   },
 } as const;
