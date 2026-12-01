@@ -31,7 +31,7 @@ REVOKE UPDATE (driver_status, verification_level, background_check_status) ON TA
 REVOKE INSERT (registration_status) ON TABLE public.vehicles FROM anon, authenticated;
 REVOKE UPDATE (registration_status) ON TABLE public.vehicles FROM anon, authenticated;
 
-GRANT SELECT ON TABLE public.drivers TO authenticated;
+GRANT SELECT (driver_id, user_id, driver_status, created_at) ON TABLE public.drivers TO authenticated;
 -- Driver records are created and changed only by trusted verification services.
 
 GRANT SELECT ON TABLE public.vehicles TO authenticated;
