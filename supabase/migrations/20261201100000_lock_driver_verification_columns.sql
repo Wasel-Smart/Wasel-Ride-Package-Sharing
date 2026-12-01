@@ -5,6 +5,10 @@
 
 REVOKE ALL ON TABLE public.drivers FROM anon, authenticated;
 REVOKE ALL ON TABLE public.vehicles FROM anon, authenticated;
+REVOKE INSERT (driver_status, verification_level, background_check_status) ON TABLE public.drivers FROM anon, authenticated;
+REVOKE UPDATE (driver_status, verification_level, background_check_status) ON TABLE public.drivers FROM anon, authenticated;
+REVOKE INSERT (registration_status) ON TABLE public.vehicles FROM anon, authenticated;
+REVOKE UPDATE (registration_status) ON TABLE public.vehicles FROM anon, authenticated;
 
 GRANT SELECT ON TABLE public.drivers TO authenticated;
 -- Driver records are created and changed only by trusted verification services.
