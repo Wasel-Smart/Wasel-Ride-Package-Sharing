@@ -294,7 +294,7 @@ describe('journeyLogistics', () => {
   });
 
   it('reports connected ride and package inventory accurately', async () => {
-    await createConnectedRide(ride);
+    window.localStorage.setItem('wasel-connected-rides', JSON.stringify([ride]));
     await createConnectedPackage({
       from: 'Amman', to: 'Aqaba', weight: '2 kg', note: 'Docs', rideId: 'ride-1',
     });
