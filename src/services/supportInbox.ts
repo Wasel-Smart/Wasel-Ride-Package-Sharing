@@ -198,7 +198,7 @@ function mapDirectEvent(row: DirectSupportTicketEventRow): SupportTicketEvent {
   return makeEvent(
     status,
     typeof row.note === 'string' && row.note.trim().length > 0
-      ? row.note
+      ? row.note.trim()
       : `Ticket moved to ${status}.`,
     {
       id: row.id ? String(row.id) : undefined,
