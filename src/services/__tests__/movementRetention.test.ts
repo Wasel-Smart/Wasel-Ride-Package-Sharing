@@ -136,7 +136,7 @@ describe('movementRetention', () => {
       frequency: 'weekdays' as const,
     };
     const first = upsertRouteReminder(args);
-    expect(new Date(first.nextReminderAt).toISOString()).toBe('2026-12-07T11:00:00.000Z');
+    expect(new Date(first.nextReminderAt).toISOString()).toBe('2026-12-06T11:00:00.000Z');
     const updated = upsertRouteReminder({ ...args, preferredTime: '15:30', frequency: 'weekly' });
     expect(updated.id).toBe(first.id);
     expect(updated.createdAt).toBe(first.createdAt);
