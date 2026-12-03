@@ -233,7 +233,7 @@ export function normalizePackageCapacity(capacity?: TripCreatePayload['packageCa
 }
 
 export function mapBookingRow(row: RawBooking): RawBooking {
-  const seatNumber = toNumber(row.seat_number, 1);
+  const seatNumber = Math.max(1, toNumber(row.seat_number, 1));
   const amount = toNumber(row.amount ?? row.total_price, 0);
   const pricePerSeat = toNumber(row.price_per_seat, amount);
   return {
