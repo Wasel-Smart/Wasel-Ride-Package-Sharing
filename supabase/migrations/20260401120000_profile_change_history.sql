@@ -75,7 +75,7 @@ END;
 $$;
 
 -- Ensure both identity columns reference the same stable auth identity.
-DO $
+DO $$
 BEGIN
   -- Fail with a clear diagnostic instead of silently discarding audit history
   -- if a legacy user row cannot be mapped to an authenticated profile.
