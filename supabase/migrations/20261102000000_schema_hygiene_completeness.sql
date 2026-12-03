@@ -70,8 +70,10 @@ GRANT EXECUTE ON FUNCTION public.get_authoritative_wallet_balance(UUID) TO servi
 
 COMMIT;
 
--- ── Fix 2: Re-create views with SECURITY INVOKER ─────────────────────────────
--- Views must be dropped and re-created; ALTER VIEW cannot change security mode.
+-- ── Fix 2: Remove unused legacy views that bypassed RLS ─────────────────────
+-- Repository search found no application consumers. The old views expose
+-- sensitive booking/profile columns and use legacy auth.uid() ownership checks.
+-- Removing them is safer than recreating a stale public contract.
 
 BEGIN;
 
@@ -81,17 +83,10 @@ DROP TRIGGER IF EXISTS a_bookings_pricing_guard ON public.bookings;
 DROP FUNCTION IF EXISTS public.guard_booking_pricing();
 
 DROP VIEW IF EXISTS public.v_user_bookings;
-CREATE VIEW public.v_user_bookings
-  WITH (security_invoker = true)
-AS
-  SELECT b.*
-  FROM public.bookings b
-  WHERE b.passenger_id = auth.uid();
 
 -- v_user_stats may be either a regular view or a materialized view depending
--- on whether 20261019000000 has already run. Unschedule its refresh before
--- dropping the materialized form, then recreate it as an RLS-invoker view.
-DO $
+-- on whether 20261019000000 has already run. Unschedule and remove either form.
+DO $block$
 DECLARE
   existing_kind "char";
 BEGIN
@@ -112,20 +107,7 @@ BEGIN
     EXECUTE 'DROP VIEW public.v_user_stats';
   END IF;
 END;
-$;
-
-CREATE VIEW public.v_user_stats
-  WITH (security_invoker = true)
-AS
-  SELECT p.*
-  FROM public.profiles p
-  WHERE p.id = auth.uid();
-
--- Restore the grants that existed before the drop.
-REVOKE ALL ON public.v_user_bookings FROM PUBLIC, anon;
-REVOKE ALL ON public.v_user_stats    FROM PUBLIC, anon;
-GRANT SELECT ON public.v_user_bookings TO authenticated;
-GRANT SELECT ON public.v_user_stats    TO authenticated;
+$block$;
 
 COMMIT;
 
@@ -304,7 +286,7 @@ DO $$
 BEGIN
   RAISE NOTICE '✅ 20261102000000: schema hygiene completeness applied';
   RAISE NOTICE '   Fix 1: get_authoritative_wallet_balance search_path pinned';
-  RAISE NOTICE '   Fix 2: v_user_bookings + v_user_stats rebuilt as SECURITY INVOKER';
+  RAISE NOTICE '   Fix 2: unused legacy v_user_bookings + v_user_stats removed';
   RAISE NOTICE '   Fix 3: communication_deliveries lock re-applied under unique timestamp';
   RAISE NOTICE '   Fix 4: update_wallet_balance_serialized search_path pinned';
   RAISE NOTICE '   Fix 5: reconcile_wallet_balances search_path pinned (attribute form)';
