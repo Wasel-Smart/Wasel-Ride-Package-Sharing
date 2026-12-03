@@ -230,6 +230,11 @@ export async function createDirectTrip(
   userId: string,
   tripData: TripCreatePayload,
 ): Promise<TripSearchResult> {
+  // Direct browser inserts bypass the authoritative verification gate.
+  // Require the authenticated Edge API; never fall back to an unverified INSERT.
+  void userId;
+  void tripData;
+  throw new Error('Ride creation requires the trusted backend verification gate. Please retry when the server is available.');
   const context = await buildUserContext(userId);
   const driver = await ensureDriverForUser(context);
   const driverStatus = String(driver.driver_status ?? '').toLowerCase();
@@ -278,6 +283,11 @@ export async function updateDirectTrip(
   tripId: string,
   updates: TripUpdatePayload,
 ): Promise<TripSearchResult> {
+  // Reopening/publishing is an authorization decision and cannot use a client-side fallback.
+  if ( updates.status === 'active' ) {
+    void tripId;
+    throw new Error('Ride publishing requires the trusted backend verification gate. Please retry when the server is available.');
+  }
   const db = getDb();
   const payload: Record<string, unknown> = {};
 
