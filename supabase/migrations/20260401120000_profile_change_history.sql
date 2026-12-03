@@ -75,8 +75,25 @@ END;
 $$;
 
 -- Ensure both identity columns reference the same stable auth identity.
-DO $$
+DO $
 BEGIN
+  -- Fail with a clear diagnostic instead of silently discarding audit history
+  -- if a legacy user row cannot be mapped to an authenticated profile.
+  IF EXISTS (
+    SELECT 1
+    FROM public.profile_change_history h
+    LEFT JOIN public.profiles p ON p.id = h.user_id
+    WHERE p.id IS NULL
+  ) OR EXISTS (
+    SELECT 1
+    FROM public.profile_change_history h
+    LEFT JOIN public.profiles p ON p.id = h.changed_by
+    WHERE p.id IS NULL
+  ) THEN
+    RAISE EXCEPTION
+      'Profile history contains IDs without a matching public.profiles row; reconcile legacy user IDs before applying this migration';
+  END IF;
+
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
     WHERE conrelid = 'public.profile_change_history'::regclass
