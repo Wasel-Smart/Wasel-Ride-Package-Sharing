@@ -157,8 +157,8 @@ describe('growthEngine', () => {
       funnel: { searched: 1, booked: 1 },
       serviceMix: { rides: 1, packages: 1 },
       revenueJod: 7,
-      activeDemand: 1,
-      topCorridors: [expect.objectContaining({ corridor: 'Amman to Aqaba', conversions: 1 })],
+      activeDemand: 0,
+      topCorridors: [expect.objectContaining({ corridor: 'Amman to Aqaba', demand: 0, conversions: 1 })],
     });
   });
 
