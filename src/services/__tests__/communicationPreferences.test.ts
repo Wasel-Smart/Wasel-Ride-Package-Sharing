@@ -208,6 +208,6 @@ describe('communicationPreferences', () => {
     });
     direct.getDirectCommunicationDeliveries.mockRejectedValue(new Error('offline'));
     await expect(getCommunicationDeliveryHistory('user-1')).resolves.toHaveLength(1);
-    expect((await getCommunicationDeliveryHistory('user-1'))[0]?.userId).toBe('user-1');
+    expect((await getCommunicationDeliveryHistory('user-1'))[0]).toMatchObject({ userId: 'user-1' });
   });
 });
