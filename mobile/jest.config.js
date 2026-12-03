@@ -1,15 +1,20 @@
-// Coverage is measured over ALL source files, not just the ones a test happens to import.
-// Without collectCoverageFrom, Jest only reports files that were loaded by a test, which
-// made the number look like ~88% while most screens and services were never counted.
-//
-// The 75/60/90/85 targets are enforced only when COVERAGE_ENFORCE=1. CI prints the true
-// summary on every run (see .github/workflows/ci.yml) so the real number is visible
-// while coverage is built up; set floors just below the measured value and ratchet up.
+// Coverage is measured over every application source file, not only files imported by tests.
+// The CI job reports the current baseline; enforce the higher ratchet only when explicitly enabled.
 const enforce = process.env.COVERAGE_ENFORCE === '1';
 
 module.exports = {
   preset: 'jest-expo',
+  coverageProvider: 'v8',
   testEnvironment: 'jsdom',
+  moduleNameMapper: {
+    '^@components/(.*)$': '<rootDir>/src/components/$1',
+    '^@screens/(.*)$': '<rootDir>/src/screens/$1',
+    '^@hooks/(.*)$': '<rootDir>/src/hooks/$1',
+    '^@lib/(.*)$': '<rootDir>/src/lib/$1',
+    '^@navigation/(.*)$': '<rootDir>/src/navigation/$1',
+    '^@theme/(.*)$': '<rootDir>/src/theme/$1',
+    '^@/(.*)$': '<rootDir>/src/$1',
+  },
   setupFiles: ['<rootDir>/jest.setup.global.js'],
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   testMatch: ['<rootDir>/src/**/*.test.ts', '<rootDir>/src/**/*.test.tsx'],

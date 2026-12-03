@@ -28,15 +28,17 @@ export function getAuthCallbackUrl(origin?: string, params?: AuthCallbackParams)
   return url.toString();
 }
 
-export function resolveAuthRedirectOrigin(): string {
+export function resolveAuthRedirectOrigin(currentOrigin?: string | null): string {
   const { appUrl } = getConfig();
   const fallback = appUrl || 'http://localhost:3000';
+  const origin =
+    currentOrigin === undefined
+      ? typeof window !== 'undefined' ? window.location?.origin : undefined
+      : currentOrigin;
 
-  if (typeof window === 'undefined' || !window.location?.origin) {
+  if (!origin) {
     return fallback;
   }
-
-  const origin = window.location.origin;
 
   try {
     const current = new URL(origin);

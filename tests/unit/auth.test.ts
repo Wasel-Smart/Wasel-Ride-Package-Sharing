@@ -11,19 +11,13 @@ const createMockSupabase = () => ({
     },
   });
 
-vi.mock('../src/utils/supabase/client.ts', () => ({
-  supabase: null,
-  supabaseUrl: '',
-  isUsingLegacySupabaseKey: false,
-}));
-
 describe('auth.test.ts', () => {
   let mockSupabase: ReturnType<typeof createMockSupabase>;
 
   beforeEach(() => {
     vi.resetModules();
     mockSupabase = createMockSupabase();
-    vi.doMock('../../src/utils/supabase/client.ts', () => ({
+    vi.doMock('../../src/utils/supabase/client', () => ({
       supabase: mockSupabase,
       supabaseUrl: '',
       isUsingLegacySupabaseKey: false,
@@ -166,7 +160,8 @@ describe('auth.test.ts', () => {
   });
 
   it('signIn throws on supabase not configured', async () => {
-    vi.doMock('../../src/utils/supabase/client.ts', () => ({
+    vi.resetModules();
+    vi.doMock('../../src/utils/supabase/client', () => ({
       supabase: null,
       supabaseUrl: '',
       isUsingLegacySupabaseKey: false,

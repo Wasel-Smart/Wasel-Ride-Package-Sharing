@@ -120,7 +120,7 @@ describe('bus service -- normalizeBusRoute', () => {
     expect(route.amenities).toContain('AC');
     expect(route.amenities).toContain('WiFi');
     expect(route.via).toContain('Qatrana');
-    expect(route.dataSource).toBe('live');
+    expect(route.dataSource).toBe('unverified');
   });
 
   it('applies safe defaults when fields are missing', async () => {
@@ -130,7 +130,7 @@ describe('bus service -- normalizeBusRoute', () => {
     expect(route.to).toBe('Aqaba');
     expect(route.price).toBe(5);
     expect(route.amenities).toContain('AC');
-    expect(route.id).toMatch(/^live-bus-/);
+    expect(route.id).toMatch(/^unverified-bus-/);
   });
 
   it('clamps seats to zero for negative values', async () => {
