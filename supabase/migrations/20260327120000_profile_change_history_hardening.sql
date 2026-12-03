@@ -82,13 +82,17 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
-  old_data jsonb := to_jsonb(OLD);
-  new_data jsonb := to_jsonb(NEW);
-  actor_id uuid := COALESCE(auth.uid(), NEW.id);
+  old_data jsonb;
+  new_data jsonb;
+  actor_id uuid;
   changed_field text;
   old_field_value text;
   new_field_value text;
 BEGIN
+  old_data := to_jsonb(OLD);
+  new_data := to_jsonb(NEW);
+  actor_id := COALESCE(auth.uid(), NEW.id);
+
   FOREACH changed_field IN ARRAY ARRAY[
     'full_name',
     'email',
