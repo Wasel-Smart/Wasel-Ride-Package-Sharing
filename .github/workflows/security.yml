@@ -37,6 +37,9 @@ jobs:
       # Blocking for all dependencies at high severity.
       - run: npm audit --omit=dev --audit-level=high
       - run: npm audit --audit-level=high
+      # Mobile has its own lockfile and dependency graph; audit it independently.
+      - run: npm audit --prefix mobile --omit=dev --audit-level=high
+      - run: npm audit --prefix mobile --audit-level=high
 
   # CodeQL is provided by GitHub's repository-level default setup.
   # Do not run the advanced CodeQL action here: GitHub rejects simultaneous
