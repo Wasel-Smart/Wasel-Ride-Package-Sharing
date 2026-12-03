@@ -1,19 +1,96 @@
--- Profile change history, created after the canonical users table.
--- This migration is intentionally idempotent so it also repairs environments
--- where the historical January migration was already applied.
+-- Profile change history uses the auth user ID, which is the stable identity
+-- shared by public.profiles.id and public.users.auth_user_id.
+-- This migration also upgrades older installations whose January migration
+-- attached the history table directly to public.users.id.
 
 CREATE TABLE IF NOT EXISTS public.profile_change_history (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   field_name text NOT NULL,
   old_value text,
   new_value text,
   changed_at timestamptz NOT NULL DEFAULT now(),
-  changed_by uuid NOT NULL REFERENCES public.users(id),
+  changed_by uuid NOT NULL REFERENCES public.profiles(id),
   ip_address text,
   user_agent text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- If an older installation has foreign keys to the canonical users table,
+-- translate those IDs to their auth.users identity before moving the FKs to
+-- public.profiles. The clean-replay schema already points at public.profiles,
+-- so this block is a no-op there.
+DO $$
+DECLARE
+  v_user_id_att smallint;
+  v_changed_by_att smallint;
+  v_constraint record;
+BEGIN
+  SELECT attnum INTO v_user_id_att
+  FROM pg_attribute
+  WHERE attrelid = 'public.profile_change_history'::regclass
+    AND attname = 'user_id' AND NOT attisdropped;
+
+  SELECT attnum INTO v_changed_by_att
+  FROM pg_attribute
+  WHERE attrelid = 'public.profile_change_history'::regclass
+    AND attname = 'changed_by' AND NOT attisdropped;
+
+  FOR v_constraint IN
+    SELECT conname, conkey
+    FROM pg_constraint
+    WHERE conrelid = 'public.profile_change_history'::regclass
+      AND contype = 'f'
+      AND confrelid = 'public.users'::regclass
+  LOOP
+    IF v_user_id_att = ANY(v_constraint.conkey) THEN
+      UPDATE public.profile_change_history h
+      SET user_id = u.auth_user_id
+      FROM public.users u
+      WHERE h.user_id = u.id
+        AND u.auth_user_id IS NOT NULL;
+    END IF;
+
+    IF v_changed_by_att = ANY(v_constraint.conkey) THEN
+      UPDATE public.profile_change_history h
+      SET changed_by = u.auth_user_id
+      FROM public.users u
+      WHERE h.changed_by = u.id
+        AND u.auth_user_id IS NOT NULL;
+    END IF;
+
+    EXECUTE format(
+      'ALTER TABLE public.profile_change_history DROP CONSTRAINT %I',
+      v_constraint.conname
+    );
+  END LOOP;
+END;
+$$;
+
+-- Ensure both identity columns reference the same stable auth identity.
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.profile_change_history'::regclass
+      AND conname = 'profile_change_history_user_id_fkey'
+  ) THEN
+    ALTER TABLE public.profile_change_history
+      ADD CONSTRAINT profile_change_history_user_id_fkey
+      FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.profile_change_history'::regclass
+      AND conname = 'profile_change_history_changed_by_fkey'
+  ) THEN
+    ALTER TABLE public.profile_change_history
+      ADD CONSTRAINT profile_change_history_changed_by_fkey
+      FOREIGN KEY (changed_by) REFERENCES public.profiles(id) ON DELETE CASCADE;
+  END IF;
+END;
+$$;
 
 CREATE INDEX IF NOT EXISTS idx_profile_change_history_user_id
   ON public.profile_change_history(user_id);
@@ -29,7 +106,7 @@ DROP POLICY IF EXISTS profile_change_history_select_own
 CREATE POLICY profile_change_history_select_own
   ON public.profile_change_history
   FOR SELECT TO authenticated
-  USING (public.current_user_id() = user_id);
+  USING (auth.uid() = user_id);
 
 -- Audit rows are written only by the SECURITY DEFINER trigger, never directly
 -- by an end user. This prevents users from forging their own audit history.
@@ -45,30 +122,34 @@ SECURITY DEFINER
 SET search_path = pg_catalog, public
 AS $$
 BEGIN
-  IF TG_OP = 'UPDATE' THEN
-    IF OLD.full_name IS DISTINCT FROM NEW.full_name THEN
-      INSERT INTO public.profile_change_history
-        (user_id, field_name, old_value, new_value, changed_by)
-      VALUES (NEW.id, 'full_name', OLD.full_name, NEW.full_name, NEW.id);
-    END IF;
+  -- Some imported/system-created user records may not yet be linked to auth.
+  -- They have no authenticated owner, so do not write an unscoped audit row.
+  IF NEW.auth_user_id IS NULL THEN
+    RETURN NEW;
+  END IF;
 
-    IF OLD.email IS DISTINCT FROM NEW.email THEN
-      INSERT INTO public.profile_change_history
-        (user_id, field_name, old_value, new_value, changed_by)
-      VALUES (NEW.id, 'email', OLD.email, NEW.email, NEW.id);
-    END IF;
+  IF OLD.full_name IS DISTINCT FROM NEW.full_name THEN
+    INSERT INTO public.profile_change_history
+      (user_id, field_name, old_value, new_value, changed_by)
+    VALUES (NEW.auth_user_id, 'full_name', OLD.full_name, NEW.full_name, NEW.auth_user_id);
+  END IF;
 
-    IF OLD.phone_number IS DISTINCT FROM NEW.phone_number THEN
-      INSERT INTO public.profile_change_history
-        (user_id, field_name, old_value, new_value, changed_by)
-      VALUES (NEW.id, 'phone_number', OLD.phone_number, NEW.phone_number, NEW.id);
-    END IF;
+  IF OLD.email IS DISTINCT FROM NEW.email THEN
+    INSERT INTO public.profile_change_history
+      (user_id, field_name, old_value, new_value, changed_by)
+    VALUES (NEW.auth_user_id, 'email', OLD.email, NEW.email, NEW.auth_user_id);
+  END IF;
 
-    IF OLD.avatar_url IS DISTINCT FROM NEW.avatar_url THEN
-      INSERT INTO public.profile_change_history
-        (user_id, field_name, old_value, new_value, changed_by)
-      VALUES (NEW.id, 'avatar_url', 'changed', 'updated', NEW.id);
-    END IF;
+  IF OLD.phone_number IS DISTINCT FROM NEW.phone_number THEN
+    INSERT INTO public.profile_change_history
+      (user_id, field_name, old_value, new_value, changed_by)
+    VALUES (NEW.auth_user_id, 'phone_number', OLD.phone_number, NEW.phone_number, NEW.auth_user_id);
+  END IF;
+
+  IF OLD.avatar_url IS DISTINCT FROM NEW.avatar_url THEN
+    INSERT INTO public.profile_change_history
+      (user_id, field_name, old_value, new_value, changed_by)
+    VALUES (NEW.auth_user_id, 'avatar_url', 'changed', 'updated', NEW.auth_user_id);
   END IF;
 
   RETURN NEW;
