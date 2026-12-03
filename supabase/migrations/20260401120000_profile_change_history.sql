@@ -29,7 +29,7 @@ DROP POLICY IF EXISTS profile_change_history_select_own
 CREATE POLICY profile_change_history_select_own
   ON public.profile_change_history
   FOR SELECT TO authenticated
-  USING (auth.uid() = user_id);
+  USING (public.current_user_id() = user_id);
 
 -- Audit rows are written only by the SECURITY DEFINER trigger, never directly
 -- by an end user. This prevents users from forging their own audit history.
