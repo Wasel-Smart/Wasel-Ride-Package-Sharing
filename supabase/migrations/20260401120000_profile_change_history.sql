@@ -25,6 +25,8 @@ DECLARE
   v_user_id_att smallint;
   v_changed_by_att smallint;
   v_constraint record;
+  v_has_user_id_fk boolean := false;
+  v_has_changed_by_fk boolean := false;
 BEGIN
   SELECT attnum INTO v_user_id_att
   FROM pg_attribute
@@ -43,27 +45,32 @@ BEGIN
       AND contype = 'f'
       AND confrelid = 'public.users'::regclass
   LOOP
-    IF v_user_id_att = ANY(v_constraint.conkey) THEN
-      UPDATE public.profile_change_history h
-      SET user_id = u.auth_user_id
-      FROM public.users u
-      WHERE h.user_id = u.id
-        AND u.auth_user_id IS NOT NULL;
-    END IF;
+    v_has_user_id_fk := v_has_user_id_fk OR v_user_id_att = ANY(v_constraint.conkey);
+    v_has_changed_by_fk := v_has_changed_by_fk OR v_changed_by_att = ANY(v_constraint.conkey);
 
-    IF v_changed_by_att = ANY(v_constraint.conkey) THEN
-      UPDATE public.profile_change_history h
-      SET changed_by = u.auth_user_id
-      FROM public.users u
-      WHERE h.changed_by = u.id
-        AND u.auth_user_id IS NOT NULL;
-    END IF;
-
+    -- Drop the legacy FK before translating values; otherwise the update is
+    -- checked against the old public.users.id reference and fails.
     EXECUTE format(
       'ALTER TABLE public.profile_change_history DROP CONSTRAINT %I',
       v_constraint.conname
     );
   END LOOP;
+
+  IF v_has_user_id_fk THEN
+    UPDATE public.profile_change_history h
+    SET user_id = u.auth_user_id
+    FROM public.users u
+    WHERE h.user_id = u.id
+      AND u.auth_user_id IS NOT NULL;
+  END IF;
+
+  IF v_has_changed_by_fk THEN
+    UPDATE public.profile_change_history h
+    SET changed_by = u.auth_user_id
+    FROM public.users u
+    WHERE h.changed_by = u.id
+      AND u.auth_user_id IS NOT NULL;
+  END IF;
 END;
 $$;
 
