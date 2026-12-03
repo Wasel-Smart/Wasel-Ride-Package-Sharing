@@ -75,6 +75,11 @@ COMMIT;
 
 BEGIN;
 
+-- Remove the unsafe pricing trigger from the quarantined 20261017 migration.
+-- It queries trips.id, while the canonical contract is keyed by trip_id.
+DROP TRIGGER IF EXISTS a_bookings_pricing_guard ON public.bookings;
+DROP FUNCTION IF EXISTS public.guard_booking_pricing();
+
 DROP VIEW IF EXISTS public.v_user_bookings;
 CREATE VIEW public.v_user_bookings
   WITH (security_invoker = true)
@@ -83,7 +88,32 @@ AS
   FROM public.bookings b
   WHERE b.passenger_id = auth.uid();
 
-DROP VIEW IF EXISTS public.v_user_stats;
+-- v_user_stats may be either a regular view or a materialized view depending
+-- on whether 20261019000000 has already run. Unschedule its refresh before
+-- dropping the materialized form, then recreate it as an RLS-invoker view.
+DO $
+DECLARE
+  existing_kind "char";
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+    EXECUTE 'SELECT cron.unschedule($1)' USING 'refresh-v-user-stats';
+  END IF;
+
+  SELECT c.relkind
+    INTO existing_kind
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+   WHERE n.nspname = 'public'
+     AND c.relname = 'v_user_stats';
+
+  IF existing_kind = 'm' THEN
+    EXECUTE 'DROP MATERIALIZED VIEW public.v_user_stats';
+  ELSIF existing_kind = 'v' THEN
+    EXECUTE 'DROP VIEW public.v_user_stats';
+  END IF;
+END;
+$;
+
 CREATE VIEW public.v_user_stats
   WITH (security_invoker = true)
 AS
