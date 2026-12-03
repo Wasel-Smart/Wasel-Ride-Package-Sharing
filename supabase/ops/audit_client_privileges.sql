@@ -47,7 +47,11 @@ order by grantee, table_name;
 select c.relname as table_without_rls
 from pg_class c
 join pg_namespace n on n.oid = c.relnamespace
-where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity
+where n.nspname = 'public' and c.relkind in ('r', 'p') and not c.relrowsecurity
+  and not exists (
+    select 1 from pg_depend d
+    where d.classid = 'pg_class'::regclass and d.objid = c.oid and d.deptype = 'e'
+  )
 order by 1;
 
 -- 5. Policies that apply to PUBLIC/anon (no TO clause) on writable commands. Expected: zero rows.
@@ -64,7 +68,10 @@ select c.relname as view_name,
 from pg_class c
 join pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public' and c.relkind = 'v'
-  and not coalesce(c.reloptions::text, '') like '%security_invoker=true%'
+  and not (
+    coalesce(c.reloptions, '{}'::text[]) @> ARRAY['security_invoker=true']
+    or coalesce(c.reloptions, '{}'::text[]) @> ARRAY['security_invoker=on']
+  )
 order by 1;
 
 -- 7. Wallet integrity: any wallet whose balance does not equal the sum of its posted ledger.
