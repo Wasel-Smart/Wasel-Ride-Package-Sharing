@@ -77,7 +77,7 @@ supabase secrets set CLIQ_MERCHANT_ID="<your-cliq-merchant-id>"
 5. [ ] Verify `.env.local` is not being cloud-synced
 6. [ ] Confirm `CLIQ_WEBHOOK_SECRET` is set and matches CliQ dashboard
 7. [ ] Confirm `VITE_ALLOW_DIRECT_SUPABASE_FALLBACK=false` in production
-8. [ ] Confirm `verify_jwt = true` in `supabase/config.toml`
+8. [ ] Review `verify_jwt` per function in `supabase/config.toml`: user-facing handlers must enforce authorization themselves when gateway JWT verification is disabled, and provider webhook routes must verify provider signatures before processing. Do not globally enable JWT verification for provider callbacks.
 9. [ ] Run `bash src/platform/validate-10-out-of-10.sh`
 
 ## Credential Rotation Guide
