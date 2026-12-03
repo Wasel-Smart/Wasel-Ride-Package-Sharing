@@ -30,7 +30,8 @@ BEGIN
       )
     ORDER BY c.relname
   LOOP
-    IF r.relname = ANY (allow) THEN CONTINUE; END IF;
+    -- Allowlisting can document an intentional deny-all table, but it must
+    -- never exempt a table from RLS being enabled in the first place.
     problems := problems || format('table public.%I has ROW LEVEL SECURITY disabled', r.relname);
   END LOOP;
 
