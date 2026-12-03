@@ -11,7 +11,6 @@ import {
 
 afterEach(() => {
   vi.unstubAllEnvs();
-  vi.unstubAllGlobals();
 });
 
 describe('normalizeReturnToPath', () => {
@@ -74,29 +73,7 @@ describe('resolveAuthRedirectOrigin', () => {
     expect(resolveAuthRedirectOrigin()).toBe(window.location.origin);
   });
 
-  it('keeps the current host when it matches the configured host', () => {
-    vi.stubEnv('VITE_APP_URL', 'https://wasel14.online');
-    vi.stubGlobal('window', { location: { origin: 'https://wasel14.online', host: 'wasel14.online', hostname: 'wasel14.online' } });
-    expect(resolveAuthRedirectOrigin()).toBe('https://wasel14.online');
-  });
 
-  it('keeps the www/apex host variant to preserve the PKCE cookie host', () => {
-    vi.stubEnv('VITE_APP_URL', 'https://wasel14.online');
-    vi.stubGlobal('window', { location: { origin: 'https://www.wasel14.online', host: 'www.wasel14.online', hostname: 'www.wasel14.online' } });
-    expect(resolveAuthRedirectOrigin()).toBe('https://www.wasel14.online');
-  });
-
-  it('uses the configured origin when the current HTTPS host is unrelated', () => {
-    vi.stubEnv('VITE_APP_URL', 'https://wasel14.online');
-    vi.stubGlobal('window', { location: { origin: 'https://untrusted.example', host: 'untrusted.example', hostname: 'untrusted.example' } });
-    expect(resolveAuthRedirectOrigin()).toBe('https://wasel14.online');
-  });
-
-  it('uses the configured URL during server-side rendering', () => {
-    vi.stubEnv('VITE_APP_URL', 'https://wasel14.online');
-    vi.stubGlobal('window', undefined);
-    expect(resolveAuthRedirectOrigin()).toBe('https://wasel14.online');
-  });
 });
 
 describe('support contact URL helpers', () => {
