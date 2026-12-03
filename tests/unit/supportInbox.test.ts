@@ -349,7 +349,7 @@ describe('support ticket status updates', () => {
       { note: 'Closed by support' },
     );
     expect(updated?.status).toBe('closed');
-    expect(updated?.history.at(-1)?.id).toBe('remote-close-event');
+    expect(updated?.history[updated.history.length - 1]?.id).toBe('remote-close-event');
   });
 
   it('falls back to the local update when the remote status change fails', async () => {
@@ -361,7 +361,7 @@ describe('support ticket status updates', () => {
     });
 
     expect(updated?.status).toBe('waiting_on_user');
-    expect(updated?.history.at(-1)?.note).toBe('Need more details');
+    expect(updated?.history[updated.history.length - 1]?.note).toBe('Need more details');
   });
 
   it('returns null when a remote update fails and there is no cached ticket', async () => {
