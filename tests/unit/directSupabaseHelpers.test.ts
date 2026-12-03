@@ -122,12 +122,14 @@ describe('canonical user and trust mapping', () => {
     wallet: { balance: '35.5', wallet_status: 'active' },
     verification: { verification_level: 'level_3' },
     driver: {
+      driver_id: 'driver-1',
+      user_id: 'canonical-user-1',
       driver_status: 'approved',
       background_check_status: 'verified',
       verification_level: 'level_3',
       license_number: 'DL-12345',
     },
-  } as never;
+  };
 
   it('maps verified driver identity, wallet, profile and trip statistics', () => {
     const profile = mapProfileFromContext(context, { tripCount: 12, rating: 4.9 });
@@ -152,7 +154,7 @@ describe('canonical user and trust mapping', () => {
     const unapproved = {
       ...context,
       driver: { ...context.driver, driver_status: 'pending' },
-    } as never;
+    };
 
     expect(mapProfileFromContext(unapproved).verified).toBe(false);
   });
