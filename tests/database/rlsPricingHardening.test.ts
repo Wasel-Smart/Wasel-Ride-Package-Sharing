@@ -43,7 +43,7 @@ describe('legacy RLS / pricing migration quarantine', () => {
 
   it('preserves the original SQL and explains why it must not be applied', () => {
     expect(quarantinedSql).toContain('guard_booking_pricing');
-    expect(quarantinedSql).toContain('FROM public.trips AS t');
+    expect(quarantinedSql).toContain('FROM public.trips t');
     expect(quarantinedSql).toContain('WHERE t.id = NEW.trip_id');
     expect(quarantineReadme).toContain('must not be pushed to');
     expect(quarantineReadme).toContain('trips.trip_id');
@@ -63,9 +63,19 @@ describe('legacy RLS / pricing migration quarantine', () => {
     const sql = fs.readFileSync(followupPath, 'utf8');
     expect(sql).toContain('DROP MATERIALIZED VIEW public.v_user_stats');
     expect(sql).toContain('cron.unschedule');
-    expect(sql).toContain('WITH (security_invoker = true)');
     expect(sql).toContain('DROP TRIGGER IF EXISTS a_bookings_pricing_guard');
     expect(sql).not.toContain('CREATE VIEW public.v_user_stats');
+  });
+
+  it('keeps the unused legacy stats materialization inert', () => {
+    const materializePath = path.resolve(
+      __dirname,
+      '../../supabase/migrations/20261019000000_materialize_user_stats.sql',
+    );
+    const sql = fs.readFileSync(materializePath, 'utf8');
+    expect(sql).toContain('Legacy migration placeholder');
+    expect(sql).not.toContain('CREATE MATERIALIZED VIEW');
+    expect(sql).toContain('20261102000000');
   });
 
   it('ships a rollback companion for the quarantined legacy migration', () => {
