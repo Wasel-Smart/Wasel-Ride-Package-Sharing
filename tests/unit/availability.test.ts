@@ -79,7 +79,7 @@ describe('availability state', () => {
     const unsubscribe = subscribeAvailability(listener);
 
     expect(listener).toHaveBeenCalledTimes(1);
-    expect(listener.mock.calls[0][0]).toMatchObject({
+    expect(listener.mock.calls[0]![0]).toMatchObject({
       networkOnline: true,
       edgeFunctionAvailable: false,
       backendStatus: 'degraded',
