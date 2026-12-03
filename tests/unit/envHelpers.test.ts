@@ -70,7 +70,7 @@ describe('getAuthCallbackUrl', () => {
 
 describe('resolveAuthRedirectOrigin', () => {
   it('keeps the current HTTP origin during local development', () => {
-    expect(resolveAuthRedirectOrigin()).toBe(window.location.origin);
+    expect(resolveAuthRedirectOrigin('http://localhost:5173')).toBe('http://localhost:5173');
   });
 
 
