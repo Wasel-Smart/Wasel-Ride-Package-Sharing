@@ -207,7 +207,7 @@ describe('support ticket creation', () => {
       priority: 'low',
       channel: 'in_app',
     });
-    expect(ticket.history[0].note).toBe('Support ticket created and waiting for review.');
+    expect(ticket.history[0]!.note).toBe('Support ticket created and waiting for review.');
     expect(read<SupportTicket[]>(LEGACY_KEY)).toEqual([ticket]);
     expect(direct.createDirectSupportTicket).not.toHaveBeenCalled();
   });
@@ -236,7 +236,7 @@ describe('support ticket creation', () => {
 
     expect(ticket.status).toBe('investigating');
     expect(ticket.channel).toBe('phone');
-    expect(ticket.history[0].note).toBe('Operations accepted this ticket immediately.');
+    expect(ticket.history[0]!.note).toBe('Operations accepted this ticket immediately.');
   });
 
   it('creates authenticated tickets remotely and caches the mapped response', async () => {
