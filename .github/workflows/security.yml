@@ -37,33 +37,13 @@ jobs:
       # Blocking for all dependencies at high severity.
       - run: npm audit --omit=dev --audit-level=high
       - run: npm audit --audit-level=high
+      # Mobile has its own lockfile and dependency graph; audit it independently.
+      - run: npm audit --prefix mobile --omit=dev --audit-level=high
+      - run: npm audit --prefix mobile --audit-level=high
 
-  # ── CodeQL Analysis ──────────────────────────────────────────────────────────
-  codeql:
-    name: CodeQL Analysis
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      actions: read
-      contents: read
-      security-events: write
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-
-      - uses: github/codeql-action/init@v3
-        with:
-          languages: javascript-typescript
-
-      - uses: github/codeql-action/autobuild@v3
-
-      - uses: github/codeql-action/analyze@v3
-        with:
-          category: '/language:javascript-typescript'
-
+  # CodeQL is provided by GitHub's repository-level default setup.
+  # Do not run the advanced CodeQL action here: GitHub rejects simultaneous
+  # default and advanced configurations for the same language.
   # ── RBAC Audit ───────────────────────────────────────────────────────────────
   rbac-audit:
     name: RBAC Permission Audit
@@ -101,7 +81,8 @@ jobs:
           sudo install /tmp/gitleaks /usr/local/bin/gitleaks
           gitleaks version
 
-      - name: Scan checked-out source with Gitleaks
+      - name: Scan full Git history with Gitleaks
         shell: bash
         run: |
-          gitleaks detect --source . --no-git --config .gitleaks.toml --redact --exit-code 2
+          # fetch-depth: 0 above makes the complete reachable history available.
+          gitleaks detect --source . --config .gitleaks.toml --redact --exit-code 2
