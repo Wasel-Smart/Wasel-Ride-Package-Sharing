@@ -13,7 +13,7 @@ vi.mock('../../src/services/core/api-resolver', () => ({
 
 vi.mock('../../src/utils/supabase/client', () => ({
   checkSupabaseConnection: dependencies.checkSupabaseConnection,
-  supabase: null,
+  supabase: {},
 }));
 
 vi.mock('../../src/utils/circuitBreaker', () => ({
