@@ -94,9 +94,10 @@ for (const [name, reason] of Object.entries(allow)) {
 const noRls = [];
 const noPolicy = [];
 for (const [name, t] of [...tables].sort(([a], [b]) => a.localeCompare(b))) {
-  if (allow[name]) continue;
+  // An allowlist entry may document an intentional deny-all table (RLS on,
+  // no client policies). It must never exempt a table from RLS itself.
   if (!t.rls) noRls.push([name, t.file]);
-  else if (t.policies.size === 0) noPolicy.push([name, t.file]);
+  else if (t.policies.size === 0 && !allow[name]) noPolicy.push([name, t.file]);
 }
 
 console.log(`Scanned ${files.length} migration file(s), ${tables.size} public table(s).`);
