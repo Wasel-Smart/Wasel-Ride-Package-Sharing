@@ -125,7 +125,7 @@ describe('support inbox persistence and mapping', () => {
       channel: 'operations',
       resolutionSummary: 'Checking settlement',
     });
-    expect(tickets[0].history).toEqual([{
+    expect(tickets[0]!.history).toEqual([{
       id: 'event-remote-1',
       status: 'investigating',
       note: 'Assigned to operations',
@@ -159,7 +159,7 @@ describe('support inbox persistence and mapping', () => {
       ],
     });
 
-    const [ticket] = await getSupportTickets('user-2');
+    const ticket = (await getSupportTickets('user-2'))[0]!;
 
     expect(ticket).toMatchObject({
       id: 'remote-unknown',
@@ -171,7 +171,7 @@ describe('support inbox persistence and mapping', () => {
       channel: 'in_app',
     });
     expect(ticket.history).toHaveLength(1);
-    expect(ticket.history[0].note).toBe('Support ticket created and waiting for review.');
+    expect(ticket.history[0]!.note).toBe('Support ticket created and waiting for review.');
   });
 
   it('returns no related tickets when the related ID is absent', async () => {
@@ -272,7 +272,7 @@ describe('support ticket creation', () => {
       relatedId: 'trip-3',
     }));
     expect(ticket.id).toBe('remote-created');
-    expect(ticket.history[0].id).toBe('remote-created-event');
+    expect(ticket.history[0]!.id).toBe('remote-created-event');
     expect(read<SupportTicket[]>(scopedKey('user-3'))).toEqual([ticket]);
   });
 
@@ -308,8 +308,8 @@ describe('support ticket status updates', () => {
       resolutionSummary: 'Refunded to wallet',
     });
     expect(updated?.history).toHaveLength(2);
-    expect(updated?.history[1].note).toBe('Refund completed');
-    expect(read<SupportTicket[]>(LEGACY_KEY)[0]).toEqual(updated);
+    expect(updated?.history[1]?.note).toBe('Refund completed');
+    expect(read<SupportTicket[]>(LEGACY_KEY)[0]!).toEqual(updated);
   });
 
   it('returns null when a guest ticket cannot be found', async () => {
