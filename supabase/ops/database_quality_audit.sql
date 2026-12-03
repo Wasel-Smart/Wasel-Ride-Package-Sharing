@@ -204,14 +204,12 @@ SELECT
   'possibly_unused_index' AS check_name,
   format('%I.%I', schemaname, indexrelname) AS object_name,
   format('idx_scan=%s, table_rows≈%s', idx_scan, n_live_tup) AS detail
-FROM pg_stat_user_indexes
-JOIN pg_stat_user_tables USING (relid)
-WHERE schemaname = 'public'
-  AND n_live_tup >= 1000
-  AND idx_scan = 0
-  AND indexrelname NOT IN (
-    SELECT conindid::regclass::text
-    FROM pg_constraint
-    WHERE conindid <> 0
+FROM pg_stat_user_indexes si
+JOIN pg_stat_user_tables st USING (relid)
+WHERE si.schemaname = 'public'
+  AND st.n_live_tup >= 1000
+  AND si.idx_scan = 0
+  AND NOT EXISTS (
+    SELECT 1 FROM pg_constraint c WHERE c.conindid = si.indexrelid
   )
-ORDER BY n_live_tup DESC, object_name;
+ORDER BY st.n_live_tup DESC, object_name;
