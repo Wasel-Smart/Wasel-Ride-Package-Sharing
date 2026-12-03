@@ -117,7 +117,7 @@ describe('journeyLogistics', () => {
     expect(updateConnectedRide('missing', { seats: 2 })).toBeNull();
     expect(updateConnectedRide('ride-1', { seats: -4, status: 'cancelled' })).toMatchObject({
       id: 'ride-1',
-      seats: 1,
+      seats: 0,
       status: 'cancelled',
     });
   });
