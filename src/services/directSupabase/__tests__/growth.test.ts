@@ -38,11 +38,6 @@ function makeQuery(result: { data?: unknown; error?: unknown }) {
   };
 }
 
-function makeDb(results: Array<{ data?: unknown; error?: unknown }>) {
-  const from = vi.fn(() => makeQuery(results.shift() ?? { data: [], error: null }));
-  return { from };
-}
-
 const context = {
   authUserId: 'auth-user-1',
   user: { id: 'canonical-user-1' },
@@ -104,7 +99,7 @@ describe('directSupabase growth and demand queries', () => {
     await expect(createDirectDemandAlert({
       from: 'Amman', to: 'Aqaba', date: '2026-12-20', service: 'ride', seatsOrSlots: 1, userId: 'user-1',
     })).rejects.toThrow('Unable to resolve');
-    expect(helpers.getDb).not.toHaveBeenCalled();
+    expect(helpers.getDb).toHaveBeenCalledTimes(1);
   });
 
   it('creates a user-scoped demand alert and reads alerts newest first', async () => {
