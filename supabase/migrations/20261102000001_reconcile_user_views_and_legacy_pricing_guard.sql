@@ -1,5 +1,6 @@
 -- Idempotent follow-up for installations that already recorded the original
--- 20261102000000 migration before its view replacement was made type-aware.
+-- 20261102000000 migration before its view cleanup was made materialized-view
+-- aware. The unused legacy views have no application references and are removed.
 
 BEGIN;
 
@@ -7,14 +8,8 @@ DROP TRIGGER IF EXISTS a_bookings_pricing_guard ON public.bookings;
 DROP FUNCTION IF EXISTS public.guard_booking_pricing();
 
 DROP VIEW IF EXISTS public.v_user_bookings;
-CREATE VIEW public.v_user_bookings
-  WITH (security_invoker = true)
-AS
-  SELECT b.*
-  FROM public.bookings b
-  WHERE b.passenger_id = auth.uid();
 
-DO $$
+DO $block$
 DECLARE
   existing_kind "char";
 BEGIN
@@ -35,18 +30,6 @@ BEGIN
     EXECUTE 'DROP VIEW public.v_user_stats';
   END IF;
 END;
-$$;
-
-CREATE VIEW public.v_user_stats
-  WITH (security_invoker = true)
-AS
-  SELECT p.*
-  FROM public.profiles p
-  WHERE p.id = auth.uid();
-
-REVOKE ALL ON public.v_user_bookings FROM PUBLIC, anon;
-REVOKE ALL ON public.v_user_stats FROM PUBLIC, anon;
-GRANT SELECT ON public.v_user_bookings TO authenticated;
-GRANT SELECT ON public.v_user_stats TO authenticated;
+$block$;
 
 COMMIT;
