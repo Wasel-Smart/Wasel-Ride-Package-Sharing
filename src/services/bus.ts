@@ -105,7 +105,7 @@ export function looksLikeBusTrip(item: Record<string, unknown>): boolean {
 
 export function normalizeBusRoute(raw: Record<string, unknown>, index: number): BusRoute {
   const colors = ['#00E5FF', '#2060E8', '#72C70D', '#FF8A0B'];
-  const defaultId = `live-bus-${index + 1}`;
+  const defaultId = `unverified-bus-${index + 1}`;
   const from = toText(raw.from ?? raw.origin_city, 'Amman');
   const to = toText(raw.to ?? raw.destination_city, 'Aqaba');
   const dep = toText(raw.departure_time ?? raw.dep, '07:00');
