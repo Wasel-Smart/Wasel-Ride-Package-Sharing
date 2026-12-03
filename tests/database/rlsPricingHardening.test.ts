@@ -53,7 +53,8 @@ describe('legacy RLS / pricing migration quarantine', () => {
     const sql = fs.readFileSync(schemaHygienePath, 'utf8');
     expect(sql).toContain('DROP MATERIALIZED VIEW public.v_user_stats');
     expect(sql).toContain('cron.unschedule');
-    expect(sql).toContain('WITH (security_invoker = true)');
+    expect(sql).toContain('DROP VIEW IF EXISTS public.v_user_bookings');
+    expect(sql).not.toContain('CREATE VIEW public.v_user_bookings');
     expect(sql).toContain('DROP TRIGGER IF EXISTS a_bookings_pricing_guard');
     expect(sql).toContain('DROP FUNCTION IF EXISTS public.guard_booking_pricing()');
   });
@@ -64,6 +65,7 @@ describe('legacy RLS / pricing migration quarantine', () => {
     expect(sql).toContain('cron.unschedule');
     expect(sql).toContain('WITH (security_invoker = true)');
     expect(sql).toContain('DROP TRIGGER IF EXISTS a_bookings_pricing_guard');
+    expect(sql).not.toContain('CREATE VIEW public.v_user_stats');
   });
 
   it('ships a rollback companion for the quarantined legacy migration', () => {
