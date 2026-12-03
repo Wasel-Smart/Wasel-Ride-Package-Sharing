@@ -183,7 +183,7 @@ describe('journeyLogistics', () => {
       recipientName: 'Receiver',
       matchedRideId: 'ride-1',
       status: 'matched',
-      matchedDriver: 'Toyota',
+      matchedDriver: 'Toyota Captain',
     });
     expect(direct.createDirectPackage).toHaveBeenCalledWith(expect.objectContaining({
       userId: 'user-1',
