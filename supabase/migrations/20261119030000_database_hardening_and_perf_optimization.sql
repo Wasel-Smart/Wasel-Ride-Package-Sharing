@@ -131,6 +131,17 @@ BEGIN
     JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'public'
       AND p.prosecdef = true
+      -- Never attempt to alter PostGIS or other extension-owned functions.
+      AND NOT EXISTS (
+        SELECT 1
+        FROM pg_depend d
+        WHERE d.classid = 'pg_proc'::regclass
+          AND d.objid = p.oid
+          AND d.refclassid = 'pg_extension'::regclass
+          AND d.deptype = 'e'
+      )
+      -- A migration may harden only functions owned by its execution role.
+      AND p.proowner = (SELECT oid FROM pg_roles WHERE rolname = current_user)
   LOOP
     EXECUTE format('ALTER FUNCTION public.%I(%s) SET search_path = public, pg_temp;', fn.proname, fn.args);
   END LOOP;

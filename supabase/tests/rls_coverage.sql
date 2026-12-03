@@ -153,3 +153,210 @@ BEGIN
   RAISE NOTICE 'RLS coverage check passed.';
 END
 $$;
+
+
+-- Verification status must never be writable by a driver-facing client.
+DO $vehicle_verification_privileges$
+BEGIN
+  IF has_table_privilege('authenticated', 'public.drivers', 'INSERT')
+     OR has_column_privilege('authenticated', 'public.drivers', 'driver_status', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.drivers', 'driver_status', 'INSERT')
+     OR has_column_privilege('authenticated', 'public.drivers', 'verification_level', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.drivers', 'background_check_status', 'UPDATE') THEN
+    RAISE EXCEPTION 'Authenticated clients can mutate protected driver verification state';
+  END IF;
+
+  IF has_column_privilege('authenticated', 'public.vehicles', 'registration_status', 'INSERT')
+     OR has_column_privilege('authenticated', 'public.vehicles', 'registration_status', 'UPDATE') THEN
+    RAISE EXCEPTION 'Authenticated clients can self-approve vehicle registration';
+  END IF;
+
+  IF NOT has_column_privilege('authenticated', 'public.vehicles', 'plate_number', 'INSERT')
+     OR NOT has_column_privilege('authenticated', 'public.vehicles', 'capacity', 'INSERT') THEN
+    RAISE EXCEPTION 'Authenticated drivers cannot submit ordinary vehicle details';
+  END IF;
+END
+$vehicle_verification_privileges$;
+
+
+-- Approved vehicles must return to pending review after identity/capacity edits.
+DO $vehicle_reapproval_guard$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_trigger
+    WHERE tgrelid = 'public.vehicles'::regclass
+      AND tgname = 'trg_reset_vehicle_registration_on_change'
+      AND NOT tgisinternal
+  ) THEN
+    RAISE EXCEPTION 'Vehicle reapproval trigger is missing';
+  END IF;
+END
+$vehicle_reapproval_guard$;
+
+
+-- Direct trip writes must use the same verified-driver/active-vehicle gate.
+DO $trip_publication_guard$
+BEGIN
+  IF NOT has_function_privilege('authenticated', 'public.can_publish_driver(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Authenticated trip policy cannot evaluate driver publication eligibility';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'trips'
+      AND policyname = 'trips_driver_or_admin_insert'
+      AND (COALESCE(with_check, '') NOT ILIKE '%can_publish_driver%' OR COALESCE(with_check, '') NOT ILIKE '%open%')
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'trips'
+      AND policyname = 'trips_driver_or_admin_insert'
+      AND COALESCE(with_check, '') ILIKE '%can_publish_driver%'
+  ) THEN
+    RAISE EXCEPTION 'Trip insert policy does not enforce verified driver and active vehicle eligibility';
+  END IF;
+END
+$trip_publication_guard$;
+
+
+-- Ratings must be tied to a completed booking and protected from identity spoofing.
+DO $ratings_privilege_guard$
+BEGIN
+  IF has_column_privilege('authenticated', 'public.ratings', 'driver_id', 'INSERT')
+     OR has_column_privilege('authenticated', 'public.ratings', 'rider_id', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.ratings', 'booking_id', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.ratings', 'created_at', 'UPDATE') THEN
+    RAISE EXCEPTION 'Authenticated clients can alter protected rating ownership fields';
+  END IF;
+
+  IF NOT has_function_privilege('authenticated', 'public.can_rate_completed_booking(uuid,uuid,uuid,uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Authenticated clients cannot evaluate completed-booking rating eligibility';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'ratings'
+      AND policyname = 'ratings_insert_own_completed_booking'
+      AND COALESCE(with_check, '') ILIKE '%can_rate_completed_booking%'
+  ) THEN
+    RAISE EXCEPTION 'Rating insert policy does not enforce completed-booking eligibility';
+  END IF;
+END
+$ratings_privilege_guard$;
+
+
+-- Booking records are participant-readable but server-write-only.
+DO $booking_write_privilege_guard$
+BEGIN
+  IF has_table_privilege('authenticated', 'public.bookings', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.bookings', 'UPDATE')
+     OR has_table_privilege('authenticated', 'public.bookings', 'DELETE') THEN
+    RAISE EXCEPTION 'Authenticated clients can write booking rows directly';
+  END IF;
+  IF NOT has_table_privilege('authenticated', 'public.bookings', 'SELECT') THEN
+    RAISE EXCEPTION 'Authenticated users cannot read participant-scoped bookings';
+  END IF;
+
+  IF to_regclass('public.kv_store_0b1f4071') IS NOT NULL
+     AND (
+       has_table_privilege('authenticated', 'public.kv_store_0b1f4071', 'SELECT')
+       OR has_table_privilege('authenticated', 'public.kv_store_0b1f4071', 'INSERT')
+       OR has_table_privilege('authenticated', 'public.kv_store_0b1f4071', 'UPDATE')
+       OR has_table_privilege('authenticated', 'public.kv_store_0b1f4071', 'DELETE')
+     ) THEN
+    RAISE EXCEPTION 'Authenticated clients can access the legacy shared KV store';
+  END IF;
+END
+$booking_write_privilege_guard$;
+
+
+-- Driver lookup exposes only a minimal approved-driver summary; private
+-- license/background-check columns and administrative approval RPC stay server-only.
+DO $public_driver_summary_guard$
+BEGIN
+  IF NOT has_column_privilege('authenticated', 'public.drivers', 'driver_id', 'SELECT')
+     OR NOT has_column_privilege('authenticated', 'public.drivers', 'user_id', 'SELECT')
+     OR NOT has_column_privilege('authenticated', 'public.drivers', 'driver_status', 'SELECT') THEN
+    RAISE EXCEPTION 'Authenticated clients cannot read the minimal public driver summary fields';
+  END IF;
+
+  IF has_column_privilege('authenticated', 'public.drivers', 'license_number', 'SELECT')
+     OR has_column_privilege('authenticated', 'public.drivers', 'background_check_status', 'SELECT')
+     OR has_column_privilege('authenticated', 'public.drivers', 'verification_level', 'SELECT') THEN
+    RAISE EXCEPTION 'Authenticated clients can read private driver verification fields';
+  END IF;
+
+  IF NOT has_table_privilege('authenticated', 'public.v_drivers_public', 'SELECT') THEN
+    RAISE EXCEPTION 'Authenticated clients cannot read the approved-driver summary view';
+  END IF;
+
+  IF has_function_privilege('authenticated', 'public.app_approve_driver(uuid,uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.app_approve_driver(uuid,uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Driver approval RPC is not service-role-only';
+  END IF;
+END
+$public_driver_summary_guard$;
+
+
+-- The transactional event outbox is a worker queue, not a client-facing feed.
+DO $event_outbox_privilege_guard$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relname = 'event_outbox' AND c.relrowsecurity
+  ) THEN
+    RAISE EXCEPTION 'event_outbox must have row-level security enabled';
+  END IF;
+
+  IF has_table_privilege('anon', 'public.event_outbox', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.event_outbox', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.event_outbox', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.event_outbox', 'UPDATE') THEN
+    RAISE EXCEPTION 'Client roles have direct access to the private event outbox';
+  END IF;
+
+  IF NOT has_table_privilege('service_role', 'public.event_outbox', 'SELECT')
+     OR NOT has_table_privilege('service_role', 'public.event_outbox', 'UPDATE') THEN
+    RAISE EXCEPTION 'Service role cannot process the event outbox';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'event_outbox'
+      AND policyname = 'event_outbox_service_role_only'
+  ) THEN
+    RAISE EXCEPTION 'event_outbox service-role-only policy is missing';
+  END IF;
+END
+$event_outbox_privilege_guard$;
+
+
+-- Final public-table exposure contract: sensitive operational/verification
+-- records are service-only; reference directories remain read-only.
+DO $public_table_access_guard$
+BEGIN
+  IF has_table_privilege('anon', 'public.analytics_events', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.analytics_events', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.disputes', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.student_verifications', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.student_verifications', 'INSERT') THEN
+    RAISE EXCEPTION 'Sensitive analytics, disputes, or student verification tables are directly accessible to clients';
+  END IF;
+
+  IF NOT has_table_privilege('anon', 'public.universities', 'SELECT')
+     OR NOT has_table_privilege('authenticated', 'public.universities', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.universities', 'INSERT') THEN
+    RAISE EXCEPTION 'University directory is not read-only public data';
+  END IF;
+
+  IF NOT has_table_privilege('anon', 'public.spatial_ref_sys', 'SELECT')
+     OR NOT has_table_privilege('authenticated', 'public.spatial_ref_sys', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.spatial_ref_sys', 'UPDATE') THEN
+    RAISE EXCEPTION 'PostGIS spatial reference metadata is not read-only';
+  END IF;
+END
+$public_table_access_guard$;

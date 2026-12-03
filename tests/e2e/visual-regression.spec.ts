@@ -17,7 +17,7 @@ const PAGES = [
 
 for (const page of PAGES) {
   for (const viewport of VIEWPORTS) {
-    test.describe(`Visual Regression: ${page.name} @${viewport.name}`, () => {
+    test.describe(`Visual Regression: ${page.name} @visual @${viewport.name}`, () => {
       test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
       test('matches baseline screenshot', async ({ page: p }) => {

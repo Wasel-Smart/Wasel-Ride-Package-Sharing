@@ -245,6 +245,17 @@ export async function createDirectTrip(
     throw new Error('Driver approval is required before publishing rides. Check your document status in Trust Center.');
   }
   const db = getDb();
+  const { data: activeVehicle, error: vehicleError } = await db
+    .from('vehicles')
+    .select('vehicle_id')
+    .eq('driver_id', driver.driver_id)
+    .eq('registration_status', 'active')
+    .limit(1)
+    .maybeSingle();
+  if (vehicleError) {throw vehicleError;}
+  if (!activeVehicle) {
+    throw new Error('An approved vehicle is required before publishing rides. Add your vehicle and wait for approval in Driver Setup.');
+  }
   const vehicleParts = (tripData.carModel ?? '').trim().split(/\s+/).filter(Boolean);
   const [vehicleMake = null, ...vehicleRest] = vehicleParts;
   const departureTime = new Date(`${tripData.date}T${tripData.time}:00`).toISOString();

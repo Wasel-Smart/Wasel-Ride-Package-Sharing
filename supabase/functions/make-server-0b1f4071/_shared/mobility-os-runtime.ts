@@ -198,9 +198,16 @@ create table if not exists public.event_outbox (
   aggregate_id text not null,
   event_type text not null,
   trace_id text not null,
-  payload jsonb not null,
+  payload jsonb not null default '{}'::jsonb,
   occurred_at timestamptz not null default timezone('utc', now()),
-  published_at timestamptz
+  created_at timestamptz not null default timezone('utc', now()),
+  published_at timestamptz,
+  status text not null default 'pending',
+  attempts integer not null default 0 check (attempts >= 0),
+  next_attempt_at timestamptz,
+  last_error text,
+  claim_token uuid,
+  locked_until timestamptz
 );
 
 create index if not exists idx_mobility_bookings_corridor_created
@@ -222,11 +229,12 @@ create policy mobility_corridors_authenticated_select
   using (true);
 
 drop policy if exists event_outbox_authenticated_select on public.event_outbox;
-create policy event_outbox_authenticated_select
-  on public.event_outbox
-  for select
-  to authenticated
-  using (true);
+drop policy if exists event_outbox_service_role_only on public.event_outbox;
+create policy event_outbox_service_role_only
+  on public.event_outbox for all to service_role
+  using (true) with check (true);
+revoke all on table public.event_outbox from public, anon, authenticated;
+grant all on table public.event_outbox to service_role;
 
 drop policy if exists mobility_bookings_owner_select on public.mobility_bookings;
 create policy mobility_bookings_owner_select
@@ -258,22 +266,7 @@ begin
   end if;
 end $$;
 
-do $$
-begin
-  if exists (
-    select 1
-    from pg_publication
-    where pubname = 'supabase_realtime'
-  ) and not exists (
-    select 1
-    from pg_publication_tables
-    where pubname = 'supabase_realtime'
-      and schemaname = 'public'
-      and tablename = 'event_outbox'
-  ) then
-    alter publication supabase_realtime add table public.event_outbox;
-  end if;
-end $$;
+-- event_outbox is a private worker queue; it is deliberately excluded from Realtime.
 `;
 
 export const EVENT_OUTBOX_SQL = `
@@ -283,9 +276,16 @@ create table if not exists public.event_outbox (
   aggregate_id text not null,
   event_type text not null,
   trace_id text not null,
-  payload jsonb not null,
+  payload jsonb not null default '{}'::jsonb,
   occurred_at timestamptz not null default timezone('utc', now()),
-  published_at timestamptz
+  created_at timestamptz not null default timezone('utc', now()),
+  published_at timestamptz,
+  status text not null default 'pending',
+  attempts integer not null default 0 check (attempts >= 0),
+  next_attempt_at timestamptz,
+  last_error text,
+  claim_token uuid,
+  locked_until timestamptz
 );
 
 create index if not exists idx_event_outbox_unpublished
@@ -295,28 +295,14 @@ create index if not exists idx_event_outbox_unpublished
 alter table public.event_outbox enable row level security;
 
 drop policy if exists event_outbox_authenticated_select on public.event_outbox;
-create policy event_outbox_authenticated_select
-  on public.event_outbox
-  for select
-  to authenticated
-  using (true);
+drop policy if exists event_outbox_service_role_only on public.event_outbox;
+create policy event_outbox_service_role_only
+  on public.event_outbox for all to service_role
+  using (true) with check (true);
+revoke all on table public.event_outbox from public, anon, authenticated;
+grant all on table public.event_outbox to service_role;
 
-do $$
-begin
-  if exists (
-    select 1
-    from pg_publication
-    where pubname = 'supabase_realtime'
-  ) and not exists (
-    select 1
-    from pg_publication_tables
-    where pubname = 'supabase_realtime'
-      and schemaname = 'public'
-      and tablename = 'event_outbox'
-  ) then
-    alter publication supabase_realtime add table public.event_outbox;
-  end if;
-end $$;
+-- event_outbox is a private worker queue; it is deliberately excluded from Realtime.
 `;
 
 export const MOBILITY_OS_SEED_SQL = `

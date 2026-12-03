@@ -36,7 +36,7 @@
     "expo-image-picker": "~55.0.24",
     "expo-linking": "~55.0.17",
     "expo-local-authentication": "~55.0.18",
-    "expo-location": "~55.1.14",
+    "expo-location": "~55.1.15",
     "expo-notifications": "~55.0.27",
     "expo-secure-store": "~55.0.18",
     "expo-splash-screen": "~55.0.25",
@@ -78,10 +78,10 @@
   "overrides": {
     "uuid": "^9.0.1",
     "decode-uri-component": "^0.2.2",
-    "zod": "^3.25.76",
+    "zod": "^4.6.6",
     "fast-uri": "^3.1.9",
-    "glob": "^10.4.5",
-    "minimatch": "^9.0.5",
+    "glob": "^14.0.6",
+    "minimatch": "^11.0.5",
     "semver": "^7.6.3",
     "@fastify/busboy": "^2.1.1",
     "ws": "^8.20.1",
@@ -93,7 +93,8 @@
     "undici": "^7.29.0",
     "protobufjs": "^8.8.0",
     "postcss": "^8.5.26",
-    "brace-expansion": "^2.0.1",
-    "ip-address": "^10.7.0"
+    "ip-address": "^10.7.0",
+    "cross-spawn": "^7.1.0",
+    "stream-json": "^3.5.1"
   }
 }

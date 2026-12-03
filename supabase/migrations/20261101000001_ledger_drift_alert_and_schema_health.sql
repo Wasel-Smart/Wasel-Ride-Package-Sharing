@@ -123,15 +123,16 @@ GRANT  EXECUTE ON FUNCTION public.reconcile_wallet_balances(BOOLEAN) TO service_
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
-    PERFORM cron.unschedule('reconcile-wallet-balances')
-      WHERE EXISTS (
-        SELECT 1 FROM cron.job WHERE jobname = 'reconcile-wallet-balances'
-      );
+    IF EXISTS (
+      SELECT 1 FROM cron.job WHERE jobname = 'reconcile-wallet-balances'
+    ) THEN
+      PERFORM cron.unschedule('reconcile-wallet-balances');
+    END IF;
 
     PERFORM cron.schedule(
       'reconcile-wallet-balances',
       '30 3 * * *',   -- 03:30 UTC daily, after the wallet trigger window
-      $$SELECT public.reconcile_wallet_balances(false)$$
+      'SELECT public.reconcile_wallet_balances(false)'
     );
   END IF;
 END $$;
@@ -227,15 +228,16 @@ GRANT  EXECUTE ON FUNCTION public.enforce_retention_policies() TO service_role;
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
-    PERFORM cron.unschedule('enforce-retention-policies')
-      WHERE EXISTS (
-        SELECT 1 FROM cron.job WHERE jobname = 'enforce-retention-policies'
-      );
+    IF EXISTS (
+      SELECT 1 FROM cron.job WHERE jobname = 'enforce-retention-policies'
+    ) THEN
+      PERFORM cron.unschedule('enforce-retention-policies');
+    END IF;
 
     PERFORM cron.schedule(
       'enforce-retention-policies',
       '0 2 * * *',
-      $$SELECT public.enforce_retention_policies()$$
+      'SELECT public.enforce_retention_policies()'
     );
   END IF;
 END $$;

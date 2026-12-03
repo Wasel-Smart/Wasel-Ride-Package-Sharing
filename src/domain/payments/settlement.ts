@@ -150,11 +150,37 @@ export class SettlementLedger {
    * Verifies that total debits equal total credits across a transaction slice (Accounting Integrity Check).
    */
   public static verifyZeroSum ( postings: LedgerPosting[] ): boolean {
-    const balances: Record<string, number> = {};
+    const validAccounts = new Set<AccountType>( [
+      'COURIER_CASH_HOLDING',
+      'MERCHANT_PAYABLE',
+      'RIDER_PAYABLE',
+      'PLATFORM_COMMISSION',
+      'PLATFORM_ESCROW',
+    ] );
+    const balances: Record<AccountType, number> = {
+      COURIER_CASH_HOLDING: 0,
+      MERCHANT_PAYABLE: 0,
+      RIDER_PAYABLE: 0,
+      PLATFORM_COMMISSION: 0,
+      PLATFORM_ESCROW: 0,
+    };
 
     for ( const p of postings ) {
-      balances[ p.debitAccount ] = ( balances[ p.debitAccount ] || 0 ) + p.amountJod;
-      balances[ p.creditAccount ] = ( balances[ p.creditAccount ] || 0 ) - p.amountJod;
+      // Treat ledger input as untrusted persisted data: malformed amounts or
+      // account references must fail validation rather than pass by arithmetic.
+      if (
+        !p ||
+        !Number.isFinite( p.amountJod ) ||
+        p.amountJod < 0 ||
+        !validAccounts.has( p.debitAccount ) ||
+        !validAccounts.has( p.creditAccount ) ||
+        ( p.debitAccount === p.creditAccount && p.amountJod > 0 )
+      ) {
+        return false;
+      }
+
+      balances[ p.debitAccount ] += p.amountJod;
+      balances[ p.creditAccount ] -= p.amountJod;
     }
 
     const netDiscrepancy = Object.values( balances ).reduce( ( acc, val ) => acc + val, 0 );

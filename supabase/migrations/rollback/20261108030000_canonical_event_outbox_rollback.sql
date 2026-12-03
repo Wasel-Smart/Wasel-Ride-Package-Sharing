@@ -1,0 +1,6 @@
+-- Intentionally non-destructive rollback.
+-- event_outbox contains durable business events and may already have been
+-- consumed by workers. Dropping the table or its columns would erase history
+-- and break later retry/claim migrations. Keep the table, payloads, indexes,
+-- RLS and grants in place; roll back behavioral changes with a reviewed
+-- forward migration after dependent worker functions have been reverted.

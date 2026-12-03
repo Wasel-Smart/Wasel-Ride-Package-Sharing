@@ -37,7 +37,9 @@ module.exports = {
         'interactive':                     ['warn',  { maxNumericValue: 3800 }],
         'speed-index':                     ['warn',  { maxNumericValue: 3400 }],
         'uses-optimized-images':           ['warn',  { minScore: 0 }],
-        'uses-text-compression':           ['error', { minScore: 0 }],
+        // Vite preview is a static local server and does not emulate Vercel's Brotli/gzip;
+        // compression is checked at the deployed edge, not in this local LHCI run.
+        'uses-text-compression':           ['warn',  { minScore: 0 }],
         'render-blocking-resources':       ['warn',  { minScore: 0 }],
         'unused-javascript':               ['warn',  { minScore: 0 }],
         'unused-css-rules':                ['warn',  { minScore: 0 }],

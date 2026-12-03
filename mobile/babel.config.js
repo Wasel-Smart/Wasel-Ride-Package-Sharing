@@ -6,7 +6,8 @@ module.exports = function (api) {
       [
         'module-resolver',
         {
-          root: ['./src'],
+          // All source imports use explicit aliases or relative paths. Omitting
+          // root avoids glob.hasMagic in the resolver (glob v10 has no CJS default).
           extensions: ['.ios.ts', '.android.ts', '.ts', '.ios.tsx', '.android.tsx', '.tsx', '.jsx', '.js', '.json'],
           alias: {
             '@': './src',

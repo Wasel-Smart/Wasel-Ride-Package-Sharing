@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -13,87 +13,164 @@ import {
 } from '../components/MobilePrimitives';
 import { useAuth } from '../providers/AuthProvider';
 import { apiClient } from '../lib/api';
+import { supabase } from '../lib/config';
+import { getUserIdentity } from '../services/identity';
 import { colors, spacing } from '../theme';
 import type { RootStackParamList } from '../navigation/types';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
+type TrustStep = { state: 'not_started' | 'in_progress' | 'completed' | 'failed'; detail: string };
+interface TrustStatus {
+  steps: {
+    email: TrustStep;
+    phone: TrustStep;
+    driverDocuments: TrustStep;
+    walletStanding: TrustStep;
+  };
+}
+
 interface DriverStep {
-  id: string;
+  id: 'email' | 'phone' | 'driver_documents' | 'vehicle';
   label: string;
   description: string;
   complete: boolean;
 }
 
 const DriverScreen = React.memo(function DriverScreen() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const navigation = useNavigation<NavProp>();
-  const [steps, setSteps] = useState<DriverStep[]>([
-    { id: 'email', label: 'تأكيد البريد الإلكتروني', description: 'أكد بريدك الإلكتروني من الإعدادات.', complete: Boolean(user?.email) },
-    { id: 'phone', label: 'تأكيد رقم الهاتف', description: 'أضف رقم موبايل أردني وفعّله.', complete: false },
-    { id: 'license', label: 'رخصة السواقة', description: 'ارفع رخصة سواقة أردنية سارية.', complete: false },
-    { id: 'vehicle', label: 'تفاصيل المركبة', description: 'أضف نوع المركبة وموديلها ورقم اللوحة.', complete: false },
-    { id: 'insurance', label: 'وثيقة التأمين', description: 'ارفع تأمين المركبة الساري حالياً.', complete: false },
-  ]);
+  const [trustStatus, setTrustStatus] = useState<TrustStatus | null>(null);
+  const [vehicleApproved, setVehicleApproved] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  const completedCount = steps.filter(s => s.complete).length;
-  const readinessPercent = Math.round((completedCount / steps.length) * 100);
-  const canOfferRide = completedCount >= 4;
-  const canCarryPackages = completedCount >= 5;
+  const loadReadiness = useCallback(async () => {
+    if (!user?.id) {
+      setLoading(false);
+      setTrustStatus(null);
+      setVehicleApproved(false);
+      return;
+    }
 
-  const toggleStep = useCallback((id: string) => {
-    setSteps(prev => {
-      const next = prev.map(s => (s.id === id ? { ...s, complete: !s.complete } : s));
-      // Persist driver readiness to backend so it survives navigation.
-      // Best-effort: a failure here must not prevent the UI from updating.
-      const updated = next.find(s => s.id === id);
-      if (updated && user?.id) {
-        void apiClient.patch(`profile/${user.id}`, {
-          driver_onboarding: { stepId: id, complete: updated.complete },
-        }).catch(() => { /* non-blocking */ });
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const [trustResponse, identity] = await Promise.all([
+        apiClient.request<TrustStatus>('/trust/status'),
+        getUserIdentity(),
+      ]);
+
+      if (trustResponse.error || !trustResponse.data?.steps) {
+        throw new Error(trustResponse.error || 'تعذر تحميل حالة التحقق.');
       }
-      return next;
-    });
+      setTrustStatus(trustResponse.data);
+
+      const { data: driver, error: driverError } = await supabase
+        .from('drivers')
+        .select('driver_id')
+        .eq('user_id', identity.publicId)
+        .maybeSingle();
+      if (driverError) throw driverError;
+
+      if (!driver?.driver_id) {
+        setVehicleApproved(false);
+      } else {
+        const { data: vehicles, error: vehicleError } = await supabase
+          .from('vehicles')
+          .select('registration_status')
+          .eq('driver_id', driver.driver_id);
+        if (vehicleError) throw vehicleError;
+        setVehicleApproved(Boolean(vehicles?.some(vehicle => vehicle.registration_status === 'active')));
+      }
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'تعذر تحميل حالة السائق.');
+      setTrustStatus(null);
+      setVehicleApproved(false);
+    } finally {
+      setLoading(false);
+    }
   }, [user?.id]);
+
+  useEffect(() => {
+    void loadReadiness();
+  }, [loadReadiness]);
+
+  const steps: DriverStep[] = [
+    {
+      id: 'email',
+      label: 'تأكيد البريد الإلكتروني',
+      description: trustStatus?.steps.email.detail ?? 'راجع حالة تأكيد البريد الإلكتروني في مركز الثقة.',
+      complete: trustStatus?.steps.email.state === 'completed',
+    },
+    {
+      id: 'phone',
+      label: 'تأكيد رقم الهاتف',
+      description: trustStatus?.steps.phone.detail ?? 'أكد رقم هاتفك من مركز الثقة.',
+      complete: trustStatus?.steps.phone.state === 'completed',
+    },
+    {
+      id: 'driver_documents',
+      label: 'مستندات السائق',
+      description: trustStatus?.steps.driverDocuments.detail ?? 'أرسل رخصة القيادة والمستندات المطلوبة للمراجعة.',
+      complete: trustStatus?.steps.driverDocuments.state === 'completed',
+    },
+    {
+      id: 'vehicle',
+      label: 'اعتماد المركبة',
+      description: vehicleApproved ? 'تم اعتماد تسجيل المركبة.' : 'أضف بيانات المركبة وانتظر اعتماد التسجيل.',
+      complete: vehicleApproved,
+    },
+  ];
+
+  const completedCount = steps.filter(step => step.complete).length;
+  const readinessPercent = Math.round((completedCount / steps.length) * 100);
+  const canOfferRide = steps.every(step => step.complete);
+  const statusColor = canOfferRide ? colors.green : readinessPercent >= 50 ? colors.amber : colors.red;
+
+  const openStep = useCallback((id: DriverStep['id']) => {
+    if (id === 'vehicle') {
+      navigation.navigate('VehicleForm');
+      return;
+    }
+    navigation.navigate('TrustCenter');
+  }, [navigation]);
 
   const offerRide = useCallback(() => {
     if (!canOfferRide) {
-      Alert.alert('لسه مش جاهز', 'كمّل ٤ خطوات على الأقل قبل عرض المشاوير.');
+      const nextStep = steps.find(step => !step.complete);
+      if (nextStep) {
+        Alert.alert('متطلبات غير مكتملة', 'أكمل خطوات التحقق واعتماد المركبة قبل نشر مشوار.');
+        openStep(nextStep.id);
+      }
       return;
     }
-    // Navigate to the ride search screen where the driver can post/offer a ride.
     navigation.navigate('AdvancedSearch');
-  }, [canOfferRide, navigation]);
-
-  const STATUS_COLOR = readinessPercent >= 80 ? colors.green : readinessPercent >= 50 ? colors.amber : colors.red;
+  }, [canOfferRide, navigation, steps, openStep]);
 
   return (
     <ScreenShell testID="driver-screen">
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.statusRow}>
-          <StatusPill
-            label={`${readinessPercent}% جاهز`}
-            tone={STATUS_COLOR}
-            icon="shield-checkmark"
-          />
-          <StatusPill
-            label={`${completedCount}/${steps.length} خطوات`}
-            tone={STATUS_COLOR}
-            icon="checkmark-circle"
-          />
+          <StatusPill label={loading ? 'جاري التحقق' : `${readinessPercent}% جاهز`} tone={statusColor} icon="shield-checkmark" />
+          <StatusPill label={`${completedCount}/${steps.length} خطوات`} tone={statusColor} icon="checkmark-circle" />
         </View>
 
         <SectionHeader
           eyebrow="تجهيز السائق"
           title="صير سائق مع واصل"
-          body="كمّل الخطوات لتفعيل عرض المشاوير وحمل الطرود والدفع."
+          body="تعتمد الجاهزية على حالة التحقق الفعلية واعتماد المركبة، وليس على تحديد الخطوات يدوياً."
         />
 
         <View style={styles.metrics}>
-          <MetricTile label="الجاهزية" value={`${readinessPercent}%`} tone={STATUS_COLOR} />
+          <MetricTile label="الجاهزية" value={`${readinessPercent}%`} tone={statusColor} />
           <MetricTile label="عرض مشوار" value={canOfferRide ? 'جاهز' : 'موقوف'} tone={canOfferRide ? colors.green : colors.amber} />
-          <MetricTile label="الطرود" value={canCarryPackages ? 'جاهز' : 'موقوف'} tone={canCarryPackages ? colors.green : colors.amber} />
+          <MetricTile label="المركبة" value={vehicleApproved ? 'معتمدة' : 'قيد الإجراء'} tone={vehicleApproved ? colors.green : colors.amber} />
         </View>
+
+        {loadError ? (
+          <StateNotice icon="warning" title="تعذر تحميل حالة التحقق" body={loadError} tone={colors.red} />
+        ) : null}
 
         {steps.map(step => (
           <StateNotice
@@ -108,35 +185,44 @@ const DriverScreen = React.memo(function DriverScreen() {
 
         <SectionHeader
           eyebrow="إجراءات التجهيز"
-          title="اضغط لتحديد الخطوات المكتملة"
-          body="أكمل متطلبات السائق وراجع حالة المستندات قبل بدء الرحلات."
+          title="أكمل المتطلبات من مصادرها الرسمية"
+          body="لن يتم اعتبار أي مستند أو تحقق مكتملاً بمجرد الضغط على زر."
         />
 
-        {steps
-          .filter(s => !s.complete)
-          .map(step => (
-            <PrimaryButton
-              key={`complete-${step.id}`}
-              label={`كمّل: ${step.label}`}
-              icon="arrow-forward"
-              tone={colors.blue}
-              onPress={() => step.id === 'vehicle' ? navigation.navigate('VehicleForm' as any) : toggleStep(step.id)}
-              testID={`complete-step-${step.id}`}
-            />
-          ))}
+        {steps.filter(step => !step.complete).map(step => (
+          <PrimaryButton
+            key={`complete-${step.id}`}
+            label={step.id === 'vehicle' ? 'إضافة بيانات المركبة' : `فتح مركز الثقة: ${step.label}`}
+            icon="arrow-forward"
+            tone={colors.blue}
+            onPress={() => openStep(step.id)}
+            testID={`complete-step-${step.id}`}
+          />
+        ))}
 
         <PrimaryButton
-          label={canOfferRide ? 'اعرض مشوار' : `كمّل ${4 - completedCount} خطوات إضافية لعرض المشاوير`}
+          label={canOfferRide ? 'اعرض مشوار' : 'أكمل التحقق قبل عرض المشاوير'}
           icon="car"
           tone={canOfferRide ? colors.teal : colors.muted}
+          disabled={loading || authLoading || Boolean(loadError)}
           onPress={offerRide}
           testID="offer-ride-driver-button"
+        />
+
+        <PrimaryButton
+          label="تحديث حالة التحقق"
+          icon="refresh"
+          variant="outline"
+          tone={colors.cyan}
+          loading={loading}
+          onPress={() => void loadReadiness()}
+          testID="refresh-driver-readiness"
         />
 
         <InfoCard
           icon="cube"
           title="ميزة حمل الطرود"
-          body="السائقون الموثقون بوثائق كاملة بقدروا يحملوا طرود مع الركاب لدخل إضافي."
+          body="لا يتم تفعيل حمل الطرود إلا بعد اعتماد السائق والمركبة واستيفاء متطلبات الخدمة."
           tone={colors.blue}
         />
       </ScrollView>

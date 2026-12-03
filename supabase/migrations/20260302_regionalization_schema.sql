@@ -54,9 +54,9 @@ CREATE TABLE IF NOT EXISTS countries (
   CONSTRAINT valid_calendar CHECK (calendar_type IN ('gregorian', 'hijri', 'both'))
 );
 -- Index for fast lookups
-CREATE INDEX idx_countries_iso_alpha2 ON countries(iso_alpha2);
-CREATE INDEX idx_countries_status ON countries(status);
-CREATE INDEX idx_countries_priority ON countries(priority);
+CREATE INDEX IF NOT EXISTS idx_countries_iso_alpha2 ON countries(iso_alpha2);
+CREATE INDEX IF NOT EXISTS idx_countries_status ON countries(status);
+CREATE INDEX IF NOT EXISTS idx_countries_priority ON countries(priority);
 -- Update trigger
 CREATE OR REPLACE FUNCTION update_countries_updated_at()
 RETURNS TRIGGER AS $$
@@ -65,6 +65,7 @@ BEGIN
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS trigger_update_countries_updated_at ON countries;
 CREATE TRIGGER trigger_update_countries_updated_at
   BEFORE UPDATE ON countries
   FOR EACH ROW
@@ -96,10 +97,11 @@ CREATE TABLE IF NOT EXISTS country_configs (
   UNIQUE(country_id, key)
 );
 -- Indexes
-CREATE INDEX idx_country_configs_country_id ON country_configs(country_id);
-CREATE INDEX idx_country_configs_key ON country_configs(key);
-CREATE INDEX idx_country_configs_type ON country_configs(config_type);
+CREATE INDEX IF NOT EXISTS idx_country_configs_country_id ON country_configs(country_id);
+CREATE INDEX IF NOT EXISTS idx_country_configs_key ON country_configs(key);
+CREATE INDEX IF NOT EXISTS idx_country_configs_type ON country_configs(config_type);
 -- Update trigger
+DROP TRIGGER IF EXISTS trigger_update_country_configs_updated_at ON country_configs;
 CREATE TRIGGER trigger_update_country_configs_updated_at
   BEFORE UPDATE ON country_configs
   FOR EACH ROW
@@ -132,8 +134,8 @@ CREATE TABLE IF NOT EXISTS currencies (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 -- Indexes
-CREATE INDEX idx_currencies_code ON currencies(code);
-CREATE INDEX idx_currencies_active ON currencies(is_active);
+CREATE INDEX IF NOT EXISTS idx_currencies_code ON currencies(code);
+CREATE INDEX IF NOT EXISTS idx_currencies_active ON currencies(is_active);
 -- ============================================================================
 -- 4. EXCHANGE_RATES TABLE (Real-time Currency Conversion)
 -- ============================================================================
@@ -161,9 +163,9 @@ CREATE TABLE IF NOT EXISTS exchange_rates (
   UNIQUE(from_currency_code, to_currency_code, fetched_at)
 );
 -- Indexes
-CREATE INDEX idx_exchange_rates_pair ON exchange_rates(from_currency_code, to_currency_code);
-CREATE INDEX idx_exchange_rates_fetched_at ON exchange_rates(fetched_at DESC);
-CREATE INDEX idx_exchange_rates_active ON exchange_rates(is_active);
+CREATE INDEX IF NOT EXISTS idx_exchange_rates_pair ON exchange_rates(from_currency_code, to_currency_code);
+CREATE INDEX IF NOT EXISTS idx_exchange_rates_fetched_at ON exchange_rates(fetched_at DESC);
+CREATE INDEX IF NOT EXISTS idx_exchange_rates_active ON exchange_rates(is_active);
 -- ============================================================================
 -- 5. SERVICE_ZONES (Geo-Fencing & Service Areas)
 -- ============================================================================
@@ -195,10 +197,10 @@ CREATE TABLE IF NOT EXISTS service_zones (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 -- Spatial indexes (PostGIS)
-CREATE INDEX idx_service_zones_polygon ON service_zones USING GIST(zone_polygon);
-CREATE INDEX idx_service_zones_center ON service_zones USING GIST(center_point);
-CREATE INDEX idx_service_zones_country ON service_zones(country_id);
-CREATE INDEX idx_service_zones_service_type ON service_zones(service_type);
+CREATE INDEX IF NOT EXISTS idx_service_zones_polygon ON service_zones USING GIST(zone_polygon);
+CREATE INDEX IF NOT EXISTS idx_service_zones_center ON service_zones USING GIST(center_point);
+CREATE INDEX IF NOT EXISTS idx_service_zones_country ON service_zones(country_id);
+CREATE INDEX IF NOT EXISTS idx_service_zones_service_type ON service_zones(service_type);
 -- ============================================================================
 -- 6. ROUTE_RESTRICTIONS (Cross-Border Logic)
 -- ============================================================================
@@ -226,8 +228,8 @@ CREATE TABLE IF NOT EXISTS route_restrictions (
   UNIQUE(from_country_id, to_country_id)
 );
 -- Indexes
-CREATE INDEX idx_route_restrictions_from ON route_restrictions(from_country_id);
-CREATE INDEX idx_route_restrictions_to ON route_restrictions(to_country_id);
+CREATE INDEX IF NOT EXISTS idx_route_restrictions_from ON route_restrictions(from_country_id);
+CREATE INDEX IF NOT EXISTS idx_route_restrictions_to ON route_restrictions(to_country_id);
 -- ============================================================================
 -- 7. PRICING_ZONES (Dynamic Pricing per Zone)
 -- ============================================================================
@@ -253,9 +255,9 @@ CREATE TABLE IF NOT EXISTS pricing_zones (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 -- Indexes
-CREATE INDEX idx_pricing_zones_polygon ON pricing_zones USING GIST(zone_polygon);
-CREATE INDEX idx_pricing_zones_country ON pricing_zones(country_id);
-CREATE INDEX idx_pricing_zones_active ON pricing_zones(is_active);
+CREATE INDEX IF NOT EXISTS idx_pricing_zones_polygon ON pricing_zones USING GIST(zone_polygon);
+CREATE INDEX IF NOT EXISTS idx_pricing_zones_country ON pricing_zones(country_id);
+CREATE INDEX IF NOT EXISTS idx_pricing_zones_active ON pricing_zones(is_active);
 -- ============================================================================
 -- 8. COUNTRY_SERVICES (Feature Flags per Country)
 -- ============================================================================
@@ -285,8 +287,8 @@ CREATE TABLE IF NOT EXISTS country_services (
   CONSTRAINT valid_rollout CHECK (rollout_percentage BETWEEN 0 AND 100)
 );
 -- Indexes
-CREATE INDEX idx_country_services_country ON country_services(country_id);
-CREATE INDEX idx_country_services_enabled ON country_services(enabled);
+CREATE INDEX IF NOT EXISTS idx_country_services_country ON country_services(country_id);
+CREATE INDEX IF NOT EXISTS idx_country_services_enabled ON country_services(enabled);
 -- ============================================================================
 -- 9. COUNTRY_FEATURE_FLAGS (Feature Toggle System)
 -- ============================================================================
@@ -315,9 +317,9 @@ CREATE TABLE IF NOT EXISTS country_feature_flags (
   CONSTRAINT valid_flag_rollout CHECK (rollout_percentage BETWEEN 0 AND 100)
 );
 -- Indexes
-CREATE INDEX idx_country_feature_flags_country ON country_feature_flags(country_id);
-CREATE INDEX idx_country_feature_flags_key ON country_feature_flags(flag_key);
-CREATE INDEX idx_country_feature_flags_enabled ON country_feature_flags(enabled);
+CREATE INDEX IF NOT EXISTS idx_country_feature_flags_country ON country_feature_flags(country_id);
+CREATE INDEX IF NOT EXISTS idx_country_feature_flags_key ON country_feature_flags(flag_key);
+CREATE INDEX IF NOT EXISTS idx_country_feature_flags_enabled ON country_feature_flags(enabled);
 -- ============================================================================
 -- 10. USER_REGIONAL_PREFERENCES (User-Specific Country Settings)
 -- ============================================================================
@@ -347,8 +349,8 @@ CREATE TABLE IF NOT EXISTS user_regional_preferences (
   UNIQUE(user_id, country_iso)
 );
 -- Indexes
-CREATE INDEX idx_user_regional_prefs_user ON user_regional_preferences(user_id);
-CREATE INDEX idx_user_regional_prefs_country ON user_regional_preferences(country_iso);
+CREATE INDEX IF NOT EXISTS idx_user_regional_prefs_user ON user_regional_preferences(user_id);
+CREATE INDEX IF NOT EXISTS idx_user_regional_prefs_country ON user_regional_preferences(country_iso);
 -- ============================================================================
 -- 11. CONFIG_AUDIT_LOG (Full Audit Trail)
 -- ============================================================================
@@ -382,10 +384,10 @@ CREATE TABLE IF NOT EXISTS config_audit_log (
   approved_at TIMESTAMPTZ
 );
 -- Indexes
-CREATE INDEX idx_config_audit_table ON config_audit_log(table_name);
-CREATE INDEX idx_config_audit_record ON config_audit_log(record_id);
-CREATE INDEX idx_config_audit_user ON config_audit_log(user_id);
-CREATE INDEX idx_config_audit_changed_at ON config_audit_log(changed_at DESC);
+CREATE INDEX IF NOT EXISTS idx_config_audit_table ON config_audit_log(table_name);
+CREATE INDEX IF NOT EXISTS idx_config_audit_record ON config_audit_log(record_id);
+CREATE INDEX IF NOT EXISTS idx_config_audit_user ON config_audit_log(user_id);
+CREATE INDEX IF NOT EXISTS idx_config_audit_changed_at ON config_audit_log(changed_at DESC);
 -- ============================================================================
 -- SEED DATA: Initial 10 MENA Countries
 -- ============================================================================
@@ -463,29 +465,37 @@ ALTER TABLE country_feature_flags ENABLE ROW LEVEL SECURITY;
 ALTER TABLE user_regional_preferences ENABLE ROW LEVEL SECURITY;
 ALTER TABLE config_audit_log ENABLE ROW LEVEL SECURITY;
 -- Public read access for countries, currencies, exchange rates
+DROP POLICY IF EXISTS "Public read access to active countries" ON countries;
 CREATE POLICY "Public read access to active countries"
   ON countries FOR SELECT
   USING (status = 'active' OR status = 'coming_soon');
+DROP POLICY IF EXISTS "Public read access to currencies" ON currencies;
 CREATE POLICY "Public read access to currencies"
   ON currencies FOR SELECT
   USING (is_active = true);
+DROP POLICY IF EXISTS "Public read access to exchange rates" ON exchange_rates;
 CREATE POLICY "Public read access to exchange rates"
   ON exchange_rates FOR SELECT
   USING (is_active = true);
 -- Users can read their own preferences
+DROP POLICY IF EXISTS "Users can read own regional preferences" ON user_regional_preferences;
 CREATE POLICY "Users can read own regional preferences"
   ON user_regional_preferences FOR SELECT
   USING (auth.uid() = user_id);
+DROP POLICY IF EXISTS "Users can update own regional preferences" ON user_regional_preferences;
 CREATE POLICY "Users can update own regional preferences"
   ON user_regional_preferences FOR UPDATE
   USING (auth.uid() = user_id);
+DROP POLICY IF EXISTS "Users can insert own regional preferences" ON user_regional_preferences;
 CREATE POLICY "Users can insert own regional preferences"
   ON user_regional_preferences FOR INSERT
   WITH CHECK (auth.uid() = user_id);
 -- Admin-only policies for config tables
+DROP POLICY IF EXISTS "Admins can manage country_configs" ON country_configs;
 CREATE POLICY "Admins can manage country_configs"
   ON country_configs FOR ALL
   USING (auth.jwt() ->> 'role' = 'admin');
+DROP POLICY IF EXISTS "Admins can manage service_zones" ON service_zones;
 CREATE POLICY "Admins can manage service_zones"
   ON service_zones FOR ALL
   USING (auth.jwt() ->> 'role' = 'admin');

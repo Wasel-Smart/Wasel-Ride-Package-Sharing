@@ -19,7 +19,10 @@ test('find ride confirms the local-fallback booking outcome clearly @smoke', asy
 test('offer ride posts a connected trip @smoke', async ({ page }) => {
   await page.goto('/app/offer-ride');
   await expect(page.getByTestId('offer-ride-step-1')).toBeVisible();
-  await page.locator('input[type="date"]').fill('2026-05-01');
+  const departure = new Date();
+  departure.setDate(departure.getDate() + 7);
+  const departureDate = [departure.getFullYear(), String(departure.getMonth() + 1).padStart(2, '0'), String(departure.getDate()).padStart(2, '0')].join('-');
+  await page.locator('input[type="date"]').fill(departureDate);
   await page.getByTestId('offer-ride-step-1').click();
   await page.getByPlaceholder(/toyota camry 2023/i).fill('Toyota Camry 2024');
   await page.getByTestId('offer-ride-step-2').click();
@@ -43,7 +46,8 @@ test('packages flow creates tracking @smoke', async ({ page }) => {
   await page.getByTestId('package-create-request').click();
   await expect(page.getByRole('heading', { name: /package request created/i })).toBeVisible();
   await expect(page.getByText('Tracking ID', { exact: true })).toBeVisible();
-  await expect(page.getByText('Handoff code', { exact: true })).toBeVisible();
+  await expect(page.getByText('Pickup code (give to driver)', { exact: true })).toBeVisible();
+  await expect(page.getByText('Delivery code (give to receiver)', { exact: true })).toBeVisible();
 });
 
 test('wallet stays available in local fallback mode @smoke', async ({ page }) => {
