@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS countries (
   CONSTRAINT valid_calendar CHECK (calendar_type IN ('gregorian', 'hijri', 'both'))
 );
 -- Index for fast lookups
-CREATE INDEX idx_countries_iso_alpha2 ON countries(iso_alpha2);
+CREATE INDEX IF NOT EXISTS idx_countries_iso_alpha2 ON countries(iso_alpha2);
 CREATE INDEX idx_countries_status ON countries(status);
 CREATE INDEX idx_countries_priority ON countries(priority);
 -- Update trigger
