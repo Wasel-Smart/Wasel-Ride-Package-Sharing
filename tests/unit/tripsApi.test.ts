@@ -143,7 +143,7 @@ describe('tripsAPI Edge Function workflows', () => {
   it('builds a URL-encoded public trip search request', async () => {
     workflow.requestEdgeJson.mockResolvedValue([trip]);
     await expect(tripsAPI.searchTrips('Amman & Zarqa', 'Aqaba', '2026-12-10', 2)).resolves.toEqual([trip]);
-    const options = workflow.requestEdgeJson.mock.calls[0][0];
+    const options = workflow.requestEdgeJson.mock.calls[0]![0];
     expect(options.path).toContain('/trips/search?');
     expect(new URLSearchParams(options.path.split('?')[1]).get('from')).toBe('Amman & Zarqa');
     expect(new URLSearchParams(options.path.split('?')[1]).get('to')).toBe('Aqaba');
