@@ -85,9 +85,9 @@ WHERE fk.contype = 'f'
       AND i.indpred IS NULL
       AND i.indnkeyatts >= cardinality(fk.conkey)
       AND (
-        SELECT array_agg(i.indkey[s]::smallint ORDER BY s)
-        FROM generate_subscripts(i.indkey, 1) AS s
-        WHERE s < cardinality(fk.conkey)
+        SELECT array_agg(i.indkey[subscripts.position]::smallint ORDER BY subscripts.position)
+        FROM generate_subscripts(i.indkey, 1) AS subscripts(position)
+        WHERE subscripts.position < cardinality(fk.conkey)
       ) = fk.conkey
   )
 ORDER BY object_name, fk.conname;
@@ -175,7 +175,7 @@ SELECT
   role_name AS object_name,
   'Client role can CREATE objects in public; revoke unless explicitly required.' AS detail
 FROM (VALUES ('anon'), ('authenticated')) AS roles(role_name)
-WHERE has_schema_privilege(role_name, 'public', 'CREATE')
+WHERE has_schema_privilege(role_name::name, 'public', 'CREATE')
 ORDER BY object_name;
 
 -- 10. Table access patterns with high sequential-scan volume. INFO only:
