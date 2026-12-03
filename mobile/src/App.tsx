@@ -135,7 +135,6 @@ function AppShell({ linking }: { linking: Parameters<typeof NavigationContainer>
         barStyle={isDark ? 'light-content' : 'dark-content'}
       />
       <OfflineBanner />
-      {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
       <NavigationContainer linking={linking} fallback={<View style={{ flex: 1, backgroundColor: themeColors.bg }} />} {...({ ref: navigationRef } as any)}>
         <AppNavigator />
       </NavigationContainer>
