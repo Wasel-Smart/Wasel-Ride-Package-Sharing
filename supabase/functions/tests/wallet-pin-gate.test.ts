@@ -43,21 +43,21 @@ Deno.test('enforceWalletPin — setting the first PIN (amount 0) requires a PIN'
 });
 
 Deno.test('enforceWalletPin — a large amount from a wallet with no PIN is refused with PIN_SETUP_REQUIRED', async () => {
-  const denied = await enforceWalletPin(untouchedAdmin, 'user-1', { pin_hash: null }, undefined, 500);
+  const denied = await enforceWalletPin(untouchedAdmin, 'user-1', { pin_hash: null }, undefined);
   assertEquals(denied?.status, 403);
   const body = await denied?.json();
   assertEquals(body.code, 'PIN_SETUP_REQUIRED');
 });
 
 Deno.test('enforceWalletPin — PIN is always required regardless of amount', async () => {
-  const denied = await enforceWalletPin(untouchedAdmin, 'user-1', { pin_hash: null }, undefined, 25);
+  const denied = await enforceWalletPin(untouchedAdmin, 'user-1', { pin_hash: null }, undefined);
   assertEquals(denied?.status, 403);
   const body = await denied?.json();
   assertEquals(body.code, 'PIN_SETUP_REQUIRED');
 });
 
 Deno.test('enforceWalletPin — a wallet with a PIN refuses a missing or malformed PIN before any lookup', async () => {
-  const missing = await enforceWalletPin(untouchedAdmin, 'user-1', { pin_hash: 'pbkdf2_sha256$x' }, undefined, 5);
+  const missing = await enforceWalletPin(untouchedAdmin, 'user-1', { pin_hash: 'pbkdf2_sha256$x' }, undefined);
   assertEquals(missing?.status, 403);
   assertEquals((await missing?.json()).code, 'PIN_REQUIRED');
 
