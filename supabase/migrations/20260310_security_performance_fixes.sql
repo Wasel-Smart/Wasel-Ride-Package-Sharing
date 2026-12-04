@@ -500,9 +500,41 @@ CREATE TRIGGER update_rating_on_review
 
 -- ── View: Trip Search with Driver Info ──────────────────────────────────────
 
+-- Preserve the legacy view's stable output column order. The trips table
+-- gained driver_id ahead of user_id, so SELECT t.* would shift the public view's
+-- second column and PostgreSQL refuses CREATE OR REPLACE VIEW with that change.
 CREATE OR REPLACE VIEW v_trips_with_driver AS
-SELECT 
-  t.*,
+SELECT
+  t.id,
+  t.user_id,
+  t.origin,
+  t.destination,
+  t.origin_lat,
+  t.origin_lng,
+  t.destination_lat,
+  t.destination_lng,
+  t.departure_time,
+  t.arrival_time,
+  t.duration_minutes,
+  t.distance_km,
+  t.total_seats,
+  t.available_seats,
+  t.booked_seats,
+  t.price_per_seat,
+  t.luggage_allowed,
+  t.status,
+  t.created_at,
+  t.updated_at,
+  t.deleted_at,
+  t.trip_type,
+  t.route_polyline,
+  t.started_at,
+  t.completed_at,
+  t.cancelled_at,
+  t.cancellation_reason,
+  t.cancelled_by,
+  t.currency,
+  t.estimated_duration_minutes,
   p.full_name AS driver_name,
   p.avatar_url AS driver_avatar,
   p.rating_as_driver AS driver_rating,
