@@ -1,6 +1,8 @@
 export const FIND_RIDE_PACKAGE_WEIGHTS = ['<1 kg', '1-3 kg', '3-5 kg', '5-10 kg'] as const;
 
 export type FindRideStaticCopy = {
+  activeBookings: (count: number) => string;
+  viewMyTrips: string;
   tabRide: string;
   tabPackage: string;
   pageSub: string;
@@ -21,6 +23,8 @@ export type FindRideStaticCopy = {
 export function getFindRideStaticCopy(ar: boolean): FindRideStaticCopy {
   if (ar) {
     return {
+      activeBookings: (count: number) => `${count} حجوزات نشطة قيد التنفيذ`,
+      viewMyTrips: 'عرض في رحلاتي',
       tabRide: 'دوّر على رحلة',
       tabPackage: 'ابعث طرد',
       pageSub: 'ابحث عن الرحلات بين المدن واحجز مقعدك عند توفر رحلة.',
@@ -44,6 +48,8 @@ export function getFindRideStaticCopy(ar: boolean): FindRideStaticCopy {
   }
 
   return {
+    activeBookings: (count: number) => `${count} active ${count === 1 ? 'booking' : 'bookings'} in progress`,
+    viewMyTrips: 'View in My Trips',
     tabRide: 'Find a Ride',
     tabPackage: 'Send Package',
     pageSub: 'Search intercity routes and book when a ride is available.',
