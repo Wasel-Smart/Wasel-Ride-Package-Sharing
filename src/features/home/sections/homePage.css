@@ -881,3 +881,19 @@ a.wasel-home-section-action {
   background: linear-gradient(90deg, #0369a1, #0ea5e9);
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
+
+
+/* Keyboard and reduced-motion refinements for primary homepage actions. */
+.wasel-bento-tile:focus-visible {
+  outline: 2px solid var(--wasel-focus, #00E5FF);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wasel-home-action-card,
+  .wasel-bento-tile,
+  .wasel-home-corridor {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
