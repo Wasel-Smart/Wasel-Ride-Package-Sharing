@@ -1,4 +1,4 @@
-{
+﻿{
   "wasel": "Wasel",
   "loading": "Loading disputes…",
   "save": "Save",
@@ -168,7 +168,7 @@
   },
   "overview": "Overview",
   "quickActions": "Quick Actions",
-  "findRide": "Find a Ride",
+  "findRideQuick": "Find a Ride",
   "offerRide": "Offer a ride",
   "viewTrips": "View My Trips",
   "stats": {
