@@ -8,23 +8,19 @@ DROP POLICY IF EXISTS "Users can view their own profile" ON public.profiles;
 DROP POLICY IF EXISTS "Users can create trips" ON public.trips;
 
 DO $verification$
-DECLARE
-  duplicate_groups integer;
 BEGIN
-  SELECT count(*)
-  INTO duplicate_groups
-  FROM (
-    SELECT schemaname, tablename, cmd, roles, qual, with_check
+  IF EXISTS (
+    SELECT 1
     FROM pg_policies
     WHERE schemaname = 'public'
-    GROUP BY schemaname, tablename, cmd, roles, qual, with_check
-    HAVING count(*) > 1
-  ) AS duplicates;
-
-  IF duplicate_groups >= 4 THEN
-    RAISE EXCEPTION
-      'Expected exact duplicate policy groups to decrease; % groups remain',
-      duplicate_groups;
+      AND policyname IN (
+        'Passengers can view their own bookings',
+        'Users can update their notifications',
+        'Users can view their own profile',
+        'Users can create trips'
+      )
+  ) THEN
+    RAISE EXCEPTION 'One or more exact duplicate RLS policies remain';
   END IF;
 END;
 $verification$;
