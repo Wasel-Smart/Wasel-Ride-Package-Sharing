@@ -262,14 +262,15 @@ describe('MobileBottomNav', () => {
 
   it('keeps parent navigation active for nested routes only', async () => {
     const { MobileBottomNav } = await import('@/components/MobileBottomNav');
-    const { rerender } = render(
+    const firstRender = render(
       <MemoryRouter initialEntries={['/app/packages/history']}>
         <MobileBottomNav />
       </MemoryRouter>,
     );
     expect(screen.getByRole('link', { name: 'Packages' }).getAttribute('aria-current')).toBe('page');
+    firstRender.unmount();
 
-    rerender(
+    render(
       <MemoryRouter initialEntries={['/app/packages-extra']}>
         <MobileBottomNav />
       </MemoryRouter>,
