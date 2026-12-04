@@ -18,8 +18,9 @@ import process from 'node:process';
 
 const ROOT = process.cwd();
 const KEY_VARS = [
-  'VITE_SUPABASE_ANON_KEY',
+  // Match runtime precedence in src/utils/supabase/info.tsx.
   'VITE_SUPABASE_PUBLISHABLE_KEY',
+  'VITE_SUPABASE_ANON_KEY',
   'VITE_PUBLIC_SUPABASE_ANON_KEY',
 ];
 const IS_PRODUCTION_BUILD = process.env.VERCEL_ENV === 'production';

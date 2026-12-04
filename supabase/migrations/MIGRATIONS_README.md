@@ -121,6 +121,29 @@ Every migration has a corresponding rollback script:
 
 ---
 
+## Database quality audit
+
+Run `supabase/ops/database_quality_audit.sql` against staging and production before
+release reviews. It is read-only and reports:
+
+- RLS disabled on ordinary and partitioned public tables, plus intentionally
+  policy-free tables for owner confirmation.
+- Foreign keys without a valid supporting index.
+- Invalid indexes and unvalidated constraints.
+- Public views that do not use `security_invoker`.
+- SECURITY DEFINER functions without a pinned search path or callable by anon.
+- Client CREATE privileges on the public schema.
+- Workload statistics that may indicate sequential-scan hotspots or unused indexes.
+
+Treat HIGH findings as release blockers. MEDIUM findings require review. INFO
+findings are diagnostic only: do not add or drop indexes based only on counters;
+inspect real endpoint plans with `EXPLAIN (ANALYZE, BUFFERS)` and account for
+statistics-reset time and workload seasonality.
+
+The audit does not apply fixes. Any proposed schema change must be a new uniquely
+versioned migration, tested against a disposable/staging database, with a rollback
+plan and verified against the actual production migration history.
+
 ## Applying migrations safely
 
 There is no valid production cutover sequence documented yet. First reconcile local

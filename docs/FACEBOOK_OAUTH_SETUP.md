@@ -26,20 +26,19 @@ The codebase already implements the OAuth flow. There is no JavaScript SDK integ
 | Facebook App ID | `2154021471813673` | Facebook Developers → Waseljo → Settings → Basic |
 | Facebook App Mode | **Live** | Facebook Developers → Waseljo → Settings → Basic → App Mode |
 | Facebook App Secret | (rotated, never in repo or chat) | Facebook Developers → Waseljo → Settings → Basic → "Show" |
-| Facebook Login → Valid OAuth Redirect URIs | `https://zexlxabdcsjefptmjhuq.supabase.co/auth/v1/callback` | Facebook Developers → Waseljo → Facebook Login → Settings |
+| Facebook Login → Valid OAuth Redirect URIs | `https://abkppuprydocccriuitk.supabase.co/auth/v1/callback` | Facebook Developers → Waseljo → Facebook Login → Settings |
 | Supabase Auth Provider → Facebook enabled | ON | Supabase dashboard → Authentication → Providers → Facebook |
 | Supabase Auth Provider → Facebook Client ID | `2154021471813673` | Supabase dashboard → Authentication → Providers → Facebook |
-| Supabase Auth Provider → Facebook Client Secret | (rotated, never in repo or chat) | Old Supabase dashboard → Authentication → Providers → Facebook |
-| Supabase Auth Provider → Facebook Callback URL | `https://zexlxabdcsjefptmjhuq.supabase.co/auth/v1/callback` | Supabase dashboard → Authentication → Providers → Facebook |
-| Vercel env `VITE_SUPABASE_URL` | `https://zexlxabdcsjefptmjhuq.supabase.co` | Vercel → wasel-jo → Settings → Environment Variables |
+| Supabase Auth Provider → Facebook Client Secret | (rotated, never in repo or chat) | Supabase Dashboard → Authentication → Providers → Facebook |
+| Supabase Auth Provider → Facebook Callback URL | `https://abkppuprydocccriuitk.supabase.co/auth/v1/callback` | Supabase dashboard → Authentication → Providers → Facebook |
+| Vercel env `VITE_SUPABASE_URL` | `https://abkppuprydocccriuitk.supabase.co` | Vercel → wasel-jo → Settings → Environment Variables |
 | Vercel env `VITE_SUPABASE_PUBLISHABLE_KEY` | (current Supabase publishable key) | Vercel → wasel-jo → Settings → Environment Variables |
-| Vercel env `VITE_FACEBOOK_APP_ID` | `2154021471813673` | Vercel → wasel-jo → Settings → Environment Variables |
-| Vercel env `SUPABASE_AUTH_FACEBOOK_CLIENT_ID` | `2154021471813673` | Vercel → wasel-jo → Settings → Environment Variables |
-| Vercel env `SUPABASE_AUTH_FACEBOOK_CLIENT_SECRET` | (current Facebook App Secret) | Vercel → wasel-jo → Settings → Environment Variables |
+| Facebook App ID | `2154021471813673` | Supabase Dashboard → Authentication → Providers → Facebook |
+
 | Vercel Deployment Protection → Vercel Authentication | **OFF** | Vercel → wasel-jo → Settings → Deployment Protection |
 | Vercel Deployment Protection → Password Protection | **OFF** | Vercel → wasel-jo → Settings → Deployment Protection |
 
-The `VITE_FACEBOOK_APP_ID` env var is intentionally not read by the web app at runtime (the comment in `.env.example` documents this). It is only kept because deploy scripts copy it to Vercel. The real OAuth credentials are read server-side by Supabase.
+The Facebook App ID and App Secret are configured in Supabase Authentication → Providers → Facebook. They are not Vercel variables. Never expose the App Secret through a `VITE_*` variable or store it in a production frontend environment.
 
 ## 2. Step-by-step setup
 
@@ -48,31 +47,29 @@ The `VITE_FACEBOOK_APP_ID` env var is intentionally not read by the web app at r
 1. Open https://developers.facebook.com/apps/2154021471813673/.
 2. **Settings → Basic**:
    - App Mode: toggle to **Live** (a banner at the top confirms the change).
-   - Copy **App ID** and **App Secret**. The App ID is public (`VITE_FACEBOOK_APP_ID`); the App Secret must only ever be pasted into Supabase and Vercel, never into chat or git.
+   - Copy **App ID** and **App Secret**. The App ID is public and may be used by the local verification script. Enter the App Secret only in Supabase Authentication → Providers → Facebook; never put it in Vercel, chat, or git.
 3. **Facebook Login → Settings**:
-   - **Valid OAuth Redirect URIs**: add exactly `https://zexlxabdcsjefptmjhuq.supabase.co/auth/v1/callback`.
+   - **Valid OAuth Redirect URIs**: add exactly `https://abkppuprydocccriuitk.supabase.co/auth/v1/callback`.
    - Click **Save Changes**.
 4. Confirm the app is set to **Live** and is not in development / restricted mode.
 
-### 2.2 Supabase project (`zexlxabdcsjefptmjhuq`)
+### 2.2 Supabase project (`abkppuprydocccriuitk`)
 
-1. Open https://supabase.com/dashboard/project/zexlxabdcsjefptmjhuq/auth/providers.
+1. Open https://supabase.com/dashboard/project/abkppuprydocccriuitk/auth/providers.
 2. **Authentication → Providers → Facebook**:
    - **Facebook enabled**: ON.
    - **Facebook Client ID**: `2154021471813673`.
    - **Facebook Secret**: paste the current Facebook App Secret.
-   - **Callback URL**: `https://zexlxabdcsjefptmjhuq.supabase.co/auth/v1/callback` (read-only; this is your project's fixed callback).
+   - **Callback URL**: `https://abkppuprydocccriuitk.supabase.co/auth/v1/callback` (read-only; this is your project's fixed callback).
    - Save.
 
 ### 2.3 Vercel project (`wasel-jo`)
 
 1. Open https://vercel.com/wasel2/wasel-jo → Settings → Environment Variables.
 2. For **Production** environment, ensure these are set (hide the values; mark as Sensitive):
-   - `VITE_SUPABASE_URL` = `https://zexlxabdcsjefptmjhuq.supabase.co`
+   - `VITE_SUPABASE_URL` = `https://abkppuprydocccriuitk.supabase.co`
    - `VITE_SUPABASE_PUBLISHABLE_KEY` = current publishable key (from Supabase → Settings → API)
-   - `VITE_FACEBOOK_APP_ID` = `2154021471813673`
-   - `SUPABASE_AUTH_FACEBOOK_CLIENT_ID` = `2154021471813673`
-   - `SUPABASE_AUTH_FACEBOOK_CLIENT_SECRET` = current Facebook App Secret
+   - Do not add Facebook client secrets to Vercel. Configure the App ID and App Secret in Supabase Dashboard → Authentication → Providers → Facebook.
 3. **Settings → Deployment Protection**:
    - **Vercel Authentication**: **OFF**.
    - **Password Protection**: **OFF**.
@@ -82,12 +79,11 @@ The `VITE_FACEBOOK_APP_ID` env var is intentionally not read by the web app at r
 
 The repo's `.env` and `.env.production` are gitignored. They should match the production Supabase project so that local dev and production agree.
 
-- `VITE_SUPABASE_URL` = `https://zexlxabdcsjefptmjhuq.supabase.co`
+- `VITE_SUPABASE_URL` = `https://abkppuprydocccriuitk.supabase.co`
 - `VITE_SUPABASE_PUBLISHABLE_KEY` = current publishable key
 - `VITE_FACEBOOK_APP_ID` = `2154021471813673`
-- `SUPABASE_AUTH_FACEBOOK_CLIENT_ID` = `2154021471813673`
-- `.env:235` `SUPABASE_AUTH_FACEBOOK_CLIENT_SECRET` = leave as `SET_IN_SECRET_MANAGER` (real secret stays in Supabase UI; do not write it into a OneDrive-synced file)
-- `.env.production` mirrors the same values for the build step.
+- `SUPABASE_AUTH_FACEBOOK_CLIENT_ID` and `SUPABASE_AUTH_FACEBOOK_CLIENT_SECRET` are only needed when running local Supabase CLI configuration. Do not add them to Vercel. Keep any local secret outside synced folders.
+- `.env.production` needs only the Supabase URL and publishable key for the frontend build.
 
 The codebase does not use `VITE_FACEBOOK_APP_ID` at runtime. The local value is for parity only.
 
@@ -101,7 +97,7 @@ node scripts/verify-facebook-oauth.mjs --production
 
 The script:
 - Parses `.env` and `.env.production` for the expected Supabase URL, App ID, and publishable key.
-- Calls `https://zexlxabdcsjefptmjhuq.supabase.co/auth/v1/authorize?provider=facebook` and asserts a 302 redirect to `facebook.com/dialog/oauth` with the correct `client_id` and `redirect_uri`.
+- Calls `https://abkppuprydocccriuitk.supabase.co/auth/v1/authorize?provider=facebook` and asserts a 302 redirect to `facebook.com/dialog/oauth` with the correct `client_id` and `redirect_uri`.
 - (with `--production`) Fetches `https://www.wasel14.online/app/auth` and fails if it is gated by `vercel.com/sso-api` or `vercel.com/login`.
 
 ### 3.2 Browser test
@@ -110,7 +106,7 @@ The script:
 2. Click **Continue with Facebook**.
 3. **Expected**: Facebook consent dialog. After consenting, you land back on the app authenticated.
 4. **Failure: "Can't load URL / domain of this URL isn't included in the app's domains"** — Facebook site URL is missing. In Facebook Developers → Settings → Basic → Website, set Site URL to `https://www.wasel14.online`. This field is required even for OAuth.
-5. **Failure: "URL blocked: This redirect URL doesn't match…"** — `https://zexlxabdcsjefptmjhuq.supabase.co/auth/v1/callback` is missing from Facebook Login → Settings → Valid OAuth Redirect URIs. Add it and re-test.
+5. **Failure: "URL blocked: This redirect URL doesn't match…"** — `https://abkppuprydocccriuitk.supabase.co/auth/v1/callback` is missing from Facebook Login → Settings → Valid OAuth Redirect URIs. Add it and re-test.
 6. **Failure: "Facebook is not enabled in Supabase"** — Supabase provider is off or has a placeholder secret. Re-do §2.2.
 7. **Failure: Vercel SSO login page appears** — Deployment Protection is still on. Re-do §2.3 step 3.
 
@@ -136,4 +132,4 @@ When rotating any secret in this chain, do it in this order to minimize the chan
 5. Test the live button in an incognito window.
 6. Only then consider the rotation complete.
 
-Rotating a secret without updating all readers (Supabase provider, Vercel env var) will break login.
+Rotating the Facebook App Secret requires updating the value in Supabase Authentication → Providers → Facebook. No Vercel secret variable is used by the hosted Supabase OAuth provider.
