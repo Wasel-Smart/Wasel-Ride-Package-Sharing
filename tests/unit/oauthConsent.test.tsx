@@ -74,7 +74,7 @@ describe('OAuthConsent', () => {
         { replace: true },
       );
     });
-    expect(mocks.navigate.mock.calls[0][0]).toContain(
+    expect(String(mocks.navigate.mock.calls[0]?.[0])).toContain(
       encodeURIComponent('/oauth/consent?authorization_id=authorization-1'),
     );
   });
