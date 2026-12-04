@@ -373,8 +373,12 @@ export async function handleSetWalletPin ( request: Request, requestedUserId: st
     // lockout bucket as withdraw/send). Without this, anyone holding a stolen
     // session could set their own PIN and then pass the PIN gate on withdrawals.
     const existingWallet = await ensureWalletForUser( auth.admin, auth.canonicalUser.id );
-    const pinDenied = await enforceWalletPin( auth.admin, auth.canonicalUser.id, existingWallet, body.currentPin );
-    if ( pinDenied ) {return pinDenied;}
+    // First-time setup is allowed for the authenticated wallet owner. Replacing
+    // an existing PIN still requires the current PIN and inherits its lockout.
+    if ( existingWallet.pin_hash ) {
+      const pinDenied = await enforceWalletPin( auth.admin, auth.canonicalUser.id, existingWallet, body.currentPin );
+      if ( pinDenied ) {return pinDenied;}
+    }
     const pinHash = await hashWalletPin( pin );
     const { error } = await auth.admin
       .from( 'wallets' )
