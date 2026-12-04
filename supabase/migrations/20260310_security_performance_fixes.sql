@@ -644,7 +644,7 @@ ANALYZE profiles;
 ANALYZE messages;
 ANALYZE notifications;
 ANALYZE reviews;
-ANALYZE kv_store_0b1f4071;
+-- Legacy kv_store_0b1f4071 is optional and is not part of clean installations.
 -- ============================================================================
 -- MIGRATION COMPLETE
 -- ============================================================================
