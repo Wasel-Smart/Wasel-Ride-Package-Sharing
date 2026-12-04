@@ -13,16 +13,32 @@ type OAuthAuthorizationRequest = {
 
 type Decision = 'approve' | 'deny';
 
-function getSafeOAuthRedirect(value: string): string | null {
+function getSafeOAuthRedirect(value: string, registeredRedirectUri?: string): string | null {
   try {
     const target = new URL(value);
-    const isLocalHttp =
-      target.protocol === 'http:' &&
-      (target.hostname === 'localhost' ||
-        target.hostname === '127.0.0.1' ||
-        target.hostname === '[::1]');
-    if (target.protocol !== 'https:' && !isLocalHttp) { return null; }
+    if (['javascript:', 'data:', 'file:', 'blob:', 'vbscript:'].includes(target.protocol)) { return null; }
     if (target.username || target.password) { return null; }
+
+    // Supabase Auth validates redirect URIs against the registered OAuth client.
+    // For approve/deny responses, also bind the returned URL to the exact URI
+    // shown on the consent screen. This supports registered native deep links.
+    if (registeredRedirectUri) {
+      const registered = new URL(registeredRedirectUri);
+      if (
+        target.protocol !== registered.protocol ||
+        target.hostname !== registered.hostname ||
+        target.port !== registered.port ||
+        target.pathname !== registered.pathname ||
+        target.username !== registered.username ||
+        target.password !== registered.password
+      ) { return null; }
+
+      for (const [key, expectedValue] of registered.searchParams.entries()) {
+        if (!target.searchParams.getAll(key).includes(expectedValue)) { return null; }
+      }
+      if (registered.hash && target.hash !== registered.hash) { return null; }
+    }
+
     return target.toString();
   } catch {
     return null;
@@ -40,7 +56,6 @@ const COPY = {
     approve: 'Approve access',
     deny: 'Deny',
     loading: 'Checking your authorization request…',
-    signingIn: 'Redirecting you to sign in…',
     missing: 'No authorization request was provided. Start again from the application you want to connect.',
     notConfigured: 'Wasel authentication is not configured. Please try again later.',
     loadError: 'We could not verify this authorization request. It may have expired or already been used.',
@@ -64,7 +79,6 @@ const COPY = {
     approve: 'الموافقة على الوصول',
     deny: 'رفض',
     loading: 'جارٍ التحقق من طلب التفويض…',
-    signingIn: 'جارٍ تحويلك إلى تسجيل الدخول…',
     missing: 'لم يتم توفير طلب تفويض. ابدأ مجدداً من التطبيق الذي تريد ربطه.',
     notConfigured: 'خدمة تسجيل الدخول في واصل غير مهيأة. يرجى المحاولة لاحقاً.',
     loadError: 'تعذر التحقق من طلب التفويض. ربما انتهت صلاحيته أو تم استخدامه مسبقاً.',
@@ -163,8 +177,12 @@ export default function OAuthConsent() {
         throw result.error ?? new Error('Missing OAuth redirect');
       }
 
-      const destination = getSafeOAuthRedirect(result.data.redirect_url);
-      if (!destination) { throw new Error('Unsafe OAuth redirect'); }
+      const destination = getSafeOAuthRedirect(result.data.redirect_url, request.redirect_uri);
+      if (!destination) {
+        setError(copy.unsafeRedirect);
+        setSubmitting(null);
+        return;
+      }
       window.location.assign(destination);
     } catch {
       setError(copy.decisionError);
