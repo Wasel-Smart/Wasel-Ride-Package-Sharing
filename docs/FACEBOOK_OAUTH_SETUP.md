@@ -29,17 +29,16 @@ The codebase already implements the OAuth flow. There is no JavaScript SDK integ
 | Facebook Login → Valid OAuth Redirect URIs | `https://abkppuprydocccriuitk.supabase.co/auth/v1/callback` | Facebook Developers → Waseljo → Facebook Login → Settings |
 | Supabase Auth Provider → Facebook enabled | ON | Supabase dashboard → Authentication → Providers → Facebook |
 | Supabase Auth Provider → Facebook Client ID | `2154021471813673` | Supabase dashboard → Authentication → Providers → Facebook |
-| Supabase Auth Provider → Facebook Client Secret | (rotated, never in repo or chat) | Old Supabase dashboard → Authentication → Providers → Facebook |
+| Supabase Auth Provider → Facebook Client Secret | (rotated, never in repo or chat) | Supabase Dashboard → Authentication → Providers → Facebook |
 | Supabase Auth Provider → Facebook Callback URL | `https://abkppuprydocccriuitk.supabase.co/auth/v1/callback` | Supabase dashboard → Authentication → Providers → Facebook |
 | Vercel env `VITE_SUPABASE_URL` | `https://abkppuprydocccriuitk.supabase.co` | Vercel → wasel-jo → Settings → Environment Variables |
 | Vercel env `VITE_SUPABASE_PUBLISHABLE_KEY` | (current Supabase publishable key) | Vercel → wasel-jo → Settings → Environment Variables |
 | Facebook App ID | `2154021471813673` | Supabase Dashboard → Authentication → Providers → Facebook |
 
-
 | Vercel Deployment Protection → Vercel Authentication | **OFF** | Vercel → wasel-jo → Settings → Deployment Protection |
 | Vercel Deployment Protection → Password Protection | **OFF** | Vercel → wasel-jo → Settings → Deployment Protection |
 
-The Facebook App ID and App Secret belong in Supabase Authentication → Providers → Facebook. They are not required as Vercel variables; never expose the App Secret through a `VITE_*` variable.
+The Facebook App ID and App Secret are configured in Supabase Authentication → Providers → Facebook. They are not Vercel variables. Never expose the App Secret through a `VITE_*` variable or store it in a production frontend environment.
 
 ## 2. Step-by-step setup
 
@@ -48,7 +47,7 @@ The Facebook App ID and App Secret belong in Supabase Authentication → Provide
 1. Open https://developers.facebook.com/apps/2154021471813673/.
 2. **Settings → Basic**:
    - App Mode: toggle to **Live** (a banner at the top confirms the change).
-   - Copy **App ID** and **App Secret**. The App ID is public (`VITE_FACEBOOK_APP_ID`); the App Secret must only ever be pasted into Supabase and Vercel, never into chat or git.
+   - Copy **App ID** and **App Secret**. The App ID is public and may be used by the local verification script. Enter the App Secret only in Supabase Authentication → Providers → Facebook; never put it in Vercel, chat, or git.
 3. **Facebook Login → Settings**:
    - **Valid OAuth Redirect URIs**: add exactly `https://abkppuprydocccriuitk.supabase.co/auth/v1/callback`.
    - Click **Save Changes**.
@@ -83,9 +82,8 @@ The repo's `.env` and `.env.production` are gitignored. They should match the pr
 - `VITE_SUPABASE_URL` = `https://abkppuprydocccriuitk.supabase.co`
 - `VITE_SUPABASE_PUBLISHABLE_KEY` = current publishable key
 - `VITE_FACEBOOK_APP_ID` = `2154021471813673`
-- `SUPABASE_AUTH_FACEBOOK_CLIENT_ID` = `2154021471813673`
-- `.env:235` `SUPABASE_AUTH_FACEBOOK_CLIENT_SECRET` = leave as `SET_IN_SECRET_MANAGER` (real secret stays in Supabase UI; do not write it into a OneDrive-synced file)
-- `.env.production` mirrors the same values for the build step.
+- `SUPABASE_AUTH_FACEBOOK_CLIENT_ID` and `SUPABASE_AUTH_FACEBOOK_CLIENT_SECRET` are only needed when running local Supabase CLI configuration. Do not add them to Vercel. Keep any local secret outside synced folders.
+- `.env.production` needs only the Supabase URL and publishable key for the frontend build.
 
 The codebase does not use `VITE_FACEBOOK_APP_ID` at runtime. The local value is for parity only.
 
@@ -134,4 +132,4 @@ When rotating any secret in this chain, do it in this order to minimize the chan
 5. Test the live button in an incognito window.
 6. Only then consider the rotation complete.
 
-Rotating a secret without updating all readers (Supabase provider, Vercel env var) will break login.
+Rotating the Facebook App Secret requires updating the value in Supabase Authentication → Providers → Facebook. No Vercel secret variable is used by the hosted Supabase OAuth provider.
