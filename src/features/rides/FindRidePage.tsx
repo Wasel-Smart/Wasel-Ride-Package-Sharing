@@ -54,15 +54,15 @@ export function FindRidePage() {
 
         {/* Active bookings banner */}
         {bookedRideIds.size > 0 && (
-          <div className="wsl-banner-green">
+          <div className="wsl-banner-green" role="status" aria-live="polite" aria-atomic="true">
             <div className="wsl-row">
-              <CheckCircle2 size={16} color={DS.green} />
+              <CheckCircle2 size={16} color={DS.green} aria-hidden="true" />
               <span className="wsl-findride-u-1">
-                {bookedRideIds.size} active booking{bookedRideIds.size > 1 ? 's' : ''} in progress
+                {copy.activeBookings(bookedRideIds.size)}
               </span>
             </div>
             <WaselButton onClick={() => { void openMyTrips(); }} variant="outline" size="sm">
-              View in My Trips
+              {copy.viewMyTrips}
             </WaselButton>
           </div>
         )}
@@ -74,6 +74,7 @@ export function FindRidePage() {
               key={key}
               onClick={() => { void setTab(key); }}
               variant={tab === key ? 'primary' : 'outline'}
+              aria-pressed={tab === key}
             >
               {[copy.tabRide, copy.tabPackage][i]}
             </WaselButton>
@@ -221,6 +222,7 @@ export function FindRidePage() {
                     key={key}
                     onClick={() => { void setSort(key); }}
                     variant={sort === key ? 'primary' : 'outline'}
+                    aria-pressed={sort === key}
                     size="sm"
                   >
                     {[t.cheapest, t.earliest, t.topRated][i]}
