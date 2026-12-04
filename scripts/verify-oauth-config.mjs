@@ -116,6 +116,8 @@ function checkSupabaseConfig() {
   const hasOAuthServerConfig = configContent.includes('[auth.oauth_server]');
   const googleEnabled = configContent.match(/\[auth\.external\.google\][^[]*enabled\s*=\s*true/);
   const facebookEnabled = configContent.match(/\[auth\.external\.facebook\][^[]*enabled\s*=\s*true/);
+  const oauthServerEnabled = configContent.match(/\[auth\.oauth_server\][^[]*enabled\s*=\s*true/);
+  const oauthConsentPath = configContent.match(/\[auth\.oauth_server\][^[]*authorization_url_path\s*=\s*"\/oauth\/consent"/);
 
   log('\n🔍 Checking OAuth provider configuration:', 'cyan');
 
