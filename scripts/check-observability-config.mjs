@@ -13,14 +13,19 @@
  *   node scripts/check-observability-config.mjs --warn-only   (exit 0 but print warnings)
  */
 
-const IS_VERCEL_BUILD = process.env.VERCEL === '1';
-const IS_VERCEL_PRODUCTION_BUILD =
-  IS_VERCEL_BUILD && process.env.VERCEL_ENV === 'production';
+const VERCEL_ENV = process.env.VERCEL_ENV || '';
+const HAS_RECOGNIZED_VERCEL_ENV = ['production', 'preview', 'development'].includes(VERCEL_ENV);
+const IS_VERCEL_BUILD = process.env.VERCEL === '1' || HAS_RECOGNIZED_VERCEL_ENV;
+const IS_VERCEL_PRODUCTION_BUILD = IS_VERCEL_BUILD && VERCEL_ENV === 'production';
+const IS_VERCEL_PREVIEW_BUILD = IS_VERCEL_BUILD && VERCEL_ENV === 'preview';
 // GitHub CI and Vercel Preview builds do not have the production-only
 // observability configuration. Keep those checks informative without blocking
 // PR previews; enforce the complete client telemetry configuration on prod.
+// A Vercel build with no recognized target is deliberately NOT treated as a
+// preview: production checks fail closed when the deployment context is unknown.
 const WARN_ONLY = process.argv.includes('--warn-only') ||
-  ((process.env.CI === 'true' || IS_VERCEL_BUILD) && !IS_VERCEL_PRODUCTION_BUILD);
+  IS_VERCEL_PREVIEW_BUILD ||
+  (process.env.CI === 'true' && !IS_VERCEL_BUILD);
 
 const PLACEHOLDER_PATTERNS = [
   /paste_your/i,
