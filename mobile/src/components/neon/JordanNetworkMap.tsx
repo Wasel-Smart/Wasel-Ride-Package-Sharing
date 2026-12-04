@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -72,6 +72,7 @@ const LABELS = {
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 2.2;
 const ZOOM_STEP = 0.4;
+const REFERENCE_MAP = require('../../../assets/images/dashboard-network-reference.png');
 
 function clampZoom(value: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(value * 100) / 100));
@@ -180,6 +181,11 @@ function makeStyles(px: Px) {
       ...StyleSheet.absoluteFillObject,
       borderRadius: px(34),
       overflow: 'hidden',
+    },
+    referenceImage: {
+      ...StyleSheet.absoluteFillObject,
+      height: '100%',
+      width: '100%',
     },
     layer: {
       ...StyleSheet.absoluteFillObject,
@@ -297,7 +303,7 @@ function makeStyles(px: Px) {
 
 export const JordanNetworkMap = React.memo(function JordanNetworkMap({ testID }: { testID?: string }) {
   const px = useRefScale();
-  const { t } = useLanguage();
+  const { t, isRTL } = useLanguage();
   const styles = useMemo(() => makeStyles(px), [px]);
   const [zoom, setZoom] = useState(1);
 
@@ -314,6 +320,58 @@ export const JordanNetworkMap = React.memo(function JordanNetworkMap({ testID }:
       { scale: zoom },
     ];
   }, [px, zoom]);
+
+  if (!isRTL) {
+    return (
+      <View style={styles.root} testID={testID}>
+        <View style={styles.clip}>
+          <Image
+            accessibilityLabel="Jordan network map with ride, package, and bus routes between Amman, Irbid, Jerash, Mafraq, Zarqa, and Aqaba"
+            accessibilityRole="image"
+            resizeMode="stretch"
+            source={REFERENCE_MAP}
+            style={[styles.referenceImage, { transform: layerTransform }]}
+          />
+          <View style={styles.controls}>
+            <View style={styles.zoomGroup}>
+              <Pressable
+                accessibilityLabel={t('dashboard.zoomIn')}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: zoom >= MAX_ZOOM }}
+                disabled={zoom >= MAX_ZOOM}
+                onPress={zoomIn}
+                style={styles.controlButton}
+                testID="map-zoom-in"
+              >
+                <Ionicons color={neon.white} name="add" size={px(40)} />
+              </Pressable>
+              <View style={styles.controlDivider} />
+              <Pressable
+                accessibilityLabel={t('dashboard.zoomOut')}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: zoom <= MIN_ZOOM }}
+                disabled={zoom <= MIN_ZOOM}
+                onPress={zoomOut}
+                style={styles.controlButton}
+                testID="map-zoom-out"
+              >
+                <Ionicons color={neon.white} name="remove" size={px(40)} />
+              </Pressable>
+            </View>
+            <Pressable
+              accessibilityLabel={t('dashboard.recenter')}
+              accessibilityRole="button"
+              onPress={reset}
+              style={styles.locate}
+              testID="map-recenter"
+            >
+              <Ionicons color={neon.white} name="locate-outline" size={px(38)} />
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <GlassCard accent={neon.borderCyan} radius={px(36)} style={styles.root} testID={testID}>

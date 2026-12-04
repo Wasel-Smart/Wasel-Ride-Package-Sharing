@@ -2,13 +2,13 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DashboardHeader, DashboardHero, PAGE_MARGIN, StatusStrip, SystemStatusBar } from '../components/neon/DashboardChrome';
 import { FocusCorridorCard, MetricCard } from '../components/neon/DashboardCards';
 import JordanNetworkMap from '../components/neon/JordanNetworkMap';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useDashboardData } from '../features/dashboard/useDashboardData';
+import { getInitials } from '../features/dashboard/initials';
 import { useOffline } from '../hooks/useOffline';
 import { useAuth } from '../providers/AuthProvider';
 import { formatClock, neon, useRefScale, type Px } from '../styles/neon';
@@ -19,18 +19,6 @@ type NavProp = NativeStackNavigationProp<RootStackParamList>;
 /** Widest column the dashboard lays out in; matches `MAX_LAYOUT_WIDTH` in neon.ts. */
 const MAX_COLUMN_WIDTH = 520;
 const EMPTY = '\u2014';
-
-/** "Layla Nasser" → "LN"; falls back to "W" so the avatar is never blank. */
-export function getInitials(name: string): string {
-  const letters = name
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(word => Array.from(word)[0] ?? '')
-    .join('');
-  return letters ? letters.toUpperCase() : 'W';
-}
 
 function useClock(intervalMs = 30_000): Date {
   const [now, setNow] = useState(() => new Date());
@@ -47,7 +35,6 @@ const HomeScreen = React.memo(function HomeScreen() {
   const navigation = useNavigation<NavProp>();
   const { isRTL, language, setLanguage, t } = useLanguage();
   const { metrics, corridor } = useDashboardData(isOnline);
-  const insets = useSafeAreaInsets();
   const px = useRefScale();
   const styles = useMemo(() => makeStyles(px), [px]);
   const now = useClock();
@@ -77,16 +64,19 @@ const HomeScreen = React.memo(function HomeScreen() {
 
   const jod = t('dashboard.jod');
   const lane = metrics.pressureLane;
-  const seats = corridor.seatsAvailable != null ? `${corridor.seatsAvailable}/${corridor.seatsTotal}` : EMPTY;
-  const cargo = corridor.cargoKg != null ? `${corridor.cargoKg} ${t('dashboard.kg')}` : EMPTY;
-  const price = corridor.pricePerSeatJod != null ? `${corridor.pricePerSeatJod} ${jod}` : EMPTY;
+  const seats = corridor.seatsAvailable !== null && corridor.seatsAvailable !== undefined ? `${corridor.seatsAvailable}/${corridor.seatsTotal}` : EMPTY;
+  const cargo = corridor.cargoKg !== null && corridor.cargoKg !== undefined ? `${corridor.cargoKg} ${t('dashboard.kg')}` : EMPTY;
+  const price = corridor.pricePerSeatJod !== null && corridor.pricePerSeatJod !== undefined ? `${corridor.pricePerSeatJod} ${jod}` : EMPTY;
 
   return (
     <View style={styles.root} testID="home-screen">
       <View pointerEvents="none" style={styles.glowTop} />
       <View pointerEvents="none" style={styles.glowBottom} />
       <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingTop: Math.max(insets.top, px(24)) + px(8) }]}
+        // The app root SafeAreaView already applies the top inset. Keep only
+        // the reference's small gap above the header here to avoid counting
+        // the device notch twice and shifting the entire dashboard downward.
+        contentContainerStyle={[styles.scroll, { paddingTop: px(20) }]}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.column}>
@@ -132,7 +122,7 @@ const HomeScreen = React.memo(function HomeScreen() {
               series={metrics.yieldSeries}
               testID="dashboard-metric-yield"
               tone="blue"
-              value={metrics.yieldJod != null ? `${metrics.yieldJod.toFixed(2)} ${jod}` : EMPTY}
+              value={metrics.yieldJod !== null && metrics.yieldJod !== undefined ? `${metrics.yieldJod.toFixed(2)} ${jod}` : EMPTY}
               valueColor={neon.yellow}
             />
             <MetricCard
@@ -152,7 +142,7 @@ const HomeScreen = React.memo(function HomeScreen() {
               series={metrics.co2Series}
               testID="dashboard-metric-co2"
               tone="green"
-              value={metrics.co2Tons != null ? `${metrics.co2Tons} ${t('dashboard.tons')}` : EMPTY}
+              value={metrics.co2Tons !== null && metrics.co2Tons !== undefined ? `${metrics.co2Tons} ${t('dashboard.tons')}` : EMPTY}
               valueColor={neon.green}
             />
           </View>
@@ -180,7 +170,7 @@ const HomeScreen = React.memo(function HomeScreen() {
           <SystemStatusBar
             clock={clock}
             co2Label={t('dashboard.co2Saved')}
-            co2Value={metrics.co2Tons != null ? `${metrics.co2Tons} ${t('dashboard.tons')}` : EMPTY}
+            co2Value={metrics.co2Tons !== null && metrics.co2Tons !== undefined ? `${metrics.co2Tons} ${t('dashboard.tons')}` : EMPTY}
             liveLabel={t('dashboard.live')}
             online={isOnline}
             statusDetail={t(isOnline ? 'dashboard.allOperational' : 'dashboard.systemOfflineDetail')}

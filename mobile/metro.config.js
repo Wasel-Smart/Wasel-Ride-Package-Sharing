@@ -1,6 +1,13 @@
 const { getDefaultConfig } = require('expo/metro-config');
+const path = require('path');
 
 const config = getDefaultConfig(__dirname);
+
+// The mobile app imports shared design tokens from the repository workspace.
+// Metro only watches `mobile/` by default, so include the workspace root for
+// local development and production exports.
+const workspaceRoot = path.resolve(__dirname, '..');
+config.watchFolders = [workspaceRoot, path.join(workspaceRoot, 'packages', 'shared')];
 
 // Enable symlinks for monorepo support
 config.resolver.unstable_enableSymlinks = true;

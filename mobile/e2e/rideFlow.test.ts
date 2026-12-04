@@ -1,12 +1,10 @@
 import { device, element, by, expect, waitFor } from 'detox';
 
 // NOTE: Previously asserted `login-button` (real id: `sign-in-button`),
-// `welcome-message` (does not exist on HomeScreen), `quick-link-trips` /
-// `trips-screen` (HomeScreen has no "trips" quick action — its quick actions
-// are AdvancedSearch, Packages, and Driver), and `seats-selector` (real id:
-// `seats-input`). `quick-link-safety` also didn't exist — the real button is
-// `home-safety-center`. Rewritten to match AppNavigator / HomeScreen /
-// RideRequestScreen / SafetyScreen / WalletScreen as they actually exist.
+// `welcome-message` (does not exist on the dashboard), `quick-link-trips` /
+// `trips-screen`, and `seats-selector` (real id: `seats-input`).
+// Tabs are Dashboard / Find Ride / Offer Ride / Packages / More. Wallet and
+// Safety are reached through the More tab (`more-row-<screen>` ids).
 
 describe('Wasel Ride Flow', () => {
   beforeAll(async () => {
@@ -46,7 +44,9 @@ describe('Wasel Ride Flow', () => {
     await element(by.id('sign-in-button')).tap();
     await waitFor(element(by.id('home-screen'))).toBeVisible().withTimeout(10000);
 
-    await element(by.id('home-safety-center')).tap();
+    await element(by.id('more-tab')).tap();
+    await waitFor(element(by.id('more-screen'))).toBeVisible().withTimeout(5000);
+    await element(by.id('more-row-safety')).tap();
     await waitFor(element(by.id('safety-screen'))).toBeVisible().withTimeout(5000);
     await expect(element(by.id('sos-button'))).toBeVisible();
   });
@@ -57,7 +57,9 @@ describe('Wasel Ride Flow', () => {
     await element(by.id('sign-in-button')).tap();
     await waitFor(element(by.id('home-screen'))).toBeVisible().withTimeout(10000);
 
-    await element(by.id('wallet-tab')).tap();
+    await element(by.id('more-tab')).tap();
+    await waitFor(element(by.id('more-screen'))).toBeVisible().withTimeout(5000);
+    await element(by.id('more-row-wallet')).tap();
     await waitFor(element(by.id('wallet-screen'))).toBeVisible().withTimeout(5000);
     await expect(element(by.id('wallet-balance'))).toBeVisible();
   });

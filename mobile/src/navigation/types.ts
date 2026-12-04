@@ -24,6 +24,7 @@ export type RootStackParamList = {
   Map: undefined;
   Networks: undefined;
   Wallet: undefined;
+  Profile: undefined;
   Packages: undefined;
   DriverProfile: { driverId: string; driver?: Driver };
   PaymentMethods: undefined;
