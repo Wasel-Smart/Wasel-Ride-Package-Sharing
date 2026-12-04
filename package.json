@@ -104,7 +104,8 @@
     "edge:graph": "node scripts/check-edge-module-graph.mjs",
     "edge:types": "node scripts/check-edge-types.mjs",
     "edge:deploy": "npm run edge:sync && npm run edge:graph && npm run edge:types && supabase functions deploy $EDGE_FUNCTION_NAME --project-ref $SUPABASE_PROJECT_REF",
-    "build:rbac": "tsc -p packages/rbac/tsconfig.json"
+    "build:rbac": "tsc -p packages/rbac/tsconfig.json",
+    "verify:oauth:client": "node scripts/verify-waseljo-oauth-client.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.19.0",
