@@ -168,7 +168,7 @@
   },
   "overview": "Overview",
   "quickActions": "Quick Actions",
-  "findRideQuick": "Find a Ride",
+  "findRide": "Find a Ride",
   "offerRide": "Offer a ride",
   "viewTrips": "View My Trips",
   "stats": {
@@ -425,11 +425,7 @@
   "profilePhoto": "Profile Photo",
   "coverPhoto": "Cover Photo",
   "progress": "Verification Progress",
-  "complete": {
-    "title": "You're All Set!",
-    "description": "Start exploring Wasel's services and enjoy the ride.",
-    "action": "Get Started"
-  },
+  "complete": "Complete ride",
   "verified": "Verified successfully",
   "notStarted": "Not Started",
   "underReview": "Under Review",
@@ -1742,6 +1738,8 @@
   "incoming_booking_requests": "Incoming booking requests",
   "requested": "requested",
   "seat_on": "seat on",
+  "confirmed_label": "confirmed —",
+  "complete_hint": "Paid and confirmed. Complete the ride after drop-off to release your earnings.",
   "book_a_ride": "Book a Ride",
   "active_booking": "active booking",
   "in_progress": "in progress",

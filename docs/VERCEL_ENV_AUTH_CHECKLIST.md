@@ -7,16 +7,16 @@ Mark each as **Production** environment. Server-only vars must NOT have the `VIT
 
 | Variable | Value | Scope |
 |---|---|---|
-| `SUPABASE_URL` | `https://zexlxabdcsjefptmjhuq.supabase.co` | Server |
+| `SUPABASE_URL` | `https://abkppuprydocccriuitk.supabase.co` | Server |
 | `SUPABASE_ANON_KEY` | `sb_publishable_<your_publishable_key>` | Server |
-| `VITE_SUPABASE_URL` | `https://zexlxabdcsjefptmjhuq.supabase.co` | Client |
+| `VITE_SUPABASE_URL` | `https://abkppuprydocccriuitk.supabase.co` | Client |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_<your_publishable_key>` | Client |
 | `VITE_SUPABASE_ANON_KEY` | `sb_publishable_<your_publishable_key>` | Client |
 | `VITE_APP_URL` | `https://www.wasel14.online` | Client |
 | `VITE_AUTH_CALLBACK_PATH` | `/app/auth/callback` | Client |
 | `VITE_EDGE_FUNCTION_NAME` | `make-server-0b1f4071` | Client |
-| `VITE_EDGE_FUNCTIONS_BASE_URL` | `https://zexlxabdcsjefptmjhuq.supabase.co/functions/v1` | Client |
-| `VITE_API_URL` | `https://zexlxabdcsjefptmjhuq.supabase.co/functions/v1/make-server-0b1f4071` | Client |
+| `VITE_EDGE_FUNCTIONS_BASE_URL` | `https://abkppuprydocccriuitk.supabase.co/functions/v1` | Client |
+| `VITE_API_URL` | `https://abkppuprydocccriuitk.supabase.co/functions/v1/make-server-0b1f4071` | Client |
 | `VITE_DATA_PATH` | `edge` | Client |
 
 ## Required for OAuth (Google / Facebook)
@@ -45,14 +45,14 @@ https://www.wasel14.online
 
 Go to **APIs & Services → Credentials → OAuth 2.0 Client → Authorized redirect URIs** and add:
 ```
-https://zexlxabdcsjefptmjhuq.supabase.co/auth/v1/callback
+https://abkppuprydocccriuitk.supabase.co/auth/v1/callback
 ```
 
 ## Required in Facebook Developer Console
 
 Go to **Facebook Login → Settings → Valid OAuth Redirect URIs** and add:
 ```
-https://zexlxabdcsjefptmjhuq.supabase.co/auth/v1/callback
+https://abkppuprydocccriuitk.supabase.co/auth/v1/callback
 ```
 
 ## Notes

@@ -168,7 +168,7 @@
   },
   "overview": "نظرة عامة",
   "quickActions": "إجراءات سريعة",
-  "findRideQuick": "دوّر على رحلة",
+  "findRide": "دوّر على رحلة",
   "offerRide": "عرض رحلة",
   "viewTrips": "عرض رحلاتي",
   "stats": {
@@ -425,11 +425,7 @@
   "profilePhoto": "صورة الملف الشخصي",
   "coverPhoto": "صورة الغلاف",
   "progress": "تقدم التحقق",
-  "complete": {
-    "title": "أنت جاهز!",
-    "description": "ابدأ استكشاف خدمات واصل واستمتع بالرحلة.",
-    "action": "ابدأ الآن"
-  },
+  "complete": "إكمال الرحلة",
   "verified": "تم التحقق بنجاح",
   "notStarted": "لم يبدأ",
   "underReview": "قيد المراجعة",
@@ -1742,6 +1738,8 @@
   "incoming_booking_requests": "طلبات حجز واردة",
   "requested": "مطلوب",
   "seat_on": "مقعد على",
+  "confirmed_label": "مؤكّد —",
+  "complete_hint": "مدفوع ومؤكّد. أكمل الرحلة بعد الوصول لتصرف أرباحك.",
   "book_a_ride": "احجز رحلة",
   "active_booking": "حجز نشط",
   "in_progress": "قيد التنفيذ",

@@ -104,7 +104,7 @@ curl -X POST https://www.wasel14.online/v1/notifications/test \
 
 ## 4. Supabase
 
-**Dashboard:** https://supabase.com/dashboard/project/zexlxabdcsjefptmjhuq/settings/api
+**Dashboard:** https://supabase.com/dashboard/project/abkppuprydocccriuitk/settings/api
 
 ### 4a. Service Role Key (`SUPABASE_SERVICE_ROLE_KEY`)
 1. Go to **Settings → API**

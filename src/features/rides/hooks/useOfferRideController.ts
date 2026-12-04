@@ -126,13 +126,22 @@ export function useOfferRideController() {
     .filter(ride => ride.from === form.from && ride.to === form.to)
     .slice(0, 3);
 
+  // Pending requests the driver must accept/decline, plus confirmed bookings
+  // awaiting the driver's terminal "complete" action (which triggers the
+  // server-side payout chain). Completed ones drop out of the list.
   const incomingRequests = user
     ? getBookingsForDriver(user.id, getConnectedRides())
         .filter(booking => {
           const liveBooking = rideBookings.find(item => item.id === booking.id);
-          return (liveBooking ?? booking).status === 'pending_driver';
+          const status = (liveBooking ?? booking).status;
+          return status === 'pending_driver' || status === 'confirmed';
         })
-        .slice(0, 4)
+        .sort((a, b) => {
+          const rank = (booking: typeof a) =>
+            (rideBookings.find(item => item.id === booking.id) ?? booking).status === 'pending_driver' ? 0 : 1;
+          return rank(a) - rank(b);
+        })
+        .slice(0, 6)
     : [];
 
   // ── Quick metrics for sidebar panel ──────────────────────────────────────

@@ -108,7 +108,7 @@ jobs:
             selected_token="$STAGING_SUPABASE_ACCESS_TOKEN"
             selected_password="$STAGING_SUPABASE_DB_PASSWORD"
           else
-            selected_ref="zexlxabdcsjefptmjhuq"
+            selected_ref="abkppuprydocccriuitk"
             selected_token="$PROD_SUPABASE_ACCESS_TOKEN"
             selected_password="$PROD_SUPABASE_DB_PASSWORD"
           fi

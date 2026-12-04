@@ -4,7 +4,7 @@
 --
 -- !! DO NOT PUSH THIS FILE TO THE PRODUCTION PROJECT AS-IS !!
 -- It was written against the LEGACY local schema (profiles, kv_store_0b1f4071,
--- trips.id, v_user_bookings). Production (zexlxabdcsjefptmjhuq) has none of
+-- trips.id, v_user_bookings). Production (abkppuprydocccriuitk) has none of
 -- profiles / kv_store / v_user_* and keys trips by trip_id, so:
 --   * sections 2 and 3 would silently do nothing, and
 --   * the section 1 trigger would raise "column t.id does not exist" at runtime.

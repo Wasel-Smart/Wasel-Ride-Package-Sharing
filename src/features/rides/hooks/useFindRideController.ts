@@ -42,7 +42,7 @@ import {
   updateRideBooking,
   type RideBookingRecord,
 } from '../../../services/rideLifecycle';
-import { walletApi } from '../../../services/wallet/walletApi';
+import { bookingsAPI } from '../../../services/bookings';
 import { getCorridorOpportunity, getMarketplaceNodes } from '../../../config/wasel-movement-network';
 import {
   CITIES,
@@ -360,27 +360,34 @@ export function useFindRideController() {
         pricePerSeatJod: finalPrice,
         routeMode: 'network_inventory',
       });
-      setBookingSuccess({
-        status: booking.status as BookingSuccessState['status'],
-        routeLabel: t.routeLabel(ride.from, ride.to),
-        driverName: ride.driver.name,
-        priceJod: finalPrice,
-        ticketCode: booking.ticketCode,
-      });
-
-      if (booking.status === 'confirmed') {
+      // ── Canonical money path: settle the booking payment server-side. ──
+      // app_settle_booking_payment debits the passenger wallet, marks the
+      // booking paid, and flips pending_payment → confirmed atomically. The
+      // driver's later "complete" action can then trigger the payout RPC
+      // against a genuinely paid booking.
+      let effectiveStatus = booking.status;
+      if (booking.backendBookingId) {
         try {
-          await walletApi.pay(bookingUser.id, finalPrice, 'ride_booking', {
-            referenceId: booking.id,
-            metadata: { rideId: ride.id, from: ride.from, to: ride.to, seats: 1 },
+          const settlement = await bookingsAPI.settlePayment(booking.backendBookingId, {
+            paymentMethod: 'wallet_balance',
+            debitWallet: true,
           });
+          if (settlement.payment_status === 'paid') {
+            effectiveStatus = 'confirmed';
+            await updateRideBooking(
+              booking.id,
+              { status: 'confirmed', paymentStatus: 'captured' },
+              { sync: false },
+            );
+            setRideBookings(getRideBookings());
+          }
         } catch (paymentError) {
-          console.error('[Wallet] ride booking payment failed, cancelling booking:', paymentError);
+          console.error('[Booking] wallet settlement failed, cancelling booking:', paymentError);
           let cancelFailed = false;
           try { await updateRideBooking(booking.id, { status: 'cancelled' }); }
           catch (cancelError) {
             cancelFailed = true;
-            console.error('[Wallet] booking cancellation after payment failure also failed:', cancelError);
+            console.error('[Booking] cancellation after settlement failure also failed:', cancelError);
           }
           setRideBookings(getRideBookings());
           setBookingSuccess(null);
@@ -394,20 +401,23 @@ export function useFindRideController() {
           );
           return;
         }
-      } else {
-        walletApi.pay(bookingUser.id, finalPrice, 'ride_booking', {
-          referenceId: booking.id,
-          metadata: { rideId: ride.id, from: ride.from, to: ride.to, seats: 1 },
-        }).catch(err => { console.warn('[Wallet] deferred payment queued for driver-confirm flow:', err); });
       }
 
+      setBookingSuccess({
+        status: effectiveStatus as BookingSuccessState['status'],
+        routeLabel: t.routeLabel(ride.from, ride.to),
+        driverName: ride.driver.name,
+        priceJod: finalPrice,
+        ticketCode: booking.ticketCode,
+      });
+
       notificationsAPI.createNotification({
-        title: booking.status === 'pending_driver'
-          ? (ar ? 'تم إرسال طلب الرحلة' : 'Route request sent')
-          : t.bookingStarted,
-        message: booking.status === 'pending_driver'
-          ? t.routeRequestNotification(ride.from, ride.to, t.formatCurrency(finalPrice))
-          : t.seatConfirmedNotification(ride.from, ride.to, ride.time, t.formatCurrency(finalPrice)),
+        title: effectiveStatus === 'confirmed'
+          ? t.bookingStarted
+          : (ar ? 'تم إرسال طلب الرحلة' : 'Route request sent'),
+        message: effectiveStatus === 'confirmed'
+          ? t.seatConfirmedNotification(ride.from, ride.to, ride.time, t.formatCurrency(finalPrice))
+          : t.routeRequestNotification(ride.from, ride.to, t.formatCurrency(finalPrice)),
         type: 'booking',
         priority: 'high',
         action_url: '/app/my-trips?tab=rides',

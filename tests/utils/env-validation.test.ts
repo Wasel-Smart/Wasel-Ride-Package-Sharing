@@ -38,7 +38,7 @@ const mockGetSupabaseProjectRefFromJwt = vi.mocked(envResolvers.getSupabaseProje
 
 const baseEnv: EnvSource = {
   VITE_APP_URL: 'https://www.wasel14.online',
-  VITE_SUPABASE_URL: 'https://zexlxabdcsjefptmjhuq.supabase.co',
+  VITE_SUPABASE_URL: 'https://abkppuprydocccriuitk.supabase.co',
   VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_abc123',
   VITE_SENTRY_DSN: 'https://abc@sentry.io/123',
   VITE_APP_INSIGHTS_CONNECTION_STRING: 'InstrumentationKey=abc123-def456',
@@ -97,7 +97,7 @@ describe('validateRuntimeConfiguration()', () => {
   });
 
   it('returns errors when Supabase URL is not HTTPS in production', () => {
-    setupEnv({ VITE_SUPABASE_URL: 'http://zexlxabdcsjefptmjhuq.supabase.co' });
+    setupEnv({ VITE_SUPABASE_URL: 'http://abkppuprydocccriuitk.supabase.co' });
     const result = validateRuntimeConfiguration();
     expect(result.ok).toBe(false);
     expect(result.issues.some(i => i.key === 'VITE_SUPABASE_URL' && i.severity === 'error')).toBe(true);

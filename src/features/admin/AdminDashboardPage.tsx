@@ -122,7 +122,8 @@ useEffect(() => {
   }
 
   return (
-    <style>{`.admin-page-wrap { padding: var(--admin-pad, 1.5rem) }  @media (max-width: 600px) { .admin-page-wrap { --admin-pad: 0.75rem } }`}</style>
+    <>
+      <style>{`.admin-page-wrap { padding: var(--admin-pad, 1.5rem) }  @media (max-width: 600px) { .admin-page-wrap { --admin-pad: 0.75rem } }`}</style>
       <PageShell maxWidth={1200}>
       <div style={{ padding: 'clamp(0.75rem, 4vw, 1.5rem)' }}>
         {/* ── Header ── */}
@@ -319,7 +320,8 @@ useEffect(() => {
 
 
       </div>
-    </PageShell>
+      </PageShell>
+    </>
   );
 }
 

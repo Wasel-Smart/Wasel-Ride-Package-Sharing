@@ -62,7 +62,7 @@ This guide walks you through configuring Google and Facebook OAuth for Wasel aut
 
      ```
      # For local Supabase CLI (if used): http://localhost:54321/auth/v1/callback
-     https://zexlxabdcsjefptmjhuq.supabase.co/auth/v1/callback
+     https://abkppuprydocccriuitk.supabase.co/auth/v1/callback
    ```
 
 3. Save changes
@@ -96,7 +96,7 @@ SUPABASE_AUTH_FACEBOOK_CLIENT_SECRET=your-facebook-app-secret
 ### Option 1: Supabase Dashboard (Recommended for Production)
 
 1. Go to [Supabase Dashboard](https://app.supabase.com/)
-2. Select your project: `zexlxabdcsjefptmjhuq`
+2. Select your project: `abkppuprydocccriuitk`
 3. Navigate to **Authentication** > **Providers**
 
 #### Enable Google
@@ -150,7 +150,7 @@ npm run supabase:start
 
 ```bash
 # Supabase
-VITE_SUPABASE_URL=https://zexlxabdcsjefptmjhuq.supabase.co
+VITE_SUPABASE_URL=https://abkppuprydocccriuitk.supabase.co
 
 # Auth Callback
 VITE_AUTH_CALLBACK_PATH=/app/auth/callback
@@ -201,7 +201,7 @@ Ensure your **Valid OAuth Redirect URIs** contains the Supabase callback URL. Th
 <!-- Note: The project ID here seems to be different from the one used in the Supabase config section. Verify which one is correct. -->
 ```bash
 VITE_APP_URL=https://wasel14.online
-VITE_SUPABASE_URL=https://zexlxabdcsjefptmjhuq.supabase.co
+VITE_SUPABASE_URL=https://abkppuprydocccriuitk.supabase.co
 # ... rest of production credentials
 ```
 

@@ -1,7 +1,7 @@
 # DBA Migration Reconciliation & Authorized Execution Plan
 
 **Prepared:** 2026-11-09  
-**Project:** `zexlxabdcsjefptmjhuq` (wasel14.online)  
+**Project:** `abkppuprydocccriuitk` (wasel14.online)  
 **Status:** BLOCKED — do not run `supabase db push` until all steps below are signed off  
 **Authority required:** DBA + project owner sign-off before Step 4
 
