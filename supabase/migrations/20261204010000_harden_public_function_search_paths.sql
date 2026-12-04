@@ -22,8 +22,8 @@ BEGIN
       )
       AND NOT EXISTS (
         SELECT 1
-        FROM unnest(coalesce(p.proconfig, ARRAY[]::text[])) AS setting
-        WHERE setting LIKE 'search_path=%'
+        FROM unnest(coalesce(p.proconfig, ARRAY[]::text[])) AS cfg(setting)
+        WHERE cfg.setting LIKE 'search_path=%'
       )
   LOOP
     EXECUTE format(
@@ -54,8 +54,8 @@ BEGIN
     )
     AND NOT EXISTS (
       SELECT 1
-      FROM unnest(coalesce(p.proconfig, ARRAY[]::text[])) AS setting
-      WHERE setting LIKE 'search_path=%'
+      FROM unnest(coalesce(p.proconfig, ARRAY[]::text[])) AS cfg(setting)
+      WHERE cfg.setting LIKE 'search_path=%'
     );
 
   IF remaining_count > 0 THEN
