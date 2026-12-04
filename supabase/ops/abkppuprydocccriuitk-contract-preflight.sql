@@ -10,9 +10,17 @@ order by version;
 -- 2. Expected canonical tables and their presence.
 with expected(table_name) as (
   values
-    ('users'), ('profiles'), ('drivers'), ('vehicles'), ('trips'),
-    ('bookings'), ('wallets'), ('wallet_transactions'), ('payments'),
-    ('verification_records'), ('packages'), ('commission_config')
+    ('bookings'), ('communication_deliveries'), ('communication_preferences'),
+    ('data_deletion_requests'), ('data_export_requests'), ('dead_letter_messages'),
+    ('demand_alerts'), ('drivers'), ('event_outbox'), ('growth_events'),
+    ('messages'), ('notifications'), ('ops_aggregates'), ('otp_sessions'),
+    ('package_events'), ('packages'), ('payment_methods'), ('payments'),
+    ('profile_change_history'), ('profiles'), ('ratings'), ('referrals'),
+    ('ride_bookings'), ('scheduled_pickups'), ('support_ticket_events'),
+    ('support_tickets'), ('transactions'), ('trip_presence'), ('trips'),
+    ('user_consents'), ('user_settings'), ('users'), ('vehicles'),
+    ('verification_records'), ('wallet_transactions'), ('wallets'),
+    ('commission_config')
 )
 select e.table_name,
        to_regclass(format('public.%I', e.table_name)) is not null as exists
