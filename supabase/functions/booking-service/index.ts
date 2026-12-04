@@ -245,7 +245,7 @@ async function handleBookingRequest(request: Request, path: string) {
 
     const { data: booking, error: bookingLookupErr } = await auth.admin
       .from('bookings')
-      .select('booking_id, trip_id, passenger_id, payment_status')
+      .select('booking_id, trip_id, passenger_id, payment_status, booking_status')
       .eq('booking_id', bookingRoute.id)
       .maybeSingle();
     if (bookingLookupErr) {return json({ error: 'Internal server error' }, 500);}
@@ -269,6 +269,56 @@ async function handleBookingRequest(request: Request, path: string) {
       if (!driver || !trip || String(trip.driver_id) !== String(driver.driver_id)) {
         return json({ error: 'Only the trip driver may update this booking.' }, 403);
       }
+    }
+
+    // ── Trip completion → driver payout chain ──────────────────────────────
+    // Completing is the trip driver's terminal action. It must only run after
+    // money has moved (payment_status = 'paid'), and it credits the driver's
+    // wallet via app_credit_driver_earnings in the same step that closes the
+    // booking, so a completed booking can never exist without its payout.
+    if (status === 'completed') {
+      if (isPassenger) {return json({ error: 'Only the trip driver may complete a booking.' }, 403);}
+      const { data: driver } = await auth.admin
+        .from('drivers')
+        .select('driver_id')
+        .eq('user_id', auth.canonicalUser.id)
+        .maybeSingle();
+      const { data: trip } = await auth.admin
+        .from('trips')
+        .select('driver_id')
+        .eq('trip_id', booking.trip_id)
+        .maybeSingle();
+      if (!driver || !trip || String(trip.driver_id) !== String(driver.driver_id)) {
+        return json({ error: 'Only the trip driver may update this booking.' }, 403);
+      }
+
+      // Idempotency: an already-completed booking must never pay out twice.
+      if (String(booking.booking_status ?? '') === 'completed') {
+        const { data: done } = await auth.admin.from('bookings').select('*').eq('booking_id', bookingRoute.id).maybeSingle();
+        return json({ ...mapBookingRow(done ?? {}), already_completed: true });
+      }
+
+      const paymentOk = ['paid', 'settled', 'captured'].includes(String(booking.payment_status ?? '').toLowerCase());
+      if (!paymentOk) {
+        return json({ error: 'Payment must be settled before this trip can be completed.' }, 409);
+      }
+
+      // One RPC: credits the driver's wallet with driver_earning, records the
+      // platform fee, and sets booking_status = 'completed' atomically.
+      const { data: payoutTxnId, error: payoutError } = await auth.admin.rpc('app_credit_driver_earnings', {
+        p_booking_id: bookingRoute.id,
+      });
+      if (payoutError) {
+        const raw = typeof payoutError === 'object' && payoutError !== null && 'message' in payoutError
+          ? String((payoutError as { message?: unknown }).message ?? '')
+          : String(payoutError);
+        const mapped = safeRpcError(raw);
+        return json({ error: mapped.message }, mapped.status);
+      }
+
+      const { data: completed, error: reloadError } = await auth.admin.from('bookings').select('*').eq('booking_id', bookingRoute.id).maybeSingle();
+      if (reloadError || !completed) {return json({ error: 'Internal server error' }, 500);}
+      return json({ ...mapBookingRow(completed), payout_transaction_id: payoutTxnId ?? null });
     }
 
     // Root fix: cancelling (or rejecting) a paid booking refunds the

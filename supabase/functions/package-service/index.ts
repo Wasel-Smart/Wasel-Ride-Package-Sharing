@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
+import { z } from 'https://esm.sh/zod@3.23.8';
 import { calculatePackageDeliveryFee } from './_shared/package-pricing.ts';
 import { checkDbRateLimit } from './_shared/rate-limiter.ts';
 
@@ -247,13 +248,49 @@ function parseEntityRoute(path: string, prefix: string) {
   return { id: decodeURIComponent(match[1]), action: match[2] ? decodeURIComponent(match[2]) : null };
 }
 
+// ---------------------------------------------------------------------------
+// Zod: the create-package body is validated before anything is written.
+// ---------------------------------------------------------------------------
+const coordsSchema = z.object({
+  lat: z.coerce.number().min(-90).max(90),
+  lng: z.coerce.number().min(-180).max(180),
+}).strip();
+
+const createPackageSchema = z.object({
+  receiver_name: z.string().trim().min(2).max(120),
+  receiver_phone: z.string().trim().min(7).max(20),
+  origin_name: z.string().trim().min(2).max(160).optional(),
+  from: z.string().trim().min(2).max(160).optional(),
+  destination_name: z.string().trim().min(2).max(160).optional(),
+  to: z.string().trim().min(2).max(160).optional(),
+  origin_coords: coordsSchema.optional(),
+  destination_coords: coordsSchema.optional(),
+  size: z.enum(['small', 'medium', 'large', 'xlarge']).default('medium'),
+  weight: z.coerce.number().min(0).max(100).default(0),
+  description: z.string().trim().max(500).default(''),
+  declared_value: z.coerce.number().min(0).max(10000).default(0),
+  fragile: z.coerce.boolean().default(false),
+}).strip();
+
+const verifyCodeSchema = z.object({
+  code: z.string().trim().regex(/^[0-9]{6}$/),
+}).strip();
+
+function zodFail(result: { success: boolean; error?: z.ZodError }): Response {
+  const first = result.error?.issues?.[0];
+  const field = first?.path?.join('.') ?? 'body';
+  return json({ error: `Invalid request: ${field} ${first?.message ?? 'is invalid'}.` }, 400);
+}
 // eslint-disable-next-line complexity
 async function handlePackageRequest(request: Request, path: string) {
   const auth = await authenticateRequest(request);
   if ('error' in auth) {return auth.error;}
 
   if (request.method === 'POST' && path === '/packages') {
-    const body = await request.json().catch(() => ({}));
+    const rawBody = await request.json().catch(() => ({}));
+    const parsedBody = createPackageSchema.safeParse(rawBody);
+    if (!parsedBody.success) {return zodFail(parsedBody as { success: boolean; error: z.ZodError });}
+    const body = parsedBody.data;
 
     // Distributed rate limit: 10 package creations per hour per user.
     const rl = await checkDbRateLimit(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, auth.canonicalUser.id, 'package-create', { maxAttempts: 10, windowMinutes: 60 });
@@ -326,9 +363,10 @@ async function handlePackageRequest(request: Request, path: string) {
   }
 
   if (request.method === 'POST' && packageRoute?.id && packageRoute.action === 'verify-pickup') {
-    const body = await request.json().catch(() => ({}));
-    const submittedCode = typeof body.code === 'string' ? body.code.trim() : '';
-    if (!submittedCode) {return json({ error: 'Verification code is required' }, 400);}
+    const rawBody = await request.json().catch(() => ({}));
+    const parsedCode = verifyCodeSchema.safeParse(rawBody);
+    if (!parsedCode.success) {return zodFail(parsedCode as { success: boolean; error: z.ZodError });}
+    const submittedCode = parsedCode.data.code;
     const { data: pkg, error: pkgErr } = await auth.admin.from('packages').select('package_id, sender_id, carrier_id, pickup_verification_code, pickup_verified, status').eq('package_id', packageRoute.id).maybeSingle();
     if (pkgErr) {return json({ error: 'Internal server error' }, 500);}
     if (!pkg) {return json({ error: 'Package not found' }, 404);}
@@ -346,10 +384,11 @@ async function handlePackageRequest(request: Request, path: string) {
   }
 
   if (request.method === 'POST' && packageRoute?.id && packageRoute.action === 'verify-delivery') {
-    const body = await request.json().catch(() => ({}));
-    const submittedCode = typeof body.code === 'string' ? body.code.trim() : '';
-    if (!submittedCode) {return json({ error: 'Verification code is required' }, 400);}
-    const { data: pkg, error: pkgErr } = await auth.admin.from('packages').select('package_id, sender_id, carrier_id, delivery_verification_code, delivery_verified, status').eq('package_id', packageRoute.id).maybeSingle();
+    const rawBody = await request.json().catch(() => ({}));
+    const parsedCode = verifyCodeSchema.safeParse(rawBody);
+    if (!parsedCode.success) {return zodFail(parsedCode as { success: boolean; error: z.ZodError });}
+    const submittedCode = parsedCode.data.code;
+    const { data: pkg, error: pkgErr } = await auth.admin.from('packages').select('package_id, sender_id, carrier_id, trip_id, delivery_verification_code, delivery_verified, status, escrow_status').eq('package_id', packageRoute.id).maybeSingle();
     if (pkgErr) {return json({ error: 'Internal server error' }, 500);}
     if (!pkg) {return json({ error: 'Package not found' }, 404);}
     // Only the carrier may confirm delivery.
@@ -360,9 +399,19 @@ async function handlePackageRequest(request: Request, path: string) {
     if (!constantTimeEqual(submittedHash, String(pkg.delivery_verification_code))) {
       return json({ error: 'Invalid delivery code.' }, 400);
     }
-    const { data, error } = await auth.admin.from('packages').update({ delivery_verified: true, status: 'delivered', delivered_at: new Date().toISOString(), delivery_verified_at: new Date().toISOString() }).eq('package_id', packageRoute.id).select('*').single();
+    // Resolve the carrier's driver row: the payout RPC is keyed by driver_id.
+    const { data: driverRow } = await auth.admin.from('drivers').select('driver_id').eq('user_id', pkg.carrier_id).maybeSingle();
+    if (!driverRow) {return json({ error: 'Carrier driver record not found.' }, 409);}
+    // Atomic settlement: credits the driver wallet (commission split), records
+    // the platform fee, sets package_status=delivered and writes the event.
+    // Runs at most once per package (guarded by delivery_verified above).
+    const { error: settleErr } = await auth.admin.rpc('app_confirm_package_delivery', { p_package_id: packageRoute.id, p_driver_id: driverRow.driver_id });
+    if (settleErr) {return json({ error: 'Internal server error' }, 500);}
+    // The RPC owns status and money; this update records the verification
+    // timestamps and the escrow release on the row the API returns.
+    const { data, error } = await auth.admin.from('packages').update({ delivery_verified: true, status: 'delivered', delivered_at: new Date().toISOString(), delivery_verified_at: new Date().toISOString(), escrow_status: 'released' }).eq('package_id', packageRoute.id).select('*').single();
     if (error) {return json({ error: 'Internal server error' }, 500);}
-    return json({ ok: true, package: mapPackageRow(data) });
+    return json({ ok: true, package: mapPackageRow(data), payout: 'released' });
   }
 
   if (request.method === 'POST' && packageRoute?.id && packageRoute.action === 'deliver') {
@@ -381,7 +430,11 @@ async function handlePackageRequest(request: Request, path: string) {
     if (!constantTimeEqual(submittedHash, String(pkg.delivery_verification_code))) {
       return json({ error: 'Invalid delivery code.' }, 400);
     }
-    const { data, error } = await auth.admin.from('packages').update({ status: 'delivered', delivered_at: new Date().toISOString(), delivery_verified: true, delivery_verified_at: new Date().toISOString() }).eq('package_id', packageRoute.id).select('*').single();
+    const { data: driverRow } = await auth.admin.from('drivers').select('driver_id').eq('user_id', pkg.carrier_id).maybeSingle();
+    if (!driverRow) {return json({ error: 'Carrier driver record not found.' }, 409);}
+    const { error: settleErr } = await auth.admin.rpc('app_confirm_package_delivery', { p_package_id: packageRoute.id, p_driver_id: driverRow.driver_id });
+    if (settleErr) {return json({ error: 'Internal server error' }, 500);}
+    const { data, error } = await auth.admin.from('packages').update({ status: 'delivered', delivered_at: new Date().toISOString(), delivery_verified: true, delivery_verified_at: new Date().toISOString(), escrow_status: 'released' }).eq('package_id', packageRoute.id).select('*').single();
     if (error) {return json({ error: 'Internal server error' }, 500);}
     return json(mapPackageRow(data));
   }
