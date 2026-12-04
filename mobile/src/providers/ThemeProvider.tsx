@@ -16,7 +16,6 @@ import React, {
   useState,
   type ReactNode,
 } from 'react';
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const { Appearance } = require('react-native') as {
   Appearance: {
     getColorScheme(): 'light' | 'dark' | 'unspecified' | null;
