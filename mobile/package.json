@@ -65,7 +65,7 @@
     "@types/react": "~19.2.10",
     "@typescript-eslint/eslint-plugin": "^8.0.0",
     "@typescript-eslint/parser": "^8.0.0",
-    "babel-plugin-module-resolver": "^5.0.3",
+    "babel-plugin-module-resolver": "^4.0.0",
     "babel-preset-expo": "~55.0.0",
     "detox": "^20.20.0",
     "eslint": "^9.39.5",
@@ -94,9 +94,6 @@
     "protobufjs": "^8.8.0",
     "postcss": "^8.5.26",
     "brace-expansion": "^2.0.1",
-    "ip-address": "^10.7.0",
-    "babel-plugin-module-resolver": {
-      "glob": "9.3.5"
-    }
+    "ip-address": "^10.7.0"
   }
 }
