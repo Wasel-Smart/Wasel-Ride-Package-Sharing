@@ -37,9 +37,27 @@ async function main() {
     throw new Error('Supabase returned no matching OAuth client for the configured Waseljo ID.');
   }
 
-  const redirectUris = Array.isArray(data.redirect_uris) ? data.redirect_uris : [];
-  if (redirectUris.length === 0) {
-    throw new Error('The Waseljo OAuth client exists but has no registered redirect URI.');
+  const redirectUris = Array.isArray(data.redirect_uris)
+    ? data.redirect_uris.map(String)
+    : [];
+  const expectedRedirectUris = [
+    'https://wasel14.online/callback',
+    'https://wasel14.online/',
+  ];
+  const actualSorted = [...redirectUris].sort();
+  const expectedSorted = [...expectedRedirectUris].sort();
+
+  if (data.name !== 'Waseljo') {
+    throw new Error('The supplied OAuth client ID is not registered under the expected Waseljo name.');
+  }
+  if (data.client_type !== 'public' || data.token_endpoint_auth_method !== 'none') {
+    throw new Error('Waseljo must remain a public PKCE client with token_endpoint_auth_method=none.');
+  }
+  if (
+    actualSorted.length !== expectedSorted.length ||
+    actualSorted.some((uri, index) => uri !== expectedSorted[index])
+  ) {
+    throw new Error('Waseljo redirect URIs do not match the reviewed production callback allowlist.');
   }
 
   console.log('Waseljo OAuth client verified.');
