@@ -17,11 +17,12 @@
     "lighthouse": "^13.5.0",
     "js-yaml": "^5.4.3",
     "undici": "^7.29.0",
-    "ws": "^8.20.1",
+    "ws": "^8.23.1",
     "protobufjs": "^8.8.0",
     "postcss": "$postcss",
     "brace-expansion": "^5.0.12",
-    "ip-address": "^10.7.0"
+    "ip-address": "^10.7.0",
+    "cross-spawn": "^7.1.2"
   },
   "version": "1.0.1",
   "type": "module",
