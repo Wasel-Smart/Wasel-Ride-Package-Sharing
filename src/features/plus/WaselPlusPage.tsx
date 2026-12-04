@@ -187,7 +187,7 @@ export default function WaselPlusPage() {
               }}
             >
               <div
-                style={{ color: item.color, fontWeight: 900, fontSize: '1.18rem', marginBottom: 4 }}
+                style={{ color: item.color, fontWeight: 800, fontSize: '1.18rem', marginBottom: 4 }}
               >
                 {item.value}
               </div>
@@ -221,7 +221,7 @@ export default function WaselPlusPage() {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
               <BadgeDollarSign size={18} color={DS.gold} />
-              <div style={{ color: 'var(--foreground)', fontWeight: 900 }}>{tx('waselPlusPage.your_plan')}</div>
+              <div style={{ color: 'var(--foreground)', fontWeight: 800 }}>{tx('waselPlusPage.your_plan')}</div>
             </div>
             <div style={{ color: DS.sub, fontSize: '0.84rem', lineHeight: 1.65, marginBottom: 18 }}>
               {tx('waselPlusPage.built_for_cheaper_repeat_travel')}
@@ -317,7 +317,7 @@ export default function WaselPlusPage() {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
               <Brain size={18} color={DS.cyan} />
-              <div style={{ color: 'var(--foreground)', fontWeight: 900 }}>{tx('waselPlusPage.benefits')}</div>
+              <div style={{ color: 'var(--foreground)', fontWeight: 800 }}>{tx('waselPlusPage.benefits')}</div>
             </div>
             <div style={{ display: 'grid', gap: 10 }}>
               {habitPrograms.map(program => (
@@ -361,7 +361,7 @@ export default function WaselPlusPage() {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
             <Route size={18} color={DS.green} />
-            <div style={{ color: 'var(--foreground)', fontWeight: 900 }}>
+            <div style={{ color: 'var(--foreground)', fontWeight: 800 }}>
               {tx('waselPlusPage.commuter_passes_on_strategic_corridors')}
             </div>
           </div>
@@ -507,7 +507,7 @@ export default function WaselPlusPage() {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
               <Route size={18} color={DS.cyan} />
-              <div style={{ color: 'var(--foreground)', fontWeight: 900 }}>
+              <div style={{ color: 'var(--foreground)', fontWeight: 800 }}>
                 {tx('waselPlusPage.suggested_recurring_routes')}
               </div>
             </div>
@@ -624,7 +624,7 @@ export default function WaselPlusPage() {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
               <Sparkles size={18} color={DS.gold} />
-              <div style={{ color: 'var(--foreground)', fontWeight: 900 }}>
+              <div style={{ color: 'var(--foreground)', fontWeight: 800 }}>
                 {tx('waselPlusPage.saved_reminders')}
                 {savedReminders.length > 0 && `(${savedReminders.length})`}
               </div>

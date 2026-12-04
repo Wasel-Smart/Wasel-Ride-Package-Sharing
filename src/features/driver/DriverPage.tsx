@@ -116,7 +116,7 @@ export default function DriverPage() {
           >
             <Clock size={20} color={DS.gold} style={{ flexShrink: 0, marginTop: 2 }} />
             <div style={{ flex: 1 }}>
-              <div style={{ color: 'var(--foreground)', fontWeight: 900, fontSize: '0.9rem' }}>
+              <div style={{ color: 'var(--foreground)', fontWeight: 800, fontSize: '0.9rem' }}>
                 Documents received — waiting for Wasel approval
               </div>
               <div style={{ color: DS.sub, fontSize: '0.8rem', lineHeight: 1.6, marginTop: 4 }}>
@@ -169,7 +169,7 @@ export default function DriverPage() {
                 <h2
                   style={{
                     color: 'var(--foreground)',
-                    fontWeight: 900,
+                    fontWeight: 800,
                     fontSize: '2rem',
                     lineHeight: 1.05,
                     margin: '8px 0 6px',
@@ -216,7 +216,7 @@ export default function DriverPage() {
                     padding: '16px 16px 14px',
                   }}
                 >
-                  <div style={{ color: item.color, fontWeight: 900, fontSize: '1.22rem' }}>
+                  <div style={{ color: item.color, fontWeight: 800, fontSize: '1.22rem' }}>
                     {item.value}
                   </div>
                   <div style={{ color: 'var(--foreground)', fontWeight: 800, fontSize: '0.8rem', marginTop: 4 }}>
@@ -293,12 +293,12 @@ export default function DriverPage() {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <ShieldCheck size={18} color={DS.green} />
-              <div style={{ color: 'var(--foreground)', fontWeight: 900 }}>
+              <div style={{ color: 'var(--foreground)', fontWeight: 800 }}>
                 {t('driverPageExpanded.readyState')}
               </div>
             </div>
             <div>
-              <div style={{ color: 'var(--foreground)', fontWeight: 900, fontSize: '1.1rem' }}>
+              <div style={{ color: 'var(--foreground)', fontWeight: 800, fontSize: '1.1rem' }}>
                 {readiness.headline}
               </div>
               <div style={{ color: DS.sub, fontSize: '0.8rem', lineHeight: 1.55, marginTop: 6 }}>
@@ -380,7 +380,7 @@ export default function DriverPage() {
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      fontWeight: 900,
+                      fontWeight: 800,
                       flexShrink: 0,
                     }}
                   >
@@ -447,7 +447,7 @@ export default function DriverPage() {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
               <Brain size={18} color={DS.cyan} />
-              <div style={{ color: 'var(--foreground)', fontWeight: 900 }}>
+              <div style={{ color: 'var(--foreground)', fontWeight: 800 }}>
                 {t('driverPageExpanded.routePulse')}
               </div>
             </div>
@@ -501,7 +501,7 @@ export default function DriverPage() {
                   <div
                     style={{
                       color: item.ready ? DS.green : DS.gold,
-                      fontWeight: 900,
+                      fontWeight: 800,
                       fontSize: '0.74rem',
                       marginTop: 6,
                     }}
@@ -525,7 +525,7 @@ export default function DriverPage() {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
               <Network size={18} color={DS.green} />
-              <div style={{ color: 'var(--foreground)', fontWeight: 900 }}>
+              <div style={{ color: 'var(--foreground)', fontWeight: 800 }}>
                 {t('driverPageExpanded.demandAddons')}
               </div>
             </div>

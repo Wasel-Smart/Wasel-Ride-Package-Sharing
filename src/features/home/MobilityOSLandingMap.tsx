@@ -958,7 +958,7 @@ export function MobilityOSLandingMap({
                   >
                     {tx('mobilityOSLandingMap.pressure')}
                   </div>
-                  <div style={{ marginTop: 4, color: 'var(--foreground)', fontWeight: 900, fontSize: '0.82rem' }}>
+                  <div style={{ marginTop: 4, color: 'var(--foreground)', fontWeight: 800, fontSize: '0.82rem' }}>
                     {demandPressure.toFixed(2)}{tx('mobilityOSLandingMap.x')}
                   </div>
                 </div>
@@ -984,7 +984,7 @@ export function MobilityOSLandingMap({
                   >
                     {tx('mobilityOSLandingMap.utilization')}
                   </div>
-                  <div style={{ marginTop: 4, color: 'var(--foreground)', fontWeight: 900, fontSize: '0.82rem' }}>
+                  <div style={{ marginTop: 4, color: 'var(--foreground)', fontWeight: 800, fontSize: '0.82rem' }}>
                     {Math.round(utilization * 100)}%
                   </div>
                 </div>

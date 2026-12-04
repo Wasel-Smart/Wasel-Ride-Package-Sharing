@@ -99,7 +99,7 @@ export function BusBookingForm({
           }}
         >
           <div>
-            <div style={{ color: 'var(--foreground)', fontWeight: 900, fontSize: '1.15rem' }}>
+            <div style={{ color: 'var(--foreground)', fontWeight: 800, fontSize: '1.15rem' }}>
               {tx('busPage.reserve_your_seat')}
             </div>
             <div style={{ color: DS.sub, fontSize: '0.8rem', marginTop: 4 }}>
@@ -433,7 +433,7 @@ export function BusBookingForm({
             <span
               style={{
                 color: activeBus.color ?? DS.cyan,
-                fontWeight: 900,
+                fontWeight: 800,
                 fontSize: '1.2rem',
               }}
             >
@@ -455,7 +455,7 @@ export function BusBookingForm({
               ? 'var(--secondary)'
               : `linear-gradient(135deg,${activeBus.color ?? DS.cyan},${DS.blue})`,
             color: 'var(--foreground)',
-            fontWeight: 900,
+            fontWeight: 800,
             fontFamily: DS.F,
             cursor: bookingDisabled ? 'not-allowed' : 'pointer',
             fontSize: '0.95rem',

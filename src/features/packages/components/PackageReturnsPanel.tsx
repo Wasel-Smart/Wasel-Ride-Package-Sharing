@@ -164,7 +164,7 @@ export function PackageReturnsPanel({
           </p>
           <p
             data-testid="package-return-tracking-id"
-            style={{ color: DS.cyan, fontWeight: 900, fontSize: '1.1rem', margin: '0 0 10px' }}
+            style={{ color: DS.cyan, fontWeight: 800, fontSize: '1.1rem', margin: '0 0 10px' }}
           >
             {trackingId}
           </p>

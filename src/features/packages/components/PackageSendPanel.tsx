@@ -118,7 +118,7 @@ export function PackageSendPanel({
         >
           <CheckCircle2 size={28} />
         </div>
-        <h3 style={{ color: DS.green, fontWeight: 900, margin: '0 0 8px' }}>
+        <h3 style={{ color: DS.green, fontWeight: 800, margin: '0 0 8px' }}>
           {tx('packageSendPanel.package_request_created')}
         </h3>
         <p style={{ color: DS.sub }}>

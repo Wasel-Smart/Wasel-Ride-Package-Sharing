@@ -307,7 +307,7 @@ export function BusPage() {
             }}
           >
             <div>
-              <div style={{ color: 'var(--foreground)', fontWeight: 900, letterSpacing: 0 }}>
+              <div style={{ color: 'var(--foreground)', fontWeight: 800, letterSpacing: 0 }}>
                 {tx('busPage.trip_details')}
               </div>
               <div style={{ color: DS.sub, fontSize: '0.82rem', marginTop: 4 }}>
@@ -536,7 +536,7 @@ export function BusPage() {
                 {item.icon}
               </div>
               <div
-                style={{ color: item.color, fontWeight: 900, fontSize: '1.05rem', marginBottom: 4 }}
+                style={{ color: item.color, fontWeight: 800, fontSize: '1.05rem', marginBottom: 4 }}
               >
                 {item.value}
               </div>

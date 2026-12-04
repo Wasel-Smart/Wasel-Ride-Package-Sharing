@@ -347,7 +347,7 @@ export function PackagesPage() {
                 boxShadow: SH.sm,
               }}
             >
-              <div style={{ color: s.color, fontWeight: 900, fontSize: '1.25rem', marginBottom: 4 }}>
+              <div style={{ color: s.color, fontWeight: 800, fontSize: '1.25rem', marginBottom: 4 }}>
                 {s.value ?? <span className="pkg-stat-dash" style={{ color: 'var(--muted-foreground)', fontSize: '0.9rem' }}>—</span>}
               </div>
               <div style={{ color: 'var(--muted-foreground)', fontSize: '0.78rem', fontWeight: 600 }}>

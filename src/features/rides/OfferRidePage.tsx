@@ -308,7 +308,7 @@ export function OfferRidePage() {
             <div style={{ background: DS.card, borderRadius: r(20), padding: '18px', border: `1px solid ${DS.border}` }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
                 <Brain size={18} color={DS.cyan} aria-hidden="true" />
-                <div style={{ color: 'var(--foreground)', fontWeight: 900 }}>{tx('offerRidePage.corridor_pulse')}</div>
+                <div style={{ color: 'var(--foreground)', fontWeight: 800 }}>{tx('offerRidePage.corridor_pulse')}</div>
               </div>
               <div style={{ display: 'grid', gap: 10 }}>
                 {[
@@ -335,7 +335,7 @@ export function OfferRidePage() {
             <div style={{ background: DS.card, borderRadius: r(20), padding: '18px', border: `1px solid ${DS.border}` }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
                 <Network size={18} color={DS.green} aria-hidden="true" />
-                <div style={{ color: 'var(--foreground)', fontWeight: 900 }}>{tx('offerRidePage.add_on_demand')}</div>
+                <div style={{ color: 'var(--foreground)', fontWeight: 800 }}>{tx('offerRidePage.add_on_demand')}</div>
               </div>
               <div style={{ display: 'grid', gap: 10 }}>
                 {marketplaceNodes.map(node => (

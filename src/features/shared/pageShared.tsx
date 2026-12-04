@@ -304,7 +304,7 @@ export function SectionHead({
               border: 'none',
               background: GRAD,
               color: 'var(--background)',
-              fontWeight: 900,
+              fontWeight: 800,
               fontSize: '0.875rem',
               boxShadow: SH.blueL,
               cursor: 'pointer',

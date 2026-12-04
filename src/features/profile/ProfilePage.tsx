@@ -1,4 +1,4 @@
-﻿/**
+/**
  * ProfilePage - /app/profile
  */
 import { useEffect, useRef, useState } from 'react';
@@ -215,7 +215,7 @@ function ProfilePageContent({
                     alignItems: 'center',
                     justifyContent: 'center',
                     fontSize: '1.9rem',
-                    fontWeight: 900,
+                    fontWeight: 800,
                     color: 'var(--background)',
                     boxShadow: SH.blueL,
                     overflow: 'hidden',

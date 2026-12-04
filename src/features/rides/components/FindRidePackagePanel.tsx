@@ -109,7 +109,7 @@ export function FindRidePackagePanel({ ar, copy, t, pkg, setPkg }: FindRidePacka
       {created ? (
         <div style={{ textAlign: 'center', padding: '40px 0' }}>
           <div style={{ fontSize: '3rem', marginBottom: 16 }}>{copy.packageIcon}</div>
-          <h3 style={{ color: DS.green, fontWeight: 900, fontSize: '1.3rem' }}>
+          <h3 style={{ color: DS.green, fontWeight: 800, fontSize: '1.3rem' }}>
             {copy.packageSent}
           </h3>
           <p style={{ color: DS.sub, marginTop: 8 }}>
@@ -133,7 +133,7 @@ export function FindRidePackagePanel({ ar, copy, t, pkg, setPkg }: FindRidePacka
               data-testid="find-ride-package-tracking-id"
               style={{
                 color: DS.cyan,
-                fontWeight: 900,
+                fontWeight: 800,
                 fontSize: '1.15rem',
                 margin: '0 0 12px',
               }}

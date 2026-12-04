@@ -248,7 +248,7 @@ export function UserMenu({
                   borderInlineEnd: `1px solid ${'var(--border)'}`,
                 }}
               >
-                <div style={{ fontSize: '1rem', fontWeight: 900, color: 'var(--foreground)', fontFamily: F }}>
+                <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--foreground)', fontFamily: F }}>
                   {user.trips}
                 </div>
                 <div
@@ -264,7 +264,7 @@ export function UserMenu({
                 </div>
               </div>
               <div style={{ flex: 1, padding: '8px 12px' }}>
-                <div style={{ fontSize: '0.88rem', fontWeight: 900, color: C.gold, fontFamily: F }}>
+                <div style={{ fontSize: '0.88rem', fontWeight: 800, color: C.gold, fontFamily: F }}>
                   {balanceDisplay}
                 </div>
                 <div
