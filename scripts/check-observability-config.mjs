@@ -13,7 +13,11 @@
  *   node scripts/check-observability-config.mjs --warn-only   (exit 0 but print warnings)
  */
 
-const WARN_ONLY = process.argv.includes('--warn-only');
+const CLIENT_ONLY = process.argv.includes('--client-only');
+// GitHub/local validation cannot read secrets stored in Vercel or Supabase.
+// Enforce browser telemetry only inside an actual Vercel build; keep local/CI
+// checks informative without pretending those external secrets are available.
+const WARN_ONLY = process.argv.includes('--warn-only') || (CLIENT_ONLY && process.env.VERCEL !== '1');
 
 const PLACEHOLDER_PATTERNS = [
   /paste_your/i,
@@ -89,8 +93,9 @@ if (!appInsightsCs || isPlaceholder(appInsightsCs)) {
 }
 
 // ── Twilio webhook signing ────────────────────────────────────────────────────
-// H-02: Twilio webhook must use HMAC signature, not query-string token.
-// The code already enforces this, but we verify the signing secret is present.
+// Twilio credentials belong in Supabase Edge Function secrets, not Vercel's
+// browser build environment. Skip this server-side check for client-only builds.
+if (!CLIENT_ONLY) {
 const twilioSigningSecret = process.env.TWILIO_AUTH_TOKEN || process.env.TWILIO_WEBHOOK_SIGNING_SECRET;
 if (!twilioSigningSecret || isPlaceholder(twilioSigningSecret)) {
   errors.push(
@@ -101,6 +106,7 @@ if (!twilioSigningSecret || isPlaceholder(twilioSigningSecret)) {
   );
 } else {
   console.log('✓ Twilio webhook signing secret is configured');
+}
 }
 
 // ── Summary ───────────────────────────────────────────────────────────────────

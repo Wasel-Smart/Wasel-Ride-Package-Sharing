@@ -244,6 +244,11 @@ jobs:
           # against the CLI that actually applies them. `latest` can jump to v3,
           # whose database commands default to local, and silently change results.
           version: 2.122.1
+      # The hosted runner may already have a process bound to Supabase's default
+      # local Postgres port. Use a dedicated CI port; tests discover DB_URL from
+      # `supabase status`, so no test connection strings need to be hard-coded.
+      - name: Select an isolated local Postgres port
+        run: sed -i 's/^port = 54322$/port = 55432/' supabase/config.toml
       # Applies every migration to a real Postgres, so this also proves the
       # migrations run cleanly from scratch.
       - run: supabase start

@@ -1,7 +1,7 @@
 // VehicleFormScreen – allows driver to add or edit car information
 import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, StyleSheet, Alert, ScrollView } from 'react-native';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { apiClient } from '../lib/api';
 import { colors, spacing } from '../theme';
@@ -14,13 +14,12 @@ type RootStackParamList = {
 
 type NavProp = NativeStackNavigationProp<RootStackParamList, 'VehicleForm'>;
 
-type RouteProps = RouteProp<RootStackParamList, 'VehicleForm'>;
 
 export default function VehicleFormScreen() {
   const navigation = useNavigation<NavProp>();
-  const route = useRoute<RouteProps>();
+  const route = useRoute();
   const { user } = useAuth();
-  const { vehicleId } = route.params || {};
+  const { vehicleId } = (route.params ?? {}) as RootStackParamList['VehicleForm'];
 
   const isEdit = Boolean(vehicleId);
 
