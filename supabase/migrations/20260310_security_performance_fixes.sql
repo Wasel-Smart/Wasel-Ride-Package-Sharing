@@ -292,32 +292,11 @@ CREATE INDEX IF NOT EXISTS idx_profiles_email
 CREATE INDEX IF NOT EXISTS idx_profiles_phone 
   ON profiles(phone) 
   WHERE phone IS NOT NULL;
--- The historical baseline profile table does not include all fields in the
--- current application schema. Create optional indexes only when their columns
--- exist, so a clean migration replay works across both schema generations.
-DO $guard$
-BEGIN
-  IF EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema = 'public' AND table_name = 'profiles' AND column_name = 'city'
-  ) AND EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema = 'public' AND table_name = 'profiles' AND column_name = 'country'
-  ) THEN
-    CREATE INDEX IF NOT EXISTS idx_profiles_city_country
-      ON public.profiles(city, country);
-  END IF;
+-- The historical baseline does not include profiles.city, profiles.country,
+-- or profiles.is_verified. Do not create indexes on columns that are not yet
+-- introduced by the migration chain. A later schema migration may add these
+-- optional query indexes after those columns are present.
 
-  IF EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema = 'public' AND table_name = 'profiles' AND column_name = 'is_verified'
-  ) THEN
-    CREATE INDEX IF NOT EXISTS idx_profiles_verified
-      ON public.profiles(is_verified)
-      WHERE is_verified = true;
-  END IF;
-END
-$guard$;
 -- ── Messages Table Indexes ──────────────────────────────────────────────────
 
 -- Index for sender queries
