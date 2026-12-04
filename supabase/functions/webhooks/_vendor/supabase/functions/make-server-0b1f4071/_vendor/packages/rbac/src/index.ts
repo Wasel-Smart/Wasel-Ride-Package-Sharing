@@ -112,7 +112,7 @@ export type AccessPermission =
 // Role-Permission Matrix (Canonical)
 // ============================================================================
 
-const ROLE_PERMISSIONS: Record<AccessRole, readonly AccessPermission[]> = {
+export const ROLE_PERMISSIONS: Record<AccessRole, readonly AccessPermission[]> = {
   admin: [
     'rides:read', 'rides:write', 'rides:assign', 'rides:cancel_any', 'rides:price_override',
     'packages:read', 'packages:write', 'packages:assign', 'packages:cancel_any',
@@ -244,7 +244,7 @@ const ROLE_PERMISSIONS: Record<AccessRole, readonly AccessPermission[]> = {
 // Validation
 // ============================================================================
 
-const VALID_ROLES: readonly AccessRole[] = [
+export const VALID_ROLES: readonly AccessRole[] = [
   'admin', 'finance', 'trust', 'support', 'operator', 'driver', 'user',
   'corporate', 'school', 'medical', 'package_agent', 'bus_operator', 'guest', 'service',
 ] as const;

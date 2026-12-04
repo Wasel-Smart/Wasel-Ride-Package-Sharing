@@ -383,6 +383,7 @@ export function useFindRideController() {
             console.error('[Wallet] booking cancellation after payment failure also failed:', cancelError);
           }
           setRideBookings(getRideBookings());
+          setSelected(null);
           setBookingSuccess(null);
           setBookingMessageTone('error');
           setBookingMessage(
@@ -416,6 +417,8 @@ export function useFindRideController() {
       if (permission === 'default') {requestPermission().catch(() => {});}
       notifyTripConfirmed(ride.driver.name, t.routeLabel(ride.from, ride.to));
       void recordMovementActivity('ride_booked', corridorPlan?.id ?? null);
+      // Close the detail modal so the success banner (role="status") on the page is visible.
+      setSelected(null);
     } catch (error) {
       setSelected(null);
       setBookingSuccess(null);

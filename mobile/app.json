@@ -10,10 +10,6 @@
     "runtimeVersion": {
       "policy": "appVersion"
     },
-    "updates": {
-      "checkAutomatically": "ON_LOAD",
-      "fallbackToCacheTimeout": 0
-    },
     "splash": {
       "image": "./assets/images/splash.png",
       "resizeMode": "contain",
@@ -33,6 +29,7 @@
         "ITSAppUsesNonExemptEncryption": false,
         "NSCameraUsageDescription": "يحتاج واصل إلى الوصول إلى الكاميرا لالتقاط صورة رخصة القيادة والوثائق وتحديث صورتك الشخصية. Wasel requires camera access to scan your driver license, identity documents, and profile photo.",
         "NSPhotoLibraryUsageDescription": "يحتاج واصل إلى الوصول إلى مكتبة الصور لاختيار وثائق التسجيل وصورتك الشخصية. Wasel requires photo library access to upload identity verification documents and your avatar.",
+        "NSFaceIDUsageDescription": "يستخدم واصل بصمة الوجه لتسجيل الدخول بأمان. Wasel uses Face ID to sign you in securely.",
         "NSLocationWhenInUseUsageDescription": "يستخدم واصل موقعك للعثور على المشاوير القريبة وإظهار مسارك على الخريطة. Wasel uses your location to discover nearby rides and show your route on the map.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "يستخدم واصل موقعك أثناء الرحلة النشطة لتحديث موقع المشوار وتأمين المسار بدقة. Wasel uses your location during active trips for precision matching and safety tracking.",
         "UIBackgroundModes": [
@@ -103,6 +100,13 @@
           "cameraPermission": "يحتاج واصل إلى الكاميرا لالتقاط صورة الهوية ورخصة القيادة."
         }
       ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "يستخدم واصل بصمة الوجه لتسجيل الدخول بأمان. Wasel uses Face ID to sign you in securely."
+        }
+      ],
+      "expo-web-browser",
       "expo-secure-store",
       "expo-font"
     ],

@@ -9,6 +9,19 @@ No production dashboard, provider sandbox, hosted migration, or live user flow
 was accessed during this review. A repository check must not be reported as a
 production sign-off.
 
+## Ground-truth correction 2026-12-04 (supersedes the 8.5/10 claim below)
+
+Independent filesystem review of artifacts produced 2026-12-03/04:
+
+- Lighthouse (mobile, 3 runs): performance 0.46-0.65 vs 0.9 gate; Total Blocking Time
+  2.2-4.0 s vs 150 ms budget (LHCI reports the best run, so these are optimistic);
+  Time to Interactive ~7.2 s. This is a failing gate, not a code-complete item.
+- "Code-fixable items remaining for 9+: none" (2026-11-29 entry) is withdrawn. Open code items:
+  web performance, CSP/hCaptcha parity (fixed 2026-12-04), mobile native config.
+- Mobile: type-check/lint/jest pass per `mobile/HONEST_AUDIT_REPORT.md`; native build, store
+  submission and iOS `ascAppId` remain unverified/missing.
+- Working estimate: web ~6.5, mobile ~5.5, deployment ~5. Re-score only with executed evidence.
+
 ## Changes applied 2026-11-19
 
 - **TS1002 fix**: Unterminated string literal in `src/features/operations/CorporatePage.tsx`

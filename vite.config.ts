@@ -92,7 +92,14 @@ export default defineConfig(({ mode }) => ({
         entryFileNames: 'assets/js/[name]-[hash].js',
       },
       treeshake: {
-        moduleSideEffects: false,
+        // Everything is treated as side-effect-free EXCEPT modules that exist purely for
+        // their side effect. `utils/preloadLocale` has no exports: main.tsx imports it only
+        // so the translation fetch starts before the app graph evaluates. With a blanket
+        // `false` the bundler may drop that import as dead code in production while dev
+        // (no tree-shaking) still works, silently losing ~2.9 s of LCP. Add any future
+        // side-effect-only module to this allow-list.
+        moduleSideEffects: (id: string) =>
+          /[\\/]src[\\/]utils[\\/]preloadLocale\.ts$/.test(id) ? true : false,
         propertyReadSideEffects: false,
       },
     },

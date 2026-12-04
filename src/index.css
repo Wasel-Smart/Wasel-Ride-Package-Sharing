@@ -90,14 +90,9 @@
     contain: layout style paint;
   }
 
-  /* Accessibility: a single, consistent, high-contrast focus ring for every
-   * keyboard-focused control. Mouse users are unaffected (:focus-visible).
-   * This satisfies WCAG 2.4.7 (Focus Visible) across light and dark themes. */
-  :focus-visible {
-    outline: 2px solid #00E5FF;
-    outline-offset: 2px;
-    border-radius: 4px;
-  }
+  /* Focus ring: defined once in styles/globals.css (*:focus-visible, driven by
+   * --wasel-focus). It used to be duplicated here with a hard-coded colour and
+   * border-radius: 4px, which snapped every focused control to square corners. */
 
   /* Respect users who request reduced motion (WCAG 2.3.3). Disable non-essential
    * animation/transition everywhere and let components opt back in if needed. */

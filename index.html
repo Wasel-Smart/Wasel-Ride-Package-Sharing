@@ -11,19 +11,9 @@
     <!-- Initial locale must run before the application loads -->
     <script src="/initial-locale.js"></script>
 
-    <!-- Theme bootstrap: apply the persisted color scheme before first paint
-         so a light-mode user never sees a dark flash (or vice versa). -->
-    <script>
-      (function () {
-        try {
-          var stored = localStorage.getItem('wasel-theme');
-          var light = stored === 'light' ||
-            ((!stored || stored === 'system') &&
-              window.matchMedia('(prefers-color-scheme: light)').matches);
-          if (light) { document.documentElement.setAttribute('data-theme', 'light'); }
-        } catch (e) { /* default dark */ }
-      })();
-    </script>
+    <!-- Theme bootstrap: applies the persisted color scheme before first paint so a
+         light-mode user never sees a dark flash. External file: the CSP blocks inline scripts. -->
+    <script src="/theme-bootstrap.js"></script>
 
     <!-- Theme / application -->
     <title>Wasel</title>

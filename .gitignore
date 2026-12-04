@@ -11,6 +11,7 @@
 # ---- Build output ----
 build/
 dist/
+dist-sourcemaps/
 .vite/
 .next/
 *.tsbuildinfo
@@ -236,6 +237,12 @@ src/platform/HONEST_AUDIT_REPORT_OUTDATED_*.md
 # ---- Duplicate Kubernetes overlay (k8s/ is canonical) ----
 infra/kubernetes/
 
+# ---- Root-level scratch / tool-output files (cleaned up; keep them out) ----
+/doc/
+/ter
+/local-migration-files.txt
+/upgrade_expo*.ps1
+
 # ---- Root-level ESLint snapshot exports (never commit) ----
 eslint-current*.json
 eslint-all.json
@@ -324,6 +331,15 @@ vitest.config.mjs
 
 # ---- Committed tarballs (should never be in source control) ----
 /*.tgz
+
+# ---- Database dumps / backups (contain user data; never commit) ----
+*.dump
+*.sql.gz
+pg_dump*
+/backup_pre_migrate_*
+
+# ---- Root-level tsc output captures ----
+/tsc_errors.txt
 
 # ---- Local write-test / ephemeral output ----
 # (covered above under root-level scratch)

@@ -25,7 +25,7 @@
  */
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 const CHECK_ONLY = process.argv.includes('--check');
 const REPO_ROOT = resolve(process.cwd());
@@ -70,7 +70,11 @@ function resolveSpecifier(fromFile, spec) {
 
 function isInside(child, parent) {
   const rel = relative(parent, child);
-  return rel !== '' && !rel.startsWith('..') && !resolve(rel).startsWith(sep);
+  // `!resolve(rel).startsWith(sep)` was used here before: resolve() always returns an
+  // absolute path, which starts with '/' on Linux/macOS, so isInside() was ALWAYS false
+  // there (it only worked on Windows by accident). isAbsolute() is the correct test for
+  // a different-drive path on Windows.
+  return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
 }
 
 const BANNER = (source) => `// GENERATED FILE — DO NOT EDIT.
@@ -96,6 +100,25 @@ function planVendoredPath(functionRoot, sourcePath) {
   // repo-relative path, so relative specifiers inside the copied file keep
   // resolving to their siblings.
   return join(functionRoot, VENDOR_DIR_NAME, relative(REPO_ROOT, sourcePath));
+}
+
+/**
+ * The exact content a `<function>/_shared/*` mirror must have: the banner plus the source
+ * with every relative specifier re-pointed at where its target is vendored for THIS
+ * function. Used both to write mirrors and to verify them, so the two can never disagree.
+ */
+function renderMirror(functionRoot, source, dest) {
+  const text = readFileSync(source, 'utf8');
+  let next = text;
+  for (const spec of relativeImports(text)) {
+    const target = resolveSpecifier(source, spec);
+    if (!target || isInside(target, functionRoot)) continue;
+    const vendored = planVendoredPath(functionRoot, target);
+    let relSpec = toPosix(relative(dirname(dest), vendored));
+    if (!relSpec.startsWith('.')) relSpec = `./${relSpec}`;
+    next = next.split(`'${spec}'`).join(`'${relSpec}'`).split(`"${spec}"`).join(`"${relSpec}"`);
+  }
+  return BANNER(source) + next;
 }
 
 let drift = 0;
@@ -158,7 +181,9 @@ for (const functionRoot of functionDirs) {
   const uniqueTargets = [...new Set(escapes.map((e) => e.target))].sort();
   for (const target of uniqueTargets) {
     const dest = planVendoredPath(functionRoot, target);
-    const content = BANNER(target) + readFileSync(target, 'utf8');
+    const content = isInside(dest, join(functionRoot, SHARED_DIR_NAME))
+      ? renderMirror(functionRoot, target, dest)
+      : BANNER(target) + readFileSync(target, 'utf8');
     log(`    vendor ${toPosix(relative(REPO_ROOT, target))}`, 'cyan');
     log(`       ->    ${toPosix(relative(REPO_ROOT, dest))}`, 'cyan');
 
@@ -305,6 +330,67 @@ function syncWebhookMakeServerClosure() {
     }
   }
 }
+
+/**
+ * `<function>/_shared/*` mirrors of supabase/functions/_shared/* carry the same
+ * "Vendored from" banner as `_vendor/` files, but were written once and then never
+ * refreshed or checked: only `_vendor/` was. They silently drifted from their source
+ * (profile-service's rbac.ts was missing five exports) and `--check` could not see it.
+ * This refreshes them in write mode and reports drift in `--check` mode.
+ */
+function syncSharedMirrors() {
+  for (const functionRoot of functionDirs) {
+    const sharedRoot = join(functionRoot, SHARED_DIR_NAME);
+    if (!existsSync(sharedRoot)) continue;
+    for (const file of walk(sharedRoot)) {
+      const head = readFileSync(file, 'utf8').split(/\r?\n/).slice(0, 3).join('\n');
+      const match = /^\/\/ Vendored from (.+)$/m.exec(head);
+      if (!match) continue;
+      const source = resolve(REPO_ROOT, match[1]);
+      const label = toPosix(relative(REPO_ROOT, file));
+      if (!existsSync(source)) {
+        log(`    DANGLING ${label} was vendored from ${match[1]}, which no longer exists`, 'red');
+        dangling += 1;
+        continue;
+      }
+
+      // A newly added import in the source must have its target vendored too.
+      for (const spec of relativeImports(readFileSync(source, 'utf8'))) {
+        const target = resolveSpecifier(source, spec);
+        if (!target || isInside(target, functionRoot)) continue;
+        const dest = planVendoredPath(functionRoot, target);
+        if (existsSync(dest)) continue;
+        if (CHECK_ONLY) {
+          log(`    DRIFT ${toPosix(relative(REPO_ROOT, dest))} is missing (needed by ${label})`, 'red');
+          drift += 1;
+        } else {
+          mkdirSync(dirname(dest), { recursive: true });
+          writeFileSync(
+            dest,
+            isInside(dest, sharedRoot) ? renderMirror(functionRoot, target, dest) : BANNER(target) + readFileSync(target, 'utf8'),
+            'utf8',
+          );
+          vendoredCount += 1;
+          log(`\n  vendor ${toPosix(relative(REPO_ROOT, target))} (new dependency of ${label}); re-run to verify`, 'cyan');
+        }
+      }
+
+      const expected = renderMirror(functionRoot, source, file);
+      if (readFileSync(file, 'utf8') === expected) continue;
+      if (CHECK_ONLY) {
+        log(`    DRIFT ${label} differs from ${match[1]}`, 'red');
+        drift += 1;
+      } else {
+        log(`\n  refresh ${label} from ${match[1]}`, 'cyan');
+        writeFileSync(file, expected, 'utf8');
+        vendoredCount += 1;
+      }
+    }
+  }
+}
+
+// Mirrors first, so the webhook snapshot below copies their up-to-date content.
+syncSharedMirrors();
 
 // Keep transitive make-server imports beside the webhook's vendored snapshots.
 syncWebhookMakeServerClosure();

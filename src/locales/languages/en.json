@@ -1922,5 +1922,322 @@
   "ridesPerWeek": "Rides/week",
   "repeatRate": "Repeat",
   "expansionGateTitle": "Expansion gate",
-  "expansionGateDesc": "Do not open a new corridor until weekly rides, repeat rate, supply reliability, and three consecutive weeks are proven. Then repeat the same gate as the corridor graph expands."
+  "expansionGateDesc": "Do not open a new corridor until weekly rides, repeat rate, supply reliability, and three consecutive weeks are proven. Then repeat the same gate as the corridor graph expands.",
+  "__ns": {
+    "common": {
+      "loading": "Loading...",
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "back": "Back",
+      "search": "Search",
+      "viewAll": "View All",
+      "continue": "Continue",
+      "skip": "Skip",
+      "to": "To",
+      "description": "Description",
+      "phone": "Phone",
+      "email": "Email",
+      "address": "Address",
+      "copy": "Copy",
+      "retry": "Retry",
+      "upcoming": "Upcoming",
+      "completed": "Completed",
+      "active": "Active",
+      "pending": "Pending",
+      "cancelled": "Cancelled",
+      "total": "Total",
+      "available": "Available",
+      "unavailable": "Unavailable",
+      "offline": "Offline",
+      "other": "Other",
+      "getStarted": "Get Started",
+      "viewDetails": "View Details",
+      "viewMap": "View Map"
+    },
+    "auth": {
+      "signOut": "Sign Out",
+      "logout": "Logout",
+      "email": "Email Address",
+      "verifyEmail": "Verify Email",
+      "enterVerificationCode": "Enter verification code",
+      "resendCode": "Resend code",
+      "phoneNumber": "Phone Number",
+      "verifyPhone": "Verify Phone"
+    },
+    "dashboard": {
+      "title": "Dashboard",
+      "welcome": "Welcome back",
+      "offerRide": "Offer a Ride",
+      "noTrips": "No trips yet"
+    },
+    "header": {
+      "notifications": "Notifications",
+      "profile": "Profile",
+      "help": "Help"
+    },
+    "sidebar": {
+      "profile": "Profile",
+      "business": "Business",
+      "publicBus": "Public Bus",
+      "legal": "Legal",
+      "terms": "Terms of Service",
+      "privacy": "Privacy Policy"
+    },
+    "services": {
+      "title": "Our Services",
+      "subtitle": "Everything you need, all in one place"
+    },
+    "trips": {
+      "title": "My Trips",
+      "upcoming": "Upcoming Trips",
+      "past": "Past Trips",
+      "active": "Active Trips",
+      "driver": "Driver",
+      "confirmed": "Confirmed",
+      "pending": "Pending",
+      "cancelled": "Cancelled"
+    },
+    "messages": {
+      "title": "Messages",
+      "offline": "Offline"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "settings": "Notification Settings",
+      "pushNotifications": "Push Notifications",
+      "emailNotifications": "Email Notifications"
+    },
+    "payments": {
+      "title": "Payments",
+      "description": "Description",
+      "pending": "Pending",
+      "total": "Total"
+    },
+    "settings": {
+      "title": "Settings",
+      "subtitle": "Manage your account preferences",
+      "notifications": {
+        "title": "Notifications",
+        "subtitle": "Manage how you receive notifications",
+        "tripUpdates": "Trip Updates",
+        "tripUpdatesDesc": "Get notified about trip bookings and changes",
+        "messages": "Messages",
+        "messagesDesc": "Receive notifications for new messages",
+        "payments": "Payment Alerts",
+        "paymentsDesc": "Get notified about payments and transactions",
+        "promotional": "Promotional Emails",
+        "promotionalDesc": "Receive offers and updates from Wasel",
+        "pushNotifications": "Push Notifications",
+        "emailNotifications": "Email Notifications",
+        "smsNotifications": "SMS Notifications"
+      },
+      "security": {
+        "title": "Privacy & Security",
+        "subtitle": "Manage your security preferences",
+        "twoFactor": "Two-Factor Authentication",
+        "twoFactorDesc": "Add an extra layer of security",
+        "changePassword": "Change Password",
+        "changePasswordDesc": "Update your password regularly",
+        "profileVisibility": "Profile Visibility",
+        "profileVisibilityDesc": "Control who can see your profile",
+        "public": "Public",
+        "friendsOnly": "Friends Only",
+        "private": "Private",
+        "enable": "Enable",
+        "disable": "Disable",
+        "change": "Change",
+        "showEmail": "Show Email",
+        "showPhone": "Show Phone Number",
+        "showLocation": "Show Location",
+        "dataPrivacy": "Data Privacy",
+        "downloadData": "Download My Data",
+        "deleteData": "Delete My Data"
+      },
+      "language": {
+        "title": "Language & Region",
+        "subtitle": "Set your preferred language and location",
+        "language": "Language",
+        "english": "English",
+        "arabic": "العربية",
+        "country": "Country/Region",
+        "timezone": "Timezone",
+        "currency": "Currency",
+        "dateFormat": "Date Format",
+        "timeFormat": "Time Format",
+        "hour12": "12-hour",
+        "hour24": "24-hour",
+        "savePreferences": "Save Preferences"
+      }
+    },
+    "profile": {
+      "title": "Profile Information",
+      "subtitle": "Update your personal details",
+      "email": "Email",
+      "phone": "Phone Number"
+    },
+    "verification": {
+      "title": "Verification Center",
+      "subtitle": "Complete your profile verification to unlock all features",
+      "complete": "Complete",
+      "pending": "Pending",
+      "verified": "Verified",
+      "identity": "Identity Verification",
+      "email": "Email Verification",
+      "phone": "Phone Verification"
+    },
+    "admin": {
+      "title": "Admin Dashboard",
+      "trips": "Trips",
+      "activate": "Activate",
+      "deactivate": "Deactivate"
+    },
+    "legal": {
+      "privacy": {
+        "title": "Privacy Policy",
+        "lastUpdated": "Last Updated",
+        "introduction": "Introduction",
+        "dataCollection": "Data We Collect",
+        "dataUsage": "How We Use Your Data",
+        "dataSharing": "Data Sharing",
+        "dataSecurity": "Data Security",
+        "cookies": "Cookies",
+        "rights": "Your Rights",
+        "contact": "Contact Us",
+        "gdpr": "GDPR Compliance",
+        "ccpa": "CCPA Compliance"
+      }
+    },
+    "support": {
+      "title": "Help & Support",
+      "feedbackAndSuggestions": "Feedback and suggestions"
+    },
+    "errors": {
+      "goHome": "Go to Home"
+    },
+    "success": {
+      "updated": "Updated successfully",
+      "booked": "Booked successfully"
+    },
+    "onboarding": {
+      "skip": "Skip",
+      "track": {
+        "title": "Track in Real-Time",
+        "description": "Follow your driver live on the map with real-time ETA updates."
+      },
+      "back": "Back"
+    },
+    "cliq": {
+      "title": "CliQ Payment",
+      "subtitle": "Instant bank transfer via JoPACC",
+      "description": "CliQ enables real-time payments between bank accounts in Jordan."
+    },
+    "system": {
+      "app_error": "App Error",
+      "try_again": "Try Again",
+      "we_re_sorry_for_the_inconvenience_please_try_refreshing_the_page": "We're sorry for the inconvenience. Please try refreshing the page.",
+      "error_details_development_only": "Error Details (Development Only)",
+      "try_again_2": "Try Again",
+      "session_expiring_soon": "Session Expiring Soon",
+      "extend_session": "Extend Session",
+      "loading": "Loading...",
+      "emailSupport": "Email Support",
+      "whatsappSupport": "WhatsApp Support",
+      "callSupport": "Phone Support",
+      "smsSupport": "SMS Support"
+    },
+    "profileExpanded": {
+      "cancel": "Cancel",
+      "trips": "Trips",
+      "activeSessions": "Active Sessions"
+    },
+    "settingsExpanded": {
+      "available": "Available",
+      "cancel": "Cancel"
+    },
+    "homeSections": {
+      "trustScoreFactorBase": "Base profile",
+      "trustScoreFactorEmail": "Email confirmation",
+      "trustScoreFactorPhone": "Phone confirmation",
+      "trustScoreFactorTrips": "Completed trips",
+      "trustScoreFactorRating": "User ratings"
+    },
+    "offerRide": {
+      "title": "Offer a Ride",
+      "subtitle": "Share your trip and earn money",
+      "seatsLabel": "Available Seats"
+    },
+    "trustCenterExpanded": {
+      "eyebrow": "Trust Center",
+      "title": "Trust Center",
+      "subtitle": "Confirm your contact details and driver documents to build trust across every Wasel interaction.",
+      "email": "Email",
+      "phone": "Phone"
+    },
+    "scheduleExpanded": {
+      "loading": "Loading..."
+    },
+    "safetyExpanded": {
+      "eyebrow": "Safety",
+      "title": "Your Safety, Our Priority",
+      "description": "Multiple layers of protection on every trip — before, during, and after."
+    },
+    "app": {
+      "app_error": "App Error"
+    },
+    "cookieConsentBanner": {
+      "decline": "Decline",
+      "accept": "Accept",
+      "title": "Cookie Consent"
+    },
+    "liveTripTracking": {
+      "loading_map": "Loading map...",
+      "trip": "Trip",
+      "trip_details": "تفاصيل الرحلة"
+    },
+    "mapWrapper": {
+      "loading_map": "Loading map…"
+    },
+    "adminDashboardPage": {
+      "updated": "Updated",
+      "loading_metrics": "Loading metrics…"
+    },
+    "adminUsersPage": {
+      "title": "User Management",
+      "eyebrow": "Accounts",
+      "subtitle": "Search, review, and change the activation state of Wasel accounts.",
+      "loading": "Loading users…",
+      "empty": "No users match this page.",
+      "load_failed": "Could not load users.",
+      "status_pending": "Pending",
+      "write_required": "You can view users but not change their status."
+    },
+    "adminDisputesPage": {
+      "eyebrow": "Trust & safety"
+    },
+    "busPage": {
+      "seats": "seats",
+      "jod_seat": "JOD/seat",
+      "seat": "seat"
+    },
+    "mobilityOSLandingMap": {
+      "live_corridor_focus": "Live corridor focus"
+    },
+    "corridorCard": {
+      "km": "km /"
+    },
+    "mobilityOSCore": {
+      "km": "km /",
+      "seats": "seats /"
+    },
+    "operationsOverviewPage": {
+      "trips": "trips |"
+    },
+    "findRideCard": {
+      "jod_seat": "JOD/seat"
+    },
+    "findRideTripDetailModal": {
+      "prayer_stops": "Prayer stops"
+    }
+  }
 }

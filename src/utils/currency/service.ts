@@ -1,5 +1,6 @@
 import type { SupportedCurrency, CurrencyConfig, Money } from './types';
 import { PLATFORM_CURRENCY, CURRENCIES, EXCHANGE_RATES_FROM_JOD, SUPPORTED_CURRENCY_CODES } from './data';
+import { getCurrentLang } from '../../locales/tx';
 
 /** Create a Money object with explicit currency. */
 export function money(amount: number, currency: SupportedCurrency = PLATFORM_CURRENCY): Money {
@@ -129,8 +130,14 @@ export class CurrencyService {
   format(amount: number, currency?: SupportedCurrency): string {
     const curr = currency ?? this._current;
     const config = CURRENCIES[curr];
+    // Arabic-locale currencies (ar-JO etc.) render Arabic-Indic digits and an Arabic
+    // currency mark. Keep that for the Arabic UI, but use Latin digits when the
+    // interface is English so prices don't switch script mid-page.
+    const locale = getCurrentLang() === 'en' && config.locale.startsWith('ar')
+      ? 'en-US'
+      : config.locale;
     try {
-      return new Intl.NumberFormat(config.locale, {
+      return new Intl.NumberFormat(locale, {
         style: 'currency',
         currency: config.code,
         minimumFractionDigits: config.decimals,

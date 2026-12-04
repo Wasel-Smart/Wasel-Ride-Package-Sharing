@@ -95,209 +95,170 @@ import { liveGeoTracking } from './chunks/liveGeoTracking';
 import { protectedOutlet } from './chunks/protectedOutlet';
 import { routeFallback } from './chunks/routeFallback';
 import { corridorBetaFocusSection } from './chunks/corridorBetaFocusSection';
+import { NAMESPACE_KEY } from './namespaceKey';
 
 export type Language = 'en' | 'ar';
 
 export type TranslationNode = string | { [key: string]: TranslationNode };
 
-export const translations: Record<Language, TranslationNode> = {
-  en: {
-    ...common.en,
-    ...auth.en,
-    ...landing.en,
-    ...dashboard.en,
-    ...header.en,
-    ...sidebar.en,
-    ...services.en,
-    ...trips.en,
-    ...messages.en,
-    ...notifications.en,
-    ...payments.en,
-    ...settings.en,
-    ...profile.en,
-    ...verification.en,
-    ...admin.en,
-    ...legal.en,
-    ...support.en,
-    ...errors.en,
-    ...success.en,
-    ...onboarding.en,
-    ...cliq.en,
-    ...iraq.en,
-    ...system.en,
-    ...driverPageExpanded.en,
-    ...profileExpanded.en,
-    ...settingsExpanded.en,
-    ...homeSections.en,
-    ...offerRide.en,
-    ...activity.en,
-    ...trustCenterExpanded.en,
-    ...scheduleExpanded.en,
-    ...safetyExpanded.en,
-    ...app.en,
-    ...errorBoundary.en,
-    ...accountDeletionDialog.en,
-    ...cookieConsentBanner.en,
-    ...imageWithFallback.en,
-    ...liveTripTracking.en,
-    ...mapWrapper.en,
-    ...pWAInstallPrompt.en,
-    ...popularRoutes.en,
-    ...rateDriverModal.en,
-    ...appErrorBoundary.en,
-    ...sessionTimeoutWarning.en,
-    ...tripChat.en,
-    ...tripProgressCard.en,
-    ...oAuthStatus.en,
-    ...waselMap.en,
-    ...adminDashboardPage.en,
-    ...adminUsersPage.en,
-    ...adminDisputesPage.en,
-    ...busPage.en,
-    ...driverPage.en,
-    ...mobilityOSLandingMap.en,
-    ...homeContent.en,
-    ...conversionSections.en,
-    ...homeHeroSection.en,
-    ...privacyPolicy.en,
-    ...securityPage.en,
-    ...termsOfService.en,
-    ...corridorCard.en,
-    ...mobilityOSCore.en,
-    ...mobilityOSPage.en,
-    ...observabilityDashboard.en,
-    ...operationsOverviewPage.en,
-    ...packageReturnsPanel.en,
-    ...packageSendPanel.en,
-    ...packageTrackPanel.en,
-    ...packagesPage.en,
-    ...waselPlusPage.en,
-    ...settingsPage.en,
-    ...privacySettings.en,
-    ...returnMatching.en,
-    ...findRideCard.en,
-    ...findRideTripDetailModal.en,
-    ...offerRideFormPanel.en,
-    ...offerRideIncomingRequests.en,
-    ...findRidePage.en,
-    ...offerRidePage.en,
-    ...pageShared.en,
-    ...serviceFlowPlaybook.en,
-    ...supportPage.en,
-    ...myTripsPage.en,
-    ...insightsTab.en,
-    ...overviewTab.en,
-    ...walletActionModals.en,
-    ...walletShared.en,
-    ...configErrorPage.en,
-    ...pageUtils.en,
-    ...waselAuth.en,
-    ...waselAuthCallback.en,
-    ...waselServiceShared.en,
-    ...worldClassAuthPage.en,
-    ...liveGeoTracking.en,
-    ...protectedOutlet.en,
-    ...routeFallback.en,
-    ...corridorBetaFocusSection.en,
-  },
-  ar: {
-    ...common.ar,
-    ...auth.ar,
-    ...landing.ar,
-    ...dashboard.ar,
-    ...header.ar,
-    ...sidebar.ar,
-    ...services.ar,
-    ...trips.ar,
-    ...messages.ar,
-    ...notifications.ar,
-    ...payments.ar,
-    ...settings.ar,
-    ...profile.ar,
-    ...verification.ar,
-    ...admin.ar,
-    ...legal.ar,
-    ...support.ar,
-    ...errors.ar,
-    ...success.ar,
-    ...onboarding.ar,
-    ...cliq.ar,
-    ...iraq.ar,
-    ...system.ar,
-    ...driverPageExpanded.ar,
-    ...profileExpanded.ar,
-    ...settingsExpanded.ar,
-    ...homeSections.ar,
-    ...offerRide.ar,
-    ...activity.ar,
-    ...trustCenterExpanded.ar,
-    ...scheduleExpanded.ar,
-    ...safetyExpanded.ar,
-    ...app.ar,
-    ...errorBoundary.ar,
-    ...accountDeletionDialog.ar,
-    ...cookieConsentBanner.ar,
-    ...imageWithFallback.ar,
-    ...liveTripTracking.ar,
-    ...mapWrapper.ar,
-    ...pWAInstallPrompt.ar,
-    ...popularRoutes.ar,
-    ...rateDriverModal.ar,
-    ...appErrorBoundary.ar,
-    ...sessionTimeoutWarning.ar,
-    ...tripChat.ar,
-    ...tripProgressCard.ar,
-    ...oAuthStatus.ar,
-    ...waselMap.ar,
-    ...adminDashboardPage.ar,
-    ...adminUsersPage.ar,
-    ...adminDisputesPage.ar,
-    ...busPage.ar,
-    ...driverPage.ar,
-    ...mobilityOSLandingMap.ar,
-    ...homeContent.ar,
-    ...conversionSections.ar,
-    ...homeHeroSection.ar,
-    ...privacyPolicy.ar,
-    ...securityPage.ar,
-    ...termsOfService.ar,
-    ...corridorCard.ar,
-    ...mobilityOSCore.ar,
-    ...mobilityOSPage.ar,
-    ...observabilityDashboard.ar,
-    ...operationsOverviewPage.ar,
-    ...packageReturnsPanel.ar,
-    ...packageSendPanel.ar,
-    ...packageTrackPanel.ar,
-    ...packagesPage.ar,
-    ...waselPlusPage.ar,
-    ...settingsPage.ar,
-    ...privacySettings.ar,
-    ...returnMatching.ar,
-    ...findRideCard.ar,
-    ...findRideTripDetailModal.ar,
-    ...offerRideFormPanel.ar,
-    ...offerRideIncomingRequests.ar,
-    ...findRidePage.ar,
-    ...offerRidePage.ar,
-    ...pageShared.ar,
-    ...serviceFlowPlaybook.ar,
-    ...supportPage.ar,
-    ...myTripsPage.ar,
-    ...insightsTab.ar,
-    ...overviewTab.ar,
-    ...walletActionModals.ar,
-    ...walletShared.ar,
-    ...configErrorPage.ar,
-    ...pageUtils.ar,
-    ...waselAuth.ar,
-    ...waselAuthCallback.ar,
-    ...waselServiceShared.ar,
-    ...worldClassAuthPage.ar,
-    ...liveGeoTracking.ar,
-    ...protectedOutlet.ar,
-    ...routeFallback.ar,
-    ...corridorBetaFocusSection.ar,
-  },
+interface ChunkPair {
+  readonly en: { readonly [key: string]: TranslationNode };
+  readonly ar: { readonly [key: string]: TranslationNode };
+}
+
+/**
+ * Every locale chunk, keyed by the namespace call sites use (`tx('<chunk>.<key>')`).
+ *
+ * ORDER MATTERS: chunks are merged into the legacy flat table in this order, exactly as the
+ * previous hand-written spread did, so the flat table (and every call site that still relies
+ * on it, e.g. namespaces that are not chunk names) resolves to the same values as before.
+ */
+const CHUNKS: Readonly<Record<string, ChunkPair>> = {
+  common,
+  auth,
+  landing,
+  dashboard,
+  header,
+  sidebar,
+  services,
+  trips,
+  messages,
+  notifications,
+  payments,
+  settings,
+  profile,
+  verification,
+  admin,
+  legal,
+  support,
+  errors,
+  success,
+  onboarding,
+  cliq,
+  iraq,
+  system,
+  driverPageExpanded,
+  profileExpanded,
+  settingsExpanded,
+  homeSections,
+  offerRide,
+  activity,
+  trustCenterExpanded,
+  scheduleExpanded,
+  safetyExpanded,
+  app,
+  errorBoundary,
+  accountDeletionDialog,
+  cookieConsentBanner,
+  imageWithFallback,
+  liveTripTracking,
+  mapWrapper,
+  pWAInstallPrompt,
+  popularRoutes,
+  rateDriverModal,
+  appErrorBoundary,
+  sessionTimeoutWarning,
+  tripChat,
+  tripProgressCard,
+  oAuthStatus,
+  waselMap,
+  adminDashboardPage,
+  adminUsersPage,
+  adminDisputesPage,
+  busPage,
+  driverPage,
+  mobilityOSLandingMap,
+  homeContent,
+  conversionSections,
+  homeHeroSection,
+  privacyPolicy,
+  securityPage,
+  termsOfService,
+  corridorCard,
+  mobilityOSCore,
+  mobilityOSPage,
+  observabilityDashboard,
+  operationsOverviewPage,
+  packageReturnsPanel,
+  packageSendPanel,
+  packageTrackPanel,
+  packagesPage,
+  waselPlusPage,
+  settingsPage,
+  privacySettings,
+  returnMatching,
+  findRideCard,
+  findRideTripDetailModal,
+  offerRideFormPanel,
+  offerRideIncomingRequests,
+  findRidePage,
+  offerRidePage,
+  pageShared,
+  serviceFlowPlaybook,
+  supportPage,
+  myTripsPage,
+  insightsTab,
+  overviewTab,
+  walletActionModals,
+  walletShared,
+  configErrorPage,
+  pageUtils,
+  waselAuth,
+  waselAuthCallback,
+  waselServiceShared,
+  worldClassAuthPage,
+  liveGeoTracking,
+  protectedOutlet,
+  routeFallback,
+  corridorBetaFocusSection,
 };
 
+function sameNode(a: TranslationNode | undefined, b: TranslationNode | undefined): boolean {
+  if (a === b) {return true;}
+  if (a === undefined || b === undefined) {return false;}
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/**
+ * Builds the two language tables.
+ *
+ * 1. The legacy FLAT table: every chunk spread into one object (last chunk wins on a clash).
+ * 2. A namespaced overlay under NAMESPACE_KEY holding ONLY the chunk-scoped values that the
+ *    flat table lost to a later chunk. Keeping just the shadowed entries means the generated
+ *    JSON stays small, while `tx('chunk.key')` can always recover the chunk's own text.
+ *
+ * A key is overlaid for BOTH languages when it is shadowed in either, and only when the
+ * chunk defines it in both, so en and ar always expose the same key set (the translation
+ * drift check flattens both tables and compares their keys).
+ */
+function buildTables(): Record<Language, TranslationNode> {
+  const flatEn: Record<string, TranslationNode> = {};
+  const flatAr: Record<string, TranslationNode> = {};
+  for (const chunk of Object.values(CHUNKS)) {
+    Object.assign(flatEn, chunk.en);
+    Object.assign(flatAr, chunk.ar);
+  }
+
+  const overlayEn: Record<string, Record<string, TranslationNode>> = {};
+  const overlayAr: Record<string, Record<string, TranslationNode>> = {};
+  for (const [chunkName, chunk] of Object.entries(CHUNKS)) {
+    for (const key of Object.keys(chunk.en)) {
+      const enValue = chunk.en[key];
+      const arValue = chunk.ar[key];
+      if (enValue === undefined || arValue === undefined) {continue;}
+
+      const shadowed = !sameNode(flatEn[key], enValue) || !sameNode(flatAr[key], arValue);
+      if (!shadowed) {continue;}
+
+      (overlayEn[chunkName] ??= {})[key] = enValue;
+      (overlayAr[chunkName] ??= {})[key] = arValue;
+    }
+  }
+
+  return {
+    en: { ...flatEn, [NAMESPACE_KEY]: overlayEn },
+    ar: { ...flatAr, [NAMESPACE_KEY]: overlayAr },
+  };
+}
+
+export const translations: Record<Language, TranslationNode> = buildTables();

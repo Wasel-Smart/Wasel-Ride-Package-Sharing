@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { seedDemoSession } from '../../e2e/helpers/session';
 
 test.beforeEach( async ( { page } ) => {
@@ -14,13 +14,25 @@ const LANDING_HEADING = /share the road/i;
 // actually prove the app rendered, so wait for DOM content only.
 const GOTO = { waitUntil: 'domcontentloaded' } as const;
 
+// A client-side redirect or service-worker takeover can abort the first navigation
+// (net::ERR_ABORTED / "frame was detached") even though the app then loads fine.
+// Tolerate exactly that failure and let the assertions after it decide pass/fail.
+async function gotoStable ( page: Page, url: string ): Promise<void> {
+  try {
+    await page.goto( url, GOTO );
+  } catch ( error ) {
+    if ( !/ERR_ABORTED|frame was detached/i.test( String( error ) ) ) { throw error; }
+    await page.waitForLoadState( 'domcontentloaded' );
+  }
+}
+
 test( 'landing page loads and contains Wasel branding @smoke', async ( { page } ) => {
-  await page.goto( '/', GOTO );
+  await gotoStable( page, '/' );
   await expect( page ).toHaveTitle( /wasel/i );
 } );
 
 test( 'unauthenticated /app renders the public landing surface @smoke', async ( { page } ) => {
-  await page.goto( '/app', GOTO );
+  await gotoStable( page, '/app' );
   await expect( page.getByRole( 'heading', { name: LANDING_HEADING } ) ).toBeVisible();
   await expect( page.getByRole( 'button', { name: /sign in/i } ).first() ).toBeVisible();
 

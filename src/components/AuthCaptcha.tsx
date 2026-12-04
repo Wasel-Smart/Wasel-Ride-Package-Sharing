@@ -87,7 +87,10 @@ export function AuthCaptcha({ onTokenChange, resetSignal }: AuthCaptchaProps) {
   const [_captchaToken, setCaptchaToken] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!authCaptchaProvider || !siteKey || !containerRef.current) {return;}
+    // hCaptcha is rendered declaratively by <HCaptcha> below; only Turnstile uses this
+    // imperative loader. (Previously the ref was never attached to an element, so this
+    // effect always bailed out and Turnstile could never render.)
+    if (authCaptchaProvider !== 'turnstile' || !siteKey || !containerRef.current) {return;}
 
     let cancelled = false;
     const container = containerRef.current;
@@ -149,15 +152,18 @@ export function AuthCaptcha({ onTokenChange, resetSignal }: AuthCaptchaProps) {
         minHeight: 84,
       }}
     >
-      {siteKey && (
+      {siteKey && authCaptchaProvider === 'hcaptcha' && (
         <HCaptcha
           sitekey={siteKey}
           onVerify={(token) => {
             setCaptchaToken(token);
             onTokenChange(token);
           }}
+          onExpire={() => onTokenChange(null)}
+          onError={() => onTokenChange(null)}
         />
       )}
+      {siteKey && authCaptchaProvider === 'turnstile' && <div ref={containerRef} />}
       {loadError && (
         <p
           style={{

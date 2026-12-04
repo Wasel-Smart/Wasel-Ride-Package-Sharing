@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import {
   ArrowRight,
@@ -56,6 +56,31 @@ function DeferUntilVisible ( { minHeight, children }: { minHeight: number; child
 
   return <div ref={ ref } style={ { minHeight } }>{ visible ? children : null }</div>;
 }
+/**
+ * The hero map is decorative, so a failed chunk or a draw error must never leave a
+ * broken-looking blank card. Falls back to the same calm skeleton used while loading.
+ */
+class MapBoundary extends Component<{ minHeight: number; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError () {
+    return { failed: true };
+  }
+
+  componentDidCatch ( error: unknown ) {
+    if ( import.meta.env.DEV ) {
+      console.warn( '[Wasel] Hero map failed to load:', error );
+    }
+  }
+
+  render () {
+    if ( this.state.failed ) {
+      return <div className="wasel-home-map-skeleton" style={ { minHeight: this.props.minHeight } } aria-hidden="true" />;
+    }
+    return this.props.children;
+  }
+}
+
 interface HomeHeroSectionProps {
   ar: boolean;
   user: User | null;
@@ -210,7 +235,9 @@ function ProductCommandPreview ( { ar }: { ar: boolean } ) {
 
       <div className="wasel-home-map-frame">
         <DeferUntilVisible minHeight={ 330 }>
-          <Suspense fallback={ <div className="wasel-home-map-frame" style={ { minHeight: 330 } } /> }>
+          <MapBoundary minHeight={ 330 }>
+          { /* Skeleton, not a second .wasel-home-map-frame: that nested a bordered frame inside the frame. */ }
+          <Suspense fallback={ <div className="wasel-home-map-skeleton" style={ { minHeight: 330 } } aria-hidden="true" /> }>
             <MobilityOSLandingMap
               focusRouteId="amman-aqaba"
               focusLabel={ ar ? 'عمان إلى العقبة' : 'Amman to Aqaba' }
@@ -221,6 +248,7 @@ function ProductCommandPreview ( { ar }: { ar: boolean } ) {
               showOverlay={ false }
             />
           </Suspense>
+          </MapBoundary>
         </DeferUntilVisible>
       </div>
 
@@ -314,7 +342,9 @@ export function HomeHeroSection ( {
                 <Shield size={ 13 } color={ 'var(--primary)' } />
                 { tx( 'homeHeroSection.eyebrow_network' ) }
               </div>
-              <WaselLogo size={ 44 } theme="light" variant="full" />
+              { /* No explicit theme: the wordmark asset must follow the page theme. A hardcoded
+                   "light" asset is the white wordmark, which vanishes on the light-mode hero. */ }
+              <WaselLogo size={ 44 } variant="full" />
             </div>
           </div>
           <div className="wasel-home-nav-actions">

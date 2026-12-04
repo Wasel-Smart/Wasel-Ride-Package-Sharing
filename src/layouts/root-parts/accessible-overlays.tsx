@@ -6,7 +6,7 @@
  * - Layering uses the shared Z scale (never hard-coded values).
  * - Logical CSS properties only, so Arabic (RTL) mirrors correctly.
  */
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Activity, Settings, ShieldCheck, Sparkles, UserCircle2, Wallet, X } from 'lucide-react';
 import { WaselLogo } from '../../components/wasel-ui/WaselLogo';
 import { useIframeSafeNavigate } from '../../hooks/useIframeSafeNavigate';

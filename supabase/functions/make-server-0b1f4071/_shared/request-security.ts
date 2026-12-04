@@ -23,10 +23,11 @@ function previewOriginsEnabled(): boolean {
   return Deno.env.get('ALLOW_PREVIEW_ORIGINS') === 'true';
 }
 
-function isVercelPreviewUrl ( hostname: string ): boolean {
-  return /^(?:wasel|wasel14|wasel-14|wasel14\.online)-[a-z0-9-]*--[^.]+\.vercel\.app$/.test( hostname )
-    || hostname.endsWith( '.vercel.app' )
-    || hostname.endsWith( '.vercel-dev.com' );
+// Only deployments of THIS project qualify as previews. The previous version OR-ed in
+// `hostname.endsWith('.vercel.app')`, which made the project-prefix check meaningless:
+// any attacker-owned *.vercel.app host passed.
+export function isVercelPreviewUrl ( hostname: string ): boolean {
+  return /^(?:wasel|wasel14|wasel-14)-[a-z0-9-]+\.vercel\.app$/.test( hostname );
 }
 
 function normalizeOrigin(origin: string | null | undefined): string | null {

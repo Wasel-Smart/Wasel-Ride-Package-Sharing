@@ -19,7 +19,7 @@
   --wasel-brand-ember-soft: #fff2e2;
 
   --wasel-gold: #ffbe5c;
-  --wasel-bronze: #ffbe5c;
+  --wasel-bronze: var(--wasel-gold);
   --wasel-lime: #9af1cf;
   --wasel-teal: #66e0ff;
   --wasel-cyan: var(--wasel-brand-cyan);
@@ -100,25 +100,26 @@
   --wasel-glass-xl: rgba(10, 24, 42, 0.94);
   --wasel-glass-brand: rgba(10, 24, 42, 0.82);
 
-  /* Spacing scale */
-  --sp-1: 4px;
-  --sp-2: 8px;
-  --sp-3: 12px;
-  --sp-4: 16px;
-  --sp-5: 20px;
-  --sp-6: 24px;
-  --sp-8: 32px;
-  --sp-10: 40px;
-  --sp-12: 48px;
-  --sp-16: 64px;
+  /* Spacing scale: --sp-* are aliases of --wasel-space-* (single source below). */
+  --sp-1: var(--wasel-space-1);
+  --sp-2: var(--wasel-space-2);
+  --sp-3: var(--wasel-space-3);
+  --sp-4: var(--wasel-space-4);
+  --sp-5: var(--wasel-space-5);
+  --sp-6: var(--wasel-space-6);
+  --sp-8: var(--wasel-space-8);
+  --sp-10: var(--wasel-space-10);
+  --sp-12: var(--wasel-space-12);
+  --sp-16: var(--wasel-space-16);
 
-  /* Radius scale */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
+  /* Radius scale: identical sizes alias --wasel-radius-*. --radius-2xl stays 24px
+     (--wasel-radius-2xl is 28px) so existing usages don't shift. */
+  --radius-sm: var(--wasel-radius-sm);
+  --radius-md: var(--wasel-radius-md);
+  --radius-lg: var(--wasel-radius-lg);
+  --radius-xl: var(--wasel-radius-xl);
   --radius-2xl: 24px;
-  --radius-full: 9999px;
+  --radius-full: var(--wasel-radius-pill);
 
   /* Base font size */
   --font-size: 14px;

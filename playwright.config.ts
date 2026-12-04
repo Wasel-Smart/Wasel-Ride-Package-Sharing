@@ -11,6 +11,9 @@ export default defineConfig({
   testDir: './tests/e2e',
   testMatch: ['**/*.spec.ts'],
   timeout: 60_000,
+  // The first requests against a cold Vite dev server can abort or exceed the
+  // timeout while lazy chunks compile. One retry absorbs that; a real bug fails twice.
+  retries: process.env.CI ? 2 : 1,
   workers: 1,
   fullyParallel: false,
   expect: {

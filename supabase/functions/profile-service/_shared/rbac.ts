@@ -3,11 +3,14 @@
 // by scripts/prepare-edge-bundles.mjs so that this function is a closed,
 // self-contained module graph. Edit the source of truth instead.
 /**
- * Wasel RBAC — Deno/Edge Function Entry Point
+ * Wasel RBAC — Deno/Edge Function Shared Entry Point
  *
- * Re-exports from the canonical @wasel/rbac package (deno entry point).
- * The actual implementation lives in packages/rbac/src/index.ts
- * and is shared between frontend (React) and backend (Deno edge functions).
+ * Re-exports from the canonical @wasel/rbac package (Deno entry point) so the
+ * service functions can import RBAC from './rbac.ts'.
+ *
+ * `npm run edge:sync` vendors that module into each function that uses it,
+ * because `supabase functions deploy` uploads only the files under
+ * supabase/functions/<function>/.
  */
 
 export {
@@ -17,6 +20,11 @@ export {
   userHasPermission,
   getRolePermissions,
   getRolesWithPermission,
+  getAllRoles,
+  getAllPermissions,
+  isHighPrivilegeRole,
+  canWritePayments,
+  canManageUsers,
   ROLE_PERMISSIONS_DENO as ROLE_PERMISSIONS,
   VALID_ROLES_DENO as VALID_ROLES,
   type AccessRole,

@@ -11,7 +11,6 @@ import { CurrencyService } from '../../utils/currency';
 import { trackUserAction } from '../../utils/monitoring';
 import { API_URL } from '../../services/core';
 import { WaselErrorBoundary } from '../../components/ErrorBoundary';
-import { SkipToContent } from '../../components/SkipToContent';
 import { readCookieDecision, saveCookieDecision } from '../../utils/analyticsConsent';
 import { ActiveTripsBanner } from '../../components/TripProgressCard';
 import { C, F, POPULAR_ROUTES, TYPE } from './HomePageShared';
@@ -73,16 +72,16 @@ function CookieBanner ( { bannerRef, onAccept, onDecline, t }: CookieBannerProps
       ref={ bannerRef }
       className={ cookieBannerStyles.cookieBanner }
       role="dialog"
-      aria-label={ t( 'cookies.title' ) }
+      aria-label={ t( 'cookieConsentBanner.cookie_consent' ) }
       aria-modal="true"
     >
       <span className={ cookieBannerStyles.cookieBannerContent }>
-        { t( 'cookies.description' ) }{ ' ' }
+        { t( 'cookieConsentBanner.description' ) }{ ' ' }
         <a
           href="/app/privacy"
           className={ cookieBannerStyles.cookieBannerLink }
         >
-          { t( 'cookies.privacy_policy' ) }
+          { t( 'cookieConsentBanner.privacy_policy' ) }
         </a>
       </span>
       <div className={ cookieBannerStyles.cookieBannerActions }>
@@ -91,14 +90,14 @@ function CookieBanner ( { bannerRef, onAccept, onDecline, t }: CookieBannerProps
           size="sm"
           onClick={ onDecline }
         >
-          { t( 'cookies.reject_all' ) }
+          { t( 'cookieConsentBanner.reject_all' ) }
         </WaselButton>
         <WaselButton
           variant="primary"
           size="sm"
           onClick={ onAccept }
         >
-          { t( 'cookies.accept_all' ) }
+          { t( 'cookieConsentBanner.accept_all' ) }
         </WaselButton>
       </div>
     </div>
@@ -567,7 +566,6 @@ export function HomePage () {
       <div className="wasel-home-shell" dir={ dir } style={ { color: 'var(--foreground)', fontFamily: F } }>
         <HomePageStyles />
         <StructuredData ar={ ar } />
-        <SkipToContent targetId="main-content" />
 
         { !cookieConsented && !cookieDeclined && (
           <CookieBanner
@@ -584,7 +582,10 @@ export function HomePage () {
           t={ t }
         />
 
-        <main id="main-content" tabIndex={ -1 } className="wasel-home-container relative z-10">
+        { /* WaselRoot already renders the page's single <main id="main-content"> landmark and the
+             skip link that targets it. A second <main> here produced nested landmarks and a
+             duplicate id, so this wrapper is a plain container. */ }
+        <div className="wasel-home-container relative z-10">
           <HomeHeroSection
             ar={ ar }
             user={ user }
@@ -602,7 +603,10 @@ export function HomePage () {
 
           <HomePageAudienceSections { ...audienceSectionProps } placement="after-actions" />
 
-          <CorridorBetaFocusSection ar={ ar } plan={ corridorBetaPlan } onNavigate={ handleNavigate } />
+          { /* Internal beta-planning metrics (e.g. "0/120 rides/week") — admins only, not public visitors. */ }
+          { role === 'admin' && (
+            <CorridorBetaFocusSection ar={ ar } plan={ corridorBetaPlan } onNavigate={ handleNavigate } />
+          ) }
 
           <CorridorsSection corridorCards={ corridorCards } onNavigate={ handleNavigate } />
 
@@ -630,7 +634,7 @@ export function HomePage () {
                HowItWorksSection / StatsStrip were removed earlier for restating
                OnboardingDemoSection / ProofSection. FinalCtaBanner's second button
                is "Register", so it stays scoped to !user. */ }
-        </main>
+        </div>
       </div>
     </WaselErrorBoundary>
   );

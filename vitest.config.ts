@@ -1,4 +1,4 @@
-/// <reference types="vitest" />
+﻿/// <reference types="vitest" />
 
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
@@ -106,11 +106,12 @@ export default defineConfig( {
         // Floors are set at ~80% of measured actual so a single-file regression
         // trips the gate without blocking normal work.
         // 85% remains the release target; raise these as coverage grows.
-        branches: 35,
-        functions: 40,
-        lines: 45,
-        statements: 42,
+        branches: 45,
+        functions: 50,
+        lines: 55,
+        statements: 50,
       },
     },
   },
 } );
+

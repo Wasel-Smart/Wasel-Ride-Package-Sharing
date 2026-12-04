@@ -91,6 +91,18 @@ function generateHandoffCode (): string {
   return `HC-${ crypto.randomUUID().replace( /-/g, '' ).slice( 0, 6 ).toUpperCase() }`;
 }
 
+/**
+ * Single-use 6-digit code for seeded local/demo sessions, where no edge function
+ * exists to mint real verification codes. Returned to the caller once and never
+ * persisted (normalizeLocalPackage drops it), matching the "shown once" rule the
+ * UI states for real packages.
+ */
+function generateLocalVerificationCode (): string {
+  const buffer = new Uint32Array( 1 );
+  crypto.getRandomValues( buffer );
+  return String( ( buffer[ 0 ] ?? 0 ) % 1_000_000 ).padStart( 6, '0' );
+}
+
 function pickDriverName ( carModel: string ): string {
   if ( !carModel.trim() ) { return 'Wasel Captain'; }
   return `${ carModel.split( ' ' )[ 0 ] } Captain`;
@@ -672,7 +684,13 @@ export async function createConnectedPackage ( input: {
         source: 'local',
       },
     } );
-    return created;
+    // Codes are attached to the returned object only; the persisted copy above
+    // intentionally carries none.
+    return {
+      ...created,
+      pickupCode: generateLocalVerificationCode(),
+      deliveryCode: generateLocalVerificationCode(),
+    };
   };
 
   try {

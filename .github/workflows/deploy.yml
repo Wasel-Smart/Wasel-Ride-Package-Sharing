@@ -17,6 +17,11 @@ on:
         options:
           - staging
           - production
+      apply_migrations:
+        description: 'Apply pending database migrations (production deploys never auto-apply them)'
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: deploy-${{ github.workflow }}-${{ github.ref }}
@@ -87,6 +92,12 @@ jobs:
       STAGING_SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_STAGING_ACCESS_TOKEN }}
       STAGING_SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_STAGING_DB_PASSWORD }}
       STAGING_SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_STAGING_PROJECT_REF }}
+      # The production project ref is a repository variable, not a literal in this
+      # file. It used to be hardcoded to a project that differs from the one the
+      # frontend, CSP and .env.example point at, so migrations and functions could
+      # be deployed to a project that serves no users. Set SUPABASE_PROJECT_REF in
+      # Settings > Secrets and variables > Actions > Variables.
+      PROD_SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -108,7 +119,7 @@ jobs:
             selected_token="$STAGING_SUPABASE_ACCESS_TOKEN"
             selected_password="$STAGING_SUPABASE_DB_PASSWORD"
           else
-            selected_ref="zexlxabdcsjefptmjhuq"
+            selected_ref="$PROD_SUPABASE_PROJECT_REF"
             selected_token="$PROD_SUPABASE_ACCESS_TOKEN"
             selected_password="$PROD_SUPABASE_DB_PASSWORD"
           fi
@@ -126,7 +137,11 @@ jobs:
         if: steps.creds.outputs.ready == 'true'
         run: supabase db push --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --dry-run
       - name: Apply database migrations
-        if: steps.creds.outputs.ready == 'true'
+        # Never auto-applied on push. supabase/SUPABASE_BLOCKERS.md records unresolved
+        # migration-history drift, so applying is an explicit, reviewed action: run
+        # this workflow manually with apply_migrations=true after the dry run above
+        # has been read.
+        if: steps.creds.outputs.ready == 'true' && github.event_name == 'workflow_dispatch' && inputs.apply_migrations == true
         run: supabase db push --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --yes
       - name: Prepare edge function bundles
         if: steps.creds.outputs.ready == 'true'

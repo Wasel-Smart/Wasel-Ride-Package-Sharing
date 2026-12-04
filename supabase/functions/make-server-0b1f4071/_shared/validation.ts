@@ -1,3 +1,7 @@
+// GENERATED FILE — DO NOT EDIT.
+// Vendored from supabase/functions/_shared/validation.ts
+// by scripts/prepare-edge-bundles.mjs so that this function is a closed,
+// self-contained module graph. Edit the source of truth instead.
 /**
  * Input Validation Schemas — Supabase Edge Function shared utility
  *
@@ -10,7 +14,7 @@
  *    fast rejection with structured error messages before any DB round-trip.
  *
  * Usage:
- *   import { BookingCreateSchema, parseOrReject } from '../_shared/validation.ts';
+ *   import { BookingCreateSchema, parseOrReject } from './validation.ts';
  *
  *   const body = await req.json();
  *   const parsed = parseOrReject(BookingCreateSchema, body);

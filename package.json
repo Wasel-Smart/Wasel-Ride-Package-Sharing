@@ -55,6 +55,7 @@
     "test:visual": "playwright test --grep @visual",
     "test:visual:update": "playwright test --grep @visual --update-snapshots",
     "bundle:analyze": "vite build --mode analyze",
+    "check:bundle": "node scripts/check-bundle-budget.mjs",
     "test:load:smoke": "k6 run tests/load/k6-smoke.js",
     "test:load:realistic": "k6 run tests/load/k6-realistic.js",
     "test:load:soak": "k6 run tests/load/k6-soak.js",
@@ -156,7 +157,6 @@
     "input-otp": "^1.4.2",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.54.0",
-
     "react": "19.2.8",
     "react-day-picker": "^8.10.1",
     "react-dom": "19.2.8",

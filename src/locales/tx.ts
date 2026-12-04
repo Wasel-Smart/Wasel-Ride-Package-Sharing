@@ -1,4 +1,5 @@
 ﻿import type { Language, TranslationNode } from './translations';
+import { NAMESPACE_KEY } from './namespaceKey';
 
 let currentLang: Language = 'ar';
 
@@ -45,6 +46,12 @@ function lookup(key: string, lang: Language): string | undefined {
   const table = loadedTranslations[lang];
   if (!table) {return undefined;}
 
+  // Chunk-scoped value first. The flat table below is last-chunk-wins, so a key that two
+  // chunks both define (`cancel`, `title`, `description`, ...) would otherwise resolve to
+  // whichever chunk was merged last. The overlay holds exactly those shadowed values.
+  const scoped = lookupNamespaced(table, keys);
+  if (scoped !== undefined) {return scoped;}
+
   let nested: TranslationNode | undefined = table;
   for (const k of keys) {
     nested = typeof nested === 'object' && nested !== null ? nested[k] : undefined;
@@ -62,6 +69,31 @@ function lookup(key: string, lang: Language): string | undefined {
   }
 
   return undefined;
+}
+
+/**
+ * Resolves `chunk.key` from the namespaced overlay (see namespaceKey.ts / translations.ts).
+ * Returns undefined when the key was never shadowed, so the caller falls through to the flat table.
+ */
+function lookupNamespaced(table: TranslationNode, keys: string[]): string | undefined {
+  const chunkName = keys[0];
+  if (keys.length < 2 || !chunkName || typeof table !== 'object' || table === null) {return undefined;}
+
+  const overlay = (table as Record<string, unknown>)[NAMESPACE_KEY];
+  if (typeof overlay !== 'object' || overlay === null) {return undefined;}
+
+  const chunk = (overlay as Record<string, unknown>)[chunkName];
+  if (typeof chunk !== 'object' || chunk === null) {return undefined;}
+
+  const rest = keys.slice(1);
+  const direct = (chunk as Record<string, unknown>)[rest.join('.')];
+  if (typeof direct === 'string') {return direct;}
+
+  let node: unknown = chunk;
+  for (const segment of rest) {
+    node = typeof node === 'object' && node !== null ? (node as Record<string, unknown>)[segment] : undefined;
+  }
+  return typeof node === 'string' ? node : undefined;
 }
 
 export function tx(key: string, params?: Record<string, string | number>): string {

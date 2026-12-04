@@ -22,7 +22,7 @@
  *
  * Usage in an Edge Function:
  *
- *   import { idempotencyMiddleware } from '../_shared/idempotency-middleware.ts';
+ *   import { idempotencyMiddleware } from './idempotency-middleware.ts';
  *
  *   Deno.serve(async (req) => {
  *     const userId = getUserIdFromJwt(req);

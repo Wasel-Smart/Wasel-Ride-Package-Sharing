@@ -1922,5 +1922,322 @@
   "ridesPerWeek": "مشاوير/أسبوع",
   "repeatRate": "التكرار",
   "expansionGateTitle": "شرط التوسع",
-  "expansionGateDesc": "ما بنفتح مسار جديد إلا لما تثبت المشاوير الأسبوعية ونسبة التكرار وثبات العرض وثلاثة أسابيع ورا بعض. وبعدها بنعيد نفس الشرط كل ما كبرت شبكة المسارات."
+  "expansionGateDesc": "ما بنفتح مسار جديد إلا لما تثبت المشاوير الأسبوعية ونسبة التكرار وثبات العرض وثلاثة أسابيع ورا بعض. وبعدها بنعيد نفس الشرط كل ما كبرت شبكة المسارات.",
+  "__ns": {
+    "common": {
+      "loading": "عم يحمّل...",
+      "save": "احفظ",
+      "cancel": "إلغي",
+      "delete": "احذف",
+      "back": "رجّع",
+      "search": "دوّر",
+      "viewAll": "شوف الكل",
+      "continue": "كمّل",
+      "skip": "تخطّى",
+      "to": "لـ",
+      "description": "الوصف",
+      "phone": "التلفون",
+      "email": "الإيميل",
+      "address": "العنوان",
+      "copy": "انسخ",
+      "retry": "حاول مرة ثانية",
+      "upcoming": "جاي",
+      "completed": "خلص",
+      "active": "شغّال",
+      "pending": "بالانتظار",
+      "cancelled": "ملغي",
+      "total": "المجموع",
+      "available": "متاح",
+      "unavailable": "مش متاح",
+      "offline": "مش متصل",
+      "other": "غيره",
+      "getStarted": "ابدا هسّا",
+      "viewDetails": "شوف التفاصيل",
+      "viewMap": "شوف الخريطة"
+    },
+    "auth": {
+      "signOut": "اطلع",
+      "logout": "اطلع",
+      "email": "البريد الإلكتروني",
+      "verifyEmail": "تأكيد الإيميل",
+      "enterVerificationCode": "حط كود التأكيد",
+      "resendCode": "ابعث الكود مرة ثانية",
+      "phoneNumber": "رقم التلفون",
+      "verifyPhone": "تأكيد رقم التلفون"
+    },
+    "dashboard": {
+      "title": "لوحة التحكم",
+      "welcome": "أهلا فيك",
+      "offerRide": "اعرض رحلة",
+      "noTrips": "لا توجد رحلات بعد"
+    },
+    "header": {
+      "notifications": "الإشعارات",
+      "profile": "البروفايل",
+      "help": "مساعدة"
+    },
+    "sidebar": {
+      "profile": "البروفايل",
+      "business": "الأعمال",
+      "publicBus": "الباصات العامة",
+      "legal": "قانوني",
+      "terms": "شروط الخدمة",
+      "privacy": "سياسة الخصوصية"
+    },
+    "services": {
+      "title": "خدماتنا",
+      "subtitle": "كل إشي بتحتاجه بمكان واحد"
+    },
+    "trips": {
+      "title": "رحلاتي",
+      "upcoming": "الرحلات القادمة",
+      "past": "الرحلات السابقة",
+      "active": "الرحلات النشطة",
+      "driver": "السائق",
+      "confirmed": "مؤكد",
+      "pending": "قيد الانتظار",
+      "cancelled": "ملغي"
+    },
+    "messages": {
+      "title": "الرسائل",
+      "offline": "غير متصل"
+    },
+    "notifications": {
+      "title": "الإشعارات",
+      "settings": "إعدادات الإشعارات",
+      "pushNotifications": "إشعارات الدفع",
+      "emailNotifications": "إشعارات البريد الإلكتروني"
+    },
+    "payments": {
+      "title": "المدفوعات",
+      "description": "الوصف",
+      "pending": "قيد الانتظار",
+      "total": "المجموع"
+    },
+    "settings": {
+      "title": "الإعدادات",
+      "subtitle": "إدارة تفضيلات حسابك",
+      "notifications": {
+        "title": "الإشعارات",
+        "subtitle": "إدارة كيفية تلقي الإشعارات",
+        "tripUpdates": "تحديثات الرحلة",
+        "tripUpdatesDesc": "احصل على إشعارات حول حجوزات وتغييرات الرحلات",
+        "messages": "الرسائل",
+        "messagesDesc": "تلقي إشعارات الرسائل الجديدة",
+        "payments": "تنبيهات الدفع",
+        "paymentsDesc": "احصل على إشعارات حول المدفوعات والمعاملات",
+        "promotional": "رسائل البريد الترويجية",
+        "promotionalDesc": "تلقي العروض والتحديثات من واصل",
+        "pushNotifications": "إشعارات الدفع",
+        "emailNotifications": "إشعارات البريد الإلكتروني",
+        "smsNotifications": "إشعارات الرسائل النصية"
+      },
+      "security": {
+        "title": "الخصوصية والأمان",
+        "subtitle": "إدارة تفضيلات الأمان",
+        "twoFactor": "المصادقة الثنائية",
+        "twoFactorDesc": "أضف طبقة إضافية من الأمان",
+        "changePassword": "تغيير كلمة المرور",
+        "changePasswordDesc": "قم بتحديث كلمة المرور بانتظام",
+        "profileVisibility": "رؤية الملف الشخصي",
+        "profileVisibilityDesc": "تحكم في من يمكنه رؤية ملفك الشخصي",
+        "public": "عام",
+        "friendsOnly": "الأصدقاء فقط",
+        "private": "خاص",
+        "enable": "تفعيل",
+        "disable": "تعطيل",
+        "change": "تغيير",
+        "showEmail": "عرض البريد الإلكتروني",
+        "showPhone": "عرض رقم الهاتف",
+        "showLocation": "عرض الموقع",
+        "dataPrivacy": "خصوصية البيانات",
+        "downloadData": "تحميل بياناتي",
+        "deleteData": "حذف بياناتي"
+      },
+      "language": {
+        "title": "اللغة والمنطقة",
+        "subtitle": "اختر اللغة والموقع المفضل لديك",
+        "language": "اللغة",
+        "english": "English",
+        "arabic": "العربية",
+        "country": "الدولة/المنطقة",
+        "timezone": "المنطقة الزمنية",
+        "currency": "العملة",
+        "dateFormat": "تنسيق التاريخ",
+        "timeFormat": "تنسيق الوقت",
+        "hour12": "12 ساعة",
+        "hour24": "24 ساعة",
+        "savePreferences": "حفظ التفضيلات"
+      }
+    },
+    "profile": {
+      "title": "معلومات الملف الشخصي",
+      "subtitle": "تحديث بياناتك الشخصية",
+      "email": "البريد الإلكتروني",
+      "phone": "رقم الهاتف"
+    },
+    "verification": {
+      "title": "مركز التحقق",
+      "subtitle": "أكمل التحقق من ملفك الشخصي لفتح جميع الميزات",
+      "complete": "مكتمل",
+      "pending": "قيد الانتظار",
+      "verified": "تم التحقق",
+      "identity": "التحقق من الهوية",
+      "email": "التحقق من البريد الإلكتروني",
+      "phone": "التحقق من الهاتف"
+    },
+    "admin": {
+      "title": "لوحة تحكم الإدارة",
+      "trips": "الرحلات",
+      "activate": "تنشيط",
+      "deactivate": "تعطيل"
+    },
+    "legal": {
+      "privacy": {
+        "title": "سياسة الخصوصية",
+        "lastUpdated": "آخر تحديث",
+        "introduction": "المقدمة",
+        "dataCollection": "البيانات التي نجمعها",
+        "dataUsage": "كيفية استخدام بياناتك",
+        "dataSharing": "مشاركة البيانات",
+        "dataSecurity": "أمن البيانات",
+        "cookies": "ملفات تعريف الارتباط",
+        "rights": "حقوقك",
+        "contact": "اتصل بنا",
+        "gdpr": "الامتثال للائحة حماية البيانات العامة",
+        "ccpa": "الامتثال لقانون خصوصية المستهلك في كاليفورنيا"
+      }
+    },
+    "support": {
+      "title": "المساعدة والدعم",
+      "feedbackAndSuggestions": "الملاحظات والاقتراحات"
+    },
+    "errors": {
+      "goHome": "انتقل إلى الرئيسية"
+    },
+    "success": {
+      "updated": "تم التحديث بنجاح",
+      "booked": "تم الحجز بنجاح"
+    },
+    "onboarding": {
+      "skip": "تخطي",
+      "track": {
+        "title": "تتبع مباشر",
+        "description": "تابع سائقك مباشرة على الخريطة مع تحديثات وقت الوصول."
+      },
+      "back": "رجوع"
+    },
+    "cliq": {
+      "title": "دفع CliQ",
+      "subtitle": "تحويل بنكي فوري عبر JoPACC",
+      "description": "CliQ يتيح دفعات فورية بين الحسابات البنكية في الأردن."
+    },
+    "system": {
+      "app_error": "خطأ في التطبيق",
+      "try_again": "حاول مرة ثانية",
+      "we_re_sorry_for_the_inconvenience_please_try_refreshing_the_page": "بنعتذر عن الإزعاج. جرّب تحدّث الصفحة.",
+      "error_details_development_only": "تفاصيل الخطأ (لبيئة التطوير فقط)",
+      "try_again_2": "جرّب مرة ثانية",
+      "session_expiring_soon": "جلستك قربت تنتهي",
+      "extend_session": "مدّد الجلسة",
+      "loading": "جارٍ التحميل...",
+      "emailSupport": "دعم عبر البريد",
+      "whatsappSupport": "دعم عبر واتساب",
+      "callSupport": "دعم هاتفي",
+      "smsSupport": "دعم عبر الرسائل"
+    },
+    "profileExpanded": {
+      "cancel": "إلغاء",
+      "trips": "رحلات",
+      "activeSessions": "الأجهزة المسجلة"
+    },
+    "settingsExpanded": {
+      "available": "متاح",
+      "cancel": "إلغاء"
+    },
+    "homeSections": {
+      "trustScoreFactorBase": "المعلومات الأساسية",
+      "trustScoreFactorEmail": "تأكيد الإيميل",
+      "trustScoreFactorPhone": "تأكيد رقم التلفون",
+      "trustScoreFactorTrips": "المشاوير المكتملة",
+      "trustScoreFactorRating": "تقييمات المستخدمين"
+    },
+    "offerRide": {
+      "title": "اعرض رحلة",
+      "subtitle": "شارك رحلتك واكسب المال",
+      "seatsLabel": "عدد المقاعد المتاحة"
+    },
+    "trustCenterExpanded": {
+      "eyebrow": "مركز الثقة",
+      "title": "مركز الثقة",
+      "subtitle": "أكّد بيانات التواصل ووثائق السائق وابنِ الثقة عبر كل تفاعل مع واصل.",
+      "email": "البريد الإلكتروني",
+      "phone": "الهاتف"
+    },
+    "scheduleExpanded": {
+      "loading": "جاري التحميل..."
+    },
+    "safetyExpanded": {
+      "eyebrow": "السلامة",
+      "title": "سلامتك، أولويتنا",
+      "description": "طبقات متعددة من الحماية في كل رحلة — قبل وأثناء وبعد."
+    },
+    "app": {
+      "app_error": "خطأ في التطبيق"
+    },
+    "cookieConsentBanner": {
+      "decline": "ارفض",
+      "accept": "موافق",
+      "title": "موافقة الكوكيز"
+    },
+    "liveTripTracking": {
+      "loading_map": "جارٍ تحميل الخريطة...",
+      "trip": "الرحلة",
+      "trip_details": "تفاصيل الرحلة"
+    },
+    "mapWrapper": {
+      "loading_map": "جارٍ تحميل الخريطة..."
+    },
+    "adminDashboardPage": {
+      "updated": "محدّث",
+      "loading_metrics": "جارٍ تحميل المؤشرات..."
+    },
+    "adminUsersPage": {
+      "title": "إدارة المستخدمين",
+      "eyebrow": "الحسابات",
+      "subtitle": "ابحث في حسابات واصل وراجع حالتها وغيّر حالة التفعيل.",
+      "loading": "جارٍ تحميل المستخدمين...",
+      "empty": "لا يوجد مستخدمون في هذه الصفحة.",
+      "load_failed": "تعذّر تحميل المستخدمين.",
+      "status_pending": "قيد الانتظار",
+      "write_required": "يمكنك عرض المستخدمين ولكن لا يمكنك تغيير حالتهم."
+    },
+    "adminDisputesPage": {
+      "eyebrow": "الثقة والسلامة"
+    },
+    "busPage": {
+      "seats": "مقاعد",
+      "jod_seat": "دينار/مقعد",
+      "seat": "مقعد"
+    },
+    "mobilityOSLandingMap": {
+      "live_corridor_focus": "المسار المباشر"
+    },
+    "corridorCard": {
+      "km": "كم /"
+    },
+    "mobilityOSCore": {
+      "km": "كم /",
+      "seats": "مقاعد /"
+    },
+    "operationsOverviewPage": {
+      "trips": "رحلات |"
+    },
+    "findRideCard": {
+      "jod_seat": "دينار/مقعد"
+    },
+    "findRideTripDetailModal": {
+      "prayer_stops": "محطّات الصلاة"
+    }
+  }
 }

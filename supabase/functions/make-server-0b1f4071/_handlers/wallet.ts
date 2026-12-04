@@ -89,14 +89,16 @@ export async function handleGetWalletInsights ( request: Request, requestedUserI
 
   try {
     const wallet = await ensureWalletForUser( auth.admin, auth.canonicalUser.id );
-    // Insights aggregate over all settled transactions, not just the newest 50.
+    // Insights aggregate over settled transactions, not just the newest 50.
     // loadWalletDetails() hard-limits to 50 rows, so users with more history got
-    // incorrect monthly totals. Fetch all rows here without a limit.
+    // incorrect monthly totals. Fetch a large but BOUNDED window instead of every row ever:
+    // an unbounded select grows linearly with account age and can time out the function.
     const { data, error } = await auth.admin
       .from( 'transactions' )
       .select( '*' )
       .eq( 'wallet_id', wallet.wallet_id )
-      .order( 'created_at', { ascending: false } );
+      .order( 'created_at', { ascending: false } )
+      .limit( WALLET_INSIGHTS_MAX_ROWS );
     if ( error ) {throw new Error( error.message );}
     return json( buildWalletInsights( ( Array.isArray( data ) ? data : [] ).map( toWalletTransaction ) ) );
   } catch ( error ) {
@@ -105,6 +107,7 @@ export async function handleGetWalletInsights ( request: Request, requestedUserI
 }
 
 // Per-operation ceilings (JOD). Anything larger must go through support/KYC.
+const WALLET_INSIGHTS_MAX_ROWS = 5000;
 const MAX_WALLET_SEND_JOD = 1000;
 const MAX_WALLET_WITHDRAW_JOD = 2000;
 const MAX_WALLET_TOPUP_JOD = 2000;
@@ -372,8 +375,13 @@ export async function handleSetWalletPin ( request: Request, requestedUserId: st
     // lockout bucket as withdraw/send). Without this, anyone holding a stolen
     // session could set their own PIN and then pass the PIN gate on withdrawals.
     const existingWallet = await ensureWalletForUser( auth.admin, auth.canonicalUser.id );
-    const pinDenied = await enforceWalletPin( auth.admin, auth.canonicalUser.id, existingWallet, body.currentPin );
-    if ( pinDenied ) {return pinDenied;}
+    // enforceWalletPin refuses any wallet without a PIN (PIN_SETUP_REQUIRED), so calling it
+    // unconditionally made the FIRST PIN impossible to set. Only demand the current PIN when
+    // one exists; money-out paths still hard-require a PIN via enforceWalletPin.
+    if ( existingWallet.pin_hash ) {
+      const pinDenied = await enforceWalletPin( auth.admin, auth.canonicalUser.id, existingWallet, body.currentPin );
+      if ( pinDenied ) {return pinDenied;}
+    }
     const pinHash = await hashWalletPin( pin );
     const { error } = await auth.admin
       .from( 'wallets' )
