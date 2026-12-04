@@ -10,34 +10,45 @@
 -- ============================================================================
 
 -- ── KV Store Security ───────────────────────────────────────────────────────
--- Secure the key-value store with proper RLS policies
+-- This legacy KV table is optional in newer deployments. Apply its policies
+-- only where the table exists; do not create a parallel KV store implicitly.
+DO $$
+BEGIN
+  IF to_regclass('public.kv_store_0b1f4071') IS NOT NULL THEN
+    ALTER TABLE public.kv_store_0b1f4071 ENABLE ROW LEVEL SECURITY;
+    EXECUTE $policy$
+      CREATE POLICY "Users can access their own KV data"
+      ON public.kv_store_0b1f4071 FOR ALL
+      USING (
+        key LIKE 'user:' || auth.uid()::TEXT || ':%' OR
+        key LIKE 'profile:' || auth.uid()::TEXT OR
+        key LIKE 'wallet:' || auth.uid()::TEXT || ':%' OR
+        key LIKE 'notification:' || auth.uid()::TEXT || ':%'
+      )
+    $policy$;
+    EXECUTE $policy$
+      CREATE POLICY "System can access shared KV data"
+      ON public.kv_store_0b1f4071 FOR ALL
+      USING (
+        key LIKE 'system:%' OR
+        key LIKE 'trip:%' OR
+        key LIKE 'package:%' OR
+        key LIKE 'route:%' OR
+        key LIKE 'cache:%' OR
+        key LIKE 'config:%'
+      )
+    $policy$;
+    EXECUTE $policy$
+      CREATE POLICY "Service role can access all KV data"
+      ON public.kv_store_0b1f4071 FOR ALL
+      TO service_role
+      USING (true)
+    $policy$;
+  ELSE
+    RAISE NOTICE 'public.kv_store_0b1f4071 not found; KV policies skipped';
+  END IF;
+END $$;
 
-ALTER TABLE kv_store_0b1f4071 ENABLE ROW LEVEL SECURITY;
--- Allow users to access their own KV data
-CREATE POLICY "Users can access their own KV data"
-  ON kv_store_0b1f4071 FOR ALL
-  USING (
-    key LIKE 'user:' || auth.uid()::TEXT || ':%' OR
-    key LIKE 'profile:' || auth.uid()::TEXT OR
-    key LIKE 'wallet:' || auth.uid()::TEXT || ':%' OR
-    key LIKE 'notification:' || auth.uid()::TEXT || ':%'
-  );
--- Allow system to access shared/public KV data
-CREATE POLICY "System can access shared KV data"
-  ON kv_store_0b1f4071 FOR ALL
-  USING (
-    key LIKE 'system:%' OR
-    key LIKE 'trip:%' OR
-    key LIKE 'package:%' OR
-    key LIKE 'route:%' OR
-    key LIKE 'cache:%' OR
-    key LIKE 'config:%'
-  );
--- Allow service role to access everything
-CREATE POLICY "Service role can access all KV data"
-  ON kv_store_0b1f4071 FOR ALL
-  TO service_role
-  USING (true);
 -- ── Trips Table Security ────────────────────────────────────────────────────
 -- Enhanced policies for trips
 
@@ -307,13 +318,19 @@ CREATE INDEX IF NOT EXISTS idx_reviews_reviewee_id
 CREATE INDEX IF NOT EXISTS idx_reviews_reviewer_id 
   ON reviews(reviewer_id, created_at DESC);
 -- ── KV Store Indexes ────────────────────────────────────────────────────────
+-- The KV store is optional; create its indexes only when present.
+DO $$
+BEGIN
+  IF to_regclass('public.kv_store_0b1f4071') IS NOT NULL THEN
+    CREATE INDEX IF NOT EXISTS idx_kv_store_key_prefix
+      ON public.kv_store_0b1f4071(key text_pattern_ops);
+    CREATE INDEX IF NOT EXISTS idx_kv_store_value_gin
+      ON public.kv_store_0b1f4071 USING gin(value);
+  ELSE
+    RAISE NOTICE 'public.kv_store_0b1f4071 not found; KV indexes skipped';
+  END IF;
+END $$;
 
--- Index for key prefix queries
-CREATE INDEX IF NOT EXISTS idx_kv_store_key_prefix 
-  ON kv_store_0b1f4071(key text_pattern_ops);
--- GIN index for JSONB value queries (if needed)
-CREATE INDEX IF NOT EXISTS idx_kv_store_value_gin 
-  ON kv_store_0b1f4071 USING gin(value);
 -- ============================================================================
 -- PART 3: DATABASE FUNCTIONS & TRIGGERS
 -- ============================================================================
@@ -558,7 +575,7 @@ ANALYZE profiles;
 ANALYZE messages;
 ANALYZE notifications;
 ANALYZE reviews;
-ANALYZE kv_store_0b1f4071;
+DO $ BEGIN IF to_regclass('public.kv_store_0b1f4071') IS NOT NULL THEN ANALYZE public.kv_store_0b1f4071; END IF; END $;
 -- ============================================================================
 -- MIGRATION COMPLETE
 -- ============================================================================
