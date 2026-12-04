@@ -50,26 +50,8 @@ jobs:
       - run: npm run verify:ci
       - run: npm run build
 
-  # ── Preview (pull requests) ──────────────────────────────────────────────────
-  deploy-preview:
-    name: Deploy Preview
-    if: github.event_name == 'pull_request'
-    needs: [verify]
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    environment: preview
-    permissions:
-      contents: read
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: amondnet/vercel-action@v25
-        with:
-          vercel-token: ${{ secrets.VERCEL_TOKEN }}
-          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
-          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          working-directory: ./
+  # Preview deployments are handled by the connected Vercel Git integration.
+  # Do not run a second Vercel deployment from Actions for the same pull request.
 
   # ── Backend: migrations first, then edge functions ───────────────────────────
   # Runs before the frontend so a new client never ships against an old API.
