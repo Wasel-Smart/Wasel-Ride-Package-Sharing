@@ -120,7 +120,7 @@ describe('bus service -- normalizeBusRoute', () => {
     expect(route.amenities).toContain('AC');
     expect(route.amenities).toContain('WiFi');
     expect(route.via).toContain('Qatrana');
-    expect(route.dataSource).toBe('live');
+    expect(route.dataSource).toBe('unverified');
   });
 
   it('applies safe defaults when fields are missing', async () => {
