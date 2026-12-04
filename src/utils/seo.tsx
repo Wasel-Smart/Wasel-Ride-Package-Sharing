@@ -31,17 +31,6 @@ function upsertMeta(attr: 'name' | 'property', key: string, content?: string) {
   element.setAttribute('content', content);
 }
 
-function upsertHreflang(hreflang: string, href: string) {
-  let element = document.querySelector(`link[rel="alternate"][hreflang="${hreflang}"]`);
-  if (!element) {
-    element = document.createElement('link');
-    element.setAttribute('rel', 'alternate');
-    document.head.appendChild(element);
-  }
-  element.setAttribute('hreflang', hreflang);
-  element.setAttribute('href', href);
-}
-
 export function useSeo(meta?: SeoMeta) {
   const { language } = useLanguage();
   const ar = language === 'ar';
@@ -70,11 +59,8 @@ export function useSeo(meta?: SeoMeta) {
     upsertMeta('property', 'og:locale', ar ? 'ar_JO' : 'en_JO');
     upsertMeta('property', 'og:locale:alternate', ar ? 'en_JO' : 'ar_JO');
 
-    // hreflang alternates follow the canonical URL (the SPA serves EN/AR from
-    // one URL, switched client-side).
-    upsertHreflang('en', canonical);
-    upsertHreflang('ar', canonical);
-    upsertHreflang('x-default', canonical);
+    // English and Arabic currently share the same URL. Do not emit hreflang
+    // alternates until locale-specific, indexable URLs exist.
 
     const canonicalEl = document.querySelector('link[rel="canonical"]');
     if (meta.canonical) {
