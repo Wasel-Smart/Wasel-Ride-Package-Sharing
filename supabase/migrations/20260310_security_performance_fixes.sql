@@ -546,13 +546,41 @@ JOIN profiles p ON t.user_id = p.id
 WHERE t.deleted_at IS NULL;
 -- ── View: User Bookings with Trip Details ───────────────────────────────────
 
+-- Keep the established booking view contract stable as new pickup/dropoff
+-- fields are added to bookings. SELECT b.* would insert those fields before
+-- trip.origin and shift existing view output column names.
 CREATE OR REPLACE VIEW v_user_bookings AS
-SELECT 
-  b.*,
+SELECT
+  b.id,
+  b.trip_id,
+  b.passenger_id,
+  b.seats_requested,
+  b.pickup_location,
+  b.dropoff_location,
+  b.pickup_coordinates,
+  b.dropoff_coordinates,
+  b.price_per_seat,
+  b.total_price,
+  b.currency,
+  b.platform_fee,
+  b.status,
+  b.payment_status,
+  b.payment_method,
+  b.payment_intent_id,
+  b.paid_at,
+  b.cancellation_reason,
+  b.cancelled_by,
+  b.cancelled_at,
+  b.special_requests,
+  b.luggage_count,
+  b.created_at,
+  b.updated_at,
+  b.accepted_at,
+  b.completed_at,
   t.origin,
   t.destination,
   t.departure_time,
-  t.price_per_seat,
+  t.price_per_seat AS trip_price_per_seat,
   t.status AS trip_status,
   p.full_name AS driver_name,
   p.avatar_url AS driver_avatar,
