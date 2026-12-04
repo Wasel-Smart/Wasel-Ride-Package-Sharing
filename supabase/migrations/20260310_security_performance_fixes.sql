@@ -339,12 +339,17 @@ CREATE INDEX IF NOT EXISTS idx_reviews_reviewer_id
   ON reviews(reviewer_id, created_at DESC);
 -- ── KV Store Indexes ────────────────────────────────────────────────────────
 
--- Index for key prefix queries
-CREATE INDEX IF NOT EXISTS idx_kv_store_key_prefix 
-  ON kv_store_0b1f4071(key text_pattern_ops);
--- GIN index for JSONB value queries (if needed)
-CREATE INDEX IF NOT EXISTS idx_kv_store_value_gin 
-  ON kv_store_0b1f4071 USING gin(value);
+-- The KV table is optional in installations that use the dedicated
+-- Postgres tables instead. Keep this historical migration replay-safe.
+DO $
+BEGIN
+  IF to_regclass('public.kv_store_0b1f4071') IS NOT NULL THEN
+    CREATE INDEX IF NOT EXISTS idx_kv_store_key_prefix
+      ON public.kv_store_0b1f4071(key text_pattern_ops);
+    CREATE INDEX IF NOT EXISTS idx_kv_store_value_gin
+      ON public.kv_store_0b1f4071 USING gin(value);
+  END IF;
+END $;
 -- ============================================================================
 -- PART 3: DATABASE FUNCTIONS & TRIGGERS
 -- ============================================================================
