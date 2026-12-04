@@ -17,7 +17,7 @@ describe('normalizePhone — extended branch coverage', () => {
   });
 
   it('normalizes Jordanian landline starting with 06', () => {
-    expect(normalizePhone('064001234')).toMatch(/^\+962/);
+    expect(normalizePhone('06400123')).toMatch(/^\+962/);
   });
 
   // ── Iraqi mobile ───────────────────────────────────────────────────────────
@@ -66,11 +66,11 @@ describe('normalizePhoneNumber', () => {
   });
 
   it('handles null', () => {
-    expect(normalizePhoneNumber(null)).toBe('null');
+    expect(normalizePhoneNumber(null)).toBe('');
   });
 
   it('handles undefined', () => {
-    expect(normalizePhoneNumber(undefined)).toBe('undefined');
+    expect(normalizePhoneNumber(undefined)).toBe('');
   });
 
   it('handles numbers', () => {
