@@ -113,6 +113,7 @@ function checkSupabaseConfig() {
   const configContent = readFileSync(configPath, 'utf-8');
   const hasGoogleConfig = configContent.includes('[auth.external.google]');
   const hasFacebookConfig = configContent.includes('[auth.external.facebook]');
+  const hasOAuthServerConfig = configContent.includes('[auth.oauth_server]');
   const googleEnabled = configContent.match(/\[auth\.external\.google\][^[]*enabled\s*=\s*true/);
   const facebookEnabled = configContent.match(/\[auth\.external\.facebook\][^[]*enabled\s*=\s*true/);
 
@@ -134,8 +135,17 @@ function checkSupabaseConfig() {
     log('❌ Facebook OAuth not configured', 'red');
   }
 
-  // Both providers are required for Wasel's promised sign-in options.
-  return Boolean(hasGoogleConfig && googleEnabled && hasFacebookConfig && facebookEnabled);
+  if (hasOAuthServerConfig && oauthServerEnabled && oauthConsentPath) {
+    log('✅ OAuth 2.1 server enabled with /oauth/consent authorization path', 'green');
+  } else {
+    log('❌ OAuth 2.1 server or /oauth/consent path is missing', 'red');
+  }
+
+  // Both social providers and the first-party OAuth server are required.
+  return Boolean(
+    hasGoogleConfig && googleEnabled && hasFacebookConfig && facebookEnabled &&
+    hasOAuthServerConfig && oauthServerEnabled && oauthConsentPath,
+  );
 }
 
 function readEnvVars() {
