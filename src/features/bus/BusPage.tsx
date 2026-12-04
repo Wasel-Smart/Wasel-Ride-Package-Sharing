@@ -12,6 +12,7 @@ import {
   createBusBooking,
   fetchBusRoutes,
   getOfficialBusRoutes,
+  hydrateOfficialBusRoutes,
   type BusRoute,
 } from '../../services/bus';
 import { createSupportTicket } from '../../services/supportInbox';
@@ -100,6 +101,25 @@ export function BusPage() {
   useEffect(() => {
     if (tripDate < today) {setTripDate(today);}
   }, [today, tripDate]);
+
+  // Database truth: hydrate the official schedule from public.bus_routes so
+  // routes can be corrected in the DB without an app release. The static
+  // module list remains the offline fallback.
+  useEffect(() => {
+    let cancelled = false;
+    void hydrateOfficialBusRoutes().then(() => {
+      if (cancelled) {return;}
+      setBusRoutes(prev =>
+        prev.length > 0
+          ? getOfficialBusRoutes({ from: origin, to: destination, seats: passengers })
+          : prev,
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     let cancelled = false;

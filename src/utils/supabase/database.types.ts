@@ -27,6 +27,20 @@ type RowSet<Row, Insert = Record<string, unknown>, Update = Record<string, unkno
 export interface Database {
   public: {
     Tables: {
+      bus_routes: RowSet<{
+        route_id: string;
+        from_city: string;
+        to_city: string;
+        price: number;
+        seats: number;
+        company: string;
+        departs: string;
+        arrives: string;
+        payload: Record<string, unknown>;
+        is_active: boolean;
+        created_at: string;
+        updated_at: string;
+      }>;
       bookings: RowSet<{
         id: string;
         booking_id: string;

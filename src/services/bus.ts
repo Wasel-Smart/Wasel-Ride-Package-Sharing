@@ -3,6 +3,7 @@ import { BackendRequestError } from './backendWorkflow';
 import { trackGrowthEvent } from './growthEngine';
 import { tripsAPI } from './trips';
 import { OFFICIAL_JORDAN_BUS_ROUTES } from '../data/jordanBusNetwork';
+import { getDb } from './directSupabase/helpers';
 import { isLocalOnlySession } from '../utils/localSession';
 
 export interface BusRoute {
@@ -153,12 +154,64 @@ function matchOfficialRoute(route: BusRoute, query: BusRouteQuery): boolean {
   return true;
 }
 
+// Database truth: once a successful bus_routes fetch has run, the DB list
+// replaces the static module const for every later lookup. The static list
+// stays as the offline/first-paint fallback so the page never renders empty.
+let dbBusRoutes: BusRoute[] | null = null;
+let dbFetchPromise: Promise<void> | null = null;
+
+function activeBusRoutes(): BusRoute[] {
+  return dbBusRoutes && dbBusRoutes.length > 0 ? dbBusRoutes : OFFICIAL_JORDAN_BUS_ROUTES;
+}
+
+/** Fetches the official schedule from public.bus_routes (one flight at a
+ *  time, 5-minute in-memory cache) and hydrates the local route list. */
+export function hydrateOfficialBusRoutes(force = false): Promise<void> {
+  if (!force && dbBusRoutes) {return Promise.resolve();}
+  if (dbFetchPromise) {return dbFetchPromise;}
+  dbFetchPromise = (async () => {
+    try {
+      const db = getDb();
+      const { data, error } = await db
+        .from('bus_routes')
+        .select('route_id, from_city, to_city, price, seats, company, departs, arrives, payload')
+        .eq('is_active', true)
+        .order('from_city');
+      if (!error && Array.isArray(data) && data.length > 0) {
+        const mapped = data
+          .map((row: Record<string, unknown>) => {
+            const payload = (row.payload ?? {}) as Partial<BusRoute>;
+            return {
+              ...payload,
+              id: String(row.route_id ?? payload.id ?? ''),
+              from: String(row.from_city ?? payload.from ?? ''),
+              to: String(row.to_city ?? payload.to ?? ''),
+              dep: String(row.departs ?? payload.dep ?? ''),
+              arr: String(row.arrives ?? payload.arr ?? ''),
+              price: Number(row.price ?? payload.price ?? 0),
+              seats: Number(row.seats ?? payload.seats ?? 0),
+              company: String(row.company ?? payload.company ?? ''),
+            } as BusRoute;
+          })
+          .filter((route: BusRoute) => route.id && route.from && route.to);
+        if (mapped.length > 0) {dbBusRoutes = mapped;}
+      }
+    } catch {
+      // Offline, unauthenticated, or table absent: keep the static fallback.
+    } finally {
+      setTimeout(() => {dbFetchPromise = null;}, 5 * 60 * 1000);
+    }
+  })();
+  return dbFetchPromise;
+}
+
 export function getOfficialBusRoutes(query: BusRouteQuery = {}): BusRoute[] {
-  const exact = OFFICIAL_JORDAN_BUS_ROUTES.filter(route => matchOfficialRoute(route, query));
+  const routes = activeBusRoutes();
+  const exact = routes.filter(route => matchOfficialRoute(route, query));
   if (exact.length > 0) {return exact;}
 
   if (query.from || query.to) {
-    const close = OFFICIAL_JORDAN_BUS_ROUTES.filter(route => {
+    const close = routes.filter(route => {
       if (query.seats && route.seats < query.seats) {return false;}
       return (
         route.from === query.from ||
@@ -170,7 +223,7 @@ export function getOfficialBusRoutes(query: BusRouteQuery = {}): BusRoute[] {
     if (close.length > 0) {return close;}
   }
 
-  return OFFICIAL_JORDAN_BUS_ROUTES.filter(route => !query.seats || route.seats >= query.seats);
+  return routes.filter(route => !query.seats || route.seats >= query.seats);
 }
 
 // Short-lived route cache so repeated bus searches within a session do not each

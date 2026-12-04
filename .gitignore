@@ -58,6 +58,9 @@ supabase/.temp/
 coverage/
 test-results/
 playwright-report/
+
+# ---- Mobile build scratch (JDK, gradle caches, export checks) ----
+mobile/work/
 tests/e2e/screenshots/
 tests/e2e/visual-report/
 .playwright-mcp/
