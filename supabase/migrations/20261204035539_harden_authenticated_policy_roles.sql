@@ -1,3 +1,5 @@
+BEGIN;
+
 -- Restrict user-scoped RLS policies from PUBLIC to authenticated users.
 -- Policies with explicit public-read semantics remain public. The mixed public
 -- reviews policy is preserved because it intentionally exposes is_public rows.
@@ -44,3 +46,5 @@ DROP POLICY IF EXISTS "Users can view their notifications" ON public.notificatio
 DROP POLICY IF EXISTS "Users can view their messages" ON public.messages;
 DROP POLICY IF EXISTS "Users can view their own profile" ON public.profiles;
 DROP POLICY IF EXISTS "Users can create trips" ON public.trips;
+
+COMMIT;
