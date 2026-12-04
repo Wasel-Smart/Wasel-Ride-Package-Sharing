@@ -56,7 +56,7 @@ describe('OAuthConsent', () => {
   it('rejects a missing authorization_id', async () => {
     render(<OAuthConsent />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    expect((await screen.findByRole('alert')).textContent).toContain(
       'No authorization request was provided.',
     );
     expect(mocks.getAuthorizationDetails).not.toHaveBeenCalled();
@@ -90,8 +90,8 @@ describe('OAuthConsent', () => {
     expect(screen.getByText('Confirm your Wasel account identity')).toBeDefined();
     expect(screen.getByText('View your email address')).toBeDefined();
     expect(screen.getByText('View your basic profile information')).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Approve access' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Deny' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Approve access' }).hasAttribute('disabled')).toBe(false);
+    expect(screen.getByRole('button', { name: 'Deny' }).hasAttribute('disabled')).toBe(false);
     expect(mocks.getAuthorizationDetails).toHaveBeenCalledWith('authorization-1');
   });
 
@@ -104,7 +104,7 @@ describe('OAuthConsent', () => {
 
     render(<OAuthConsent />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    expect((await screen.findByRole('alert')).textContent).toContain(
       'We could not verify this authorization request.',
     );
     expect(screen.queryByRole('button', { name: 'Approve access' })).toBeNull();
