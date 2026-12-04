@@ -23,7 +23,7 @@ export type FindRideStaticCopy = {
 export function getFindRideStaticCopy(ar: boolean): FindRideStaticCopy {
   if (ar) {
     return {
-      activeBookings: (count: number) => `${count} حجوزات نشطة قيد التنفيذ`,
+      activeBookings: (count: number) => `الحجوزات النشطة قيد التنفيذ: ${count}`,
       viewMyTrips: 'عرض في رحلاتي',
       tabRide: 'دوّر على رحلة',
       tabPackage: 'ابعث طرد',
