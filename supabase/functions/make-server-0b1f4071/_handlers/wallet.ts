@@ -11,6 +11,7 @@ import {
     CLIQ_CHECKOUT_URL_TEMPLATE,
     CLIQ_MERCHANT_ID,
     authenticateWalletRequest,
+    requireAal2Token,
     buildCliqCheckoutUrl,
     buildWalletInsights,
     createCliqCheckoutSession,
@@ -224,6 +225,10 @@ export async function handleWalletWithdraw ( request: Request, requestedUserId: 
   const auth = await authenticateWalletRequest( request, requestedUserId );
   if ( 'error' in auth ) {return auth.error;}
 
+  // Money leaving the wallet requires an MFA-level session (AAL2).
+  const aalError = await requireAal2Token( request, auth.admin );
+  if ( aalError ) {return aalError;}
+
   const body = await request.json().catch( () => ( {} ) );
   const amountJod = toMoneyNumber( body.amount );
   const bankAccount = String( body.bankAccount ?? '' ).trim();
@@ -296,6 +301,10 @@ export async function handleWalletWithdraw ( request: Request, requestedUserId: 
 export async function handleWalletSend ( request: Request, requestedUserId: string ) {
   const auth = await authenticateWalletRequest( request, requestedUserId );
   if ( 'error' in auth ) {return auth.error;}
+
+  // Money leaving the wallet requires an MFA-level session (AAL2).
+  const aalError = await requireAal2Token( request, auth.admin );
+  if ( aalError ) {return aalError;}
 
   const body = await request.json().catch( () => ( {} ) );
   const amountJod = toMoneyNumber( body.amount );

@@ -75,7 +75,7 @@ export async function handleGetNotifications ( request: Request ) {
     .order( 'created_at', { ascending: false } )
     .limit( limit );
 
-  if ( error ) {return json( { error: error.message }, 500 );}
+  if ( error ) {return json( { error: 'Internal server error' } ), 500 );}
 
   const notifications = ( Array.isArray( data ) ? data : [] ).map(
     ( row: Record<string, unknown> ) => mapNotificationRow( row ),
@@ -105,7 +105,7 @@ export async function handleMarkNotificationRead ( request: Request, notificatio
     .select( '*' )
     .maybeSingle();
 
-  if ( error ) {return json( { error: error.message }, 500 );}
+  if ( error ) {return json( { error: 'Internal server error' } ), 500 );}
   if ( !data ) {return json( { error: 'Notification not found' }, 404 );}
 
   return json( { success: true, notification: mapNotificationRow( data ) } );
@@ -161,7 +161,7 @@ export async function handleSendPushNotification ( request: Request ) {
     .select( '*' )
     .single();
 
-  if ( error ) {return json( { error: error.message }, 500 );}
+  if ( error ) {return json( { error: 'Internal server error' } ), 500 );}
 
   return json( {
     ok: true,
@@ -193,7 +193,7 @@ export async function handleSetPushPreference ( request: Request ) {
     .select( 'user_id, push_enabled, updated_at' )
     .single();
 
-  if ( error ) {return json( { error: error.message }, 500 );}
+  if ( error ) {return json( { error: 'Internal server error' } ), 500 );}
 
   return json( { ok: true, pushEnabled: enabled, preferences: data ?? null } );
 }
@@ -209,7 +209,7 @@ export async function handleMarkAllNotificationsRead ( request: Request ) {
     .eq( 'read', false )
     .select( 'id' );
 
-  if ( error ) {return json( { error: error.message }, 500 );}
+  if ( error ) {return json( { error: 'Internal server error' } ), 500 );}
 
   return json( { ok: true, updated: ( Array.isArray( data ) ? data.length : 0 ) } );
 }
@@ -241,7 +241,7 @@ export async function handleRegisterPushToken ( request: Request ) {
     .select( 'id, user_id, token, platform, is_active, created_at, updated_at' )
     .single();
 
-  if ( error ) {return json( { error: error.message }, 500 );}
+  if ( error ) {return json( { error: 'Internal server error' } ), 500 );}
 
   return json( { ok: true, token: data }, 201 );
 }

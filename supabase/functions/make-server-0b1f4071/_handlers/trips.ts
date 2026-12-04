@@ -79,7 +79,7 @@ export async function handleTripRequest ( request: Request, path: string ) {
       .select( 'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' )
       .eq( 'driver_id', driver.driver_id )
       .order( 'departure_time', { ascending: false } );
-    if ( error ) {return json( { error: error.message }, 500 );}
+    if ( error ) {return json( { error: 'Internal server error' } ), 500 );}
     const profile = await buildProfilePayload( auth.admin, auth.canonicalUser );
     return json( ( Array.isArray( data ) ? data : [] ).map( ( row: Record<string, unknown> ) => mapTripRow( row, profile ) ) );
   }
@@ -90,7 +90,7 @@ export async function handleTripRequest ( request: Request, path: string ) {
       .select( 'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' )
       .eq( 'trip_id', tripRoute.id )
       .maybeSingle();
-    if ( error ) {return json( { error: error.message }, 500 );}
+    if ( error ) {return json( { error: 'Internal server error' } ), 500 );}
     if ( !data ) {return json( { error: 'Trip not found' }, 404 );}
     const profiles = await fetchDriverProfiles( admin, [ String( data.driver_id ?? '' ) ] );
     return json( mapTripRow( data, profiles[ String( data.driver_id ?? '' ) ] ) );
@@ -127,7 +127,7 @@ export async function handleTripRequest ( request: Request, path: string ) {
       } )
       .select( 'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' )
       .single();
-    if ( error ) {return json( { error: error.message }, 500 );}
+    if ( error ) {return json( { error: 'Internal server error' } ), 500 );}
     return json( mapTripRow( data, await buildProfilePayload( auth.admin, auth.canonicalUser ) ) );
   }
 
@@ -157,7 +157,7 @@ export async function handleTripRequest ( request: Request, path: string ) {
         .update( { trip_status: 'cancelled', deleted_at: new Date().toISOString() } )
         .eq( 'trip_id', tripRoute.id )
         .eq( 'driver_id', tripOwner.driver_id );
-      return error ? json( { error: error.message }, 500 ) : json( { success: true } );
+      return error ? json( { error: 'Internal server error' } ), 500 ) : json( { success: true } );
     }
     if ( request.method === 'POST' ) {
       const { error } = await auth.admin
@@ -165,7 +165,7 @@ export async function handleTripRequest ( request: Request, path: string ) {
         .update( { trip_status: 'open' } )
         .eq( 'trip_id', tripRoute.id )
         .eq( 'driver_id', tripOwner.driver_id );
-      return error ? json( { error: error.message }, 500 ) : json( { success: true } );
+      return error ? json( { error: 'Internal server error' } ), 500 ) : json( { success: true } );
     }
     const body = await request.json().catch( () => ( {} ) );
     const patch: Record<string, unknown> = {};
@@ -184,7 +184,7 @@ export async function handleTripRequest ( request: Request, path: string ) {
       .eq( 'driver_id', tripOwner.driver_id )
       .select( 'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' )
       .single();
-    if ( error ) {return json( { error: error.message }, 500 );}
+    if ( error ) {return json( { error: 'Internal server error' } ), 500 );}
     const profiles = await fetchDriverProfiles( auth.admin, [ String( data.driver_id ?? '' ) ] );
     return json( mapTripRow( data, profiles[ String( data.driver_id ?? '' ) ] ) );
   }
@@ -217,7 +217,7 @@ export async function handleBookingCollectionForTrip ( request: Request, tripId:
     .select( '*' )
     .eq( 'trip_id', tripId )
     .order( 'created_at', { ascending: false } );
-  if ( error ) {return json( { error: error.message }, 500 );}
+  if ( error ) {return json( { error: 'Internal server error' } ), 500 );}
   return json( ( Array.isArray( data ) ? data : [] ).map( mapBookingRow ) );
 }
 
