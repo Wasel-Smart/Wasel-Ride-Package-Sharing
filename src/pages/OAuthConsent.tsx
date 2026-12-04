@@ -56,6 +56,7 @@ const COPY = {
     approve: 'Approve access',
     deny: 'Deny',
     loading: 'Checking your authorization request…',
+    signingIn: 'Redirecting you to sign in…',
     missing: 'No authorization request was provided. Start again from the application you want to connect.',
     notConfigured: 'Wasel authentication is not configured. Please try again later.',
     loadError: 'We could not verify this authorization request. It may have expired or already been used.',
@@ -79,6 +80,7 @@ const COPY = {
     approve: 'الموافقة على الوصول',
     deny: 'رفض',
     loading: 'جارٍ التحقق من طلب التفويض…',
+    signingIn: 'جارٍ تحويلك إلى تسجيل الدخول…',
     missing: 'لم يتم توفير طلب تفويض. ابدأ مجدداً من التطبيق الذي تريد ربطه.',
     notConfigured: 'خدمة تسجيل الدخول في واصل غير مهيأة. يرجى المحاولة لاحقاً.',
     loadError: 'تعذر التحقق من طلب التفويض. ربما انتهت صلاحيته أو تم استخدامه مسبقاً.',
@@ -106,6 +108,7 @@ export default function OAuthConsent() {
   }, []);
   const [request, setRequest] = useState<OAuthAuthorizationRequest | null>(null);
   const [loading, setLoading] = useState(true);
+  const [redirectingToSignIn, setRedirectingToSignIn] = useState(false);
   const [submitting, setSubmitting] = useState<Decision | null>(null);
   const [error, setError] = useState('');
 
@@ -133,6 +136,7 @@ export default function OAuthConsent() {
         const { data: userData, error: userError } = await supabase.auth.getUser();
         if (userError) { throw userError; }
         if (!userData.user) {
+          if (active) { setRedirectingToSignIn(true); }
           navigate(`/app/auth?returnTo=${encodeURIComponent(returnTo)}`, { replace: true });
           return;
         }
@@ -208,10 +212,10 @@ export default function OAuthConsent() {
           </div>
         </div>
 
-        {loading ? (
+        {loading || redirectingToSignIn ? (
           <div className="flex min-h-48 flex-col items-center justify-center gap-4 text-center" role="status">
             <LoaderCircle className="animate-spin text-primary" size={32} aria-hidden="true" />
-            <p className="text-sm text-muted-foreground">{copy.loading}</p>
+            <p className="text-sm text-muted-foreground">{redirectingToSignIn ? copy.signingIn : copy.loading}</p>
           </div>
         ) : error && !request ? (
           <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-5" role="alert">
