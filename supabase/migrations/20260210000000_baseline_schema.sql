@@ -28,16 +28,12 @@
 -- Date: February 10, 2026
 -- ============================================================================
 
--- Enable necessary extensions
--- Supabase auto-installs uuid-ossp into the "extensions" schema on new
--- projects, which breaks bare (unqualified) calls like uuid_generate_v4()
--- used throughout these migrations. IF NOT EXISTS would silently skip and
--- leave it there, so we drop and recreate it in public explicitly -- safe
--- here since this is the first migration on a fresh database.
-DROP EXTENSION IF EXISTS "uuid-ossp";
-CREATE EXTENSION "uuid-ossp" WITH SCHEMA public;
-CREATE EXTENSION IF NOT EXISTS "pg_trgm" WITH SCHEMA public; -- For text search
-CREATE EXTENSION IF NOT EXISTS "postgis" WITH SCHEMA public; -- For geospatial queries
+-- Enable required extensions in Supabase's non-exposed extensions schema.
+-- The Data API should not expose extension-owned objects in public.
+CREATE SCHEMA IF NOT EXISTS extensions;
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA extensions;
+CREATE EXTENSION IF NOT EXISTS "pg_trgm" WITH SCHEMA extensions;
+CREATE EXTENSION IF NOT EXISTS "postgis" WITH SCHEMA extensions;
 -- ============================================================================
 -- 1. USER PROFILES TABLE
 -- ============================================================================
