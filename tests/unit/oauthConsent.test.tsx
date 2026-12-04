@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
@@ -93,6 +93,42 @@ describe('OAuthConsent', () => {
     expect(screen.getByRole('button', { name: 'Approve access' }).hasAttribute('disabled')).toBe(false);
     expect(screen.getByRole('button', { name: 'Deny' }).hasAttribute('disabled')).toBe(false);
     expect(mocks.getAuthorizationDetails).toHaveBeenCalledWith('authorization-1');
+  });
+
+  it('rejects an approval redirect that does not match the registered callback', async () => {
+    setAuthorizationQuery('?authorization_id=authorization-1');
+    mocks.approveAuthorization.mockResolvedValue({
+      data: { redirect_url: 'https://attacker.example/callback?code=forged&state=nonce' },
+      error: null,
+    });
+
+    render(<OAuthConsent />);
+    await screen.findByRole('heading', { name: 'Authorize this application?' });
+    fireEvent.click(screen.getByRole('button', { name: 'Approve access' }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'The identity service returned an invalid callback address.',
+    );
+    expect(mocks.approveAuthorization).toHaveBeenCalledWith('authorization-1');
+    expect(screen.getByRole('button', { name: 'Approve access' }).hasAttribute('disabled')).toBe(false);
+  });
+
+  it('surfaces a failed denial response and keeps the request on screen', async () => {
+    setAuthorizationQuery('?authorization_id=authorization-1');
+    mocks.denyAuthorization.mockResolvedValue({
+      data: null,
+      error: new Error('OAuth denial failed'),
+    });
+
+    render(<OAuthConsent />);
+    await screen.findByRole('heading', { name: 'Authorize this application?' });
+    fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'We could not process your decision.',
+    );
+    expect(mocks.denyAuthorization).toHaveBeenCalledWith('authorization-1');
+    expect(screen.getByRole('button', { name: 'Deny' }).hasAttribute('disabled')).toBe(false);
   });
 
   it('does not display or approve details when Supabase rejects the request', async () => {
