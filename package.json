@@ -47,7 +47,7 @@
     "lint": "eslint src tests --ext .ts,.tsx --report-unused-disable-directives",
     "lint:typescript": "eslint src tests --ext .ts,.tsx --report-unused-disable-directives",
     "preview": "vite preview",
-    "test:unit": "node scripts/generate-locale-assets.mjs && vitest run",
+    "test:unit": "node scripts/generate-locale-assets.mjs && npm run test:observability-guard && vitest run",
     "test:unit:watch": "node scripts/generate-locale-assets.mjs && vitest",
     "test:edge": "node scripts/run-edge-tests.mjs",
     "test:e2e": "playwright test",
@@ -105,7 +105,8 @@
     "edge:types": "node scripts/check-edge-types.mjs",
     "edge:deploy": "npm run edge:sync && npm run edge:graph && npm run edge:types && supabase functions deploy $EDGE_FUNCTION_NAME --project-ref $SUPABASE_PROJECT_REF",
     "build:rbac": "tsc -p packages/rbac/tsconfig.json",
-    "verify:oauth:client": "node scripts/verify-waseljo-oauth-client.mjs"
+    "verify:oauth:client": "node scripts/verify-waseljo-oauth-client.mjs",
+    "test:observability-guard": "node scripts/test-observability-config.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.19.0",
