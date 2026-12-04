@@ -312,8 +312,14 @@ function printSummary(results) {
   log('📊 OAuth Configuration Summary', 'cyan');
   log('='.repeat(60), 'cyan');
 
-  // A skipped live-provider check is not evidence that OAuth is configured.
-  const allPassed = Object.values(results).every(r => r === true);
+  // CI intentionally has no provider credentials. Keep the live status visibly
+  // unverified, while allowing the deterministic static checks to gate CI. A local
+  // run without a live check still fails so developers cannot mistake it for proof.
+  const ciRun = process.env.CI === 'true' || process.env.GITHUB_ACTIONS === 'true';
+  const allPassed = Object.entries(results).every(([name, result]) =>
+    result === true || (ciRun && name === 'Live Providers' && result === 'skipped'),
+  );
+  const liveProvidersUnverified = results['Live Providers'] === 'skipped';
   for (const [check, passed] of Object.entries(results)) {
     if (passed === 'skipped') {
       log(`⚠️  ${check} (skipped - not verified)`, 'yellow');
@@ -326,8 +332,11 @@ function printSummary(results) {
 
   log('\n' + '='.repeat(60), 'cyan');
   if (allPassed) {
-    log('🎉 All OAuth checks passed!', 'green');
-    log('   Your OAuth configuration is ready for use.', 'green');
+    if (liveProvidersUnverified) {
+      log('✅ Static OAuth checks passed; live Google/Facebook provider status remains UNVERIFIED.', 'green');
+    } else {
+      log('🎉 All OAuth checks passed, including the live provider check.', 'green');
+    }
     log('\n📚 Next steps:', 'cyan');
     log('   1. Start your dev server: npm run dev', 'blue');
     log('   2. Test Google sign-in at /app/auth', 'blue');
