@@ -292,13 +292,32 @@ CREATE INDEX IF NOT EXISTS idx_profiles_email
 CREATE INDEX IF NOT EXISTS idx_profiles_phone 
   ON profiles(phone) 
   WHERE phone IS NOT NULL;
--- Index for location queries
-CREATE INDEX IF NOT EXISTS idx_profiles_city_country 
-  ON profiles(city, country);
--- Index for verification status
-CREATE INDEX IF NOT EXISTS idx_profiles_verified 
-  ON profiles(is_verified) 
-  WHERE is_verified = true;
+-- The historical baseline profile table does not include all fields in the
+-- current application schema. Create optional indexes only when their columns
+-- exist, so a clean migration replay works across both schema generations.
+DO $
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'profiles' AND column_name = 'city'
+  ) AND EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'profiles' AND column_name = 'country'
+  ) THEN
+    CREATE INDEX IF NOT EXISTS idx_profiles_city_country
+      ON public.profiles(city, country);
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'profiles' AND column_name = 'is_verified'
+  ) THEN
+    CREATE INDEX IF NOT EXISTS idx_profiles_verified
+      ON public.profiles(is_verified)
+      WHERE is_verified = true;
+  END IF;
+END
+$;
 -- ── Messages Table Indexes ──────────────────────────────────────────────────
 
 -- Index for sender queries
