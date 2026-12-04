@@ -97,8 +97,8 @@ jobs:
       VITE_SUPABASE_URL: https://abkppuprydocccriuitk.supabase.co
       SUPABASE_URL: https://abkppuprydocccriuitk.supabase.co
       WASELJO_OAUTH_CLIENT_ID: 47e68b97-5a6e-4022-a4c6-624131a99611
-      # Public by design: lets CI verify live external-provider flags without a missing secret.
-      VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_9YwSrDxznfhQKFQTxiNNwg_oeIV0V4S"
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
       # This secret is used only by the server-side Admin API verification script.
       SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
     steps:
