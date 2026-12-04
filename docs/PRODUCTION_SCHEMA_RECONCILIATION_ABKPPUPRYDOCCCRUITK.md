@@ -78,6 +78,12 @@ The repository's production environment checklist and previous deployment config
 
 Do not change Vercel environment variables or repoint production until the intended production project is explicitly confirmed and the current deployment configuration is accessible.
 
+### 8. Why replaying the missing migration chain is not a safe shortcut
+
+The repository contains a legacy cutover migration `20260326080000_legacy_public_table_cutover.sql` followed by `20260327090000_production_operating_model.sql`. The cutover only renames `trips` when the existing table lacks `driver_id`, and only renames `bookings` when it lacks `passenger_id`. This live project already has both columns, despite lacking the newer runtime fields. The operating-model migration then uses `CREATE TABLE IF NOT EXISTS`, which will not reshape those existing tables. It also does not fully reconcile the existing `drivers` and `wallets` tables.
+
+Therefore, simply applying the missing migration files in timestamp order will still leave key tables incompatible. A separate, explicitly designed data-preserving cutover is required. It must account for existing foreign keys and map legacy `profiles.id` identities to canonical `users.id` and `drivers.driver_id` without losing booking, trip, vehicle, or wallet history.
+
 ## Required repair sequence
 
 1. Confirm which Supabase project is the intended production source of truth.
