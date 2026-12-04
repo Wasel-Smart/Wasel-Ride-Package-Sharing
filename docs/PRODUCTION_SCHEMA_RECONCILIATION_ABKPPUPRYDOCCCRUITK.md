@@ -70,7 +70,7 @@ The web direct-Supabase trip service also selects the newer `trip_id/origin_city
 
 34 RLS-enabled tables have no policies, including `conversations`, `driver_documents`, `drivers`, `vehicles`, and `wallets`. Direct client access to those tables is denied until deliberate policies and grants are added. Do not add broad authenticated policies.
 
-Catalog inspection also found three application SECURITY DEFINER functions executable by `anon` and `authenticated`: `convert_currency`, `get_active_countries`, and `get_country_config`. Their definitions, fixed search paths, and intended public exposure need review before changing grants. Three `st_estimatedextent` overloads are PostGIS extension functions and should not be treated as Wasel application RPCs without further review.
+Catalog inspection found six Wasel SECURITY DEFINER functions without a pinned `search_path`: `convert_currency`, `get_active_countries`, `get_country_config`, `cleanup_old_profile_changes`, `handle_new_user`, and `log_profile_change`. The first three are executable by `anon` and `authenticated`; the latter three are internal trigger/maintenance functions. A targeted forward migration and rollback have now been added to this branch to pin these functions to `public, pg_temp`. This is a code change only and has **not** been applied to the live database. Three `st_estimatedextent` overloads are PostGIS extension functions and are excluded from the Wasel migration.
 
 ## Target mismatch
 
@@ -90,7 +90,7 @@ Do not change Vercel environment variables or repoint production until the inten
 8. Deploy Edge Functions only after schema compatibility tests pass.
 9. Run integration and end-to-end tests against a staging copy, then verify production health after an approved release.
 
-## Explicitly not done
+## First code repair prepared in this branch\n\n- `supabase/migrations/20261204010000_pin_search_path_existing_security_definer_functions.sql` pins the six existing Wasel SECURITY DEFINER functions to `search_path = public, pg_temp` and asserts the setting.\n- Matching rollback file is present under `supabase/migrations/rollback/`. The rollback intentionally warns that it restores the unsafe configuration.\n- This migration has not been executed against production and still needs to be tested on an isolated staging database before approval.\n\n## Explicitly not done
 
 - No production SQL writes, DDL, migration repair, or data updates.
 - No Edge Function deployment.
