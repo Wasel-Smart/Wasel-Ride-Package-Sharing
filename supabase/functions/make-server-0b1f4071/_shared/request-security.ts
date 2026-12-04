@@ -63,10 +63,20 @@ export function buildAllowedOrigins(
     ? normalizedBase.replace(/^https?:\/\//, 'https://www.')
     : null;
 
+  // Exact Wasel production origins are always allowed. Keep this list explicit:
+  // do not replace it with a broad *.vercel.app or arbitrary subdomain wildcard.
+  const WASelProductionOrigins = [
+    'https://wasel14.online',
+    'https://www.wasel14.online',
+    'https://wasel.wasel14.online',
+    'https://waseljo.wasel14.online',
+  ];
+
   const candidates = [
     normalizedBase,
     baseWithoutWww,
     baseWithWww,
+    ...WASelProductionOrigins,
     ...(allowLocalOrigins ? DEFAULT_LOCAL_ORIGINS : []),
     ...splitConfiguredOrigins(configuredOrigins).map(value => normalizeOrigin(value)),
   ];
