@@ -96,7 +96,7 @@ export default function OAuthConsent() {
   const [error, setError] = useState('');
 
   const scopeList = useMemo(
-    () => (request?.scope ?? '').split(/\\s+/).filter(Boolean),
+    () => (request?.scope ?? '').split(/\s+/).filter(Boolean),
     [request?.scope],
   );
 
