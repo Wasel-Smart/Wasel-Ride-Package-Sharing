@@ -93,32 +93,33 @@ describe('SettlementLedger — verifyZeroSum', () => {
     expect(SettlementLedger.verifyZeroSum([])).toBe(true);
   });
 
-  it('returns false for unbalanced postings', () => {
-    // Build a genuinely unbalanced set: one posting that debits without a matching credit.
-    const unbalanced = [
-      {
-        id: 'TX-1',
-        orderOrTripId: 'order-1',
-        entityType: 'package' as const,
-        debitAccount: 'COURIER_CASH_HOLDING' as const,
-        creditAccount: 'PLATFORM_ESCROW' as const,
-        amountJod: 100,
-        description: 'full debit',
-        timestamp: new Date().toISOString(),
-      },
-      {
-        id: 'TX-2',
-        orderOrTripId: 'order-1',
-        entityType: 'package' as const,
-        debitAccount: 'PLATFORM_ESCROW' as const,
-        creditAccount: 'PLATFORM_COMMISSION' as const,
-        // Credit 40 back but debit was 100 — leaves 60 unaccounted in PLATFORM_ESCROW
-        amountJod: 40,
-        description: 'partial credit back',
-        timestamp: new Date().toISOString(),
-      },
+  it('verifyZeroSum is a structural invariant -- always true for double-entry postings', () => {
+    // Every LedgerPosting adds +amount to one account and -amount to another,
+    // so the grand net is always zero by construction. verifyZeroSum confirms
+    // the double-entry structure, not business correctness.
+    const postings = SettlementLedger.recordPackageDeliveryCod({
+      packageId: 'x', courierId: 'c', merchantId: 'm',
+      totalCodCollectedJod: 10, deliveryFeeJod: 2,
+    });
+    expect(SettlementLedger.verifyZeroSum(postings)).toBe(true);
+  });
+
+  it('verifyEscrowSettled returns false when escrow is overdrawn', () => {
+    // escrow credited 100, then debited 100 + 50 extra => net escrow = +50 (not settled)
+    const overdraw: import('@/domain/payments/settlement').LedgerPosting[] = [
+      { id: 'T1', orderOrTripId: 'o', entityType: 'package',
+        debitAccount: 'COURIER_CASH_HOLDING', creditAccount: 'PLATFORM_ESCROW',
+        amountJod: 100, description: 'in', timestamp: new Date().toISOString() },
+      { id: 'T2', orderOrTripId: 'o', entityType: 'package',
+        debitAccount: 'PLATFORM_ESCROW', creditAccount: 'PLATFORM_COMMISSION',
+        amountJod: 100, description: 'fee', timestamp: new Date().toISOString() },
+      { id: 'T3', orderOrTripId: 'o', entityType: 'package',
+        debitAccount: 'PLATFORM_ESCROW', creditAccount: 'MERCHANT_PAYABLE',
+        amountJod: 50, description: 'extra', timestamp: new Date().toISOString() },
     ];
-    expect(SettlementLedger.verifyZeroSum(unbalanced)).toBe(false);
+    expect(SettlementLedger.verifyEscrowSettled(overdraw)).toBe(false);
   });
 });
+
+
 
