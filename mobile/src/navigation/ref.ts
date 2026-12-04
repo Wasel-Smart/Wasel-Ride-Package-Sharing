@@ -42,7 +42,6 @@ export function navigateFromOutside(screen: string, params?: Record<string, unkn
         Object.entries(params).filter(([, v]) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean'),
       ) as Record<string, object | undefined>)
     : undefined;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const nav = navigationRef as any;
   if (TAB_TARGETS.has(screen)) {
     nav.navigate('Tabs', { screen, params: safeParams });

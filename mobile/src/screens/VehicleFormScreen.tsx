@@ -1,7 +1,7 @@
 // VehicleFormScreen – allows driver to add or edit car information
 import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, StyleSheet, Alert, ScrollView } from 'react-native';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { apiClient } from '../lib/api';
 import { colors, spacing } from '../theme';
@@ -14,13 +14,11 @@ type RootStackParamList = {
 
 type NavProp = NativeStackNavigationProp<RootStackParamList, 'VehicleForm'>;
 
-type RouteProps = RouteProp<RootStackParamList, 'VehicleForm'>;
-
 export default function VehicleFormScreen() {
   const navigation = useNavigation<NavProp>();
-  const route = useRoute<RouteProps>();
+  const route = useRoute();
   const { user } = useAuth();
-  const { vehicleId } = route.params || {};
+  const { vehicleId } = (route.params ?? {}) as { vehicleId?: string };
 
   const isEdit = Boolean(vehicleId);
 
@@ -41,7 +39,7 @@ export default function VehicleFormScreen() {
           const v = res.data as { make?: unknown; model?: unknown; year?: unknown; color?: unknown; plate?: unknown; registration_status?: unknown };
           setMake(typeof v.make === 'string' ? v.make : '');
           setModel(typeof v.model === 'string' ? v.model : '');
-          setYear(v.year != null ? String(v.year) : '');
+          setYear(v.year !== null && v.year !== undefined ? String(v.year) : '');
           setColor(typeof v.color === 'string' ? v.color : '');
           setPlate(typeof v.plate === 'string' ? v.plate : '');
           setRegistrationStatus(typeof v.registration_status === 'string' ? v.registration_status : 'pending');
