@@ -224,8 +224,10 @@ export const publicSupabaseUrl = pickConfiguredUrl(
 export const publicAnonKey = pickConfiguredKey(
   publicSupabaseUrl,
   [
-    getEnvCandidate('VITE_SUPABASE_ANON_KEY'),
+    // Prefer the modern publishable key. A stale legacy anon key must never
+    // shadow a valid sb_publishable_ key during a rolling environment update.
     getEnvCandidate('VITE_SUPABASE_PUBLISHABLE_KEY'),
+    getEnvCandidate('VITE_SUPABASE_ANON_KEY'),
     getEnvCandidate('VITE_PUBLIC_SUPABASE_ANON_KEY'),
   ],
   ALLOW_CHECKED_IN_PUBLIC_FALLBACK
