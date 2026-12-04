@@ -507,7 +507,7 @@ SELECT
   p.avatar_url AS driver_avatar,
   p.rating_as_driver AS driver_rating,
   p.trips_as_driver AS driver_trips_count,
-  p.is_verified AS driver_verified,
+  (COALESCE(p.id_verified, false) AND COALESCE(p.driver_license_verified, false)) AS driver_verified,
   (t.available_seats - t.booked_seats) AS available_seats_remaining
 FROM trips t
 JOIN profiles p ON t.user_id = p.id
