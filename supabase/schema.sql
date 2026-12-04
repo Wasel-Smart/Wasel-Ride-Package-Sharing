@@ -6,11 +6,12 @@
 -- Version: 1.0.0
 -- Description: Complete database schema for Wassel ride-sharing platform (snapshot)
 
--- Enable necessary extensions
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-CREATE EXTENSION IF NOT EXISTS "postgis";
-CREATE EXTENSION IF NOT EXISTS "pg_trgm"; -- For fuzzy text search
-
+-- Enable required extensions in Supabase's non-exposed extensions schema.
+-- The Data API should not expose extension-owned objects in public.
+CREATE SCHEMA IF NOT EXISTS extensions;
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA extensions;
+CREATE EXTENSION IF NOT EXISTS "pg_trgm" WITH SCHEMA extensions;
+CREATE EXTENSION IF NOT EXISTS "postgis" WITH SCHEMA extensions;
 -- ============================================================================
 -- ENUMS
 -- ============================================================================
