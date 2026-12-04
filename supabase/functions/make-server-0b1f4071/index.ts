@@ -38,7 +38,9 @@ import {
   handleSetPushPreference,
 } from './_handlers/notifications.ts';
 import { handleSubmitReview } from './_handlers/reviews.ts';
-import { handleStripeWebhook, handleCliqWebhook, handleResendWebhook, handleTwilioWebhook, handleSendSmsHook } from './_handlers/webhooks.ts';
+import {
+  handleStripeWebhook, handleCliqWebhook, handleResendWebhook, handleTwilioWebhook, handleSendSmsHook } from './_handlers/webhooks.ts';
+import { logEvent, logHttpRequest } from './_shared/observability.ts';
 
 import {
   handleEnableDriverMode,
@@ -695,6 +697,19 @@ Deno.serve( async ( request: Request ) => {
   // and chained edge functions can correlate log entries without scanning.
   const trace = resolveTraceContext( request );
   let response: Response | undefined;
+  const startedAt = Date.now();
+
+  // Single completion path: every exit below funnels through done() so each
+  // request gets exactly one structured http_request access-log line with
+  // method, route, status, duration and trace correlation.
+  const done = ( res: Response ): Response => {
+    const traced = withTrace( finalizeResponse( request, res ) );
+    logHttpRequest( 'make-server-0b1f4071', request, traced.status, Date.now() - startedAt, {
+      trace_id: trace.traceId,
+      span_id: trace.spanId,
+    } );
+    return traced;
+  };
 
   const withTrace = ( res: Response ): Response => {
     const headers = new Headers( res.headers );
@@ -705,12 +720,12 @@ Deno.serve( async ( request: Request ) => {
 
   if ( !isOriginAllowed( request ) ) {
     response = json( { error: 'Origin not allowed' }, 403 );
-    return withTrace( finalizeResponse( request, response ) );
+    return done( response );
   }
 
   if ( request.method === 'OPTIONS' ) {
     response = noContent();
-    return withTrace( finalizeResponse( request, response ) );
+    return done( response );
   }
 
   try {
@@ -722,12 +737,12 @@ Deno.serve( async ( request: Request ) => {
 
     const securityResponse = enforceRequestSecurity( request, path );
     if ( securityResponse ) {
-      return withTrace( finalizeResponse( request, securityResponse ) );
+      return done( securityResponse );
     }
 
     if ( request.method === 'GET' && path === '/health' ) {
       response = await handleHealth( request );
-      return withTrace( finalizeResponse( request, response ) );
+      return done( response );
     }
 
     response = await resolveRoute( request );
@@ -736,5 +751,5 @@ Deno.serve( async ( request: Request ) => {
     response = sanitizedUnhandledErrorResponse();
   }
 
-  return withTrace( finalizeResponse( request, response ?? json( { error: 'Route not found' }, 404 ) ) );
+  return done( response ?? json( { error: 'Route not found' }, 404 ) );
 } );
