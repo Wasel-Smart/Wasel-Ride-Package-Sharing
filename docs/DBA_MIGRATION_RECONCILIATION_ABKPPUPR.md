@@ -50,7 +50,19 @@ A second issue exists in the current booking path: `bookings.ts` sends `pending_
 - PostGIS contributes additional SECURITY DEFINER functions; treat extension-owned functions separately.
 - The 34 policy-free RLS tables are not automatically a vulnerability. They are inaccessible to client roles under RLS unless another access path exists; classify them as service-only or define narrow participant policies.
 
-## 5. Required remediation sequence
+## 5. Supabase Advisor snapshot (2026-12-04)
+
+The live project advisors add the following items. Counts are lint findings, not unique objects unless stated:
+
+- **Security:** 36 functions with mutable `search_path` (WARN); 6 SECURITY DEFINER functions executable by anon/authenticated (WARN; includes three PostGIS overloads and three application helpers); 90 multiple-permissive-policy findings reported across role/action combinations (WARN); 63 RLS-enabled tables without policies across the inspected schemas (INFO); 3 extensions installed in `public` (WARN); and one extension-owned `public.spatial_ref_sys` table without RLS (ERROR lint).
+- **Performance:** 35 foreign keys without covering indexes (INFO); 59 RLS policies with per-row auth/current-setting evaluation (WARN); 207 unused-index findings (INFO); 90 multiple-permissive-policy findings (WARN); and 4 duplicate-index pairs (WARN).
+- **Health:** no health lints returned.
+
+Do not bulk-fix these counts. In particular, unused indexes require workload evidence before removal; SECURITY DEFINER functions require body/privilege review; and multiple permissive policies must be consolidated only after the intended public/participant access model is specified. The `spatial_ref_sys` finding is extension-owned and should not be altered casually.
+
+The Supabase branch listing also reported the default `main` branch as `MIGRATIONS_FAILED` while its preview project status was `ACTIVE_HEALTHY`. Treat this as an operational warning and investigate branch/migration logs before using it as a staging validation target.
+
+## 6. Required remediation sequence
 
 1. Freeze the target project identity and retain a verified backup/restore point.
 2. Export the complete live schema, constraints, indexes, triggers, policies, grants, function definitions and migration history.
@@ -61,7 +73,7 @@ A second issue exists in the current booking path: `bookings.ts` sends `pending_
 7. Test on a disposable clone first, then staging. Run auth, trip search/create, booking/cancellation, driver verification, wallet and Stripe webhook end-to-end tests.
 8. Only after a successful restore rehearsal, backup verification, and owner/DBA approval should a production change plan be considered.
 
-## 6. Verification status
+## 7. Verification status
 
 - [x] Correct project connected and identified
 - [x] Read-only catalog and migration-history inspection
