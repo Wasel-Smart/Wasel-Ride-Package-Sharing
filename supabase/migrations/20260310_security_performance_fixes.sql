@@ -295,7 +295,7 @@ CREATE INDEX IF NOT EXISTS idx_profiles_phone
 -- The historical baseline profile table does not include all fields in the
 -- current application schema. Create optional indexes only when their columns
 -- exist, so a clean migration replay works across both schema generations.
-DO $
+DO $guard$
 BEGIN
   IF EXISTS (
     SELECT 1 FROM information_schema.columns
@@ -317,7 +317,7 @@ BEGIN
       WHERE is_verified = true;
   END IF;
 END
-$;
+$guard$;
 -- ── Messages Table Indexes ──────────────────────────────────────────────────
 
 -- Index for sender queries
