@@ -14,11 +14,13 @@
  */
 
 const IS_VERCEL_BUILD = process.env.VERCEL === '1';
-// GitHub CI has no access to Vercel/Supabase production secrets. Keep its
-// static verification useful without treating an intentionally secretless
-// runner as the production runtime. Vercel builds remain strict.
+const IS_VERCEL_PRODUCTION_BUILD =
+  IS_VERCEL_BUILD && process.env.VERCEL_ENV === 'production';
+// GitHub CI and Vercel Preview builds do not have the production-only
+// observability configuration. Keep those checks informative without blocking
+// PR previews; enforce the complete client telemetry configuration on prod.
 const WARN_ONLY = process.argv.includes('--warn-only') ||
-  (process.env.CI === 'true' && !IS_VERCEL_BUILD);
+  ((process.env.CI === 'true' || IS_VERCEL_BUILD) && !IS_VERCEL_PRODUCTION_BUILD);
 
 const PLACEHOLDER_PATTERNS = [
   /paste_your/i,
