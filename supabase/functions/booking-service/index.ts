@@ -1,4 +1,4 @@
-﻿import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
 import { z } from 'https://esm.sh/zod@3.23.8';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
@@ -169,6 +169,28 @@ async function handleBookingRequest(request: Request, path: string) {
     // booking at pending_payment until /bookings/:id/settle-payment runs.
     const status = paymentMethod === 'cash' ? 'confirmed' : 'pending_payment';
 
+    // Server-authoritative surge: price the seats at the live demand/supply
+    // ratio around the trip origin, not whatever the client sent. Any failure
+    // degrades to 1.0x so pricing never blocks a booking.
+    let surge = 1.0;
+    let surgeDemand: { pending_trips: number; available_drivers: number } | null = null;
+    const { data: trip } = await auth.admin
+      .from('trips')
+      .select('price_per_seat, origin_lat, origin_lng')
+      .eq('trip_id', tripId)
+      .maybeSingle();
+    if (trip && typeof trip.origin_lat === 'number' && typeof trip.origin_lng === 'number') {
+      const { data: surgeRow } = await auth.admin
+        .rpc('get_surge_data', { p_latitude: trip.origin_lat, p_longitude: trip.origin_lng })
+        .maybeSingle();
+      if (surgeRow && typeof surgeRow.recommended_surge === 'number' && surgeRow.recommended_surge >= 1) {
+        surge = Math.min(surgeRow.recommended_surge, 2);
+        surgeDemand = { pending_trips: surgeRow.pending_trips ?? 0, available_drivers: surgeRow.available_drivers ?? 0 };
+      }
+    }
+    const unitPrice = Math.round((Number(trip?.price_per_seat ?? 0) || 0) * surge * 100) / 100;
+    const totalPrice = Math.round(unitPrice * seatsRequested * 100) / 100;
+
     const { data, error } = await auth.admin.rpc('app_create_ride_booking', {
       p_trip_id: tripId,
       p_passenger_id: auth.canonicalUser.id,
@@ -176,7 +198,7 @@ async function handleBookingRequest(request: Request, path: string) {
       p_pickup: body.pickup_stop ?? body.pickup_location ?? null,
       p_dropoff: body.dropoff_stop ?? body.dropoff_location ?? null,
       p_booking_status: status,
-      p_total_price: 0,
+      p_total_price: unitPrice,
     });
     if (error) {
       const raw = typeof error === 'object' && error !== null && 'message' in error
@@ -185,8 +207,12 @@ async function handleBookingRequest(request: Request, path: string) {
       const mapped = safeRpcError(raw);
       return json({ error: mapped.message }, mapped.status);
     }
+    // Record the multiplier the passenger was actually charged under.
+    if (surge !== 1.0 && data && typeof data === 'object' && 'booking_id' in data) {
+      await auth.admin.from('bookings').update({ surge_multiplier: surge }).eq('booking_id', (data as { booking_id: string }).booking_id);
+    }
     const booking = mapBookingRow(data);
-    return json({ booking, next_step: paymentMethod === 'cash' ? 'confirmed' : 'settle_payment' });
+    return json({ booking, next_step: paymentMethod === 'cash' ? 'confirmed' : 'settle_payment', surge_multiplier: surge, surge, unit_price: unitPrice, total_price: totalPrice, surge_demand: surgeDemand });
   }
 
   const bookingRoute = parseEntityRoute(path, 'bookings');

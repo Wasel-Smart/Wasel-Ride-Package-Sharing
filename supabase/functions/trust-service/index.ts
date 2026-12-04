@@ -197,6 +197,9 @@ async function handleTrustRequest(request: Request, path: string) {
 
   if (request.method === 'GET' && (path === '/trust/status' || path === '/trust' || path === '/v1/trust/status' || path === '/v1/trust')) {
     try {
+      // Self-healing decay pass: at most once per 24h at the database, so
+      // this is a cheap guard and never blocks the read on failure.
+      try { await auth.admin.rpc('app_decay_trust_scores'); } catch { /* decay is best-effort */ }
       const status = await buildTrustStatus(auth);
       if (!status) {return json({ error: 'Unable to load trust status' }, 500);}
       return json(status);
