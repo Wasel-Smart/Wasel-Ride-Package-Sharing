@@ -1,4 +1,5 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
+﻿import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
+import { z } from 'https://esm.sh/zod@3.23.8';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
@@ -68,18 +69,70 @@ function toNumber(value: unknown, fallback = 0): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
+// ---------------------------------------------------------------------------
+// Zod schemas: every mutating body is validated before it touches money.
+// ---------------------------------------------------------------------------
+const createBookingSchema = z.object({
+  trip_id: z.string().uuid(),
+  seats_requested: z.coerce.number().int().min(1).max(8).default(1),
+  pickup_stop: z.string().max(200).optional(),
+  pickup_location: z.string().max(200).optional(),
+  dropoff_stop: z.string().max(200).optional(),
+  dropoff_location: z.string().max(200).optional(),
+  payment_method: z.enum(['wallet_balance', 'cash', 'card_payment', 'local_gateway']).default('wallet_balance'),
+}).strip();
+
+const updateBookingSchema = z.object({
+  status: z.enum(['accepted', 'rejected', 'confirmed', 'cancelled', 'completed', 'refunded']),
+}).strip();
+
+const settlePaymentSchema = z.object({
+  payment_method: z.enum(['wallet_balance', 'card_payment', 'local_gateway', 'government_api']),
+  payment_reference: z.string().max(200).optional(),
+  debit_wallet: z.boolean().default(false),
+}).strip();
+
+// User-facing messages for known RPC failures; anything else is generic 500
+// so internal error text never reaches the client.
+const knownRpcErrors: Array<{ match: string; status: number; message: string }> = [
+  { match: 'not enough seats', status: 409, message: 'Not enough seats available on this trip.' },
+  { match: 'trip is not available', status: 409, message: 'This trip is no longer available for booking.' },
+  { match: 'active booking already exists', status: 409, message: 'You already have a booking on this trip.' },
+  { match: 'trip not found', status: 404, message: 'Trip not found.' },
+  { match: 'insufficient wallet balance', status: 402, message: 'Insufficient wallet balance.' },
+  { match: 'wallet not found', status: 404, message: 'Wallet not found.' },
+  { match: 'passenger wallet not found', status: 404, message: 'Wallet not found.' },
+  { match: 'booking not found', status: 404, message: 'Booking not found.' },
+];
+
+function safeRpcError(raw: string): { status: number; message: string } {
+  const lower = raw.toLowerCase();
+  for (const known of knownRpcErrors) {
+    if (lower.includes(known.match)) {return { status: known.status, message: known.message };}
+  }
+  return { status: 500, message: 'Booking request could not be completed. Please try again.' };
+}
+
+function zodErrorToResponse(result: { success: boolean; error?: z.ZodError }) {
+  const first = result.error?.issues?.[0];
+  const field = first?.path?.join('.') ?? 'body';
+  return json({ error: `Invalid request: ${field} is ${first?.message ?? 'invalid'}.` }, 400);
+}
+
 function mapBookingRow(row: Record<string, unknown>) {
   const amount = toNumber(row.amount ?? row.total_price, 0);
   return {
     ...row,
     id: String(row.booking_id ?? row.id ?? ''),
     booking_id: String(row.booking_id ?? row.id ?? ''),
-    seats_requested: toNumber(row.seats_requested, 1),
+    seats_requested: toNumber(row.seats_requested ?? row.seats_booked, 1),
+    seats_booked: toNumber(row.seats_booked ?? row.seats_requested, 1),
     price_per_seat: toNumber(row.price_per_seat, amount),
     total_price: amount,
     amount,
     status: String(row.booking_status ?? row.status ?? 'pending'),
     booking_status: String(row.booking_status ?? row.status ?? 'pending'),
+    payment_status: String(row.payment_status ?? 'unpaid'),
   };
 }
 
@@ -87,7 +140,7 @@ function parseEntityRoute(path: string, prefix: string) {
   const escapedPrefix = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const match = new RegExp(`^/${escapedPrefix}/([^/]+)(?:/([^/]+))?$`).exec(path);
   if (!match) {return null;}
-  return { id: decodeURIComponent(match[1]), action: match[2] ? decodeURIComponent(match[2]) : null };
+  return { id: decodeURIComponent(match[1]), action: decodeURIComponent(match[2]) ? decodeURIComponent(match[2]) : null };
 }
 
 async function handleBookingCollectionForTrip(request: Request, tripId: string) {
@@ -103,13 +156,19 @@ async function handleBookingRequest(request: Request, path: string) {
   if ('error' in auth) {return auth.error;}
 
   if (request.method === 'POST' && path === '/bookings') {
-    const body = await request.json().catch(() => ({}));
-    const tripId = String(body.trip_id ?? '');
-    const seatsRequested = Math.max(1, toNumber(body.seats_requested, 1));
-    const status = String(body.status ?? body.booking_status ?? 'confirmed');
-    const totalPrice = toNumber(body.total_price, 0);
+    const rawBody = await request.json().catch(() => ({}));
+    const parsed = createBookingSchema.safeParse(rawBody);
+    if (!parsed.success) {return zodErrorToResponse(parsed as { success: boolean; error: z.ZodError });}
+    const body = parsed.data;
+    const tripId = body.trip_id;
+    const seatsRequested = body.seats_requested;
+    const paymentMethod = body.payment_method;
 
-    // Call atomic multi‑seat booking RPC
+    // Root fix: money must move before the booking is confirmed. Cash keeps
+    // the old immediate-confirmed behaviour; every other method parks the
+    // booking at pending_payment until /bookings/:id/settle-payment runs.
+    const status = paymentMethod === 'cash' ? 'confirmed' : 'pending_payment';
+
     const { data, error } = await auth.admin.rpc('app_create_ride_booking', {
       p_trip_id: tripId,
       p_passenger_id: auth.canonicalUser.id,
@@ -117,18 +176,17 @@ async function handleBookingRequest(request: Request, path: string) {
       p_pickup: body.pickup_stop ?? body.pickup_location ?? null,
       p_dropoff: body.dropoff_stop ?? body.dropoff_location ?? null,
       p_booking_status: status,
-      p_total_price: totalPrice,
+      p_total_price: 0,
     });
     if (error) {
-      // RPC can return custom error messages; map to appropriate HTTP status codes
-      const message = typeof error === 'object' && error !== null && 'message' in error
+      const raw = typeof error === 'object' && error !== null && 'message' in error
         ? String((error as { message?: unknown }).message ?? '')
         : String(error);
-      const statusCode = message.includes('Not enough seats') ? 409 : 500;
-      return json({ error: message }, statusCode);
+      const mapped = safeRpcError(raw);
+      return json({ error: mapped.message }, mapped.status);
     }
-    // RPC returns the full booking row; map to API shape
-    return json({ booking: mapBookingRow(data) });
+    const booking = mapBookingRow(data);
+    return json({ booking, next_step: paymentMethod === 'cash' ? 'confirmed' : 'settle_payment' });
   }
 
   const bookingRoute = parseEntityRoute(path, 'bookings');
@@ -142,27 +200,62 @@ async function handleBookingRequest(request: Request, path: string) {
     return handleBookingCollectionForTrip(request, bookingRoute.id);
   }
 
-  if (request.method === 'PUT' && bookingRoute?.id) {
-    const body = await request.json().catch(() => ({}));
-    const status = body.status === 'accepted' ? 'confirmed' : body.status === 'rejected' ? 'cancelled' : String(body.status ?? 'cancelled');
+  // POST /bookings/:id/settle-payment -- wallet debit or external reference.
+  if (request.method === 'POST' && bookingRoute?.action === 'settle-payment' && bookingRoute?.id) {
+    const rawBody = await request.json().catch(() => ({}));
+    const parsed = settlePaymentSchema.safeParse(rawBody);
+    if (!parsed.success) {return zodErrorToResponse(parsed as { success: boolean; error: z.ZodError });}
+    const body = parsed.data;
 
-    // Verify the caller owns the trip this booking belongs to.
-    // Only the trip's driver may confirm or cancel a booking.
+    // Only the booking's passenger may pay for it.
+    const { data: booking } = await auth.admin
+      .from('bookings')
+      .select('booking_id, passenger_id, payment_status')
+      .eq('booking_id', bookingRoute.id)
+      .maybeSingle();
+    if (!booking) {return json({ error: 'Booking not found.' }, 404);}
+    if (String(booking.passenger_id) !== String(auth.canonicalUser.id)) {
+      return json({ error: 'Only the passenger may settle this booking.' }, 403);
+    }
+    if (String(booking.payment_status) === 'paid') {
+      return json({ payment_status: 'paid', already_settled: true });
+    }
+
+    const { data: settle, error: settleError } = await auth.admin.rpc('app_settle_booking_payment', {
+      p_booking_id: bookingRoute.id,
+      p_payment_method: body.payment_method,
+      p_payment_reference: body.payment_reference ?? null,
+      p_debit_wallet: body.debit_wallet,
+    });
+    if (settleError) {
+      const raw = typeof settleError === 'object' && settleError !== null && 'message' in settleError
+        ? String((settleError as { message?: unknown }).message ?? '')
+        : String(settleError);
+      const mapped = safeRpcError(raw);
+      return json({ error: mapped.message }, mapped.status);
+    }
+    return json(settle);
+  }
+
+  if (request.method === 'PUT' && bookingRoute?.id) {
+    const rawBody = await request.json().catch(() => ({}));
+    const parsed = updateBookingSchema.safeParse(rawBody);
+    if (!parsed.success) {return zodErrorToResponse(parsed as { success: boolean; error: z.ZodError });}
+    const status = parsed.data.status === 'accepted' ? 'confirmed' : parsed.data.status === 'rejected' ? 'cancelled' : parsed.data.status;
+
     const { data: booking, error: bookingLookupErr } = await auth.admin
       .from('bookings')
-      .select('booking_id, trip_id, passenger_id')
+      .select('booking_id, trip_id, passenger_id, payment_status')
       .eq('booking_id', bookingRoute.id)
       .maybeSingle();
     if (bookingLookupErr) {return json({ error: 'Internal server error' }, 500);}
     if (!booking) {return json({ error: 'Booking not found' }, 404);}
 
-    // Allow the passenger to cancel their own booking; otherwise require driver ownership.
-    const isPassenger = booking.passenger_id === auth.canonicalUser.id;
+    const isPassenger = String(booking.passenger_id) === String(auth.canonicalUser.id);
     if (isPassenger && status !== 'cancelled') {
       return json({ error: 'Passengers may only cancel their own bookings.' }, 403);
     }
     if (!isPassenger) {
-      // Confirm the caller is the driver who owns the trip.
       const { data: driver } = await auth.admin
         .from('drivers')
         .select('driver_id')
@@ -178,8 +271,30 @@ async function handleBookingRequest(request: Request, path: string) {
       }
     }
 
+    // Root fix: cancelling (or rejecting) a paid booking refunds the
+    // passenger wallet first, atomically, before the status flips.
+    if ((status === 'cancelled' || status === 'refunded') && booking.payment_status !== 'refunded') {
+      const { error: refundError } = await auth.admin.rpc('app_refund_booking_on_cancel', {
+        p_booking_id: bookingRoute.id,
+      });
+      if (refundError) {
+        const raw = typeof refundError === 'object' && refundError !== null && 'message' in refundError
+          ? String((refundError as { message?: unknown }).message ?? '')
+          : String(refundError);
+        const mapped = safeRpcError(raw);
+        if (mapped.status >= 500) {return json({ error: 'Cancellation could not be completed. Please try again.' }, 500);}
+      }
+      const { data: refunded, error: reloadError } = await auth.admin
+        .from('bookings')
+        .select('*')
+        .eq('booking_id', bookingRoute.id)
+        .maybeSingle();
+      if (!reloadError && refunded) {return json(mapBookingRow(refunded));}
+    }
+
     const { data, error } = await auth.admin.from('bookings').update({
       booking_status: status, status, confirmed_by_driver: status === 'confirmed',
+      cancelled_at: status === 'cancelled' ? new Date().toISOString() : undefined,
     }).eq('booking_id', bookingRoute.id).select('*').single();
     if (error) {return json({ error: 'Internal server error' }, 500);}
     return json(mapBookingRow(data));
@@ -195,9 +310,7 @@ Deno.serve(async (request: Request) => {
   try {
     const url = new URL(request.url);
     const path = url.pathname.replace(/^.*booking-service/, '') || '/';
-    // The route handler returns undefined when no sub-path matches, so the router
-  // falls through to the 404 below.
-  let response: Response | undefined;
+    let response: Response | undefined;
 
     if (path.startsWith('/bookings')) {
       response = await handleBookingRequest(request, path);
@@ -212,7 +325,8 @@ Deno.serve(async (request: Request) => {
     headers.forEach((value, key) => finalHeaders.set(key, value));
     return new Response(response.body, { status: response.status, headers: finalHeaders });
   } catch (error) {
-    console.error('Booking service error:', error instanceof Error ? error.message : String(error));
+    // Never echo raw error text to the client; log full detail server-side.
+    console.error('Booking service error:', error instanceof Error ? error.message : String(error), error instanceof Error ? (error.stack ?? '') : '');
     return json({ error: 'Internal server error' }, 500);
   }
 });
