@@ -122,6 +122,15 @@ jobs:
             echo "SUPABASE_DB_PASSWORD=$selected_password"
           } >> "$GITHUB_ENV"
           echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Verify Twilio webhook signing secret exists
+        if: steps.creds.outputs.ready == 'true'
+        shell: bash
+        run: |
+          if ! supabase secrets list --project-ref "$SUPABASE_PROJECT_REF" | grep -Eq 'TWILIO_AUTH_TOKEN|TWILIO_WEBHOOK_SIGNING_SECRET'; then
+            echo "::error::Neither TWILIO_AUTH_TOKEN nor TWILIO_WEBHOOK_SIGNING_SECRET is configured in the selected Supabase project."
+            exit 1
+          fi
+          echo "Twilio webhook signing secret is configured (value not displayed)."
       - name: Preview database migrations
         if: steps.creds.outputs.ready == 'true'
         run: supabase db push --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --dry-run
