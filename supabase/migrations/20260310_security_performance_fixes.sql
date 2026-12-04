@@ -9,35 +9,10 @@
 -- PART 1: ROW LEVEL SECURITY (RLS) POLICIES
 -- ============================================================================
 
--- ── KV Store Security ───────────────────────────────────────────────────────
--- Secure the key-value store with proper RLS policies
-
-ALTER TABLE kv_store_0b1f4071 ENABLE ROW LEVEL SECURITY;
--- Allow users to access their own KV data
-CREATE POLICY "Users can access their own KV data"
-  ON kv_store_0b1f4071 FOR ALL
-  USING (
-    key LIKE 'user:' || auth.uid()::TEXT || ':%' OR
-    key LIKE 'profile:' || auth.uid()::TEXT OR
-    key LIKE 'wallet:' || auth.uid()::TEXT || ':%' OR
-    key LIKE 'notification:' || auth.uid()::TEXT || ':%'
-  );
--- Allow system to access shared/public KV data
-CREATE POLICY "System can access shared KV data"
-  ON kv_store_0b1f4071 FOR ALL
-  USING (
-    key LIKE 'system:%' OR
-    key LIKE 'trip:%' OR
-    key LIKE 'package:%' OR
-    key LIKE 'route:%' OR
-    key LIKE 'cache:%' OR
-    key LIKE 'config:%'
-  );
--- Allow service role to access everything
-CREATE POLICY "Service role can access all KV data"
-  ON kv_store_0b1f4071 FOR ALL
-  TO service_role
-  USING (true);
+-- ── Optional legacy KV store ─────────────────────────────────────────────────
+-- kv_store_0b1f4071 is not part of the canonical schema. The baseline migration
+-- applies its legacy policies conditionally when the table exists; do not
+-- unconditionally ALTER it here, or clean installs fail before later migrations.
 -- ── Trips Table Security ────────────────────────────────────────────────────
 -- Enhanced policies for trips
 
