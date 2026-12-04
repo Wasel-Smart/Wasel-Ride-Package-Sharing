@@ -8,10 +8,10 @@ if (!filePath) {
 
 const variables = Object.fromEntries(
   readFileSync(filePath, 'utf8')
-    .split(/\\r?\\n/)
-    .map((line) => line.match(/^\\s*(?:export\\s+)?([^#=\\s]+)\\s*=\\s*(.*?)\\s*$/))
+    .split(/\r?\n/)
+    .map((line) => line.match(/^\s*(?:export\s+)?([^#=\s]+)\s*=\s*(.*?)\s*$/))
     .filter(Boolean)
-    .map(([, key, rawValue]) => [key, rawValue.replace(/^(['\"])(.*)\\1$/, '$2')]),
+    .map(([, key, rawValue]) => [key, rawValue.replace(/^(['\"])(.*)\1$/, '$2')]),
 );
 
 // Keep the project identity public and stable, but never pin an API key in source.
