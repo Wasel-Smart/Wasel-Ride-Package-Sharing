@@ -39,7 +39,7 @@ export default function VehicleFormScreen() {
           const v = res.data as { make?: unknown; model?: unknown; year?: unknown; color?: unknown; plate?: unknown; registration_status?: unknown };
           setMake(typeof v.make === 'string' ? v.make : '');
           setModel(typeof v.model === 'string' ? v.model : '');
-          setYear(v.year != null ? String(v.year) : '');
+          setYear(v.year !== null && v.year !== undefined ? String(v.year) : '');
           setColor(typeof v.color === 'string' ? v.color : '');
           setPlate(typeof v.plate === 'string' ? v.plate : '');
           setRegistrationStatus(typeof v.registration_status === 'string' ? v.registration_status : 'pending');
