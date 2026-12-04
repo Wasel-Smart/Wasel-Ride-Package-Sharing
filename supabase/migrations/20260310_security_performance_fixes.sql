@@ -338,16 +338,8 @@ CREATE INDEX IF NOT EXISTS idx_reviews_reviewer_id
 -- ── KV Store Indexes ────────────────────────────────────────────────────────
 
 -- The KV table is optional in installations that use the dedicated
--- Postgres tables instead. Keep this historical migration replay-safe.
-DO $
-BEGIN
-  IF to_regclass('public.kv_store_0b1f4071') IS NOT NULL THEN
-    CREATE INDEX IF NOT EXISTS idx_kv_store_key_prefix
-      ON public.kv_store_0b1f4071(key text_pattern_ops);
-    CREATE INDEX IF NOT EXISTS idx_kv_store_value_gin
-      ON public.kv_store_0b1f4071 USING gin(value);
-  END IF;
-END $;
+-- Postgres tables instead. No legacy KV index is created in the baseline replay.
+
 -- ============================================================================
 -- PART 3: DATABASE FUNCTIONS & TRIGGERS
 -- ============================================================================
