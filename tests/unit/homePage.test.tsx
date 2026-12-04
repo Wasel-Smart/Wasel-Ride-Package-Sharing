@@ -209,6 +209,7 @@ vi.mock('@/contexts/LanguageContext', () => ({
 
 vi.mock('@/hooks/useIframeSafeNavigate', () => ({
   useIframeSafeNavigate: () => vi.fn(),
+  toAppHref: (path: string) => `/app${path}`,
 }));
 
 vi.mock('@/config/user-navigation', () => ({
@@ -257,6 +258,23 @@ describe('MobileBottomNav', () => {
     );
     const inactiveLink = screen.getByRole('link', { name: 'Packages' });
     expect(inactiveLink.getAttribute('aria-current')).toBeNull();
+  });
+
+  it('keeps parent navigation active for nested routes only', async () => {
+    const { MobileBottomNav } = await import('@/components/MobileBottomNav');
+    const { rerender } = render(
+      <MemoryRouter initialEntries={['/app/packages/history']}>
+        <MobileBottomNav />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: 'Packages' }).getAttribute('aria-current')).toBe('page');
+
+    rerender(
+      <MemoryRouter initialEntries={['/app/packages-extra']}>
+        <MobileBottomNav />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: 'Packages' }).getAttribute('aria-current')).toBeNull();
   });
 
   it('calls navigate when a nav item is clicked', async () => {
