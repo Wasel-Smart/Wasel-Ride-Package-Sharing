@@ -79,6 +79,22 @@ describe('OAuthConsent', () => {
     );
   });
 
+  it('shows a sign-in handoff state while preserving an unauthenticated authorization request', async () => {
+    setAuthorizationQuery('?authorization_id=authorization-1');
+    mocks.getUser.mockResolvedValue({ data: { user: null }, error: null });
+
+    render(<OAuthConsent />);
+
+    expect((await screen.findByRole('status')).textContent).toContain(
+      'Redirecting you to sign in…',
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(mocks.navigate).toHaveBeenCalledWith(
+      expect.stringContaining(encodeURIComponent('/oauth/consent?authorization_id=authorization-1')),
+      { replace: true },
+    );
+  });
+
   it('shows the registered client and requested scopes to the signed-in user', async () => {
     setAuthorizationQuery('?authorization_id=authorization-1');
 
