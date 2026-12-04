@@ -170,7 +170,10 @@ export async function enableTrustDriverMode () {
   }>( {
     operation: 'Driver mode enablement',
     authMode: 'required',
-    fallbackPolicy: 'always',
+    // This operation is a single authenticated, authorization-checked RPC.
+    // It is safe to fall back to the caller-bound database function even when
+    // general direct table-write fallback is disabled in production.
+    fallbackPolicy: 'authenticated-rpc',
     operationType: 'write',
     edge: context =>
       requestEdgeJson( {
