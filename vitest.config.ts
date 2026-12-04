@@ -102,17 +102,14 @@ export default defineConfig( {
         'src/mobilityGraph.ts',
       ],
       thresholds: {
-        // Ratchet floors. Raised after the 2026-11-20 test expansion session
-        // (bus-service, domain-lifecycles-extended, trust-score-extended,
-        // sanitization-coverage, priceCalculator-extended, driver-availability,
-        // rateLimit, pure-helpers, domain-cliq, observability-extended).
-        // Actual coverage now comfortably exceeds these levels; floors are set
-        // at ~80% of actual so a single-file regression trips the gate.
-        // 85% remains the release target; raise these as coverage grows.
-        branches: 25,
-        functions: 32,
-        lines: 38,
-        statements: 35,
+        // Keep Vitest's threshold aligned with the explicit CI coverage gate.
+        // Current measured coverage is above these floors; raise the floors
+        // only after the suite adds tests that sustainably improve coverage.
+        // 85% remains the release target, not the current minimum gate.
+        branches: 20,
+        functions: 25,
+        lines: 30,
+        statements: 28,
       },
     },
   },

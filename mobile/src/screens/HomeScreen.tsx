@@ -118,14 +118,14 @@ const HomeHeader = React.memo(({
             accessible
             accessibilityRole="button"
             accessibilityLabel={
-              trustScore != null
+              trustScore !== null
                 ? `مركز الثقة - موثوق ${trustScore}%`
                 : 'مركز الثقة'
             }
           >
             <Ionicons name="shield-checkmark" size={12} color={colors.teal} />
             <Text style={styles.trustBadgeText}>
-              {trustScore != null ? `موثوق ${trustScore}%` : 'موثوق'}
+              {trustScore !== null ? `موثوق ${trustScore}%` : 'موثوق'}
             </Text>
           </Pressable>
         </View>

@@ -11,18 +11,27 @@ const variables = Object.fromEntries(
     .split(/\r?\n/)
     .map((line) => line.match(/^\s*(?:export\s+)?([^#=\s]+)\s*=\s*(.*?)\s*$/))
     .filter(Boolean)
-    .map(([, key, rawValue]) => [key, rawValue.replace(/^(['"])(.*)\1$/, '$2')]),
+    .map(([, key, rawValue]) => [key, rawValue.replace(/^(['\"])(.*)\1$/, '$2')]),
 );
 
-const expected = {
-  VITE_SUPABASE_URL: 'https://zexlxabdcsjefptmjhuq.supabase.co',
-  VITE_SUPABASE_ANON_KEY: 'sb_publishable_mmpnEORTSVIa3K-l3jiz6Q_wYVDEdkP', // secretscan:allow - anon/publishable keys are public; RLS protects data.
-  VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_mmpnEORTSVIa3K-l3jiz6Q_wYVDEdkP', // secretscan:allow - publishable keys are public; RLS protects data.
-};
-let failed = false;
-for (const [name, value] of Object.entries(expected)) {
-  const matches = variables[name] === value;
-  console.log(`${name}: ${matches ? 'correct' : variables[name] ? 'mismatch' : 'missing'}`);
-  failed ||= !matches;
+// Keep the project identity public and stable, but never pin an API key in source.
+const ACTIVE_SUPABASE_PROJECT_REF = 'abkppuprydocccriuitk';
+const expectedUrl = `https://${ACTIVE_SUPABASE_PROJECT_REF}.supabase.co`;
+const urlMatches = variables.VITE_SUPABASE_URL === expectedUrl;
+console.log(`VITE_SUPABASE_URL: ${urlMatches ? 'correct' : variables.VITE_SUPABASE_URL ? 'mismatch' : 'missing'}`);
+
+const publishableKey = variables.VITE_SUPABASE_PUBLISHABLE_KEY || variables.VITE_SUPABASE_ANON_KEY || '';
+const validPublishableKey = publishableKey.startsWith('sb_publishable_') && !/YOUR_|PASTE_YOUR|PLACEHOLDER/i.test(publishableKey);
+console.log(`VITE_SUPABASE_PUBLISHABLE_KEY: ${validPublishableKey ? 'present' : 'missing or invalid format'}`);
+
+let aliasesMatch = true;
+for (const name of ['VITE_SUPABASE_ANON_KEY', 'VITE_SUPABASE_PUBLISHABLE_KEY']) {
+  const value = variables[name];
+  if (value && value !== publishableKey) {
+    aliasesMatch = false;
+    console.log(`${name}: differs from the selected publishable key`);
+  }
 }
-process.exitCode = failed ? 1 : 0;
+console.log(`Supabase public-key aliases: ${aliasesMatch ? 'consistent' : 'mismatch'}`);
+
+process.exitCode = urlMatches && validPublishableKey && aliasesMatch ? 0 : 1;

@@ -31,7 +31,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, '..');
 
-const EXPECTED_SUPABASE_HOST = 'zexlxabdcsjefptmjhuq.supabase.co';
+const EXPECTED_SUPABASE_HOST = 'abkppuprydocccriuitk.supabase.co';
 const EXPECTED_FACEBOOK_APP_ID = '2154021471813673';
 const EXPECTED_FACEBOOK_OAUTH_CALLBACK_PATH = '/auth/v1/callback';
 
@@ -81,8 +81,11 @@ function isAppIdValid(v) {
   return /^\d{15,16}$/.test(String(v || '').trim());
 }
 
-async function fetchNoRedirect(url) {
-  const res = await fetch(url, { redirect: 'manual' });
+async function fetchNoRedirect(url, apiKey) {
+  const res = await fetch(url, {
+    redirect: 'manual',
+    headers: apiKey ? { apikey: apiKey } : {},
+  });
   return {
     status: res.status,
     location: res.headers.get('location') || '',
@@ -103,6 +106,7 @@ async function main() {
 
   let failed = 0;
   let warned = 0;
+  let publishableKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
 
   console.log(colors.cyan('Facebook OAuth self-check'));
   console.log(colors.dim(`Repo: ${repoRoot}`));
@@ -148,7 +152,8 @@ async function main() {
       failed++;
     }
 
-    const pubKey = env.VITE_SUPABASE_PUBLISHABLE_KEY || '';
+    const pubKey = env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY || '';
+    if (pubKey && !publishableKey) { publishableKey = pubKey; }
     if (isPlaceholder(pubKey)) {
       log('warn', `${envFile}: VITE_SUPABASE_PUBLISHABLE_KEY is a placeholder (will be missing at runtime)`);
       warned++;
@@ -165,7 +170,12 @@ async function main() {
   // ---- 2. Live Supabase endpoint ----
   const authorizeUrl = `https://${EXPECTED_SUPABASE_HOST}/auth/v1/authorize?provider=facebook`;
   try {
-    const res = await fetchNoRedirect(authorizeUrl);
+    if (!publishableKey || isPlaceholder(publishableKey)) {
+      log('fail', 'A valid Supabase publishable key is required for the live OAuth endpoint check');
+      failed++;
+      return summarize(failed, warned);
+    }
+    const res = await fetchNoRedirect(authorizeUrl, publishableKey);
     if (res.status === 302) {
       log('pass', `Supabase /auth/v1/authorize returned 302`);
     } else {

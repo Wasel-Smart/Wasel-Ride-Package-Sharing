@@ -16,18 +16,13 @@ function isValidOAuthUrl(url) {
   }
 }
 
+// OAuth client credentials belong in Supabase Auth > Sign In / Providers,
+// not in VITE_* browser variables or Vercel server environment variables.
+// Requiring app-side client IDs/secrets here caused false failures and encouraged
+// exposing provider credentials to the browser.
 const REQUIRED_ENV_VARS = {
-  client: [
-    'VITE_GOOGLE_CLIENT_ID',
-    'VITE_FACEBOOK_APP_ID',
-    'VITE_AUTH_CALLBACK_PATH',
-  ],
-  server: [
-    'SUPABASE_AUTH_GOOGLE_CLIENT_ID',
-    'SUPABASE_AUTH_GOOGLE_CLIENT_SECRET',
-    'SUPABASE_AUTH_FACEBOOK_CLIENT_ID',
-    'SUPABASE_AUTH_FACEBOOK_CLIENT_SECRET',
-  ],
+  client: ['VITE_SUPABASE_URL', 'VITE_AUTH_CALLBACK_PATH'],
+  server: [],
 };
 
 const COLORS = {
@@ -139,7 +134,8 @@ function checkSupabaseConfig() {
     log('❌ Facebook OAuth not configured', 'red');
   }
 
-  return (hasGoogleConfig && googleEnabled) || (hasFacebookConfig && facebookEnabled);
+  // Both providers are required for Wasel's promised sign-in options.
+  return Boolean(hasGoogleConfig && googleEnabled && hasFacebookConfig && facebookEnabled);
 }
 
 function readEnvVars() {
@@ -175,7 +171,7 @@ async function checkLiveProviders(envVars) {
   log('\n🌐 Checking live Supabase provider settings...', 'cyan');
 
   const supabaseUrl = (envVars.VITE_SUPABASE_URL || '').replace(/\/$/, '');
-  const apiKey = envVars.VITE_SUPABASE_ANON_KEY || envVars.VITE_SUPABASE_PUBLISHABLE_KEY || '';
+  const apiKey = envVars.VITE_SUPABASE_PUBLISHABLE_KEY || envVars.VITE_SUPABASE_ANON_KEY || '';
 
   if (!supabaseUrl || !apiKey) {
     log('⚠️  VITE_SUPABASE_URL / anon key missing - live check SKIPPED', 'yellow');
@@ -316,7 +312,14 @@ function printSummary(results) {
   log('📊 OAuth Configuration Summary', 'cyan');
   log('='.repeat(60), 'cyan');
 
-  const allPassed = Object.values(results).every(r => r);
+  // CI intentionally has no provider credentials. Keep the live status visibly
+  // unverified, while allowing the deterministic static checks to gate CI. A local
+  // run without a live check still fails so developers cannot mistake it for proof.
+  const ciRun = process.env.CI === 'true' || process.env.GITHUB_ACTIONS === 'true';
+  const allPassed = Object.entries(results).every(([name, result]) =>
+    result === true || (ciRun && name === 'Live Providers' && result === 'skipped'),
+  );
+  const liveProvidersUnverified = results['Live Providers'] === 'skipped';
   for (const [check, passed] of Object.entries(results)) {
     if (passed === 'skipped') {
       log(`⚠️  ${check} (skipped - not verified)`, 'yellow');
@@ -329,8 +332,11 @@ function printSummary(results) {
 
   log('\n' + '='.repeat(60), 'cyan');
   if (allPassed) {
-    log('🎉 All OAuth checks passed!', 'green');
-    log('   Your OAuth configuration is ready for use.', 'green');
+    if (liveProvidersUnverified) {
+      log('✅ Static OAuth checks passed; live Google/Facebook provider status remains UNVERIFIED.', 'green');
+    } else {
+      log('🎉 All OAuth checks passed, including the live provider check.', 'green');
+    }
     log('\n📚 Next steps:', 'cyan');
     log('   1. Start your dev server: npm run dev', 'blue');
     log('   2. Test Google sign-in at /app/auth', 'blue');
