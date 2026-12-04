@@ -7,26 +7,27 @@ Mark each as **Production** environment. Server-only vars must NOT have the `VIT
 
 | Variable | Value | Scope |
 |---|---|---|
-| `SUPABASE_URL` | `https://zexlxabdcsjefptmjhuq.supabase.co` | Server |
+| `SUPABASE_URL` | `https://abkppuprydocccriuitk.supabase.co` | Server |
 | `SUPABASE_ANON_KEY` | `sb_publishable_<your_publishable_key>` | Server |
-| `VITE_SUPABASE_URL` | `https://zexlxabdcsjefptmjhuq.supabase.co` | Client |
+| `VITE_SUPABASE_URL` | `https://abkppuprydocccriuitk.supabase.co` | Client |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_<your_publishable_key>` | Client |
 | `VITE_SUPABASE_ANON_KEY` | `sb_publishable_<your_publishable_key>` | Client |
 | `VITE_APP_URL` | `https://www.wasel14.online` | Client |
 | `VITE_AUTH_CALLBACK_PATH` | `/app/auth/callback` | Client |
 | `VITE_EDGE_FUNCTION_NAME` | `make-server-0b1f4071` | Client |
-| `VITE_EDGE_FUNCTIONS_BASE_URL` | `https://zexlxabdcsjefptmjhuq.supabase.co/functions/v1` | Client |
-| `VITE_API_URL` | `https://zexlxabdcsjefptmjhuq.supabase.co/functions/v1/make-server-0b1f4071` | Client |
+| `VITE_EDGE_FUNCTIONS_BASE_URL` | `https://abkppuprydocccriuitk.supabase.co/functions/v1` | Client |
+| `VITE_API_URL` | `https://abkppuprydocccriuitk.supabase.co/functions/v1/make-server-0b1f4071` | Client |
 | `VITE_DATA_PATH` | `edge` | Client |
 
 ## Required for OAuth (Google / Facebook)
 
-| Variable | Value | Scope |
-|---|---|---|
-| `SUPABASE_AUTH_GOOGLE_CLIENT_ID` | `631682127784-k348s2idi8lklci5uiu0o9kc4gi7o6nj.apps.googleusercontent.com` | Server |
-| `SUPABASE_AUTH_GOOGLE_CLIENT_SECRET` | *(your Google OAuth secret)* | Server |
-| `SUPABASE_AUTH_FACEBOOK_CLIENT_ID` | `2154021471813673` | Server |
-| `SUPABASE_AUTH_FACEBOOK_CLIENT_SECRET` | *(your Facebook App secret)* | Server |
+Configure provider credentials in **Supabase Dashboard → Authentication → Sign In / Providers**. Do not put Google or Facebook client secrets in Vercel or any `VITE_*` variable.
+
+- Google: enable the provider and enter the Google OAuth Web Client ID and Client Secret.
+- Facebook: enable the provider and enter the Facebook App ID and App Secret.
+- The provider-facing callback URL for both providers is:
+  `https://abkppuprydocccriuitk.supabase.co/auth/v1/callback`
+- Register that exact callback URL in Google Cloud Console and Meta for Developers.
 
 ## Required in Supabase Dashboard (not Vercel)
 
@@ -45,14 +46,14 @@ https://www.wasel14.online
 
 Go to **APIs & Services → Credentials → OAuth 2.0 Client → Authorized redirect URIs** and add:
 ```
-https://zexlxabdcsjefptmjhuq.supabase.co/auth/v1/callback
+https://abkppuprydocccriuitk.supabase.co/auth/v1/callback
 ```
 
 ## Required in Facebook Developer Console
 
 Go to **Facebook Login → Settings → Valid OAuth Redirect URIs** and add:
 ```
-https://zexlxabdcsjefptmjhuq.supabase.co/auth/v1/callback
+https://abkppuprydocccriuitk.supabase.co/auth/v1/callback
 ```
 
 ## Notes
