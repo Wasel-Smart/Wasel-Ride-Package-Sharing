@@ -252,17 +252,26 @@ async function checkLiveOAuthServer(envVars) {
 
     const metadata = await response.json();
     const issuer = `${supabaseUrl}/auth/v1`;
+    const signingAlgorithms = Array.isArray(metadata.id_token_signing_alg_values_supported)
+      ? metadata.id_token_signing_alg_values_supported
+      : [];
+    const challengeMethods = Array.isArray(metadata.code_challenge_methods_supported)
+      ? metadata.code_challenge_methods_supported
+      : [];
     const checks = [
       metadata.issuer === issuer,
       metadata.authorization_endpoint === `${issuer}/oauth/authorize`,
       metadata.token_endpoint === `${issuer}/oauth/token`,
+      metadata.userinfo_endpoint === `${issuer}/oauth/userinfo`,
       metadata.jwks_uri === `${issuer}/.well-known/jwks.json`,
+      challengeMethods.includes('S256'),
+      signingAlgorithms.includes('RS256') || signingAlgorithms.includes('ES256'),
     ];
     if (checks.every(Boolean)) {
-      log('✅ Live issuer, authorization, token and JWKS endpoints match the configured Supabase project', 'green');
+      log('✅ Live OIDC endpoints, PKCE S256, and asymmetric ID-token signing are configured', 'green');
       return true;
     }
-    log('❌ Live OIDC discovery document contains missing or mismatched endpoints.', 'red');
+    log('❌ Live OIDC discovery is incomplete: verify issuer/endpoints, PKCE S256, and RS256 or ES256 ID-token signing.', 'red');
     return false;
   } catch (error) {
     log(`⚠️  Could not reach the live OIDC discovery endpoint (${error.message}) - check SKIPPED`, 'yellow');
