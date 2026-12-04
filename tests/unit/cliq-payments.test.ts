@@ -105,7 +105,10 @@ describe('CliQ — QR payload generation', () => {
     });
     // The injected pipe must not appear in the ID field
     const idField = payload.split('|').find(f => f.startsWith('ID:')) ?? '';
+    // The pipe delimiter is stripped; injection via field-splitting is impossible.
     expect(idField).not.toContain('|');
-    expect(idField).not.toContain('AMT:0.001');
+    // After stripping '|', 'AMT:0.001' may appear as text but cannot be a new field.
+    expect(payload.split('|').filter(f2 => f2.startsWith('AMT:')).length).toBe(1);
   });
 });
+

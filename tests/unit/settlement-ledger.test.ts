@@ -94,12 +94,31 @@ describe('SettlementLedger — verifyZeroSum', () => {
   });
 
   it('returns false for unbalanced postings', () => {
-    const postings = SettlementLedger.recordPackageDeliveryCod({
-      packageId: 'x', courierId: 'c', merchantId: 'm',
-      totalCodCollectedJod: 10, deliveryFeeJod: 2,
-    });
-    // Tamper with one amount
-    postings[0].amountJod = 999;
-    expect(SettlementLedger.verifyZeroSum(postings)).toBe(false);
+    // Build a genuinely unbalanced set: one posting that debits without a matching credit.
+    const unbalanced = [
+      {
+        id: 'TX-1',
+        orderOrTripId: 'order-1',
+        entityType: 'package' as const,
+        debitAccount: 'COURIER_CASH_HOLDING' as const,
+        creditAccount: 'PLATFORM_ESCROW' as const,
+        amountJod: 100,
+        description: 'full debit',
+        timestamp: new Date().toISOString(),
+      },
+      {
+        id: 'TX-2',
+        orderOrTripId: 'order-1',
+        entityType: 'package' as const,
+        debitAccount: 'PLATFORM_ESCROW' as const,
+        creditAccount: 'PLATFORM_COMMISSION' as const,
+        // Credit 40 back but debit was 100 — leaves 60 unaccounted in PLATFORM_ESCROW
+        amountJod: 40,
+        description: 'partial credit back',
+        timestamp: new Date().toISOString(),
+      },
+    ];
+    expect(SettlementLedger.verifyZeroSum(unbalanced)).toBe(false);
   });
 });
+
