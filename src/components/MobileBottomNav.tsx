@@ -7,7 +7,8 @@ import { Bus, Clock, Network, Package, PlusCircle, Search } from 'lucide-react';
 import { useLocation } from 'react-router';
 import { CORE_NAV_ITEMS } from '../config/user-navigation';
 import { useLanguage } from '../contexts/LanguageContext';
-import { useIframeSafeNavigate, type SafeNavigate } from '../hooks/useIframeSafeNavigate';
+import { toAppHref, useIframeSafeNavigate, type SafeNavigate } from '../hooks/useIframeSafeNavigate';
+import { handleSpaLinkClick } from '../utils/linkNavigation';
 import { C,  F, GRAD_GOLD, TYPE, Z  } from '../utils/wasel-ds';
 
 const BG = 'rgba(8,29,57,0.96)';
@@ -44,9 +45,9 @@ function NavItem({ item, isActive, isArabic, navigate }: {
   const itemColor = item.accent === 'gold' ? GOLD : CYAN;
 
   return (
-    <button
-      type="button"
-      onClick={() => { void navigate(item.path); }}
+    <a
+      href={toAppHref(item.path)}
+      onClick={event => handleSpaLinkClick(event, () => { void navigate(item.path); })}
       aria-label={isArabic ? item.labelAr : item.label}
       aria-current={isActive ? 'page' : undefined}
       style={{
@@ -64,6 +65,8 @@ function NavItem({ item, isActive, isArabic, navigate }: {
         cursor: 'pointer',
         WebkitTapHighlightColor: 'transparent',
         position: 'relative',
+        color: 'inherit',
+        textDecoration: 'none',
         transform: isActive ? 'scale(1.05)' : 'scale(1)',
         transition: 'transform 0.15s ease',
       }}
@@ -106,6 +109,7 @@ function NavItem({ item, isActive, isArabic, navigate }: {
             size={22}
             strokeWidth={isActive ? 2.5 : 2}
             color={isActive ? 'var(--background)' : GOLD}
+            aria-hidden="true"
           />
         </div>
       ) : (
@@ -121,6 +125,7 @@ function NavItem({ item, isActive, isArabic, navigate }: {
             <Icon
               size={22}
               strokeWidth={isActive ? 2.5 : 1.8}
+              aria-hidden="true"
               style={{
                 color: isActive ? itemColor : INACTIVE,
                 transition: 'color 0.18s ease',
@@ -144,7 +149,7 @@ function NavItem({ item, isActive, isArabic, navigate }: {
       >
         {isArabic ? item.labelAr : item.id === 'mobility-os' ? 'Network' : item.label}
       </span>
-    </button>
+    </a>
   );
 }
 
@@ -156,17 +161,24 @@ export function MobileBottomNav({ language }: MobileBottomNavProps) {
   const isArabic = resolvedLanguage === 'ar';
 
   const isActive = (path: string) => {
-    if (path === '/')
-      {return (
-        location.pathname === '/' || location.pathname === '/app' || location.pathname === '/app/'
-      );}
-    return location.pathname.startsWith(path) || location.pathname.startsWith('/app' + path);
+    const pathname = location.pathname.startsWith('/app/')
+      ? location.pathname.slice(4)
+      : location.pathname;
+    if (path === '/') {
+      return pathname === '/' || pathname === '/app';
+    }
+    return pathname === path || pathname.startsWith(`${path}/`);
   };
 
   return (
     <>
       <style>{`
         .wasel-bottom-nav { display: flex; }
+        .wasel-bottom-nav a:focus-visible {
+          outline: 2px solid var(--wasel-focus, #00E5FF);
+          outline-offset: -3px;
+          border-radius: 10px;
+        }
         @media (min-width: 900px) {
           .wasel-bottom-nav { display: none !important; }
         }
