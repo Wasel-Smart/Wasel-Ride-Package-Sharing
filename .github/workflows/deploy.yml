@@ -84,6 +84,7 @@ jobs:
       DEPLOY_ENV: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'production' }}
       PROD_SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       PROD_SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROD_SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PRODUCTION_PROJECT_REF }}
       STAGING_SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_STAGING_ACCESS_TOKEN }}
       STAGING_SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_STAGING_DB_PASSWORD }}
       STAGING_SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_STAGING_PROJECT_REF }}
@@ -108,12 +109,18 @@ jobs:
             selected_token="$STAGING_SUPABASE_ACCESS_TOKEN"
             selected_password="$STAGING_SUPABASE_DB_PASSWORD"
           else
-            selected_ref="zexlxabdcsjefptmjhuq"
+            # Production project selection is explicit and environment-scoped.
+            # Never silently deploy to a historical project reference.
+            selected_ref="$PROD_SUPABASE_PROJECT_REF"
             selected_token="$PROD_SUPABASE_ACCESS_TOKEN"
             selected_password="$PROD_SUPABASE_DB_PASSWORD"
           fi
           if [ -z "$selected_token" ] || [ -z "$selected_password" ] || [ -z "$selected_ref" ]; then
-            echo "::error::Supabase credentials or project ref are not set for the selected environment. Refusing to deploy the frontend without deploying the backend."
+            echo "::error::Supabase credentials or project ref are not set for the selected environment. Configure SUPABASE_PRODUCTION_PROJECT_REF (production) or SUPABASE_STAGING_PROJECT_REF (staging). Refusing to deploy."
+            exit 1
+          fi
+          if ! [[ "$selected_ref" =~ ^[a-z0-9]{20}$ ]]; then
+            echo "::error::Supabase project ref has an invalid format. Refusing to deploy."
             exit 1
           fi
           {
