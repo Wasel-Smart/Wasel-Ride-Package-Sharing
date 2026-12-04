@@ -234,7 +234,7 @@ async function checkLiveProviders(envVars) {
 
 
 async function checkLiveOAuthServer(envVars) {
-  log('\\n🌐 Checking the live OAuth 2.1 / OIDC discovery document...', 'cyan');
+  log('\n🌐 Checking the live OAuth 2.1 / OIDC discovery document...', 'cyan');
   const supabaseUrl = (envVars.VITE_SUPABASE_URL || '').replace(/\/$/, '');
   if (!supabaseUrl) {
     log('⚠️  VITE_SUPABASE_URL missing - live OAuth server check SKIPPED', 'yellow');
