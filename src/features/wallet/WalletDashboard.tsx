@@ -178,7 +178,7 @@ export function WalletDashboard() {
 
   return (
     <PageShell maxWidth={1120} dir={isRTL ? 'rtl' : 'ltr'}>
-      <div style={{ paddingInline: SPACE[4] }}>
+      <div style={{ paddingInline: 'clamp(0.75rem, 4vw, 1rem)' }}>
         {walletIsLocal ? (
           <Card role="status" className="mb-4 rounded-xl" style={{ borderColor: 'rgba(255,190,92,0.4)', background: 'rgba(255,190,92,0.14)' }}>
             <CardContent className="flex items-center gap-2 py-4 text-sm" style={{ color: '#FFBE5C' }}>
@@ -301,8 +301,8 @@ export function WalletDashboard() {
 
           <Tabs value={tab} onValueChange={setTab} className="w-full">
             <TabsList
-              className="w-full grid grid-cols-5 h-11 rounded-xl bg-card overflow-x-auto"
-              style={{ overflowX: 'auto', display: 'flex' }}
+              className="w-full h-11 rounded-xl bg-card"
+              style={{ overflowX: 'auto', display: 'flex', scrollbarWidth: 'none' }}
             >
               <TabsTrigger value="overview" className="text-xs rounded-lg whitespace-nowrap">
                 {t.overview}

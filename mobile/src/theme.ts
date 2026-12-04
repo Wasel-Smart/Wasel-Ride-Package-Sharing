@@ -20,6 +20,7 @@ import {
   TYPOGRAPHY,
   type WaselColors,
 } from '../../packages/shared/src/tokens';
+import { neon } from './styles/neon';
 
 // Re-export shared tokens so existing imports from '../theme' keep working.
 export { BRAND, DARK_COLORS, LIGHT_COLORS, MOTION, RADII, SPACING, TYPOGRAPHY };
@@ -27,7 +28,40 @@ export type { WaselColors };
 
 // Default export shape (dark mode) — preserved for all existing call sites
 // that do `import { colors, spacing, ... } from '../theme'`.
-export const colors = DARK_COLORS;
+//
+// Mobile-only override: the shared dark tokens are layered with the neon
+// dashboard palette so every screen (not just the dashboard) uses the same
+// navy / cyan / green surfaces. The shared token file is intentionally left
+// untouched so the web app keeps its own values.
+export type ColorTokens = { -readonly [K in keyof WaselColors]: string };
+
+export const colors: ColorTokens = {
+  ...DARK_COLORS,
+  bg: neon.bg,
+  bgAlt: neon.bgDeep,
+  surface: neon.panelSolid,
+  surfaceElevated: '#0E2956',
+  surfaceAlt: '#0E2956',
+  surfaceMuted: neon.panelSolid,
+  primary: neon.cyan,
+  secondary: neon.green,
+  textSecondary: neon.textSecondary,
+  textMuted: neon.textMuted,
+  muted: neon.textMuted,
+  line: 'rgba(45, 156, 255, 0.28)',
+  lineStrong: 'rgba(45, 156, 255, 0.5)',
+  lineInput: neon.borderCyan,
+  success: neon.green,
+  warning: neon.orange,
+  info: neon.cyan,
+  cyan: neon.cyan,
+  teal: neon.cyanSoft,
+  green: neon.green,
+  orange: neon.orange,
+  amber: neon.orange,
+  blue: neon.blue,
+  navy: neon.panelSolid,
+};
 export const spacing = SPACING;
 export const radii = RADII;
 export const typography = TYPOGRAPHY;

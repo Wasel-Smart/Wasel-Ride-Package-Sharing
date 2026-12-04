@@ -151,7 +151,7 @@ export function AdminUsersPage() {
   if (!authLoading && !canRead) {
     return (
       <PageShell maxWidth={1200}>
-        <div style={{ padding: SPACE[6] }}>
+        <div style={{ padding: 'clamp(0.75rem, 4vw, 1.5rem)' }}>
           <AdminAccessDenied
             title={tx('adminUsersPage.access_denied')}
             description={tx('adminUsersPage.users_no_permission')}
@@ -165,13 +165,15 @@ export function AdminUsersPage() {
 
   return (
     <PageShell maxWidth={1200}>
-      <div style={{ padding: SPACE[6] }}>
+      <div style={{ padding: 'clamp(0.75rem, 4vw, 1.5rem)' }}>
         <div
           style={{
             display: 'flex',
             alignItems: 'flex-start',
             justifyContent: 'space-between',
             gap: SPACE[4],
+            flexWrap: 'wrap',
+            rowGap: SPACE[3],
             marginBottom: SPACE[6],
           }}
         >
