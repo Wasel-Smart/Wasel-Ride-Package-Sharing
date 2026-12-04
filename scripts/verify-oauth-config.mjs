@@ -16,18 +16,13 @@ function isValidOAuthUrl(url) {
   }
 }
 
+// OAuth client credentials belong in Supabase Auth > Sign In / Providers,
+// not in VITE_* browser variables or Vercel server environment variables.
+// Requiring app-side client IDs/secrets here caused false failures and encouraged
+// exposing provider credentials to the browser.
 const REQUIRED_ENV_VARS = {
-  client: [
-    'VITE_GOOGLE_CLIENT_ID',
-    'VITE_FACEBOOK_APP_ID',
-    'VITE_AUTH_CALLBACK_PATH',
-  ],
-  server: [
-    'SUPABASE_AUTH_GOOGLE_CLIENT_ID',
-    'SUPABASE_AUTH_GOOGLE_CLIENT_SECRET',
-    'SUPABASE_AUTH_FACEBOOK_CLIENT_ID',
-    'SUPABASE_AUTH_FACEBOOK_CLIENT_SECRET',
-  ],
+  client: ['VITE_SUPABASE_URL', 'VITE_AUTH_CALLBACK_PATH'],
+  server: [],
 };
 
 const COLORS = {
@@ -139,7 +134,8 @@ function checkSupabaseConfig() {
     log('❌ Facebook OAuth not configured', 'red');
   }
 
-  return (hasGoogleConfig && googleEnabled) || (hasFacebookConfig && facebookEnabled);
+  // Both providers are required for Wasel's promised sign-in options.
+  return Boolean(hasGoogleConfig && googleEnabled && hasFacebookConfig && facebookEnabled);
 }
 
 function readEnvVars() {
@@ -175,7 +171,7 @@ async function checkLiveProviders(envVars) {
   log('\n🌐 Checking live Supabase provider settings...', 'cyan');
 
   const supabaseUrl = (envVars.VITE_SUPABASE_URL || '').replace(/\/$/, '');
-  const apiKey = envVars.VITE_SUPABASE_ANON_KEY || envVars.VITE_SUPABASE_PUBLISHABLE_KEY || '';
+  const apiKey = envVars.VITE_SUPABASE_PUBLISHABLE_KEY || envVars.VITE_SUPABASE_ANON_KEY || '';
 
   if (!supabaseUrl || !apiKey) {
     log('⚠️  VITE_SUPABASE_URL / anon key missing - live check SKIPPED', 'yellow');
