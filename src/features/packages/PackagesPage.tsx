@@ -33,6 +33,7 @@ import { ServiceFlowPlaybook } from '../shared/ServiceFlowPlaybook';
 import { PackageReturnsPanel } from './components/PackageReturnsPanel';
 import { PackageSendPanel } from './components/PackageSendPanel';
 import { PackageTrackPanel } from './components/PackageTrackPanel';
+import { PackageDeliverPanel } from './components/PackageDeliverPanel';
 import { tx } from '../../locales/tx';
 
 function packageStatusMessage(
@@ -55,7 +56,7 @@ export function PackagesPage() {
   const ar = language === 'ar';
   const { user } = useLocalAuth();
   const { notify, requestPermission, permission } = usePushNotifications();
-  const [activeTab, setActiveTab] = useState<'send' | 'track' | 'raje3'>('send');
+  const [activeTab, setActiveTab] = useState<'send' | 'track' | 'raje3' | 'deliver'>('send');
   const [pkg, setPkg] = useState(() => createPackageComposer());
   const [trackId, setTrackId] = useState('');
   const [trackedPackage, setTrackedPackage] = useState<PackageRequest | null>(
@@ -135,7 +136,15 @@ export function PackagesPage() {
       if (packageType === 'return') { setReturnTrackingId(created.trackingId); }
       setTrackedPackage(created);
       setTrackId(created.trackingId);
-      setTrackingMessage(ar ? `التتبع مباشر: ${created.trackingId}.` : `Tracking live: ${created.trackingId}.`);
+      // The single-use codes are shown exactly once, here: the edge never
+      // returns them again.
+      setTrackingMessage(
+        created.pickupCode && created.deliveryCode
+          ? ar
+            ? `التتبع مباشر: ${created.trackingId}. رمز الاستلام: ${created.pickupCode} — رمز التسليم: ${created.deliveryCode} (لن تظهر مجدداً).`
+            : `Tracking live: ${created.trackingId}. Pickup code: ${created.pickupCode} — Delivery code: ${created.deliveryCode} (shown once).`
+          : ar ? `التتبع مباشر: ${created.trackingId}.` : `Tracking live: ${created.trackingId}.`,
+      );
       refreshPackageSnapshot();
       void recordMovementActivity('package_created', corridorPlan?.id ?? null);
 
@@ -254,6 +263,7 @@ export function PackagesPage() {
     { key: 'send' as const, en: 'Send', ar: 'أرسل' },
     { key: 'track' as const, en: 'Track', ar: 'تتبع' },
     { key: 'raje3' as const, en: 'Returns', ar: 'إرجاع' },
+    { key: 'deliver' as const, en: 'Deliver', ar: 'توصيل' },
   ];
 
   const stats = [
@@ -446,6 +456,18 @@ export function PackagesPage() {
               busyState={busyState}
               onCreateReturn={() => handlePackageCreate('return')}
               onReset={() => { setReturnTrackingId(null); setCreateError(null); }}
+            />
+          )}
+          {activeTab === 'deliver' && (
+            <PackageDeliverPanel
+              onVerified={() => {
+                refreshPackageSnapshot();
+                setTrackingMessage(
+                  ar
+                    ? 'تم تحديث حالة الطرد بعد التحقق.'
+                    : 'The package status was updated after verification.',
+                );
+              }}
             />
           )}
         </div>

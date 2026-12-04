@@ -342,7 +342,11 @@ async function handlePackageRequest(request: Request, path: string) {
   }
 
   const packageRoute = parseEntityRoute(path, 'packages');
-  if (request.method === 'GET' && packageRoute?.id) {
+  // List routes ('/packages/sender/...', '/packages/carrier/...') parse as
+  // packageRoute.id === 'sender'/'carrier'; guard the single-package GET so
+  // it only fires for a real package id.
+  const isListKeyword = ['sender', 'carrier', 'track'].includes(String(packageRoute?.id));
+  if (request.method === 'GET' && packageRoute?.id && !isListKeyword) {
     const { data, error } = await auth.admin.from('packages').select('*').eq('package_id', packageRoute.id).maybeSingle();
     if (error) {return json({ error: 'Internal server error' }, 500);}
     if (!data) {return json({ error: 'Package not found' }, 404);}
@@ -360,6 +364,33 @@ async function handlePackageRequest(request: Request, path: string) {
     const { data, error } = await auth.admin.from('packages').select('*').eq('sender_id', auth.canonicalUser.id).order('created_at', { ascending: false });
     if (error) {return json({ error: 'Internal server error' }, 500);}
     return json((Array.isArray(data) ? data : []).map(mapPackageRow));
+  }
+
+  // Packages assigned to the signed-in carrier (driver). Powers the carrier
+  // handoff console: the driver needs the list to know which parcels to
+  // collect, then enters the sender's pickup code / receiver's delivery code.
+  if (request.method === 'GET' && path.startsWith('/packages/carrier/')) {
+    const userId = path.split('/packages/carrier/')[1]?.split('/')[0];
+    if (!userId) {return json({ error: 'User ID required' }, 400);}
+    if (userId !== auth.canonicalUser.id && userId !== auth.authUser.id) {
+      return json({ error: 'Not authorized to view these packages.' }, 403);
+    }
+    const { data, error } = await auth.admin.from('packages').select('*').eq('carrier_id', auth.canonicalUser.id).order('created_at', { ascending: false });
+    if (error) {return json({ error: 'Internal server error' }, 500);}
+    return json((Array.isArray(data) ? data : []).map(mapPackageRow));
+  }
+
+  // Tracking lookup by the public tracking number (WSL-PKG-...). Sender or
+  // carrier only; the row carries no code hashes (mapPackageRow strips them).
+  if (request.method === 'GET' && path.startsWith('/packages/track/')) {
+    const trackingId = decodeURIComponent(path.split('/packages/track/')[1] ?? '').trim().toUpperCase();
+    if (!trackingId) {return json({ error: 'Tracking ID required' }, 400);}
+    const { data, error } = await auth.admin.from('packages').select('*').eq('tracking_number', trackingId).maybeSingle();
+    if (error) {return json({ error: 'Internal server error' }, 500);}
+    if (!data) {return json({ error: 'Package not found' }, 404);}
+    const isOwner = data.sender_id === auth.canonicalUser.id || data.carrier_id === auth.canonicalUser.id;
+    if (!isOwner) {return json({ error: 'Not authorized to view this package.' }, 403);}
+    return json(mapPackageRow(data));
   }
 
   if (request.method === 'POST' && packageRoute?.id && packageRoute.action === 'verify-pickup') {
