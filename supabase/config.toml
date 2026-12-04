@@ -107,6 +107,13 @@ additional_redirect_urls = [
   "wasel://auth/callback"
 ]
 
+# OAuth 2.1 / OpenID Connect identity provider.
+# The hosted project must also be enabled in Dashboard > Authentication > OAuth Server.
+[auth.oauth_server]
+enabled = true
+authorization_url_path = "/oauth/consent"
+allow_dynamic_registration = false
+
 # JWT lifetime: 1 hour.
 jwt_expiry = 3600
 
