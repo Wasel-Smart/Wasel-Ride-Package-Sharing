@@ -312,7 +312,8 @@ function printSummary(results) {
   log('📊 OAuth Configuration Summary', 'cyan');
   log('='.repeat(60), 'cyan');
 
-  const allPassed = Object.values(results).every(r => r);
+  // A skipped live-provider check is not evidence that OAuth is configured.
+  const allPassed = Object.values(results).every(r => r === true);
   for (const [check, passed] of Object.entries(results)) {
     if (passed === 'skipped') {
       log(`⚠️  ${check} (skipped - not verified)`, 'yellow');
