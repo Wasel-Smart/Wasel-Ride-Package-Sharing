@@ -17,6 +17,7 @@ This report is specific to project `abkppuprydocccriuitk`. It must not be confla
 - Only two migration-history rows are recorded: `20260125000000` and `20260210000000`.
 - The inspected application tables are empty: profiles, drivers, vehicles, trips, bookings, wallets and payments. The Auth user count is also zero at inspection time. This lowers current data-migration risk, but it is only a point-in-time snapshot; recheck all counts immediately before a write and still preserve dependencies, triggers, grants and auth integration.
 - Four Edge Functions are deployed: `make-server-0b1f4071`, `stripe-worker`, `stripe-setup`, and `stripe-webhook`.
+- Compared with the 35 tables declared in `src/utils/supabase/database.types.ts`, only 12 currently exist in `public`; 23 are missing: `communication_deliveries`, `communication_preferences`, `data_deletion_requests`, `data_export_requests`, `dead_letter_messages`, `demand_alerts`, `event_outbox`, `growth_events`, `ops_aggregates`, `otp_sessions`, `package_events`, `packages`, `payment_methods`, `referrals`, `ride_bookings`, `scheduled_pickups`, `support_ticket_events`, `support_tickets`, `trip_presence`, `user_consents`, `user_settings`, `users`, and `verification_records`.
 
 ## 2. Confirmed runtime/schema mismatches
 
@@ -28,6 +29,7 @@ This report is specific to project `abkppuprydocccriuitk`. It must not be confla
 | `bookings.booking_id`, `booking_status`, `amount`, `seat_number` | `bookings.id`, `status`, `total_price`, `seats_requested`; canonical columns absent | Booking handlers and current atomic booking RPC contract are incompatible |
 | `app_create_ride_booking(...)` | RPC not present | Booking creation cannot complete through the current handler |
 | `verification_records`, `packages`, `commission_config` | Tables absent | Related verification, package and commission workflows need migration/deployment reconciliation |
+| 23 of 35 typed frontend tables | Not present in `public` | Many frontend features have no backing table in this project; confirm which are launch-critical before adding schemas or disabling routes |
 
 The live legacy tables have foreign keys to `profiles(id)`; for example, `trips.driver_id` and `bookings.passenger_id` reference profiles. The runtime's canonical model instead expects a distinct `users` table and driver records keyed by `driver_id`.
 
