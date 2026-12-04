@@ -15,7 +15,7 @@ This report is specific to project `abkppuprydocccriuitk`. It must not be confla
 - 34 RLS-enabled tables currently have no policies. These tables are deny-by-default for roles subject to RLS, but this can break intended client access. Each table needs an explicit access classification before policies are added.
 - 67 public policies exist. Several core tables have duplicate permissive policies, which combine with OR semantics and need consolidation after checking intended access.
 - Only two migration-history rows are recorded: `20260125000000` and `20260210000000`.
-- The following application tables are empty at the time of inspection: profiles, drivers, vehicles, trips, bookings, wallets and payments. This reduces data-migration risk but does not remove foreign-key, trigger, API or auth-user considerations.
+- The inspected application tables are empty: profiles, drivers, vehicles, trips, bookings, wallets and payments. The Auth user count is also zero at inspection time. This lowers current data-migration risk, but it is only a point-in-time snapshot; recheck all counts immediately before a write and still preserve dependencies, triggers, grants and auth integration.
 - Four Edge Functions are deployed: `make-server-0b1f4071`, `stripe-worker`, `stripe-setup`, and `stripe-webhook`.
 
 ## 2. Confirmed runtime/schema mismatches
