@@ -8,7 +8,7 @@
 
 import { createClient } from '@supabase/supabase-js';
 
-const SUPABASE_URL = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\\/$/, '');
+const SUPABASE_URL = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
 const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY || '';
 const WASELJO_OAUTH_CLIENT_ID =
   process.env.WASELJO_OAUTH_CLIENT_ID || '47e68b97-5a6e-4022-a4c6-624131a99611';
