@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS public.profile_change_history (
   old_value TEXT,
   new_value TEXT,
   changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  changed_by UUID NOT NULL REFERENCES public.users(id),
+  changed_by UUID NOT NULL REFERENCES auth.users(id),
   ip_address TEXT,
   user_agent TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
