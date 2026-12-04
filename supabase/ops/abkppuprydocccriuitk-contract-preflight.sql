@@ -84,7 +84,8 @@ where n.nspname = 'public'
 order by p.proname, arguments;
 
 -- 7. Data-volume precondition checks. Re-run immediately before any migration.
-select 'profiles' as table_name, count(*)::bigint as row_count from public.profiles
+select 'auth.users' as table_name, count(*)::bigint as row_count from auth.users
+union all select 'profiles', count(*) from public.profiles
 union all select 'drivers', count(*) from public.drivers
 union all select 'vehicles', count(*) from public.vehicles
 union all select 'trips', count(*) from public.trips
