@@ -1,4 +1,4 @@
-﻿{
+{
   "wasel": "واصل",
   "loading": "جارٍ تحميل النزاعات...",
   "save": "حفظ",
@@ -168,7 +168,7 @@
   },
   "overview": "نظرة عامة",
   "quickActions": "إجراءات سريعة",
-  "findRideQuick": "دوّر على رحلة",
+  "findRide": "دوّر على رحلة",
   "offerRide": "عرض رحلة",
   "viewTrips": "عرض رحلاتي",
   "stats": {

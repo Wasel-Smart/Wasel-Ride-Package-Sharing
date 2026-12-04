@@ -122,14 +122,17 @@ useEffect(() => {
   }
 
   return (
-    <PageShell maxWidth={1200}>
-      <div style={{ padding: SPACE[6] }}>
+    <style>{`.admin-page-wrap { padding: var(--admin-pad, 1.5rem) }  @media (max-width: 600px) { .admin-page-wrap { --admin-pad: 0.75rem } }`}</style>
+      <PageShell maxWidth={1200}>
+      <div style={{ padding: 'clamp(0.75rem, 4vw, 1.5rem)' }}>
         {/* ── Header ── */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            rowGap: SPACE[3],
             marginBottom: SPACE[6],
           }}
         >
@@ -170,7 +173,7 @@ useEffect(() => {
             )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[3] }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[3], flexWrap: 'wrap' }}>
             {/* Range segmented control */}
             <div
               style={{
@@ -238,7 +241,7 @@ useEffect(() => {
               marginBottom: SPACE[5],
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[3] }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[3], flexWrap: 'wrap' }}>
               <AlertTriangle size={18} color={C.gold} />
               <span
                 style={{ color: C.gold, fontWeight: TYPE.weight.bold, fontSize: TYPE.size.base }}
