@@ -52,7 +52,7 @@ The deployed wallet code expects `wallet_id`, `currency_code`, `wallet_status`, 
 
 **Impact:** driver identity/approval and wallet operations are not aligned.
 
-### 5. Missing relations referenced by the deployed Edge bundle
+### 6. Missing relations referenced by the deployed Edge bundle
 
 A static scan of the deployed Edge bundle found references to 45 distinct public relations. The following 32 are not present as public tables or views in the live project:
 
@@ -60,7 +60,13 @@ A static scan of the deployed Edge bundle found references to 45 distinct public
 
 Some features may create optional operational tables at runtime. Each missing relation must therefore be classified by its handler and initialization path before creating it. Do not blindly create all of them.
 
-### 6. RLS and function grants
+### 5. Frontend direct-query views
+
+The mobile ride search in `mobile/src/services/ride.ts` queries `v_trips_public`, `v_drivers_public`, and `v_users_public`. None of those three views exists in the live project. The existing public trip views are `active_trips_with_driver`, `trip_search_view`, and `v_trips_with_driver`; they use the baseline `id/from_location/to_location/status/departure_date` contract. The existing views are marked `security_invoker=true` and have SELECT grants, but the underlying `profiles` SELECT policies only expose a user's own profile, so a direct public view join does not provide other drivers' profile rows.
+
+The web direct-Supabase trip service also selects the newer `trip_id/origin_city/destination_city/trip_status` columns from `trips`, which are absent. The mobile direct query and web direct query therefore both disagree with the live schema. Do not switch to a broader SECURITY DEFINER view or add a public profiles policy as a shortcut; expose only deliberately approved public driver fields through a reviewed server-side contract.
+
+### 7. RLS and function grants
 
 34 RLS-enabled tables have no policies, including `conversations`, `driver_documents`, `drivers`, `vehicles`, and `wallets`. Direct client access to those tables is denied until deliberate policies and grants are added. Do not add broad authenticated policies.
 
