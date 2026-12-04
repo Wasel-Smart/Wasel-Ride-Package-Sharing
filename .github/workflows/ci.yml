@@ -92,6 +92,13 @@ jobs:
     name: OAuth Config
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      # Public project URL enables the live OIDC discovery check on every CI run.
+      VITE_SUPABASE_URL: https://abkppuprydocccriuitk.supabase.co
+      SUPABASE_URL: https://abkppuprydocccriuitk.supabase.co
+      WASELJO_OAUTH_CLIENT_ID: 47e68b97-5a6e-4022-a4c6-624131a99611
+      # This secret is used only by the server-side Admin API verification script.
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -103,6 +110,12 @@ jobs:
       # when CI=true and still verifies config.toml, auth files and the OAuth
       # implementation.
       - run: npm run verify:oauth
+      - name: Verify registered Waseljo OAuth client
+        if: ${{ env.SUPABASE_SECRET_KEY != '' }}
+        run: npm run verify:oauth:client
+      - name: Report missing Waseljo admin verification secret
+        if: ${{ env.SUPABASE_SECRET_KEY == '' }}
+        run: echo "::warning::Waseljo OAuth client registration is not live-verified. Add SUPABASE_SECRET_KEY to GitHub Actions secrets."
 
   test:
     name: Tests
