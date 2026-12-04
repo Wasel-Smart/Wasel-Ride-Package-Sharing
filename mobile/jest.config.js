@@ -9,6 +9,9 @@ const enforce = process.env.COVERAGE_ENFORCE === '1';
 
 module.exports = {
   preset: 'jest-expo',
+  // Use V8 coverage so Jest does not inject the incompatible Babel Istanbul
+  // plugin into Expo's Babel pipeline. Coverage remains enabled and enforced.
+  coverageProvider: 'v8',
   testEnvironment: 'jsdom',
   setupFiles: ['<rootDir>/jest.setup.global.js'],
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
