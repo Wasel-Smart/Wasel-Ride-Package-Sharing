@@ -13,7 +13,19 @@
  *   node scripts/check-observability-config.mjs --warn-only   (exit 0 but print warnings)
  */
 
-const WARN_ONLY = process.argv.includes('--warn-only');
+const VERCEL_ENV = process.env.VERCEL_ENV || '';
+const HAS_RECOGNIZED_VERCEL_ENV = ['production', 'preview', 'development'].includes(VERCEL_ENV);
+const IS_VERCEL_BUILD = process.env.VERCEL === '1' || HAS_RECOGNIZED_VERCEL_ENV;
+const IS_VERCEL_PRODUCTION_BUILD = IS_VERCEL_BUILD && VERCEL_ENV === 'production';
+const IS_VERCEL_PREVIEW_BUILD = IS_VERCEL_BUILD && VERCEL_ENV === 'preview';
+// GitHub CI and Vercel Preview builds do not have the production-only
+// observability configuration. Keep those checks informative without blocking
+// PR previews; enforce the complete client telemetry configuration on prod.
+// A Vercel build with no recognized target is deliberately NOT treated as a
+// preview: production checks fail closed when the deployment context is unknown.
+const WARN_ONLY = process.argv.includes('--warn-only') ||
+  IS_VERCEL_PREVIEW_BUILD ||
+  (process.env.CI === 'true' && !IS_VERCEL_BUILD);
 
 const PLACEHOLDER_PATTERNS = [
   /paste_your/i,
@@ -88,19 +100,25 @@ if (!appInsightsCs || isPlaceholder(appInsightsCs)) {
   console.log('✓ VITE_APP_INSIGHTS_CONNECTION_STRING is configured');
 }
 
-// ── Twilio webhook signing ────────────────────────────────────────────────────
-// H-02: Twilio webhook must use HMAC signature, not query-string token.
-// The code already enforces this, but we verify the signing secret is present.
-const twilioSigningSecret = process.env.TWILIO_AUTH_TOKEN || process.env.TWILIO_WEBHOOK_SIGNING_SECRET;
-if (!twilioSigningSecret || isPlaceholder(twilioSigningSecret)) {
-  errors.push(
-    'TWILIO_AUTH_TOKEN (or TWILIO_WEBHOOK_SIGNING_SECRET) is not set.\n' +
-    '  → The Twilio webhook handler requires HMAC signature verification.\n' +
-    '  → Set TWILIO_AUTH_TOKEN in Supabase Edge Function secrets.\n' +
-    '  → Get it from: console.twilio.com → Account → Auth Token',
-  );
-} else {
-  console.log('✓ Twilio webhook signing secret is configured');
+// Twilio secrets belong to Supabase Edge Functions, not the Vercel build
+// environment. Their presence is checked by the backend deployment workflow.
+if (!IS_VERCEL_BUILD) {
+  // ── Twilio webhook signing ────────────────────────────────────────────────────
+  // H-02: Twilio webhook must use HMAC signature, not query-string token.
+  // The code already enforces this, but we verify the signing secret is present.
+  const twilioSigningSecret = process.env.TWILIO_AUTH_TOKEN || process.env.TWILIO_WEBHOOK_SIGNING_SECRET;
+  if (!twilioSigningSecret || isPlaceholder(twilioSigningSecret)) {
+    errors.push(
+      'TWILIO_AUTH_TOKEN (or TWILIO_WEBHOOK_SIGNING_SECRET) is not set.\n' +
+      '  → The Twilio webhook handler requires HMAC signature verification.\n' +
+      '  → Set TWILIO_AUTH_TOKEN in Supabase Edge Function secrets.\n' +
+      '  → Get it from: console.twilio.com → Account → Auth Token',
+    );
+  } else {
+    console.log('✓ Twilio webhook signing secret is configured');
+  }
+  
+  
 }
 
 // ── Summary ───────────────────────────────────────────────────────────────────

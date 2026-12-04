@@ -19,12 +19,14 @@ vi.mock('../src/utils/supabase/client.ts', () => ({
 
 describe('auth.test.ts', () => {
   let mockSupabase: ReturnType<typeof createMockSupabase>;
+  let supabaseConfigured = true;
 
   beforeEach(() => {
     vi.resetModules();
     mockSupabase = createMockSupabase();
+    supabaseConfigured = true;
     vi.doMock('../../src/utils/supabase/client.ts', () => ({
-      supabase: mockSupabase,
+      supabase: supabaseConfigured ? mockSupabase : null,
       supabaseUrl: '',
       isUsingLegacySupabaseKey: false,
     }));
@@ -166,11 +168,7 @@ describe('auth.test.ts', () => {
   });
 
   it('signIn throws on supabase not configured', async () => {
-    vi.doMock('../../src/utils/supabase/client.ts', () => ({
-      supabase: null,
-      supabaseUrl: '',
-      isUsingLegacySupabaseKey: false,
-    }));
+    supabaseConfigured = false;
 
     const { authAPI: api } = await import('../../src/services/auth');
     await expect(api.signIn('a@b.com', 'pass')).rejects.toThrow('Supabase auth is not configured');

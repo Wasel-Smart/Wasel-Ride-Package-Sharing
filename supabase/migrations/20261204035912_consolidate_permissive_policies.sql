@@ -1,3 +1,5 @@
+BEGIN;
+
 -- Remove permissive policies that are redundant or weaken the intended
 -- row-level access model. Keep separate policies where predicates represent
 -- genuinely different ownership paths.
@@ -24,3 +26,5 @@ DROP POLICY IF EXISTS "Drivers can view own trips" ON public.trips;
 DROP POLICY IF EXISTS "Drivers can update own trips" ON public.trips;
 DROP POLICY IF EXISTS "Drivers can delete own trips" ON public.trips;
 DROP POLICY IF EXISTS "Users can view their own trips" ON public.trips;
+
+COMMIT;

@@ -376,6 +376,7 @@ export const waselRouter = createBrowserRouter([
       { index: true, lazy: lazy(() => import('./features/legal/TrustLandingPage'), 'TrustCenterPage') },
     ],
   },
+  { path: '/oauth/consent', lazy: lazy(() => import('./pages/OAuthConsent')) },
   { path: '/security', Component: () => <RedirectTo to="/app/security" /> },
   {
     path: '/app',

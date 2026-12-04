@@ -113,8 +113,11 @@ function checkSupabaseConfig() {
   const configContent = readFileSync(configPath, 'utf-8');
   const hasGoogleConfig = configContent.includes('[auth.external.google]');
   const hasFacebookConfig = configContent.includes('[auth.external.facebook]');
+  const hasOAuthServerConfig = configContent.includes('[auth.oauth_server]');
   const googleEnabled = configContent.match(/\[auth\.external\.google\][^[]*enabled\s*=\s*true/);
   const facebookEnabled = configContent.match(/\[auth\.external\.facebook\][^[]*enabled\s*=\s*true/);
+  const oauthServerEnabled = configContent.match(/\[auth\.oauth_server\][^[]*enabled\s*=\s*true/);
+  const oauthConsentPath = configContent.match(/\[auth\.oauth_server\][^[]*authorization_url_path\s*=\s*"\/oauth\/consent"/);
 
   log('\n🔍 Checking OAuth provider configuration:', 'cyan');
 
@@ -134,8 +137,17 @@ function checkSupabaseConfig() {
     log('❌ Facebook OAuth not configured', 'red');
   }
 
-  // Both providers are required for Wasel's promised sign-in options.
-  return Boolean(hasGoogleConfig && googleEnabled && hasFacebookConfig && facebookEnabled);
+  if (hasOAuthServerConfig && oauthServerEnabled && oauthConsentPath) {
+    log('✅ OAuth 2.1 server enabled with /oauth/consent authorization path', 'green');
+  } else {
+    log('❌ OAuth 2.1 server or /oauth/consent path is missing', 'red');
+  }
+
+  // Both social providers and the first-party OAuth server are required.
+  return Boolean(
+    hasGoogleConfig && googleEnabled && hasFacebookConfig && facebookEnabled &&
+    hasOAuthServerConfig && oauthServerEnabled && oauthConsentPath,
+  );
 }
 
 function readEnvVars() {
@@ -220,6 +232,53 @@ async function checkLiveProviders(envVars) {
   }
 }
 
+
+async function checkLiveOAuthServer(envVars) {
+  log('\n🌐 Checking the live OAuth 2.1 / OIDC discovery document...', 'cyan');
+  const supabaseUrl = (envVars.VITE_SUPABASE_URL || '').replace(/\/$/, '');
+  if (!supabaseUrl) {
+    log('⚠️  VITE_SUPABASE_URL missing - live OAuth server check SKIPPED', 'yellow');
+    return 'skipped';
+  }
+
+  try {
+    const response = await fetch(`${supabaseUrl}/auth/v1/.well-known/openid-configuration`, {
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) {
+      log(`❌ OIDC discovery returned HTTP ${response.status}; OAuth server is not verified as enabled.`, 'red');
+      return false;
+    }
+
+    const metadata = await response.json();
+    const issuer = `${supabaseUrl}/auth/v1`;
+    const signingAlgorithms = Array.isArray(metadata.id_token_signing_alg_values_supported)
+      ? metadata.id_token_signing_alg_values_supported
+      : [];
+    const challengeMethods = Array.isArray(metadata.code_challenge_methods_supported)
+      ? metadata.code_challenge_methods_supported
+      : [];
+    const checks = [
+      metadata.issuer === issuer,
+      metadata.authorization_endpoint === `${issuer}/oauth/authorize`,
+      metadata.token_endpoint === `${issuer}/oauth/token`,
+      metadata.userinfo_endpoint === `${issuer}/oauth/userinfo`,
+      metadata.jwks_uri === `${issuer}/.well-known/jwks.json`,
+      challengeMethods.includes('S256'),
+      signingAlgorithms.includes('RS256') || signingAlgorithms.includes('ES256'),
+    ];
+    if (checks.every(Boolean)) {
+      log('✅ Live OIDC endpoints, PKCE S256, and asymmetric ID-token signing are configured', 'green');
+      return true;
+    }
+    log('❌ Live OIDC discovery is incomplete: verify issuer/endpoints, PKCE S256, and RS256 or ES256 ID-token signing.', 'red');
+    return false;
+  } catch (error) {
+    log(`⚠️  Could not reach the live OIDC discovery endpoint (${error.message}) - check SKIPPED`, 'yellow');
+    return 'skipped';
+  }
+}
+
 function checkProviderRedirectUri(envVars) {
   log('\n🔗 Checking the provider-facing redirect URI...', 'cyan');
 
@@ -255,6 +314,7 @@ function checkAuthFiles() {
   const files = [
     'src/contexts/AuthContext.tsx',
     'src/pages/WaselAuth.tsx',
+    'src/pages/OAuthConsent.tsx',
     'src/utils/oauthErrors.ts',
   ];
 
@@ -285,12 +345,19 @@ function checkOAuthImplementation() {
   }
 
   const authContent = readFileSync(authContextPathToUse, 'utf-8');
+  const consentPath = join(process.cwd(), 'src/pages/OAuthConsent.tsx');
+  const routesPath = join(process.cwd(), 'src/wasel-routes.tsx');
+  const consentContent = existsSync(consentPath) ? readFileSync(consentPath, 'utf-8') : '';
+  const routesContent = existsSync(routesPath) ? readFileSync(routesPath, 'utf-8') : '';
 
   const checks = [
     { name: 'Google sign-in method', check: authContent.includes('signInWithGoogle') },
     { name: 'Facebook sign-in method', check: authContent.includes('signInWithFacebook') },
     { name: 'OAuth helper function', check: authContent.includes('signInWithOAuthProvider') },
     { name: 'Enhanced OAuth error handling', check: authContent.includes('parseOAuthError') },
+    { name: 'OAuth consent request lookup', check: consentContent.includes('getAuthorizationDetails') },
+    { name: 'OAuth consent approval and denial', check: consentContent.includes('approveAuthorization') && consentContent.includes('denyAuthorization') },
+    { name: 'Public /oauth/consent route', check: routesContent.includes("path: '/oauth/consent'") },
   ];
 
   let allPassed = true;
@@ -317,9 +384,10 @@ function printSummary(results) {
   // run without a live check still fails so developers cannot mistake it for proof.
   const ciRun = process.env.CI === 'true' || process.env.GITHUB_ACTIONS === 'true';
   const allPassed = Object.entries(results).every(([name, result]) =>
-    result === true || (ciRun && name === 'Live Providers' && result === 'skipped'),
+    result === true || (ciRun && ['Live Providers', 'Live OAuth Server'].includes(name) && result === 'skipped'),
   );
   const liveProvidersUnverified = results['Live Providers'] === 'skipped';
+  const liveOAuthServerUnverified = results['Live OAuth Server'] === 'skipped';
   for (const [check, passed] of Object.entries(results)) {
     if (passed === 'skipped') {
       log(`⚠️  ${check} (skipped - not verified)`, 'yellow');
@@ -332,8 +400,8 @@ function printSummary(results) {
 
   log('\n' + '='.repeat(60), 'cyan');
   if (allPassed) {
-    if (liveProvidersUnverified) {
-      log('✅ Static OAuth checks passed; live Google/Facebook provider status remains UNVERIFIED.', 'green');
+    if (liveProvidersUnverified || liveOAuthServerUnverified) {
+      log('✅ Static OAuth checks passed; one or more live Supabase OAuth checks remain UNVERIFIED.', 'green');
     } else {
       log('🎉 All OAuth checks passed, including the live provider check.', 'green');
     }
@@ -366,6 +434,7 @@ async function main() {
     'Supabase Configuration': checkSupabaseConfig(),
     'Provider Redirect URI': checkProviderRedirectUri(envVars),
     'Live Providers': await checkLiveProviders(envVars),
+    'Live OAuth Server': await checkLiveOAuthServer(envVars),
     'Authentication Files': checkAuthFiles(),
     'OAuth Implementation': checkOAuthImplementation(),
   };

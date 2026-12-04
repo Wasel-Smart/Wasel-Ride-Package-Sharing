@@ -99,7 +99,7 @@ describe('every lazy route resolves to a real component export', () => {
  * absolute by design and are not `/app` children, so the "relative child path"
  * and "duplicate path" contracts below must not consider them.
  */
-const TOP_LEVEL_PATHS = new Set(['/', '/trust', '/security', '/app', '*']);
+const TOP_LEVEL_PATHS = new Set(['/', '/trust', '/security', '/oauth/consent', '/app', '*']);
 
 /** `/app` child paths only — the segment list the router actually declares. */
 function declaredAppChildPaths(): string[] {
@@ -265,6 +265,9 @@ describe('no dead internal navigation in rendered frontend code', () => {
             continue;
           }
           const clean = raw.split('?')[0]?.split('#')[0] ?? '';
+          if (TOP_LEVEL_PATHS.has(clean)) {
+            continue;
+          }
           const segments = clean.split('/').filter(Boolean);
           if (segments.length === 0) {
             continue;
