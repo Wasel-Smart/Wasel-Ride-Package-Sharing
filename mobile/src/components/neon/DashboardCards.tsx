@@ -68,7 +68,7 @@ export const MetricCard = React.memo(function MetricCard({
   const px = useRefScale();
   const styles = useMemo(() => makeMetricStyles(px), [px]);
   const palette = TONES[tone];
-  const hasDelta = deltaPct != null;
+  const hasDelta = deltaPct !== null && deltaPct !== undefined;
   const up = (deltaPct ?? 0) >= 0;
   const deltaText = hasDelta ? `${up ? '+' : ''}${deltaPct}%${deltaSuffix ? ` ${deltaSuffix}` : ''}` : '';
   const a11y = [label, value, hasDelta ? deltaText : detail].filter(Boolean).join(', ');

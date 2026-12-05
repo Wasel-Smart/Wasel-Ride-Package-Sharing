@@ -122,7 +122,7 @@ export const NeonTabBar = React.memo(function NeonTabBar({ state, descriptors, n
 
   return (
     <View accessibilityRole="tablist" style={styles.bar}>
-      {state.routes.map((route, index) => {
+      {state.routes.map((route: { key: string; name: string; params?: object }, index: number) => {
         const descriptor = descriptors[route.key];
         if (!descriptor) return null;
         const { options } = descriptor;

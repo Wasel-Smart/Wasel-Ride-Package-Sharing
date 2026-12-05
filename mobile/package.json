@@ -10,8 +10,10 @@
     "lint": "eslint src --ext .ts,.tsx --max-warnings 0",
     "test": "jest",
     "test:coverage": "jest --coverage",
+    "test:a11y": "node ../scripts/brand-validate.js && jest --testPathPattern=accessibility",
     "test:e2e": "detox test",
-    "build": "expo export --platform ios --platform android --output-dir dist"
+    "build": "expo export --platform ios --platform android --output-dir dist",
+    "brand:check": "node ../scripts/brand-validate.js"
   },
   "dependencies": {
     "@expo-google-fonts/cairo": "^0.4.2",

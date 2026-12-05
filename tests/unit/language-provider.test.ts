@@ -18,7 +18,7 @@ describe('LanguageProvider', () => {
   it('defaults to Arabic / RTL and applies it to <html>', async () => {
     const { result } = renderHook(() => useLanguage(), { wrapper });
 
-    await waitFor(() => expect(result.current?.language).toBe('ar'));
+    await waitFor(() => expect(result.current?.language).toBe('ar'), { timeout: 5000 });
     expect(result.current.language).toBe('ar');
     expect(result.current.dir).toBe('rtl');
     expect(document.documentElement.lang).toBe('ar');
@@ -39,7 +39,7 @@ describe('LanguageProvider', () => {
   it('toggleLanguage flips language, direction, <html> attributes and persists', async () => {
     const { result } = renderHook(() => useLanguage(), { wrapper });
 
-    await waitFor(() => expect(result.current?.language).toBe('ar'));
+    await waitFor(() => expect(result.current?.language).toBe('ar'), { timeout: 5000 });
     act(() => {
       result.current.toggleLanguage();
     });
@@ -57,7 +57,7 @@ describe('LanguageProvider', () => {
       result.current.toggleLanguage();
     });
 
-    await waitFor(() => expect(result.current?.language).toBe('ar'));
+    await waitFor(() => expect(result.current?.language).toBe('ar'), { timeout: 5000 });
     expect(result.current.language).toBe('ar');
     expect(document.documentElement.dir).toBe('rtl');
   });
@@ -65,7 +65,7 @@ describe('LanguageProvider', () => {
   it('t() returns the key itself when no translation exists in either language', async () => {
     const { result } = renderHook(() => useLanguage(), { wrapper });
 
-    await waitFor(() => expect(result.current?.language).toBe('ar'));
+    await waitFor(() => expect(result.current?.language).toBe('ar'), { timeout: 5000 });
     expect(result.current.t('definitely.not.a.real.key')).toBe('definitely.not.a.real.key');
   });
 

@@ -13,6 +13,7 @@ declare module 'react-native' {
   export const ActivityIndicator: any;
   export const FlatList: any;
   export const KeyboardAvoidingView: any;
+  export const Keyboard: any;
   export const Platform: any;
   export const Alert: any;
   export type AppStateStatus = 'active' | 'background' | 'inactive' | 'unknown' | 'extension';
@@ -69,6 +70,7 @@ declare module 'react-native' {
 declare module 'react-native-safe-area-context' {
   export const SafeAreaProvider: any;
   export const SafeAreaView: any;
+  export function useSafeAreaInsets(): { top: number; right: number; bottom: number; left: number };
 }
 
 declare module 'expo-notifications' {

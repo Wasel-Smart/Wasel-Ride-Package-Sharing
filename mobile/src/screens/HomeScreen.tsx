@@ -77,9 +77,9 @@ const HomeScreen = React.memo(function HomeScreen() {
 
   const jod = t('dashboard.jod');
   const lane = metrics.pressureLane;
-  const seats = corridor.seatsAvailable != null ? `${corridor.seatsAvailable}/${corridor.seatsTotal}` : EMPTY;
-  const cargo = corridor.cargoKg != null ? `${corridor.cargoKg} ${t('dashboard.kg')}` : EMPTY;
-  const price = corridor.pricePerSeatJod != null ? `${corridor.pricePerSeatJod} ${jod}` : EMPTY;
+  const seats = typeof corridor.seatsAvailable === 'number' ? `${corridor.seatsAvailable}/${corridor.seatsTotal}` : EMPTY;
+  const cargo = typeof corridor.cargoKg === 'number' ? `${corridor.cargoKg} ${t('dashboard.kg')}` : EMPTY;
+  const price = typeof corridor.pricePerSeatJod === 'number' ? `${corridor.pricePerSeatJod} ${jod}` : EMPTY;
 
   return (
     <View style={styles.root} testID="home-screen">
@@ -132,7 +132,7 @@ const HomeScreen = React.memo(function HomeScreen() {
               series={metrics.yieldSeries}
               testID="dashboard-metric-yield"
               tone="blue"
-              value={metrics.yieldJod != null ? `${metrics.yieldJod.toFixed(2)} ${jod}` : EMPTY}
+              value={typeof metrics.yieldJod === 'number' ? `${metrics.yieldJod.toFixed(2)} ${jod}` : EMPTY}
               valueColor={neon.yellow}
             />
             <MetricCard
@@ -152,7 +152,7 @@ const HomeScreen = React.memo(function HomeScreen() {
               series={metrics.co2Series}
               testID="dashboard-metric-co2"
               tone="green"
-              value={metrics.co2Tons != null ? `${metrics.co2Tons} ${t('dashboard.tons')}` : EMPTY}
+              value={typeof metrics.co2Tons === 'number' ? `${metrics.co2Tons} ${t('dashboard.tons')}` : EMPTY}
               valueColor={neon.green}
             />
           </View>
@@ -180,7 +180,7 @@ const HomeScreen = React.memo(function HomeScreen() {
           <SystemStatusBar
             clock={clock}
             co2Label={t('dashboard.co2Saved')}
-            co2Value={metrics.co2Tons != null ? `${metrics.co2Tons} ${t('dashboard.tons')}` : EMPTY}
+            co2Value={typeof metrics.co2Tons === 'number' ? `${metrics.co2Tons} ${t('dashboard.tons')}` : EMPTY}
             liveLabel={t('dashboard.live')}
             online={isOnline}
             statusDetail={t(isOnline ? 'dashboard.allOperational' : 'dashboard.systemOfflineDetail')}

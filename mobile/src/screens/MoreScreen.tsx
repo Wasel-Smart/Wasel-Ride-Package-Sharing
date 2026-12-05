@@ -95,7 +95,7 @@ const MoreScreen = React.memo(function MoreScreen() {
                   icon={row.icon}
                   label={t(row.labelKey)}
                   onPress={() => open(row.screen)}
-                  value={row.screen === 'TrustCenter' && trustScore != null ? `${trustScore}%` : undefined}
+                  value={row.screen === 'TrustCenter' && trustScore !== null && trustScore !== undefined ? `${trustScore}%` : undefined}
                 />
               </View>
             ))}

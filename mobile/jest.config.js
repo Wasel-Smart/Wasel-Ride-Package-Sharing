@@ -9,7 +9,7 @@ const enforce = process.env.COVERAGE_ENFORCE === '1';
 
 module.exports = {
   preset: 'jest-expo',
-  testEnvironment: 'jsdom',
+  testEnvironment: '<rootDir>/jest-environment-wasel.js',
   setupFiles: ['<rootDir>/jest.setup.global.js'],
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   testMatch: ['<rootDir>/src/**/*.test.ts', '<rootDir>/src/**/*.test.tsx'],

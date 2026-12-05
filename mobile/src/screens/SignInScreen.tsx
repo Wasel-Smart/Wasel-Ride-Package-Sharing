@@ -1,311 +1,300 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import React, { useCallback, useMemo, useState } from 'react';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BrandMark } from '../components/BrandMark';
-import { FormField } from '../components/FormField';
-import {
-  LabelDivider,
-  PrimaryButton,
-  ScreenShell,
-  StateNotice,
-  TextLink,
-} from '../components/MobilePrimitives';
+import { WaselButton, WaselInput } from '../components/ui/WaselComponents';
+import { SlideUpView, FadeInView, StaggeredItem } from '../animations';
+import { colors, radii, spacing, typography } from '../theme';
+import { WaselLogo } from '../components/neon/WaselLogo';
 import { useAuth } from '../providers/AuthProvider';
 import { useLanguage } from '../contexts/LanguageContext';
-import { biometricAuth } from '../services/biometricAuth';
-import { colors, spacing, typography } from '../theme';
-import { validateEmail } from '../utils/security';
 
-const MAX_SIGNIN_ATTEMPTS = 5;
-const SIGNIN_WINDOW_MS = 60_000;
-
-interface RateLimitRecord {
-  count: number;
-  resetAt: number;
+interface SignInScreenProps {
+  navigation: any;
 }
 
-declare global {
-  var __signinRateLimit: Record<string, RateLimitRecord> | undefined;
-}
-
-function checkSignInRateLimit(email: string): boolean {
-  const key = `signin:${email}`;
-  const now = Date.now();
-  const store = global.__signinRateLimit ?? {};
-  const record = store[key];
-  if (!record || now > record.resetAt) {
-    global.__signinRateLimit = { ...store, [key]: { count: 1, resetAt: now + SIGNIN_WINDOW_MS } };
-    return true;
-  }
-  record.count += 1;
-  if (record.count > MAX_SIGNIN_ATTEMPTS) {
-    return false;
-  }
-  return true;
-}
-
-type AuthStackParamList = {
-  SignIn: undefined;
-  SignUp: undefined;
-  ForgotPassword: undefined;
-  PhoneAuth: undefined;
-};
-
-type AuthNavProp = NativeStackNavigationProp<AuthStackParamList>;
-
-const SignInScreen = React.memo(function SignInScreen() {
-  const { signIn, signInWithGoogle, signInWithFacebook } = useAuth();
-  const { t } = useLanguage();
-  const navigation = useNavigation<AuthNavProp>();
-  const passwordRef = useRef<TextInput>(null);
+const SignInScreen = ({ navigation }: SignInScreenProps) => {
+  const { signIn, loading, error: authError } = useAuth();
+  const { t, isRTL } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [oauthLoading, setOauthLoading] = useState<'google' | 'facebook' | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [biometricAvailable, setBiometricAvailable] = useState(false);
-  const [biometricLoading, setBiometricLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
 
-  useEffect(() => {
-    void biometricAuth.initialize().then(() => {
-      // Only offer biometrics when this user has actually enabled them for Wasel;
-      // device capability alone would lead to a silent failure on tap.
-      setBiometricAvailable(biometricAuth.isSupported() && biometricAuth.isEnabled());
-    });
-  }, []);
+  const styles = useMemo(() => makeStyles(isRTL), [isRTL]);
 
-  const busy = loading || oauthLoading !== null || biometricLoading;
-
-  const handleBiometricSignIn = useCallback(async () => {
-    setBiometricLoading(true);
-    setError(null);
-    try {
-      const success = await biometricAuth.signInWithBiometrics();
-      if (!success) {
-        setError('فشل التحقق البيومتري.');
-      }
-    } catch {
-      setError('حدث خطأ أثناء التحقق البيومتري.');
-    } finally {
-      setBiometricLoading(false);
+  const validateForm = useCallback(() => {
+    const newErrors: { email?: string; password?: string } = {};
+    if (!email.trim()) {
+      newErrors.email = t('auth.emailRequired');
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      newErrors.email = t('auth.emailInvalid');
     }
-  }, []);
+    if (!password) {
+      newErrors.password = t('auth.passwordRequired');
+    } else if (password.length < 8) {
+      newErrors.password = t('auth.passwordTooShort');
+    }
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  }, [email, password, t]);
 
   const handleSignIn = useCallback(async () => {
-    setError(null);
-    if (!email.trim() || !password.trim()) {
-      setError('أدخل البريد الإلكتروني وكلمة المرور.');
-      return;
-    }
-    if (!validateEmail(email)) {
-      setError('أدخل بريدًا إلكترونيًا صحيحًا.');
-      return;
-    }
-    if (!checkSignInRateLimit(email)) {
-      setError('محاولات كثيرة جدًا. انتظر دقيقة قبل المحاولة مرة أخرى.');
-      return;
-    }
-    setLoading(true);
-    try {
-      await signIn(email.trim(), password);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : t('auth.signInErrorBody');
-      setError(message);
-    } finally {
-      setLoading(false);
-    }
-  }, [email, password, signIn, t]);
+    if (!validateForm()) return;
 
-  const handleGoogle = useCallback(async () => {
-    setOauthLoading('google');
-    setError(null);
     try {
-      await signInWithGoogle();
-    } catch (err) {
-      const message = err instanceof Error ? err.message : t('auth.googleError');
-      setError(message);
-    } finally {
-      setOauthLoading(null);
+      await signIn(email, password);
+    } catch (err: any) {
+      if (err.message?.includes('Invalid login credentials')) {
+        setErrors({ password: t('auth.invalidCredentials') });
+      } else {
+        Alert.alert(t('common.error'), err.message || t('auth.signInFailed'));
+      }
     }
-  }, [signInWithGoogle, t]);
+  }, [email, password, signIn, t, validateForm]);
 
-  const handleFacebook = useCallback(async () => {
-    setOauthLoading('facebook');
-    setError(null);
-    try {
-      await signInWithFacebook();
-    } catch (err) {
-      const message = err instanceof Error ? err.message : t('auth.facebookError');
-      setError(message);
-    } finally {
-      setOauthLoading(null);
-    }
-  }, [signInWithFacebook, t]);
+  const handleForgotPassword = useCallback(() => {
+    navigation.navigate('ForgotPassword');
+  }, [navigation]);
+
+  const handleSignUp = useCallback(() => {
+    navigation.navigate('SignUp');
+  }, [navigation]);
 
   return (
-    <ScreenShell
-      footer={
-        <>
-          <PrimaryButton
-            label={t('auth.signInButton')}
-            icon="log-in"
-            loading={loading}
-            disabled={!email.trim() || !password.trim() || busy}
-            onPress={handleSignIn}
-            testID="sign-in-button"
-          />
-          <View style={styles.signUpRow}>
-            <Text style={styles.signUpPrompt}>ليس لديك حساب؟</Text>
-            <TextLink
-              label="أنشئ حسابًا"
-              onPress={() => navigation.navigate('SignUp')}
-              testID="sign-up-link"
-            />
-          </View>
-        </>
-      }
-      testID="sign-in-screen"
-    >
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
+    <SafeAreaView style={styles.container}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.keyboardView}
+        keyboardVerticalOffset={0}
       >
-        <View style={styles.brand}>
-          <BrandMark size={56} />
-          <Text accessibilityRole="header" style={styles.title}>
-            مرحبًا بعودتك
-          </Text>
-          <Text style={styles.subtitle}>سجّل الدخول لمتابعة رحلاتك وطرودك.</Text>
-        </View>
-
-        <View style={styles.form}>
-          <FormField
-            label={t('auth.emailLabel')}
-            icon="mail-outline"
-            autoCapitalize="none"
-            autoComplete="email"
-            autoCorrect={false}
-            keyboardType="email-address"
-            textContentType="emailAddress"
-            onChangeText={setEmail}
-            onSubmitEditing={() => passwordRef.current?.focus()}
-            placeholder="name@example.com"
-            returnKeyType="next"
-            blurOnSubmit={false}
-            testID="email-input"
-            value={email}
-          />
-          <FormField
-            ref={passwordRef}
-            label={t('auth.passwordLabel')}
-            icon="lock-closed-outline"
-            autoCapitalize="none"
-            autoComplete="password"
-            textContentType="password"
-            onChangeText={setPassword}
-            onSubmitEditing={handleSignIn}
-            placeholder="••••••••"
-            returnKeyType="done"
-            secureTextEntry
-            revealable
-            testID="password-input"
-            value={password}
-          />
-          <TextLink
-            label="نسيت كلمة المرور؟"
-            align="start"
-            onPress={() => navigation.navigate('ForgotPassword')}
-            testID="forgot-password-link"
-          />
-        </View>
-
-        {error ? (
-          <StateNotice
-            icon="warning"
-            title={t('auth.signInError')}
-            body={error}
-            tone={colors.error}
-            testID="sign-in-error"
-          />
-        ) : null}
-
-        <LabelDivider label="أو تابع باستخدام" />
-
-        <View style={styles.social}>
-          {biometricAvailable ? (
-            <PrimaryButton
-              label="تسجيل الدخول بالبصمة"
-              icon="finger-print"
-              variant="outline"
-              loading={biometricLoading}
-              disabled={busy}
-              onPress={handleBiometricSignIn}
-              testID="biometric-sign-in-button"
-            />
-          ) : null}
-          <PrimaryButton
-            label={t('auth.continueWithGoogle')}
-            icon="logo-google"
-            variant="outline"
-            loading={oauthLoading === 'google'}
-            disabled={busy}
-            onPress={handleGoogle}
-            testID="google-sign-in-button"
-          />
-          <View style={styles.socialRow}>
-            <View style={styles.socialCell}>
-              <PrimaryButton
-                label="الهاتف"
-                icon="phone-portrait"
-                variant="outline"
-                disabled={busy}
-                onPress={() => navigation.navigate('PhoneAuth')}
-                testID="phone-sign-in-button"
-              />
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <FadeInView delay={0}>
+            <View style={styles.header}>
+              <WaselLogo testID="signin-logo" />
             </View>
-            <View style={styles.socialCell}>
-              <PrimaryButton
-                label="فيسبوك"
-                icon="logo-facebook"
-                variant="outline"
-                loading={oauthLoading === 'facebook'}
-                disabled={busy}
-                onPress={handleFacebook}
-                testID="facebook-sign-in-button"
-              />
-            </View>
-          </View>
-        </View>
+          </FadeInView>
 
-        <View accessible style={styles.trust}>
-          <View style={styles.trustRow}>
-            <Ionicons name="lock-closed" size={13} color={colors.textMuted} />
-            <Text style={styles.trustText}>{t('auth.secureSession')}</Text>
-          </View>
-        </View>
-      </ScrollView>
-    </ScreenShell>
+          <StaggeredItem index={0} baseDelay={100}>
+            <View style={styles.titleGroup}>
+              <Text style={styles.title}>{t('auth.signIn')}</Text>
+              <Text style={styles.subtitle}>{t('auth.signInSubtitle')}</Text>
+            </View>
+          </StaggeredItem>
+
+          <StaggeredItem index={1} baseDelay={200}>
+            <View style={styles.form}>
+              <WaselInput
+                label={t('auth.email')}
+                placeholder={t('auth.emailPlaceholder')}
+                value={email}
+                onChangeText={setEmail}
+                error={errors.email}
+                keyboardType="email-address"
+                autoCompleteType="email"
+                autoCapitalize="none"
+                testID="signin-email"
+                leftIcon={
+                  <Text style={styles.inputIcon}>📧</Text>
+                }
+              />
+
+              <WaselInput
+                label={t('auth.password')}
+                placeholder={t('auth.passwordPlaceholder')}
+                value={password}
+                onChangeText={setPassword}
+                error={errors.password}
+                secureTextEntry={!showPassword}
+                autoCompleteType="password"
+                testID="signin-password"
+                leftIcon={
+                  <Text style={styles.inputIcon}>🔒</Text>
+                }
+                rightIcon={
+                  <Pressable
+                    onPress={() => setShowPassword(!showPassword)}
+                    hitSlop={touch.hitSlop}
+                    testID="signin-toggle-password"
+                  >
+                    <Text style={styles.inputIcon}>
+                      {showPassword ? '👁️' : '🙈'}
+                    </Text>
+                  </Pressable>
+                }
+              />
+
+              {authError && (
+                <View style={styles.authError}>
+                  <Text style={styles.authErrorText}>{authError}</Text>
+                </View>
+              )}
+
+              <View style={styles.forgotPassword}>
+                <Pressable onPress={handleForgotPassword} testID="signin-forgot">
+                  <Text style={styles.forgotPasswordText}>{t('auth.forgotPassword')}</Text>
+                </Pressable>
+              </View>
+
+              <WaselButton
+                variant="primary"
+                fullWidth
+                loading={loading}
+                onPress={handleSignIn}
+                testID="signin-submit"
+                style={styles.submitButton}
+              >
+                {t('auth.signIn')}
+              </WaselButton>
+            </View>
+          </StaggeredItem>
+
+          <StaggeredItem index={2} baseDelay={300}>
+            <View style={styles.divider}>
+              <View style={styles.dividerLine} />
+              <Text style={styles.dividerText}>{t('auth.or')}</Text>
+              <View style={styles.dividerLine} />
+            </View>
+          </StaggeredItem>
+
+          <StaggeredItem index={3} baseDelay={400}>
+            <WaselButton
+              variant="ghost"
+              fullWidth
+              onPress={() => navigation.navigate('PhoneAuth')}
+              testID="signin-phone"
+              style={styles.phoneButton}
+            >
+              <Text style={styles.phoneIcon}>📱</Text>
+              {t('auth.signInWithPhone')}
+            </WaselButton>
+          </StaggeredItem>
+
+          <StaggeredItem index={4} baseDelay={500}>
+            <View style={styles.signUpPrompt}>
+              <Text style={styles.signUpPromptText}>{t('auth.noAccount')}</Text>
+              <Pressable onPress={handleSignUp} testID="signin-signup">
+                <Text style={styles.signUpLink}>{t('auth.signUp')}</Text>
+              </Pressable>
+            </View>
+          </StaggeredItem>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
-});
+};
 
-const styles = StyleSheet.create({
-  scroll: { gap: spacing.lg, paddingBottom: spacing.xl },
-  brand: { alignItems: 'flex-start', gap: spacing.sm, paddingTop: spacing.sm },
-  title: { ...typography.heading, color: colors.textPrimary, marginTop: spacing.sm },
-  subtitle: { ...typography.body, color: colors.textSecondary },
-  form: { gap: spacing.md },
-  social: { gap: spacing.sm },
-  socialRow: { flexDirection: 'row', gap: spacing.sm },
-  socialCell: { flex: 1 },
-  signUpRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs, justifyContent: 'center' },
-  signUpPrompt: { ...typography.body, color: colors.textSecondary },
-  trust: { alignItems: 'center' },
-  trustRow: { alignItems: 'center', flexDirection: 'row', gap: 6 },
-  trustText: { ...typography.caption, color: colors.textMuted, textAlign: 'center' },
-});
+import { touch } from '../../packages/shared/src/design-tokens';
+
+function makeStyles(isRTL: boolean) {
+  return StyleSheet.create({
+    container: {
+      backgroundColor: colors.bg,
+      flex: 1,
+    },
+    keyboardView: { flex: 1 },
+    scrollContent: {
+      flexGrow: 1,
+      paddingBottom: spacing.xxl,
+      paddingHorizontal: 28,
+      paddingTop: spacing.xl,
+    },
+    header: {
+      alignItems: 'center',
+      marginBottom: spacing.xl,
+      marginTop: spacing.lg,
+    },
+    titleGroup: {
+      alignItems: 'center',
+      marginBottom: spacing.xl,
+    },
+    title: {
+      color: colors.textPrimary,
+      fontSize: typography.h1.fontSize,
+      fontWeight: typography.h1.fontWeight,
+      letterSpacing: typography.h1.letterSpacing,
+      lineHeight: typography.h1.lineHeight,
+      marginBottom: spacing.xs,
+    },
+    subtitle: {
+      color: colors.textSecondary,
+      fontSize: typography.body.fontSize,
+      fontWeight: typography.body.fontWeight,
+      lineHeight: typography.body.lineHeight,
+      textAlign: 'center',
+    },
+    form: {
+      gap: spacing.md,
+      width: '100%',
+    },
+    inputIcon: {
+      fontSize: 22,
+      marginRight: spacing.sm,
+    },
+    authError: {
+      backgroundColor: colors.error + '15',
+      borderColor: colors.error,
+      borderRadius: radii.md,
+      borderWidth: 1,
+      padding: spacing.md,
+    },
+    authErrorText: {
+      color: colors.error,
+      fontSize: typography.caption.fontSize,
+      fontWeight: typography.caption.fontWeight,
+      textAlign: 'center',
+    },
+    forgotPassword: {
+      alignItems: isRTL ? 'flex-start' : 'flex-end',
+      marginTop: spacing.xs,
+    },
+    forgotPasswordText: {
+      color: colors.primary,
+      fontSize: typography.caption.fontSize,
+      fontWeight: typography.caption.fontWeight,
+    },
+    submitButton: {
+      marginTop: spacing.md,
+    },
+    divider: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      gap: spacing.md,
+      marginVertical: spacing.lg,
+    },
+    dividerLine: {
+      backgroundColor: colors.line,
+      flex: 1,
+      height: 1,
+    },
+    dividerText: {
+      color: colors.textMuted,
+      fontSize: typography.caption.fontSize,
+      fontWeight: typography.caption.fontWeight,
+    },
+    phoneButton: { marginTop: spacing.sm },
+    phoneIcon: { marginRight: spacing.sm },
+    signUpPrompt: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      gap: spacing.xs,
+      marginTop: spacing.lg,
+    },
+    signUpPromptText: {
+      color: colors.textSecondary,
+      fontSize: typography.body.fontSize,
+      fontWeight: typography.body.fontWeight,
+    },
+    signUpLink: {
+      color: colors.primary,
+      fontSize: typography.body.fontSize,
+      fontWeight: typography.button.fontWeight,
+    },
+  });
+}
 
 export default SignInScreen;
