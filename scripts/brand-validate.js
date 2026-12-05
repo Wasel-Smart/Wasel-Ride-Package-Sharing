@@ -16,20 +16,20 @@ const BRAND_MANIFEST = path.resolve(__dirname, '../brand/brand-manifest.json');
 const DESIGN_TOKENS = path.resolve(__dirname, '../packages/shared/src/design-tokens.ts');
 const BRAND_BOOK = path.resolve(__dirname, '../brand/BRAND_BOOK.md');
 
-const ERRORS: string[] = [];
-const WARNINGS: string[] = [];
+const ERRORS = [];
+const WARNINGS = [];
 
-function logError(msg: string) {
+function logError(msg) {
   ERRORS.push(msg);
   console.error(`❌ ERROR: ${msg}`);
 }
 
-function logWarning(msg: string) {
+function logWarning(msg) {
   WARNINGS.push(msg);
   console.warn(`⚠️  WARNING: ${msg}`);
 }
 
-function logSuccess(msg: string) {
+function logSuccess(msg) {
   console.log(`✅ ${msg}`);
 }
 
@@ -43,7 +43,7 @@ function validateManifest() {
     return;
   }
 
-  let manifest: any;
+  let manifest;
   try {
     manifest = JSON.parse(fs.readFileSync(BRAND_MANIFEST, 'utf-8'));
   } catch (e) {
@@ -141,7 +141,7 @@ function validateDesignTokens() {
 function validateLogoAssets() {
   const manifest = JSON.parse(fs.readFileSync(BRAND_MANIFEST, 'utf-8'));
 
-  function checkAsset(assetPath: string, context: string) {
+  function checkAsset(assetPath, context) {
     const fullPath = path.resolve(__dirname, '..', assetPath);
     if (!fs.existsSync(fullPath)) {
       logError(`Missing logo asset: ${assetPath} (${context})`);
@@ -225,7 +225,7 @@ function validateNoHardcodedColors() {
 
   let totalViolations = 0;
 
-  function scanDir(dir: string) {
+  function scanDir(dir) {
     if (!fs.existsSync(dir)) return;
 
     const files = fs.readdirSync(dir, { withFileTypes: true });
