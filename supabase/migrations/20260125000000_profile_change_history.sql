@@ -6,12 +6,12 @@
 -- Create profile_change_history table
 CREATE TABLE IF NOT EXISTS public.profile_change_history (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   field_name TEXT NOT NULL,
   old_value TEXT,
   new_value TEXT,
   changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  changed_by UUID NOT NULL REFERENCES public.users(id),
+  changed_by UUID NOT NULL REFERENCES public.profiles(id),
   ip_address TEXT,
   user_agent TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -67,10 +67,10 @@ BEGIN
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
--- Create trigger on users table
-DROP TRIGGER IF EXISTS trigger_log_profile_change ON public.users;
+-- Create trigger on profiles table
+DROP TRIGGER IF EXISTS trigger_log_profile_change ON public.profiles;
 CREATE TRIGGER trigger_log_profile_change
-  AFTER UPDATE ON public.users
+  AFTER UPDATE ON public.profiles
   FOR EACH ROW
   EXECUTE FUNCTION public.log_profile_change();
 -- Add retention policy (optional - keeps last 1 year of history)

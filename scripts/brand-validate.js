@@ -9,8 +9,12 @@
  * CI: npm run brand:check
  */
 
-const fs = require('fs');
-const path = require('path');
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const BRAND_MANIFEST = path.resolve(__dirname, '../brand/brand-manifest.json');
 const DESIGN_TOKENS = path.resolve(__dirname, '../packages/shared/src/design-tokens.ts');
@@ -33,9 +37,9 @@ function logSuccess(msg) {
   console.log(`✅ ${msg}`);
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════════════════════
 // VALIDATION: Brand Manifest Exists & Valid JSON
-// ═══════════════════════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════════════════════
 
 function validateManifest() {
   if (!fs.existsSync(BRAND_MANIFEST)) {
@@ -85,7 +89,7 @@ function validateManifest() {
   logSuccess('Brand manifest structure valid');
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════════════════════
 // VALIDATION: Design Tokens Match Manifest
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -136,7 +140,7 @@ function validateDesignTokens() {
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // VALIDATION: Logo Assets Exist
-// ═══════════════════════════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════════════════════════════
 
 function validateLogoAssets() {
   const manifest = JSON.parse(fs.readFileSync(BRAND_MANIFEST, 'utf-8'));
@@ -202,7 +206,7 @@ function validateLogoAssets() {
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // VALIDATION: No Hardcoded Brand Colors in Source
-// ═══════════════════════════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════════════════════════════
 
 function validateNoHardcodedColors() {
   const sourceDirs = [
@@ -260,9 +264,9 @@ function validateNoHardcodedColors() {
   }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════════════════════════════
 // VALIDATION: Typography Scale
-// ═══════════════════════════════════════════════════════════════════════════════
+// ═════════════════════════════════════════════════════════════════════════════
 
 function validateTypography() {
   const manifest = JSON.parse(fs.readFileSync(BRAND_MANIFEST, 'utf-8'));
@@ -296,9 +300,9 @@ function validateTypography() {
   logSuccess('Typography scale validated');
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════════════════════════════
 // MAIN
-// ═══════════════════════════════════════════════════════════════════════════════
+// ═════════════════════════════════════════════════════════════════════════════
 
 console.log('🔍 Wasel Brand Validation\n');
 

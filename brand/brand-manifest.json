@@ -23,7 +23,6 @@
   "logos": {
     "primary": {
       "default": {
-        "svg": "brand/assets/logos/primary/logo-default.svg",
         "png": {
           "64": "brand/assets/logos/primary/logo-default-64.png",
           "96": "brand/assets/logos/primary/logo-default-96.png",
@@ -35,19 +34,18 @@
           "64": "brand/assets/logos/primary/logo-default-64.webp",
           "96": "brand/assets/logos/primary/logo-default-96.webp",
           "160": "brand/assets/logos/primary/logo-default-160.webp",
-          "280": "brand/assets/logos/primary/logo-default-280.webp",
+          "280": "brand/assets/logos/primary/logo-default-280.png",
           "512": "brand/assets/logos/primary/logo-default-512.webp"
         },
         "avif": {
           "64": "brand/assets/logos/primary/logo-default-64.avif",
           "96": "brand/assets/logos/primary/logo-default-96.avif",
           "160": "brand/assets/logos/primary/logo-default-160.avif",
-          "280": "brand/assets/logos/primary/logo-default-280.avif",
+          "280": "brand/assets/logos/primary/logo-default-280.png",
           "512": "brand/assets/logos/primary/logo-default-512.avif"
         }
       },
       "dark": {
-        "svg": "brand/assets/logos/primary/logo-dark.svg",
         "png": {
           "64": "brand/assets/logos/primary/logo-dark-64.png",
           "96": "brand/assets/logos/primary/logo-dark-96.png",
@@ -71,7 +69,6 @@
         }
       },
       "light": {
-        "svg": "brand/assets/logos/primary/logo-light.svg",
         "png": {
           "64": "brand/assets/logos/primary/logo-light-64.png",
           "96": "brand/assets/logos/primary/logo-light-96.png",
@@ -95,21 +92,19 @@
         }
       },
       "white": {
-        "svg": "brand/assets/logos/primary/logo-white.svg",
         "png": {
-          "512": "brand/assets/logos/primary/logo-white-512.png"
+          "512": "brand/assets/logos/primary/logo-white.png"
         },
         "webp": {
-          "512": "brand/assets/logos/primary/logo-white-512.webp"
+          "512": "brand/assets/logos/primary/logo-white.webp"
         },
         "avif": {
-          "512": "brand/assets/logos/primary/logo-white-512.avif"
+          "512": "brand/assets/logos/primary/logo-white.avif"
         }
       }
     },
     "symbols": {
       "default": {
-        "svg": "brand/assets/logos/symbols/symbol-default.svg",
         "png": {
           "64": "brand/assets/logos/symbols/w-mark-64.png",
           "96": "brand/assets/logos/symbols/w-mark-96.png",
@@ -127,7 +122,9 @@
         }
       },
       "white": {
-        "svg": "brand/assets/logos/symbols/symbol-white.svg"
+        "png": {
+          "512": "brand/assets/logos/symbols/w-mark-512.png"
+        }
       }
     }
   },
@@ -149,7 +146,6 @@
   },
   "social": {
     "dark": {
-      "svg": "brand/assets/social/social-dark.svg",
       "png": "brand/assets/social/social-dark.png",
       "webp": "brand/assets/social/social-dark.webp",
       "avif": "brand/assets/social/social-dark.avif"
@@ -203,7 +199,7 @@
       "instant": 80,
       "fast": 150,
       "normal": 200,
-      "slow": 300,
+      "slow": 280,
       "slower": 500
     },
     "easing": {

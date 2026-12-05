@@ -282,7 +282,7 @@ export const motion = {
     instant: 80,
     fast: 150,
     normal: 200,
-    slow: 300,
+    slow: 280,
     slower: 500,
   },
 
