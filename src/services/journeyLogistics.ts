@@ -1,4 +1,4 @@
-import { API_URL, createEdgeHeaders, fetchWithRetry, getAuthDetails } from './core';
+﻿import { API_URL, createEdgeHeaders, fetchWithRetry, getAuthDetails } from './core';
 import { supabase } from '../utils/supabase/client';
 import { isLocalOnlySession } from '../utils/localSession';
 import {
@@ -1003,7 +1003,7 @@ function mapCarrierRow ( row: Record<string, unknown> ): CarrierPackage {
 export async function getCarrierPackages (): Promise<CarrierPackage[]> {
   try {
     if ( isLocalOnlySession() ) { return []; }
-    const { token, userId } = await getAuthDetails();
+    const { userId } = await getAuthDetails();
     if ( !API_URL || !userId ) { return []; }
 
     const response = await fetchWithRetry(
