@@ -587,11 +587,17 @@ export function finalizeResponse ( request: Request, response: Response | undefi
 
 export function logUnhandledRouteError ( error: unknown, request: Request ): void {
   const { pathname } = new URL( request.url );
-  console.error( '[Edge] Unhandled request error', {
+  // Structured JSON line (parseable by log drains) -- message stays server-side.
+  console.error( JSON.stringify( {
+    ts: new Date().toISOString(),
+    level: 'error',
+    service: 'make-server-0b1f4071',
+    event: 'unhandled_route_error',
     path: pathname,
     method: request.method,
     message: error instanceof Error ? error.message : String( error ),
-  } );
+    trace_id: request.headers.get( 'x-trace-id' ) ?? undefined,
+  } ) );
 }
 
 export function sanitizedUnhandledErrorResponse (): Response {
