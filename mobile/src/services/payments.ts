@@ -122,15 +122,16 @@ class PaymentService {
     }
   }
 
-  async addFunds(userId: string, amount: number, _currency: string): Promise<PaymentResult> {
+  async addFunds(userId: string, amount: number, _currency: string, paymentMethod: 'stripe' | 'cliq' = 'stripe'): Promise<PaymentResult> {
     try {
       if (amount < MIN_TOPUP_AMOUNT || amount > MAX_TOPUP_AMOUNT) {
         return { success: false, error: `Amount must be between ${MIN_TOPUP_AMOUNT} and ${MAX_TOPUP_AMOUNT} JOD` };
       }
 
+      const normalizedMethod = paymentMethod === 'cliq' ? 'cliq' : 'stripe';
       const response = await apiClient.post<{ payment?: TopUpSession } & Record<string, unknown>>(
         getWalletPath(userId, '/top-up'),
-        { amount, paymentMethod: 'card' },
+        { amount, paymentMethod: normalizedMethod },
       );
 
       if (response.error || !response.data) {
@@ -272,6 +273,74 @@ class PaymentService {
       return false;
     }
   }
+
+  async getTransactions(userId: string, page = 1, limit = 20): Promise<Array<{
+    id: string;
+    type: string;
+    direction: string;
+    amount: number;
+    status: string;
+    description: string;
+    createdAt: string;
+  }>> {
+    try {
+      const res = await apiClient.get<{ transactions?: Array<Record<string, unknown>> }>(
+        getWalletPath(userId, `/transactions?page=${page}&limit=${limit}`),
+      );
+      const list = Array.isArray(res.data?.transactions) ? res.data.transactions : [];
+      return list.map(tx => ({
+        id: String(tx.transaction_id ?? tx.id ?? ''),
+        type: String(tx.transaction_type ?? tx.type ?? 'payment'),
+        direction: String(tx.direction ?? 'debit'),
+        amount: Number(tx.amount ?? 0),
+        status: String(tx.transaction_status ?? tx.status ?? 'completed'),
+        description: String((tx.metadata as Record<string, unknown> | undefined)?.description ?? tx.transaction_type ?? 'Wallet transaction'),
+        createdAt: String(tx.created_at ?? tx.createdAt ?? new Date().toISOString()),
+      }));
+    } catch {
+      return [];
+    }
+  }
+
+  async setPin(userId: string, pin: string, currentPin?: string): Promise<{ success: boolean; error?: string }> {
+    if (!/^\d{4}$/.test(pin)) {
+      return { success: false, error: 'PIN must be exactly 4 digits' };
+    }
+    const res = await apiClient.post<{ success?: boolean; error?: string }>(
+      getWalletPath(userId, '/pin'),
+      currentPin ? { pin, currentPin } : { pin },
+    );
+    if (res.error) return { success: false, error: res.error };
+    return { success: true };
+  }
+
+  async getRewards(userId: string): Promise<Array<{ id: string; title: string; description: string; amount: number; eligible: boolean; claimed: boolean }>> {
+    try {
+      const res = await apiClient.get<{ rewards?: Array<Record<string, unknown>> }>(
+        getWalletPath(userId, '/rewards'),
+      );
+      const list = Array.isArray(res.data?.rewards) ? res.data.rewards : [];
+      return list.map(r => ({
+        id: String(r.id ?? ''),
+        title: String(r.title ?? ''),
+        description: String(r.description ?? ''),
+        amount: Number(r.amount ?? 0),
+        eligible: Boolean(r.eligible),
+        claimed: Boolean(r.claimed),
+      }));
+    } catch {
+      return [];
+    }
+  }
+
+  async claimReward(userId: string, rewardId: string): Promise<{ success: boolean; error?: string }> {
+    const res = await apiClient.post<{ claimed?: boolean; error?: string }>(
+      getWalletPath(userId, '/rewards/claim'),
+      { rewardId },
+    );
+    if (res.error) return { success: false, error: res.error };
+    return { success: true };
+  }
 }
 
 export const paymentService = new PaymentService();
@@ -279,17 +348,19 @@ export const paymentService = new PaymentService();
 export async function createTopUpSession({
   userId,
   amount,
+  paymentMethod = 'stripe',
 }: {
   userId: string;
   amount: number;
+  paymentMethod?: 'stripe' | 'cliq';
 }): Promise<TopUpSession> {
-  const result = await paymentService.addFunds(userId, amount, 'jod');
+  const result = await paymentService.addFunds(userId, amount, 'jod', paymentMethod);
   if (!result.success || !result.checkoutUrl) {
     throw new Error(result.error ?? 'Failed to create top-up session');
   }
   return {
     transactionId: result.paymentId ?? '',
-    provider: 'stripe',
+    provider: paymentMethod,
     status: result.status ?? 'requires_action',
     checkoutUrl: result.checkoutUrl,
     sessionId: result.paymentId ?? null,

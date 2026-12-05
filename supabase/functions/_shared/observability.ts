@@ -7,7 +7,7 @@
  *   { "ts": "...", "level": "info", "service": "...", "event": "...", ... }
  *
  * Usage:
- *   import { logEvent } from './_shared/observability.ts';
+ *   import { logEvent } from '../_shared/observability.ts';
  *   logEvent('info', 'booking_confirmed', { bookingId, tripId, traceId });
  *
  * PII policy: never pass raw tokens, phone numbers or emails in `fields`.

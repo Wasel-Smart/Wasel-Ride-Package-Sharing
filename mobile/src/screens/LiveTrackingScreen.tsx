@@ -33,9 +33,34 @@ interface LiveRideData {
 }
 
 const fetchLiveRide = async (rideId: string): Promise<LiveRideData | null> => {
-  const response = await apiClient.get<LiveRideData>(`rides/${rideId}/live`);
+  const response = await apiClient.get<{ snapshot?: Record<string, unknown> | null }>(`live-trip?tripId=${encodeURIComponent(rideId)}`);
   if (response.error) throw new Error(response.error);
-  return response.data;
+  const s = response.data?.snapshot;
+  if (!s) return null;
+  const driver = (s.driver && typeof s.driver === 'object' ? s.driver : {}) as Record<string, unknown>;
+  const vehicle = (s.vehicle && typeof s.vehicle === 'object' ? s.vehicle : {}) as Record<string, unknown>;
+  const pos = (s.driverPosition && typeof s.driverPosition === 'object' ? s.driverPosition : null) as { lat?: number; lng?: number } | null;
+  return {
+    id: String(s.tripId ?? rideId),
+    driverId: String(driver.id ?? ''),
+    driverName: String(driver.name ?? 'Wasel Driver'),
+    driverRating: Number(driver.rating ?? 0),
+    driverPhone: driver.phone ? String(driver.phone) : undefined,
+    vehicleModel: String(vehicle.model ?? 'Assigned vehicle'),
+    licensePlate: String(vehicle.plate ?? ''),
+    status: s.status === 'en_route' ? 'in_progress' : s.status === 'driver_arrived' ? 'driver_arrived' : 'driver_en_route',
+    eta: s.timeLeftMinutes ? `${s.timeLeftMinutes} min` : String(s.estimatedArrival ?? 'En route'),
+    distance: s.totalDistanceKm ? `${s.totalDistanceKm} km` : 'Active corridor',
+    fare: `${Number(s.price ?? 0).toFixed(2)} JOD`,
+    driverLocation: pos?.lat && pos?.lng
+      ? {
+          driverId: String(driver.id ?? ''),
+          lat: Number(pos.lat),
+          lng: Number(pos.lng),
+          timestamp: Date.now(),
+        }
+      : undefined,
+  };
 };
 
 const LiveTrackingScreen = React.memo(function LiveTrackingScreen({ route }: { route: { params: { rideId: string } } }) {

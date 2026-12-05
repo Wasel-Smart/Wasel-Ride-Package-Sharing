@@ -12,11 +12,11 @@ import {
   StatusPill,
 } from '../components/MobilePrimitives';
 import { useOffline } from '../hooks/useOffline';
+import { apiClient } from '../lib/api';
 import { offlineService } from '../services/offline';
-import { mobileAuth } from '../services/auth';
-import { waselMobileConfig } from '../lib/config';
+import { busService } from '../services/busService';
+import { createOfflineAction } from '../utils/offlineQueue';
 import { colors, radii, spacing } from '../theme';
-import { isValidApiUrl } from '../utils/sanitize';
 
 interface BusRoute {
   id: string;
@@ -47,28 +47,18 @@ const FALLBACK_ROUTES: BusRoute[] = [
 type FetchState = 'idle' | 'loading' | 'success' | 'error' | 'cached';
 
 async function fetchBusRoutes(): Promise<BusRoute[]> {
-const apiUrl = waselMobileConfig.supabaseFunctionUrl || process.env.EXPO_PUBLIC_API_URL || '';
-   if (!apiUrl) throw new Error('API URL not configured');
-
-   const fetchUrl = `${apiUrl.replace(/\/$/, '')}/v1/bus/routes`;
-
-   if (!isValidApiUrl(fetchUrl)) {
-     throw new Error('Invalid or unauthorized API URL');
-   }
-
-   const token = mobileAuth.getAccessToken();
-   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-   if (token) headers['Authorization'] = `Bearer ${token}`;
-
-   const response = await fetch(fetchUrl, {
-    method: 'GET',
-    headers,
-  });
-
-  if (!response.ok) throw new Error(`Bus API responded with ${response.status}`);
-
-  const data = await response.json();
-  return (data.routes ?? data) as BusRoute[];
+  const routes = await busService.searchRoutes();
+  return routes.map((row): BusRoute => ({
+    id: row.routeId,
+    from: row.origin,
+    to: row.destination,
+    departure: row.departureTime,
+    seats: row.availableSeats,
+    priceJod: row.price,
+    operator: row.operator,
+    arrivalEstimate: row.arrivalTime,
+    routeCode: row.routeId,
+  }));
 }
 
 const BusScreen = React.memo(function BusScreen() {
@@ -136,26 +126,42 @@ const BusScreen = React.memo(function BusScreen() {
   const bookRoute = useCallback(async (route: BusRoute) => {
     setBooking(true);
     try {
-      await offlineService.queueOfflineAction({
-        type: 'PACKAGE_REQUEST',
-        payload: {
-          type: 'BUS_BOOKING',
-          routeId: route.id,
-          from: route.from,
-          to: route.to,
-          departure: route.departure,
-          priceJod: route.priceJod,
-          operator: route.operator,
-          routeCode: route.routeCode,
-          bookedAt: new Date().toISOString(),
-        },
-      });
-      setBooked(route.id);
+      const bookingPayload = {
+        routeId: route.id,
+        travelDate: new Date().toISOString().slice(0, 10),
+        seats: 1,
+        departureTime: route.departure,
+      };
+      if (!isOnline) {
+        await offlineService.queueOfflineAction(
+          createOfflineAction({
+            type: 'BUS_BOOKING',
+            payload: bookingPayload,
+          }),
+        );
+        setBooked(route.id);
+        setSelectedRoute(null);
+        return;
+      }
+
+      const result = await busService.bookRoute(bookingPayload);
+      setBooked(result.ticketCode || result.bookingId || route.id);
       setSelectedRoute(null);
+    } catch {
+      const res = await apiClient.post<{ ticketCode?: string; bookingId?: string }>('bus/bookings', {
+        routeId: route.id,
+        travelDate: new Date().toISOString().slice(0, 10),
+        seats: 1,
+        departureTime: route.departure,
+      });
+      if (!res.error && res.data) {
+        setBooked(res.data.ticketCode || res.data.bookingId || route.id);
+        setSelectedRoute(null);
+      }
     } finally {
       setBooking(false);
     }
-  }, []);
+  }, [isOnline]);
 
   const statusLabel =
     fetchState === 'loading' ? 'جاري تحميل الخطوط...' :

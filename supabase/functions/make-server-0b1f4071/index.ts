@@ -145,6 +145,18 @@ import {
   handleGenerateInvoice,
   handleGetInvoices,
 } from './_handlers/corporate.ts';
+import {
+  handleGetDriverProfile,
+  handleVehicleRequest,
+} from './_handlers/vehicles.ts';
+import {
+  handleBusRequest,
+} from './_handlers/bus.ts';
+import {
+  handleSafetyContactsRequest,
+  handleScheduledPickupsRequest,
+  handleSosDispatch,
+} from './_handlers/schedulingAndSafety.ts';
 
 
 interface RouteDescriptor {
@@ -254,6 +266,44 @@ const ROUTES: RouteDescriptor[] = [
     methods: [ 'GET' ],
     test: ( path ) => path === '/live-trip',
     handle: ( request ) => handleGetLiveTrip( request ),
+  },
+  {
+    id: 'ride-live-alias',
+    methods: [ 'GET' ],
+    test: ( path ) => /^\/rides\/[^/]+\/live$/.test( path ),
+    handle: ( request, path ) => handleGetLiveTrip( request, decodeURIComponent( path.split( '/' )[ 2 ] ?? '' ) ),
+  },
+  {
+    id: 'vehicles',
+    test: ( path ) => path === '/vehicles' || path.startsWith( '/vehicles/' ),
+    handle: ( request, path ) => handleVehicleRequest( request, path ),
+  },
+  {
+    id: 'drivers-get',
+    methods: [ 'GET' ],
+    test: ( path ) => /^\/drivers\/[^/]+$/.test( path ),
+    handle: ( request, path ) => handleGetDriverProfile( request, path ),
+  },
+  {
+    id: 'bus',
+    test: ( path ) => path === '/bus/routes' || path === '/bus/bookings',
+    handle: ( request, path ) => handleBusRequest( request, path ),
+  },
+  {
+    id: 'scheduled-pickups',
+    test: ( path ) => path === '/scheduled-pickups' || path.startsWith( '/scheduled-pickups/' ),
+    handle: ( request, path ) => handleScheduledPickupsRequest( request, path ),
+  },
+  {
+    id: 'safety-contacts',
+    test: ( path ) => path === '/safety/contacts' || path.startsWith( '/safety/contacts/' ),
+    handle: ( request, path ) => handleSafetyContactsRequest( request, path ),
+  },
+  {
+    id: 'safety-sos',
+    methods: [ 'POST' ],
+    test: ( path ) => path === '/safety/sos',
+    handle: ( request ) => handleSosDispatch( request ),
   },
   // ── Ride-in-progress state ────────────────────────────────────────────────
   // One record per user, shared by the Dashboard banner and LiveTripTracking so

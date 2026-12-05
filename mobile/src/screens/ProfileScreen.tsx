@@ -57,24 +57,34 @@ const ProfileScreen = React.memo(function ProfileScreen() {
   const initials = displayName.slice(0, 1).toUpperCase();
 
   const loadStats = useCallback(async () => {
-    if (!user) return;
+    if (!user?.id) return;
     setStatsLoading(true);
     try {
-      const response = await apiClient.request<{ rides: Array<{ status: string; fare?: number; rating?: number }> }>('/trips?limit=100');
-      const rides = response.data?.rides ?? [];
-      const completed = rides.filter(r => r.status === 'completed');
-      const totalSpent = completed
-        .filter(t => t.fare !== null)
-        .reduce((sum, t) => sum + (t.fare ?? 0), 0);
-
-      const ratedTrips = completed.filter(t => (t as { rating?: number }).rating !== null);
-      const ratings = ratedTrips.map(t => (t as unknown as { rating: number }).rating);
+      const [bookingsRes, driverTripsRes] = await Promise.allSettled([
+        apiClient.get<Array<{ status?: string; booking_status?: string; fare?: number; amount?: number; rating?: number }>>(
+          `bookings/user/${encodeURIComponent(user.id)}`,
+        ),
+        apiClient.get<Array<{ status?: string; price?: number }>>(
+          `trips/user/${encodeURIComponent(user.id)}`,
+        ),
+      ]);
+      const bookings =
+        bookingsRes.status === 'fulfilled' && Array.isArray(bookingsRes.value.data)
+          ? bookingsRes.value.data
+          : [];
+      const driverTrips =
+        driverTripsRes.status === 'fulfilled' && Array.isArray(driverTripsRes.value.data)
+          ? driverTripsRes.value.data
+          : [];
+      const completed = bookings.filter(b => (b.booking_status ?? b.status) === 'completed');
+      const totalSpent = completed.reduce((sum, b) => sum + Number(b.amount ?? b.fare ?? 0), 0);
+      const ratings = completed.map(b => Number(b.rating)).filter(n => Number.isFinite(n) && n > 0);
       const averageRating = ratings.length > 0
         ? ratings.reduce((a, b) => a + b, 0) / ratings.length
         : null;
 
       setStats({
-        totalTrips: rides.length,
+        totalTrips: bookings.length + driverTrips.length,
         completedTrips: completed.length,
         averageRating,
         totalSpentJod: totalSpent,
@@ -89,16 +99,16 @@ const ProfileScreen = React.memo(function ProfileScreen() {
     } finally {
       setStatsLoading(false);
     }
-  }, [user]);
+  }, [user?.id]);
 
   const loadProfile = useCallback(async () => {
-    if (!user) return;
+    if (!user?.id) return;
     try {
-      const response = await apiClient.request<{
+      const response = await apiClient.get<{
         full_name?: string;
         phone_number?: string;
         avatar_url?: string;
-      }>('/profile/me');
+      }>(`profile/${encodeURIComponent(user.id)}`);
       if (response.data) {
         setName(response.data.full_name ?? displayName);
         setPhone(response.data.phone_number ?? '');
@@ -107,7 +117,7 @@ const ProfileScreen = React.memo(function ProfileScreen() {
     } catch {
       // non-fatal
     }
-  }, [user, displayName]);
+  }, [user?.id, displayName]);
 
   useEffect(() => {
     void loadStats();

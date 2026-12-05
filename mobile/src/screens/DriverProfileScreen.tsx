@@ -92,7 +92,7 @@ export default function DriverProfileScreen({ route }: { route: { params: { driv
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>نبذة</Text>
-        <Text style={styles.bio}>{driver.bio}</Text>
+        <Text style={styles.bio}>{driver.bio || 'سائق على شبكة واصل.'}</Text>
       </View>
 
       <View style={styles.section}>
@@ -100,20 +100,20 @@ export default function DriverProfileScreen({ route }: { route: { params: { driv
         <View style={styles.infoRow}>
           <Text style={styles.label}>الشركة والموديل:</Text>
           <Text style={styles.value}>
-            {driver.vehicle.make} {driver.vehicle.model}
+            {driver.vehicle ? `${driver.vehicle.make || ''} ${driver.vehicle.model || ''}`.trim() || 'مركبة مسجلة' : 'غير مضافة'}
           </Text>
         </View>
         <View style={styles.infoRow}>
           <Text style={styles.label}>السنة:</Text>
-          <Text style={styles.value}>{driver.vehicle.year}</Text>
+          <Text style={styles.value}>{driver.vehicle?.year ?? '—'}</Text>
         </View>
         <View style={styles.infoRow}>
           <Text style={styles.label}>اللون:</Text>
-          <Text style={styles.value}>{driver.vehicle.color}</Text>
+          <Text style={styles.value}>{driver.vehicle?.color ?? '—'}</Text>
         </View>
         <View style={styles.infoRow}>
           <Text style={styles.label}>اللوحة:</Text>
-          <Text style={styles.value}>{driver.vehicle.plate}</Text>
+          <Text style={styles.value}>{driver.vehicle?.plate ?? '—'}</Text>
         </View>
       </View>
 
@@ -121,7 +121,7 @@ export default function DriverProfileScreen({ route }: { route: { params: { driv
         <Text style={styles.sectionTitle}>تفاصيل السائق</Text>
         <View style={styles.infoRow}>
           <Text style={styles.label}>سنوات النشاط:</Text>
-          <Text style={styles.value}>{driver.yearsActive}</Text>
+          <Text style={styles.value}>{driver.yearsActive ?? 1}</Text>
         </View>
         <View style={styles.infoRow}>
           <Text style={styles.label}>اللغات:</Text>

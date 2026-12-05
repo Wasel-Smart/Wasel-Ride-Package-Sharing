@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 
+import { apiClient } from '../../lib/api';
 import { rideLifecycle, type AvailableTrip } from '../../services/ride';
 
 /**
@@ -82,6 +83,8 @@ export function useDashboardData(isOnline: boolean): {
   trip: AvailableTrip | null;
 } {
   const [trip, setTrip] = useState<AvailableTrip | null>(null);
+  const [unreadCount, setUnreadCount] = useState<number>(0);
+  const [corridorCount, setCorridorCount] = useState<number | null>(null);
 
   useEffect(() => {
     if (!isOnline) return undefined;
@@ -94,6 +97,21 @@ export function useDashboardData(isOnline: boolean): {
       .catch(() => {
         /* Silent fallback if offline or backend missing */
       });
+
+    Promise.allSettled([
+      apiClient.get<{ notifications?: Array<{ read?: boolean; is_read?: boolean }> }>('notifications'),
+      apiClient.get<{ corridors?: unknown[] }>('mobility-os/public-snapshot'),
+    ]).then(([notifRes, mobRes]) => {
+      if (cancelled) return;
+      if (notifRes.status === 'fulfilled' && Array.isArray(notifRes.value.data?.notifications)) {
+        const unread = notifRes.value.data.notifications.filter(n => !n.read && !n.is_read).length;
+        setUnreadCount(unread);
+      }
+      if (mobRes.status === 'fulfilled' && Array.isArray(mobRes.value.data?.corridors)) {
+        setCorridorCount(mobRes.value.data.corridors.length);
+      }
+    }).catch(() => undefined);
+
     return () => {
       cancelled = true;
     };
@@ -110,7 +128,16 @@ export function useDashboardData(isOnline: boolean): {
     };
   }, [trip]);
 
-  const metrics = USE_SAMPLE_METRICS ? SAMPLE_METRICS : EMPTY_METRICS;
+  const metrics = useMemo<DashboardMetrics>(() => {
+    const base = USE_SAMPLE_METRICS ? SAMPLE_METRICS : EMPTY_METRICS;
+    return {
+      ...base,
+      unreadNotifications: unreadCount > 0 ? unreadCount : base.unreadNotifications,
+      pressureLane: corridorCount !== null
+        ? { from: 'Amman', to: 'Aqaba', corridors: corridorCount }
+        : base.pressureLane,
+    };
+  }, [corridorCount, unreadCount]);
 
   return { metrics, corridor, trip };
 }

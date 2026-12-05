@@ -9,6 +9,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import { Linking, Platform } from 'react-native';
+import { apiClient } from '../lib/api';
 import { supabase } from '../lib/config';
 import { getUserIdentity } from './identity';
 
@@ -28,6 +29,16 @@ export type SosResult =
 
 export async function loadContacts(): Promise<EmergencyContact[]> {
   try {
+    const res = await apiClient.get<{ contacts?: EmergencyContact[] }>('safety/contacts');
+    if (!res.error && Array.isArray(res.data?.contacts)) {
+      await saveContacts(res.data.contacts);
+      return res.data.contacts;
+    }
+  } catch {
+    // fallback to offline cache below
+  }
+
+  try {
     const raw = await AsyncStorage.getItem(CONTACTS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
@@ -44,6 +55,18 @@ async function saveContacts(contacts: EmergencyContact[]): Promise<void> {
 }
 
 export async function addContact(name: string, phone: string): Promise<EmergencyContact[]> {
+  try {
+    const res = await apiClient.post<{ contact?: EmergencyContact }>('safety/contacts', {
+      name: name.trim(),
+      phone: phone.trim(),
+    });
+    if (!res.error && res.data?.contact) {
+      const current = await loadContacts();
+      return current;
+    }
+  } catch {
+    // offline fallback
+  }
   const contacts = await loadContacts();
   const next = [...contacts, { id: `c_${Date.now()}`, name: name.trim(), phone: phone.trim() }].slice(0, 5);
   await saveContacts(next);
@@ -51,6 +74,11 @@ export async function addContact(name: string, phone: string): Promise<Emergency
 }
 
 export async function removeContact(id: string): Promise<EmergencyContact[]> {
+  try {
+    await apiClient.delete(`safety/contacts/${encodeURIComponent(id)}`);
+  } catch {
+    // continue removing locally
+  }
   const next = (await loadContacts()).filter(c => c.id !== id);
   await saveContacts(next);
   return next;
@@ -95,6 +123,19 @@ export async function sendSos(tripId?: string): Promise<SosResult> {
   });
 
   try {
+    const edgeRes = await apiClient.post<{ incidentId?: string }>('safety/sos', {
+      tripId: tripId ?? undefined,
+      lat: coords?.latitude,
+      lng: coords?.longitude,
+    });
+    if (!edgeRes.error && edgeRes.data?.incidentId) {
+      return {
+        status: 'sent',
+        incidentId: String(edgeRes.data.incidentId),
+        located: Boolean(coords),
+      };
+    }
+
     const reporterId = await resolveReporterId();
     if (!reporterId) return fallback('not_signed_in');
 

@@ -2,6 +2,7 @@ import {
     json,
     authenticateRequest,
     consumeRateLimit,
+    getDriverForUser,
     matchesAuthenticatedUser,
     mapPackageRow,
     parseEntityRoute,
@@ -69,7 +70,8 @@ export async function handlePackageRequest ( request: Request, path: string ) {
     if ( limited ) {return limited;}
 
     const body = await request.json().catch( () => ( {} ) );
-    const packageFee = calculatePackageDeliveryFee( body.weight );
+    const resolvedWeight = body.weight ?? body.weightKg;
+    const packageFee = calculatePackageDeliveryFee( resolvedWeight );
     const trackingNumber = `WSL-PKG-${ crypto.randomUUID().split( '-' )[ 0 ].slice( 0, 8 ).toUpperCase() }`;
     const pickupCode = randomVerificationCode();
     const deliveryCode = randomVerificationCode();
@@ -105,8 +107,8 @@ export async function handlePackageRequest ( request: Request, path: string ) {
         destination_name: String( body.destination_name ?? body.to ?? '' ).trim().slice( 0, 200 ),
         destination_location: toSafeGeo( body.destination_coords ),
         size: String( body.size ?? 'medium' ).trim().slice( 0, 20 ),
-        weight_kg: toNumber( body.weight, 0 ),
-        description: String( body.description ?? '' ).trim().slice( 0, 500 ),
+        weight_kg: toNumber( resolvedWeight, 0 ),
+        description: String( body.description ?? body.note ?? '' ).trim().slice( 0, 500 ),
         declared_value: toNumber( body.declared_value, 0 ),
         fragile: Boolean( body.fragile ),
         delivery_fee: packageFee,
@@ -211,6 +213,25 @@ export async function handlePackageRequest ( request: Request, path: string ) {
     } );
   }
 
+  if ( request.method === 'GET' && path.startsWith( '/packages/carrier/' ) ) {
+    const requestedId = decodeURIComponent( path.split( '/packages/carrier/' )[ 1 ]?.split( '/' )[ 0 ] ?? '' );
+    if ( !requestedId ) {return json( { error: 'Driver or user ID required' }, 400 );}
+    const driver = await getDriverForUser( auth.admin, auth.canonicalUser.id );
+    const isStaff = hasPermission( resolveAccessRole( auth.canonicalUser.role ), 'packages:assign' );
+    const isCallerDriver = Boolean( driver?.driver_id ) && driver.driver_id === requestedId;
+    if ( !matchesAuthenticatedUser( auth, requestedId ) && !isCallerDriver && !isStaff ) {
+      return json( { error: 'Not authorized to view these carrier packages.' }, 403 );
+    }
+    const carrierKeys = [ auth.canonicalUser.id, driver?.driver_id ].filter( Boolean ) as string[];
+    const { data, error } = await auth.admin
+      .from( 'packages' )
+      .select( '*' )
+      .in( 'carrier_id', carrierKeys.length > 0 ? carrierKeys : [ requestedId ] )
+      .order( 'created_at', { ascending: false } );
+    if ( error ) {return packageServerError( 'list-carrier-packages', error );}
+    return json( ( Array.isArray( data ) ? data : [] ).map( mapPackageRow ) );
+  }
+
   const packageRoute = parseEntityRoute( path, 'packages' );
   if ( request.method === 'GET' && packageRoute?.id ) {
     const { data, error } = await auth.admin
@@ -220,7 +241,11 @@ export async function handlePackageRequest ( request: Request, path: string ) {
       .maybeSingle();
     if ( error ) {return packageServerError( 'get-package', error );}
     if ( !data ) {return json( { error: 'Package not found' }, 404 );}
-    const isOwner = data.sender_id === auth.canonicalUser.id || data.carrier_id === auth.canonicalUser.id;
+    const driver = await getDriverForUser( auth.admin, auth.canonicalUser.id );
+    const isOwner =
+      data.sender_id === auth.canonicalUser.id ||
+      data.carrier_id === auth.canonicalUser.id ||
+      ( Boolean( driver?.driver_id ) && data.carrier_id === driver.driver_id );
     const isStaff = hasPermission( resolveAccessRole( auth.canonicalUser.role ), 'packages:read' );
     if ( !isOwner && !isStaff ) {
       return json( { error: 'Not authorized to view this package.' }, 403 );
@@ -252,7 +277,10 @@ export async function handlePackageRequest ( request: Request, path: string ) {
       .maybeSingle();
     if ( pkgErr ) {return packageServerError( 'deliver-lookup', pkgErr );}
     if ( !pkg ) {return json( { error: 'Package not found' }, 404 );}
-    const isCarrier = pkg.carrier_id === auth.canonicalUser.id;
+    const driver = await getDriverForUser( auth.admin, auth.canonicalUser.id );
+    const isCarrier =
+      pkg.carrier_id === auth.canonicalUser.id ||
+      ( Boolean( driver?.driver_id ) && pkg.carrier_id === driver.driver_id );
     const isStaff = hasPermission( resolveAccessRole( auth.canonicalUser.role ), 'packages:write' );
     // Only the assigned carrier (or staff) may mark a package delivered.
     // Senders are excluded intentionally: the delivery code proves physical handoff.
@@ -296,7 +324,10 @@ export async function handlePackageRequest ( request: Request, path: string ) {
       .maybeSingle();
     if ( pkgErr ) {return packageServerError( 'status-lookup', pkgErr );}
     if ( !pkg ) {return json( { error: 'Package not found' }, 404 );}
-    const isCarrier = pkg.carrier_id === auth.canonicalUser.id;
+    const driver = await getDriverForUser( auth.admin, auth.canonicalUser.id );
+    const isCarrier =
+      pkg.carrier_id === auth.canonicalUser.id ||
+      ( Boolean( driver?.driver_id ) && pkg.carrier_id === driver.driver_id );
     const isSender = pkg.sender_id === auth.canonicalUser.id;
     const isStaff = hasPermission( resolveAccessRole( auth.canonicalUser.role ), 'packages:write' );
     if ( !isCarrier && !isSender && !isStaff ) {
@@ -339,7 +370,10 @@ export async function handlePackageRequest ( request: Request, path: string ) {
       .maybeSingle();
     if ( pkgErr ) {return packageServerError( 'lookup', pkgErr );}
     if ( !pkg ) {return json( { error: 'Package not found' }, 404 );}
-    const isCarrier = pkg.carrier_id === auth.canonicalUser.id;
+    const driver = await getDriverForUser( auth.admin, auth.canonicalUser.id );
+    const isCarrier =
+      pkg.carrier_id === auth.canonicalUser.id ||
+      ( Boolean( driver?.driver_id ) && pkg.carrier_id === driver.driver_id );
     const isSender = pkg.sender_id === auth.canonicalUser.id;
     const isStaff = hasPermission( resolveAccessRole( auth.canonicalUser.role ), 'packages:assign' );
     if ( !isCarrier && !isSender && !isStaff ) {
@@ -476,7 +510,10 @@ export async function handlePackageRequest ( request: Request, path: string ) {
     // delivery; staff may also confirm. The delivery code is NOT readable by the
     // carrier through the API, so a carrier can only confirm with the code the
     // receiver shows in person.
-    const isCarrier = pkg.carrier_id === auth.canonicalUser.id;
+    const driver = await getDriverForUser( auth.admin, auth.canonicalUser.id );
+    const isCarrier =
+      pkg.carrier_id === auth.canonicalUser.id ||
+      ( Boolean( driver?.driver_id ) && pkg.carrier_id === driver.driver_id );
     const isSender = pkg.sender_id === auth.canonicalUser.id;
     const isStaff = hasPermission( resolveAccessRole( auth.canonicalUser.role ), 'packages:write' );
     if ( !isCarrier && !isSender && !isStaff ) {

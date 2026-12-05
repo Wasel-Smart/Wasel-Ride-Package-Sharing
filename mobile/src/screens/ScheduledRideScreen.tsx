@@ -174,18 +174,22 @@ const ScheduledRideScreen = React.memo(function ScheduledRideScreen() {
     setSubmitted(false);
 
     try {
-      const payload: ScheduledRideRequest = {
-        pickupLat:  pickupCity.lat,
-        pickupLng:  pickupCity.lng,
-        dropoffLat: dropoffCity.lat,
-        dropoffLng: dropoffCity.lng,
-        scheduledTime,
+      const scheduledPayload = {
+        item_type: 'ride',
+        pickup_location: pickupCity.label ?? pickupCity.id,
+        pickup_lat: pickupCity.lat,
+        pickup_lng: pickupCity.lng,
+        dropoff_location: dropoffCity.label ?? dropoffCity.id,
+        dropoff_lat: dropoffCity.lat,
+        dropoff_lng: dropoffCity.lng,
+        scheduled_at: scheduledTime,
+        recurring_pattern: 'once',
       };
 
       if (!isOnline) {
         const action = createOfflineAction({
           type: 'SCHEDULED_RIDE_CREATE',
-          payload,
+          payload: scheduledPayload,
         });
         await offlineService.queueOfflineAction(action);
         setSubmitted(true);
@@ -193,7 +197,7 @@ const ScheduledRideScreen = React.memo(function ScheduledRideScreen() {
         return;
       }
 
-      const response = await apiClient.post<ScheduledRideRequest>('bookings', payload);
+      const response = await apiClient.post<Record<string, unknown>>('scheduled-pickups', scheduledPayload);
 
       if (response.error) {
         setError(response.error);

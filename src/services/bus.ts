@@ -1,5 +1,5 @@
 import { bookingsAPI } from './bookings';
-import { BackendRequestError } from './backendWorkflow';
+import { BackendRequestError, requestEdgeJson } from './backendWorkflow';
 import { trackGrowthEvent } from './growthEngine';
 import { tripsAPI } from './trips';
 import { OFFICIAL_JORDAN_BUS_ROUTES } from '../data/jordanBusNetwork';
@@ -267,7 +267,26 @@ export async function fetchBusRoutes(query: BusRouteQuery): Promise<BusRoute[]> 
       .filter(looksLikeBusTrip)
       .map((item, index) => normalizeBusRoute(item, index));
 
-    const result = busOnly.length > 0 ? busOnly : officialRoutes;
+    if (busOnly.length > 0) {
+      cacheRoutes(key, busOnly);
+      return busOnly;
+    }
+
+    const params = new URLSearchParams();
+    if (query.from) params.set('from', query.from);
+    if (query.to) params.set('to', query.to);
+    const qs = params.toString();
+    const busEdge = await requestEdgeJson<{ routes?: Record<string, unknown>[] }>({
+      path: `/bus/routes${qs ? `?${qs}` : ''}`,
+      operation: 'Load bus routes',
+      authMode: 'none',
+    }).catch(() => null);
+
+    const edgeRoutes = Array.isArray(busEdge?.routes)
+      ? busEdge.routes.map((row, index) => normalizeBusRoute(row, index))
+      : [];
+
+    const result = edgeRoutes.length > 0 ? edgeRoutes : officialRoutes;
     cacheRoutes(key, result);
     return result;
   } catch {
@@ -422,6 +441,42 @@ export async function createBusBooking(payload: BusBookingPayload): Promise<BusB
     });
     return result;
   } catch (error) {
+    // Official non-UUID route slugs (e.g. jett-*) live in bus_routes / bus_bookings
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tripId);
+    if (!isUuid && tripId.startsWith('jett-')) {
+      try {
+        const edgeRes = await requestEdgeJson<{ bookingId?: string; ticketCode?: string }>({
+          path: '/bus/bookings',
+          method: 'POST',
+          authMode: 'required',
+          operation: 'Reserve bus route seats',
+          body: {
+            routeId: tripId,
+            seats,
+            scheduleDate: payload.scheduleDate,
+            departureTime: payload.departureTime,
+            seatPreference: payload.seatPreference,
+            scheduleMode: payload.scheduleMode,
+          },
+        });
+        if (edgeRes?.bookingId) {
+          const ticketCode = edgeRes.ticketCode ?? buildBusTicketCode(String(edgeRes.bookingId));
+          persistBusBooking({
+            ...payload,
+            id: String(edgeRes.bookingId),
+            backend_booking_id: String(edgeRes.bookingId),
+            created_at: new Date().toISOString(),
+            ticket_code: ticketCode,
+            status: 'confirmed',
+            source: 'server',
+          });
+          return { source: 'server', bookingId: String(edgeRes.bookingId), ticketCode };
+        }
+      } catch {
+        // Fall through to standard error handling below
+      }
+    }
+
     // Only seeded demo / Playwright E2E sessions carry no real backend token, so a
     // local booking record is the only way that flow can exercise the UI. Real
     // signed-in users are never affected and never receive a fake confirmation.

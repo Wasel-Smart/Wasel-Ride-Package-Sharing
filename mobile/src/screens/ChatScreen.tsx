@@ -12,6 +12,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
 
 import {
   ScreenShell,
@@ -178,11 +180,39 @@ const ChatScreen = React.memo(function ChatScreen({ route }: ChatScreenProps) {
   );
 
   const handleQuickReply = useCallback(
-    (text: string) => {
+    async (text: string) => {
+      if (text === 'شارك الموقع') {
+        try {
+          const perm = await Location.requestForegroundPermissionsAsync();
+          if (perm.status === 'granted') {
+            const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+            await sendMessage(`موقعي الحالي: https://maps.google.com/?q=${pos.coords.latitude.toFixed(5)},${pos.coords.longitude.toFixed(5)}`);
+            return;
+          }
+        } catch {
+          // fallback to plain quick reply text below
+        }
+      }
       void sendMessage(text);
     },
     [sendMessage],
   );
+
+  const handleAttachPhoto = useCallback(async () => {
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) return;
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        quality: 0.6,
+      });
+      if (!result.canceled && result.assets[0]?.uri) {
+        await sendMessage(`📷 مرفق صورة: ${result.assets[0].fileName ?? 'photo'}`);
+      }
+    } catch {
+      // ignore picker errors gracefully
+    }
+  }, [sendMessage]);
 
   const formatTime = (iso: string) => {
     const date = new Date(iso);
@@ -365,8 +395,14 @@ const ChatScreen = React.memo(function ChatScreen({ route }: ChatScreenProps) {
 
         {/* Input */}
         <View style={styles.inputContainer}>
-          <Pressable style={styles.inputAction} hitSlop={hitSlop}>
-            <Ionicons name="image" size={22} color={colors.muted} />
+          <Pressable
+            style={styles.inputAction}
+            hitSlop={hitSlop}
+            onPress={() => void handleAttachPhoto()}
+            disabled={loading || sending || Boolean(error)}
+            testID="chat-attach-image"
+          >
+            <Ionicons name="image" size={22} color={colors.teal} />
           </Pressable>
 
           <TextInput

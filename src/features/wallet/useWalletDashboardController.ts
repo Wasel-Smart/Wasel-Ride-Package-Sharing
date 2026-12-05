@@ -63,7 +63,7 @@ export function useWalletDashboardController() {
   const [showSend, setShowSend] = useState(false);
   const [showPinSetup, setShowPinSetup] = useState(false);
   const [topUpAmount, setTopUpAmount] = useState('');
-  const [topUpMethod, setTopUpMethod] = useState('card');
+  const [topUpMethod, setTopUpMethod] = useState('stripe');
   const [withdrawAmount, setWithdrawAmount] = useState('');
   const [withdrawBank, setWithdrawBank] = useState('');
   const [withdrawMethod, setWithdrawMethod] = useState('bank_transfer');
@@ -205,7 +205,8 @@ export function useWalletDashboardController() {
 
     setActionLoading(true);
     try {
-      const result = (await walletApi.topUp(effectiveUserId, amt, topUpMethod)) as
+      const normalizedMethod = topUpMethod === 'cliq' ? 'cliq' : 'stripe';
+      const result = (await walletApi.topUp(effectiveUserId, amt, normalizedMethod)) as
         { payment?: { checkoutUrl?: string | null; provider?: string } } | WalletData;
 
       const checkoutUrl =
