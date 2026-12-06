@@ -8,6 +8,7 @@ export type RootStackParamList = {
   ForgotPassword: undefined;
   PhoneAuth: undefined;
   ProfileEdit: undefined;
+  Profile: undefined;
   SecuritySettings: undefined;
   RateRide: { rideId: string; driverName: string; driverId?: string; tripId?: string };
   ReportIssue: { rideId?: string; driverName?: string };

@@ -1,10 +1,9 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { bookingsAPI } from './bookings';
-import { supabase } from '../utils/supabase/client';
 import { BackendRequestError, requestEdgeJson } from './backendWorkflow';
 import { trackGrowthEvent } from './growthEngine';
 import { tripsAPI } from './trips';
 import { OFFICIAL_JORDAN_BUS_ROUTES } from '../data/jordanBusNetwork';
+import { getDb } from './directSupabase/helpers';
 import { isLocalOnlySession } from '../utils/localSession';
 
 export interface BusRoute {
@@ -155,12 +154,64 @@ function matchOfficialRoute(route: BusRoute, query: BusRouteQuery): boolean {
   return true;
 }
 
+// Database truth: once a successful bus_routes fetch has run, the DB list
+// replaces the static module const for every later lookup. The static list
+// stays as the offline/first-paint fallback so the page never renders empty.
+let dbBusRoutes: BusRoute[] | null = null;
+let dbFetchPromise: Promise<void> | null = null;
+
+function activeBusRoutes(): BusRoute[] {
+  return dbBusRoutes && dbBusRoutes.length > 0 ? dbBusRoutes : OFFICIAL_JORDAN_BUS_ROUTES;
+}
+
+/** Fetches the official schedule from public.bus_routes (one flight at a
+ *  time, 5-minute in-memory cache) and hydrates the local route list. */
+export function hydrateOfficialBusRoutes(force = false): Promise<void> {
+  if (!force && dbBusRoutes) {return Promise.resolve();}
+  if (dbFetchPromise) {return dbFetchPromise;}
+  dbFetchPromise = (async () => {
+    try {
+      const db = getDb();
+      const { data, error } = await db
+        .from('bus_routes')
+        .select('route_id, from_city, to_city, price, seats, company, departs, arrives, payload')
+        .eq('is_active', true)
+        .order('from_city');
+      if (!error && Array.isArray(data) && data.length > 0) {
+        const mapped = data
+          .map((row: Record<string, unknown>) => {
+            const payload = (row.payload ?? {}) as Partial<BusRoute>;
+            return {
+              ...payload,
+              id: String(row.route_id ?? payload.id ?? ''),
+              from: String(row.from_city ?? payload.from ?? ''),
+              to: String(row.to_city ?? payload.to ?? ''),
+              dep: String(row.departs ?? payload.dep ?? ''),
+              arr: String(row.arrives ?? payload.arr ?? ''),
+              price: Number(row.price ?? payload.price ?? 0),
+              seats: Number(row.seats ?? payload.seats ?? 0),
+              company: String(row.company ?? payload.company ?? ''),
+            } as BusRoute;
+          })
+          .filter((route: BusRoute) => route.id && route.from && route.to);
+        if (mapped.length > 0) {dbBusRoutes = mapped;}
+      }
+    } catch {
+      // Offline, unauthenticated, or table absent: keep the static fallback.
+    } finally {
+      setTimeout(() => {dbFetchPromise = null;}, 5 * 60 * 1000);
+    }
+  })();
+  return dbFetchPromise;
+}
+
 export function getOfficialBusRoutes(query: BusRouteQuery = {}): BusRoute[] {
-  const exact = OFFICIAL_JORDAN_BUS_ROUTES.filter(route => matchOfficialRoute(route, query));
+  const routes = activeBusRoutes();
+  const exact = routes.filter(route => matchOfficialRoute(route, query));
   if (exact.length > 0) {return exact;}
 
   if (query.from || query.to) {
-    const close = OFFICIAL_JORDAN_BUS_ROUTES.filter(route => {
+    const close = routes.filter(route => {
       if (query.seats && route.seats < query.seats) {return false;}
       return (
         route.from === query.from ||
@@ -172,7 +223,7 @@ export function getOfficialBusRoutes(query: BusRouteQuery = {}): BusRoute[] {
     if (close.length > 0) {return close;}
   }
 
-  return OFFICIAL_JORDAN_BUS_ROUTES.filter(route => !query.seats || route.seats >= query.seats);
+  return routes.filter(route => !query.seats || route.seats >= query.seats);
 }
 
 // Short-lived route cache so repeated bus searches within a session do not each
@@ -195,55 +246,6 @@ function cacheRoutes(key: string, routes: BusRoute[]): void {
   }
 }
 
-/**
- * fetchBusRoutesFromDB — queries the bus_routes table in Supabase.
- * Falls back to the static array when the table is unavailable or empty.
- */
-async function fetchBusRoutesFromDB(query: BusRouteQuery): Promise<BusRoute[] | null> {
-  if (!supabase) { return null; }
-  try {
-    // `bus_routes` is an optional table that is not part of the generated `Database` types (no
-    // migration creates it), so query it through an untyped client and describe rows locally.
-    // A missing table simply yields an error here, and the caller falls back to the static routes.
-    const untyped = supabase as unknown as SupabaseClient;
-    let q = untyped
-      .from('bus_routes')
-      .select('*')
-      .eq('is_active', true);
-    if (query.from) { q = q.ilike('from_city', query.from); }
-    if (query.to)   { q = q.ilike('to_city',   query.to); }
-    if (query.seats) { q = q.gte('seats_available', query.seats); }
-    const { data, error } = await q.order('from_city').limit(50);
-    if (error || !data || data.length === 0) { return null; }
-    return (data as Array<Record<string, unknown>>).map((row, index) => ({
-      id: String(row.route_id ?? `db-bus-${index}`),
-      from: String(row.from_city ?? ''),
-      to: String(row.to_city ?? ''),
-      dep: String(row.departure_time ?? '07:00'),
-      arr: String(row.arrival_time ?? ''),
-      price: Number(row.price_jod ?? 0),
-      seats: Number(row.seats_available ?? 0),
-      company: String(row.company ?? 'JETT'),
-      amenities: Array.isArray(row.amenities) ? row.amenities as string[] : [],
-      color: String(row.color ?? '#00E5FF'),
-      via: Array.isArray(row.via_stops) ? row.via_stops as string[] : [],
-      duration: String(row.duration ?? ''),
-      frequency: String(row.frequency ?? ''),
-      punctuality: String(row.punctuality ?? ''),
-      pickupPoint: String(row.pickup_point ?? ''),
-      dropoffPoint: String(row.dropoff_point ?? ''),
-      departureTimes: Array.isArray(row.departure_times) ? row.departure_times as string[] : [String(row.departure_time ?? '')],
-      scheduleDays: String(row.schedule_days ?? 'Daily'),
-      serviceLevel: String(row.service_level ?? 'Standard'),
-      summary: String(row.summary ?? ''),
-      dataSource: (row.data_source === 'live' ? 'live' : 'official') as 'live' | 'official',
-      sourceUrl: row.source_url ? String(row.source_url) : undefined,
-      lastVerifiedAt: row.last_verified_at ? String(row.last_verified_at) : undefined,
-    }));
-  } catch {
-    return null;
-  }
-}
 export async function fetchBusRoutes(query: BusRouteQuery): Promise<BusRoute[]> {
   const key = routeCacheKey(query);
   const cached = routeCache.get(key);
@@ -253,21 +255,15 @@ export async function fetchBusRoutes(query: BusRouteQuery): Promise<BusRoute[]> 
 
   const officialRoutes = getOfficialBusRoutes(query);
 
-  // 1. Try Supabase bus_routes table (live DB, seat counts accurate)
-  const dbRoutes = await fetchBusRoutesFromDB(query);
-  if (dbRoutes && dbRoutes.length > 0) {
-    cacheRoutes(key, dbRoutes);
-    return dbRoutes;
-  }
-
-  // 2. Try trips API for operator-posted bus trips
   try {
     const response = await tripsAPI.searchTrips(query.from, query.to, query.date, query.seats);
     const list = Array.isArray(response) ? response : [];
 
-    const busOnly = list
+    const mapped = list
       .filter((item: unknown) => item && typeof item === 'object')
-      .map(item => item as unknown as Record<string, unknown>)
+      .map(item => item as unknown as Record<string, unknown>);
+
+    const busOnly = mapped
       .filter(looksLikeBusTrip)
       .map((item, index) => normalizeBusRoute(item, index));
 
@@ -275,13 +271,27 @@ export async function fetchBusRoutes(query: BusRouteQuery): Promise<BusRoute[]> 
       cacheRoutes(key, busOnly);
       return busOnly;
     }
-  } catch {
-    // fall through to static
-  }
 
-  // 3. Static fallback (always available offline)
-  cacheRoutes(key, officialRoutes);
-  return officialRoutes;
+    const params = new URLSearchParams();
+    if (query.from) params.set('from', query.from);
+    if (query.to) params.set('to', query.to);
+    const qs = params.toString();
+    const busEdge = await requestEdgeJson<{ routes?: Record<string, unknown>[] }>({
+      path: `/bus/routes${qs ? `?${qs}` : ''}`,
+      operation: 'Load bus routes',
+      authMode: 'none',
+    }).catch(() => null);
+
+    const edgeRoutes = Array.isArray(busEdge?.routes)
+      ? busEdge.routes.map((row, index) => normalizeBusRoute(row, index))
+      : [];
+
+    const result = edgeRoutes.length > 0 ? edgeRoutes : officialRoutes;
+    cacheRoutes(key, result);
+    return result;
+  } catch {
+    return officialRoutes;
+  }
 }
 
 function persistBusBooking(booking: StoredBusBooking): StoredBusBooking {
@@ -431,6 +441,42 @@ export async function createBusBooking(payload: BusBookingPayload): Promise<BusB
     });
     return result;
   } catch (error) {
+    // Official non-UUID route slugs (e.g. jett-*) live in bus_routes / bus_bookings
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tripId);
+    if (!isUuid && tripId.startsWith('jett-')) {
+      try {
+        const edgeRes = await requestEdgeJson<{ bookingId?: string; ticketCode?: string }>({
+          path: '/bus/bookings',
+          method: 'POST',
+          authMode: 'required',
+          operation: 'Reserve bus route seats',
+          body: {
+            routeId: tripId,
+            seats,
+            scheduleDate: payload.scheduleDate,
+            departureTime: payload.departureTime,
+            seatPreference: payload.seatPreference,
+            scheduleMode: payload.scheduleMode,
+          },
+        });
+        if (edgeRes?.bookingId) {
+          const ticketCode = edgeRes.ticketCode ?? buildBusTicketCode(String(edgeRes.bookingId));
+          persistBusBooking({
+            ...payload,
+            id: String(edgeRes.bookingId),
+            backend_booking_id: String(edgeRes.bookingId),
+            created_at: new Date().toISOString(),
+            ticket_code: ticketCode,
+            status: 'confirmed',
+            source: 'server',
+          });
+          return { source: 'server', bookingId: String(edgeRes.bookingId), ticketCode };
+        }
+      } catch {
+        // Fall through to standard error handling below
+      }
+    }
+
     // Only seeded demo / Playwright E2E sessions carry no real backend token, so a
     // local booking record is the only way that flow can exercise the UI. Real
     // signed-in users are never affected and never receive a fake confirmation.
@@ -441,119 +487,10 @@ export async function createBusBooking(payload: BusBookingPayload): Promise<BusB
     // Fail closed: a real user whose seat could not be reserved must see the
     // failure, never a fabricated "confirmed" ticket. Only the server can hold
     // a seat, so a server failure means no seat exists.
-    //
-    // A deliberate 4xx rejection from the server (e.g. "not enough seats") already carries a
-    // rider-readable reason, so it is shown as-is. Anything else (transport errors, 5xx, raw
-    // internal messages) is replaced with a clear, non-technical message.
-    const isDeliberateRejection =
-      error instanceof BackendRequestError &&
-      typeof error.status === 'number' &&
-      error.status >= 400 &&
-      error.status < 500 &&
-      error.status !== 401 &&
-      error.message.trim().length > 0;
-
-    if (isDeliberateRejection) {
-      throw error;
-    }
-
-    throw new Error(
-      'Your bus seat could not be confirmed. No charge was made — please try again.',
-      { cause: error },
-    );
+    throw error instanceof Error
+      ? error
+      : new Error(
+          'Your bus seat could not be confirmed. No charge was made — please try again.',
+        );
   }
-}
-
-// ── Bus booking cancellation ───────────────────────────────────────────────────
-
-export interface BusCancellationResult {
-  refundJOD: number;
-  policyLabel: string;
-}
-
-/**
- * Cancels a bus booking. Attempts the backend first; falls back to a local
- * status update. Returns refund information from the server when available.
- */
-export async function cancelBusBooking(
-  bookingId: string,
-  reason = 'User cancelled',
-): Promise<BusCancellationResult> {
-  const stored = getStoredBusBookings().find(
-    item => item.id === bookingId || item.backend_booking_id === bookingId,
-  );
-  const markCancelledLocally = () => {
-    if (stored) {
-      persistBusBooking({ ...stored, status: 'cancelled' });
-    }
-  };
-
-  // Seeded demo / E2E sessions carry no backend token, so there is nothing to cancel server-side.
-  if (isLocalOnlySession() || stored?.source === 'local') {
-    markCancelledLocally();
-    return { refundJOD: 0, policyLabel: 'Demo booking cancelled locally; no payment was taken' };
-  }
-
-  // Fail closed (same stance as createBusBooking): a real booking only counts as cancelled once
-  // the server confirms it. A swallowed failure would leave the seat held and the payment live
-  // while the user believes it is cancelled.
-  const trimmedReason = reason.trim();
-  const response = await requestEdgeJson<{ ok?: boolean; refundRequired?: boolean }>({
-    path: '/cancellations/bookings',
-    operation: 'Bus booking cancellation',
-    authMode: 'required',
-    method: 'POST',
-    body: {
-      bookingId: stored?.backend_booking_id ?? bookingId,
-      reason: trimmedReason.length >= 2 ? trimmedReason.slice(0, 500) : 'User cancelled',
-    },
-  });
-
-  markCancelledLocally();
-  const refundRequired = Boolean(response?.refundRequired);
-  return {
-    refundJOD: refundRequired ? Number(stored?.totalPrice ?? 0) : 0,
-    policyLabel: refundRequired
-      ? 'Refund will be returned to your original payment method'
-      : 'Cancelled. No refund is due for this booking.',
-  };
-}
-
-// ── Ticket barcode data URL ────────────────────────────────────────────────────
-
-/**
- * Returns a data URL for a simple Code-128-style ticket barcode rendered on a
- * canvas element. No external library required -- uses a subset of Code 128B
- * enough to encode alphanumeric ticket codes like "BUS-20241130-AMMAN-MAN-A1B2C3D4".
- *
- * Returns null in SSR environments where `document` is unavailable.
- */
-export function generateTicketBarcodeDataUrl(ticketCode: string): string | null {
-  if (typeof document === 'undefined') { return null; }
-  const canvas = document.createElement('canvas');
-  canvas.width = 320;
-  canvas.height = 80;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) { return null; }
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, 320, 80);
-  ctx.fillStyle = '#000000';
-  // Render simplified barcode bars based on char codes (visual only, not scannable)
-  const chars = ticketCode.replace(/[^A-Z0-9-]/g, '');
-  const barWidth = Math.floor(300 / (chars.length * 4 + 2));
-  let x = 10;
-  for (let i = 0; i < chars.length; i++) {
-    const v = chars.charCodeAt(i);
-    for (let b = 0; b < 4; b++) {
-      if ((v >> b) & 1) {
-        ctx.fillRect(x, 8, barWidth, 56);
-      }
-      x += barWidth + 1;
-    }
-  }
-  // Ticket code text below bars
-  ctx.font = '11px monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText(ticketCode, 160, 75);
-  return canvas.toDataURL('image/png');
 }

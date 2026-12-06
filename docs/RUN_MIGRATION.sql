@@ -1,7 +1,7 @@
 -- ============================================================================
 -- Migration: Notification Worker Schema Fix
 -- Run this in Supabase Dashboard → SQL Editor
--- Project: Wasel14.online (zexlxabdcsjefptmjhuq)
+-- Project: Wasel14.online (abkppuprydocccriuitk)
 -- ============================================================================
 
 -- 1. Add notification_preferences to users table

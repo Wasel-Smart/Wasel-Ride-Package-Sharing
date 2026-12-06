@@ -138,7 +138,7 @@ describe( 'walletApi — edge transport configured', () => {
       expect( requestEdgeJsonMock ).toHaveBeenCalledWith( expect.objectContaining( {
         path: '/v1/wallet/user-123/top-up',
         method: 'POST',
-        body: { amount: 25, paymentMethod: 'card' },
+        body: { amount: 25, paymentMethod: 'stripe' },
       } ) );
       expect( out ).toEqual( { payment: { checkoutUrl: 'https://checkout.stripe.com/xyz' } } );
     } );

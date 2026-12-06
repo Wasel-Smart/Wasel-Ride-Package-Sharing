@@ -1,7 +1,9 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View, Pressable, Text } from 'react-native';
+import { Alert, ScrollView, StyleSheet, TextInput, View, Pressable, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 
 import {
@@ -15,6 +17,8 @@ import {
   StatusPill,
 } from '../components/MobilePrimitives';
 import { apiClient } from '../lib/api';
+import type { RootStackParamList } from '../navigation/types';
+import { rideLifecycle } from '../services/ride';
 import { colors, hitSlop, radii, shadows, spacing, typography } from '../theme';
 
 interface RideOption {
@@ -42,6 +46,7 @@ const SORT_LABELS: Record<SortOption, string> = {
 };
 
 const AdvancedSearchScreen = React.memo(function AdvancedSearchScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [date, setDate] = useState(new Date());
@@ -53,6 +58,7 @@ const AdvancedSearchScreen = React.memo(function AdvancedSearchScreen() {
   const [instantBookOnly, setInstantBookOnly] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>('price');
   const [showFilters, setShowFilters] = useState(false);
+  const [bookingRideId, setBookingRideId] = useState<string | null>(null);
 
   const searchParams = useMemo(
     () => ({
@@ -76,22 +82,53 @@ const AdvancedSearchScreen = React.memo(function AdvancedSearchScreen() {
       const params = new URLSearchParams();
       if (from.trim()) params.set('from', from.trim());
       if (to.trim()) params.set('to', to.trim());
-      params.set('date', date.toISOString());
-      params.set('minPrice', String(priceRange[0]));
-      params.set('maxPrice', String(priceRange[1]));
-      params.set('minRating', String(minRating));
-      params.set('minSeats', String(minSeats));
-      params.set('verified', String(verifiedOnly));
-      params.set('instantBook', String(instantBookOnly));
-      params.set('sort', sortBy);
+      params.set('date', date.toISOString().slice(0, 10));
+      params.set('seats', String(minSeats));
 
-      const response = await apiClient.get<RideOption[]>(`rides/search?${params.toString()}`);
+      const response = await apiClient.get<Array<Record<string, unknown>>>(`trips/search?${params.toString()}`);
       if (response.error) throw new Error(response.error);
-      return response.data ?? [];
+      const raw = Array.isArray(response.data) ? response.data : [];
+      return raw.map((item): RideOption => {
+        const driver = (item.driver && typeof item.driver === 'object' ? item.driver : {}) as Record<string, unknown>;
+        return {
+          id: String(item.id ?? item.trip_id ?? ''),
+          driverName: String(item.driverName ?? driver.name ?? 'Wasel Driver'),
+          rating: Number(item.rating ?? driver.rating ?? 5),
+          vehicleType: String(item.vehicleType ?? 'Sedan'),
+          priceJod: Number(item.priceJod ?? item.price ?? 0),
+          departureTime: String(item.departureTime ?? item.time ?? ''),
+          seatsAvailable: Number(item.seatsAvailable ?? item.seats ?? 0),
+          verified: Boolean(item.verified ?? driver.verified ?? false),
+          instantBook: Boolean(item.instantBook ?? false),
+          from: String(item.from ?? ''),
+          to: String(item.to ?? ''),
+          distance: String(item.distance ?? 'Corridor'),
+        };
+      });
     },
     enabled: Boolean(from.trim() || to.trim()),
     staleTime: 30 * 1000,
   });
+
+  const handleBookRide = useCallback(async (ride: RideOption) => {
+    setBookingRideId(ride.id);
+    try {
+      const booking = await rideLifecycle.bookTrip(ride as unknown as Parameters<typeof rideLifecycle.bookTrip>[0], minSeats);
+      Alert.alert(
+        'تم إرسال الحجز',
+        `تم حجز ${minSeats} مقعد من ${ride.from} إلى ${ride.to}. رقم الحجز: ${(booking.bookingId ?? ride.id).slice(0, 8)}`,
+        [
+          { text: 'رحلاتي', onPress: () => navigation.navigate('Trips') },
+          { text: 'تتبع مباشر', onPress: () => navigation.navigate('LiveTracking', { rideId: ride.id }) },
+          { text: 'حسناً', style: 'cancel' },
+        ],
+      );
+    } catch (err) {
+      Alert.alert('تعذر الحجز', err instanceof Error ? err.message : 'حاول مرة أخرى.');
+    } finally {
+      setBookingRideId(null);
+    }
+  }, [minSeats, navigation]);
 
   const filteredRides = useMemo(() => {
     const rides = searchResults ?? [];
@@ -372,7 +409,12 @@ const AdvancedSearchScreen = React.memo(function AdvancedSearchScreen() {
           />
         ) : (
           filteredRides.map(ride => (
-            <RideCard key={ride.id} ride={ride} />
+            <RideCard
+              key={ride.id}
+              ride={ride}
+              booking={bookingRideId === ride.id}
+              onBook={() => void handleBookRide(ride)}
+            />
           ))
         )}
 
@@ -387,7 +429,7 @@ const AdvancedSearchScreen = React.memo(function AdvancedSearchScreen() {
   );
 });
 
-function RideCard({ ride }: { ride: RideOption }) {
+function RideCard({ ride, booking, onBook }: { ride: RideOption; booking?: boolean; onBook: () => void }) {
   return (
     <PremiumPanel style={styles.rideCard}>
       <View style={styles.rideHeader}>
@@ -438,9 +480,12 @@ function RideCard({ ride }: { ride: RideOption }) {
       </View>
 
       <PrimaryButton
-        label="احجز هذا المشوار"
+        label={booking ? 'جاري الحجز...' : 'احجز هذا المشوار'}
         icon="checkmark"
         tone={colors.teal}
+        loading={booking}
+        disabled={booking}
+        onPress={onBook}
         testID={`book-ride-${ride.id}`}
       />
     </PremiumPanel>

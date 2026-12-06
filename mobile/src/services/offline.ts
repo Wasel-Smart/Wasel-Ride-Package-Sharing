@@ -332,6 +332,15 @@ export class OfflineService {
         );
         break;
 
+      case 'BUS_BOOKING':
+        await this.idempotentFetch(
+          `${base}/bus/bookings`,
+          { method: 'POST', body: JSON.stringify(action.payload) },
+          token,
+          action.id,
+        );
+        break;
+
       case 'PROFILE_UPDATE': {
         const userId = this.requireCurrentUserId();
         await this.idempotentFetch(
@@ -345,7 +354,7 @@ export class OfflineService {
 
       case 'SCHEDULED_RIDE_CREATE':
         await this.idempotentFetch(
-          `${base}/v1/bookings`,
+          `${base}/scheduled-pickups`,
           { method: 'POST', body: JSON.stringify(action.payload) },
           token,
           action.id,

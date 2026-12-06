@@ -1,4 +1,4 @@
-import { API_URL, createEdgeHeaders, fetchWithRetry, getAuthDetails } from './core';
+﻿import { API_URL, createEdgeHeaders, fetchWithRetry, getAuthDetails } from './core';
 import { supabase } from '../utils/supabase/client';
 import { isLocalOnlySession } from '../utils/localSession';
 import {
@@ -8,6 +8,50 @@ import {
 } from './directSupabase';
 import { trackGrowthEvent } from './growthEngine';
 import { tripsAPI } from './trips';
+
+const PACKAGE_SUBMIT_ERROR_PREFIX = 'Package request could not be submitted.';
+
+/** Error raised when the edge answered with a non-2xx status. Carries the HTTP
+ *  status so the caller can tell a rejection apart from a network failure. */
+class PackageServerError extends Error {
+  readonly status: number;
+
+  constructor ( message: string, status: number ) {
+    super( message );
+    this.name = 'PackageServerError';
+    this.status = status;
+  }
+}
+
+/**
+ * Turn the real failure into a user-safe message. The previous implementation
+ * replaced every failure (CORS block, missing config, expired session, 429,
+ * 5xx) with "check your connection", which made each one look identical and
+ * hid the actual cause. The original error is always kept on `cause` and
+ * logged in development.
+ */
+function describePackageSubmitError ( error: unknown ): string {
+  if ( error instanceof PackageServerError ) {
+    if ( error.status === 401 ) {
+      return `${ PACKAGE_SUBMIT_ERROR_PREFIX } Your session is not valid. Please sign in again.`;
+    }
+    if ( error.status === 429 ) {
+      return `${ PACKAGE_SUBMIT_ERROR_PREFIX } Too many package requests. Please try again later.`;
+    }
+    return `${ PACKAGE_SUBMIT_ERROR_PREFIX } ${ error.message }`;
+  }
+
+  if ( error instanceof Error ) {
+    if ( /session expired/i.test( error.message ) ) {
+      return `${ PACKAGE_SUBMIT_ERROR_PREFIX } Your session expired. Please sign in again.`;
+    }
+    if ( /not initialised|not configured|invalid or unauthorized url/i.test( error.message ) ) {
+      return `${ PACKAGE_SUBMIT_ERROR_PREFIX } The service is not available right now.`;
+    }
+  }
+
+  return `${ PACKAGE_SUBMIT_ERROR_PREFIX } Please check your connection and try again.`;
+}
 
 export interface PostedRide {
   id: string;
@@ -41,6 +85,9 @@ export interface PackageRequest {
   id: string;
   trackingId: string;
   handoffCode: string;
+  /** Canonical package_id on the edge. Required for the verify-pickup /
+   *  verify-delivery handoff calls; absent for local-only demo packages. */
+  backendPackageId?: string;
   /** Single-use 6-digit code the sender gives the driver at pickup.
    *  Returned once by the edge at creation; never sent again. */
   pickupCode?: string;
@@ -89,18 +136,6 @@ function makeId ( prefix: string ): string {
 
 function generateHandoffCode (): string {
   return `HC-${ crypto.randomUUID().replace( /-/g, '' ).slice( 0, 6 ).toUpperCase() }`;
-}
-
-/**
- * Single-use 6-digit code for seeded local/demo sessions, where no edge function
- * exists to mint real verification codes. Returned to the caller once and never
- * persisted (normalizeLocalPackage drops it), matching the "shown once" rule the
- * UI states for real packages.
- */
-function generateLocalVerificationCode (): string {
-  const buffer = new Uint32Array( 1 );
-  crypto.getRandomValues( buffer );
-  return String( ( buffer[ 0 ] ?? 0 ) % 1_000_000 ).padStart( 6, '0' );
 }
 
 function pickDriverName ( carModel: string ): string {
@@ -213,6 +248,7 @@ function resolvePackageVerification (
   const riderPickupConfirmedAt =
     pickString( [
       raw.rider_pickup_confirmed_at,
+      raw.pickup_verified_at,
       raw.riderPickupConfirmedAt,
       fallback?.riderPickupConfirmedAt,
     ] ) || undefined;
@@ -220,6 +256,8 @@ function resolvePackageVerification (
   const receiverDeliveryConfirmedAt =
     pickString( [
       raw.receiver_delivery_confirmed_at,
+      raw.delivery_verified_at,
+      raw.delivered_at,
       raw.receiverDeliveryConfirmedAt,
       fallback?.receiverDeliveryConfirmedAt,
     ] ) || undefined;
@@ -307,8 +345,11 @@ function normalizeServerPackage (
   return {
     ...fallback,
     id: pickString( [ raw.id ], String( fallback.id ) ),
+    backendPackageId:
+      pickString( [ raw.package_id, raw.id ] ) || fallback.backendPackageId || undefined,
     trackingId: pickString( [
       raw.tracking_code,
+      raw.tracking_number,
       raw.trackingId,
       fallback.trackingId,
     ] ).toUpperCase(),
@@ -568,11 +609,15 @@ function buildServerPackagePayload (
   rideId?: string,
 ) {
   return {
-    from: pkg.from,
-    to: pkg.to,
+    origin_name: pkg.from,
+    destination_name: pkg.to,
+    // The edge's Zod schema expects receiver_name / receiver_phone; the old
+    // recipientName / recipientPhone keys were silently stripped and every
+    // create failed validation with "receiver_name is required".
+    receiver_name: pkg.recipientName ?? '',
+    receiver_phone: pkg.recipientPhone ?? '',
     weight: parseWeight( pkg.weight ),
     description: pkg.note,
-    handoffCode: pkg.handoffCode,
     ...( pkg.recipientName ? { recipientName: pkg.recipientName } : {} ),
     ...( pkg.recipientPhone ? { recipientPhone: pkg.recipientPhone } : {} ),
     ...( pkg.packageType === 'return' ? { packageType: pkg.packageType } : {} ),
@@ -684,13 +729,7 @@ export async function createConnectedPackage ( input: {
         source: 'local',
       },
     } );
-    // Codes are attached to the returned object only; the persisted copy above
-    // intentionally carries none.
-    return {
-      ...created,
-      pickupCode: generateLocalVerificationCode(),
-      deliveryCode: generateLocalVerificationCode(),
-    };
+    return created;
   };
 
   try {
@@ -703,6 +742,8 @@ export async function createConnectedPackage ( input: {
     if ( API_URL ) {
       const response = await fetchWithRetry( `${ API_URL }/packages`, {
         method: 'POST',
+        // createEdgeHeaders adds the apikey, Bearer token and CSRF header the
+        // edge gateway expects on every mutating request.
         headers: createEdgeHeaders( { 'Content-Type': 'application/json' }, token, true ),
         body: JSON.stringify( buildServerPackagePayload( pkg, requestedRide?.id ) ),
       } );
@@ -715,12 +756,18 @@ export async function createConnectedPackage ( input: {
         // The edge returns the single-use verification codes at the top level
         // of the creation response (never again). Persist them into the local
         // package record so the sender can share them with the driver/receiver.
-        const pickupCode = typeof server.pickup_verification_code === 'string'
-          ? server.pickup_verification_code
-          : undefined;
-        const deliveryCode = typeof server.delivery_verification_code === 'string'
-          ? server.delivery_verification_code
-          : undefined;
+        // The edge names these fields pickup_verification_code /
+        // delivery_verification_code. The client used to read pickup_code /
+        // delivery_code, so the codes were silently dropped. Both spellings are
+        // accepted so older deployments keep working.
+        const readCode = ( ...candidates: unknown[] ): string | undefined => {
+          for ( const candidate of candidates ) {
+            if ( typeof candidate === 'string' && candidate.trim() ) { return candidate.trim(); }
+          }
+          return undefined;
+        };
+        const pickupCode = readCode( server.pickup_verification_code, server.pickup_code );
+        const deliveryCode = readCode( server.delivery_verification_code, server.delivery_code );
         const createdWithCodes: PackageRequest = { ...created, pickupCode, deliveryCode };
         savePackages( [ createdWithCodes ], getConnectedPackages() );
         void trackGrowthEvent( {
@@ -745,7 +792,7 @@ export async function createConnectedPackage ( input: {
           const errBody = await response.json() as Record<string, unknown>;
           if ( typeof errBody.error === 'string' ) { serverMessage = errBody.error; }
         } catch { /* ignore parse errors */ }
-        throw new Error( serverMessage );
+        throw new PackageServerError( serverMessage, response.status );
       }
     } else {
       const createdDirect = await createDirectPackage( {
@@ -784,21 +831,10 @@ export async function createConnectedPackage ( input: {
       return created;
     }
   } catch (error) {
-    // Surface the real server error when it carries a human-readable reason (e.g. 401 session
-    // expired, 403 missing apikey). Bare status lines and transport failures are technical noise,
-    // so riders get the friendly message instead.
-    const realMessage = error instanceof Error ? error.message : String(error ?? '');
-    const isTechnical =
-      !realMessage.trim() ||
-      realMessage.startsWith('Server responded with') ||
-      error instanceof TypeError ||
-      /network|failed to fetch|fetch failed|timed? ?out/i.test(realMessage);
-    throw new Error(
-      isTechnical
-        ? 'Package request could not be submitted. Please check your connection and try again.'
-        : realMessage,
-      { cause: error },
-    );
+    if ( import.meta.env.DEV ) {
+      console.error( '[Wasel] createConnectedPackage failed', error );
+    }
+    throw new Error( describePackageSubmitError( error ), { cause: error } );
   }
 
   throw new Error('Package request could not be submitted. Please try again.');
@@ -852,6 +888,7 @@ function buildFallbackPackage (
 
   return {
     id: String( server.id ?? makeId( 'pkg' ) ),
+    backendPackageId: String( server.package_id ?? server.id ?? '' ).trim() || undefined,
     trackingId,
     handoffCode: generateHandoffCode(),
     from: String( server.from ?? '' ),
@@ -968,4 +1005,199 @@ export function updatePackageVerification (
   } );
 
   return updated;
+}
+
+/* ───────────────────────────────────────────────────────────────────────────
+ * Carrier handoff: server-verified code entry.
+ *
+ * The sender's 6-digit pickup / delivery codes are hashed on the server.
+ * Only the assigned carrier can verify them; a successful verify-delivery
+ * releases escrow and credits the carrier wallet server-side
+ * (app_confirm_package_delivery). These functions call those endpoints and
+ * mirror the returned row into the local record.
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+export interface CarrierPackage {
+  backendPackageId: string;
+  trackingId: string;
+  from: string;
+  to: string;
+  receiverName: string;
+  receiverPhone: string;
+  status: PackageStatus;
+  pickupVerified: boolean;
+  deliveryVerified: boolean;
+  feeJod: number;
+  createdAt: string;
+}
+
+function mapCarrierRow ( row: Record<string, unknown> ): CarrierPackage {
+  const matchedRideId = pickString( [ row.trip_id ] ) || undefined;
+  return {
+    backendPackageId: pickString( [ row.package_id, row.id ] ),
+    trackingId: pickString( [ row.tracking_number, row.tracking_code ] ).toUpperCase(),
+    from: pickString( [ row.origin_name, row.origin_location ] ),
+    to: pickString( [ row.destination_name, row.destination_location ] ),
+    receiverName: pickString( [ row.receiver_name, row.recipient_name ] ),
+    receiverPhone: pickString( [ row.receiver_phone, row.recipient_phone ] ),
+    status: normalizeStatus( row.status, matchedRideId ),
+    pickupVerified: Boolean( row.pickup_verified ),
+    deliveryVerified: Boolean( row.delivery_verified ),
+    feeJod: pickNumber( [ row.delivery_fee, row.fee_amount ] ),
+    createdAt: pickString( [ row.created_at ] ) || new Date().toISOString(),
+  };
+}
+
+/** Packages assigned to the signed-in user as carrier. Empty for non-drivers. */
+export async function getCarrierPackages (): Promise<CarrierPackage[]> {
+  try {
+    if ( isLocalOnlySession() ) { return []; }
+    const { userId } = await getAuthDetails();
+    if ( !API_URL || !userId ) { return []; }
+
+    const response = await fetchWithRetry(
+      `${ API_URL }/packages/carrier/${ encodeURIComponent( userId ) }`,
+      { headers: await buildTrackedPackageHeaders() },
+    );
+    if ( !response.ok ) { return []; }
+    const rows = ( await response.json() ) as unknown;
+    if ( !Array.isArray( rows ) ) { return []; }
+    return rows.map( row => mapCarrierRow( row as Record<string, unknown> ) );
+  } catch {
+    return [];
+  }
+}
+
+async function postPackageVerification (
+  backendPackageId: string,
+  action: 'verify-pickup' | 'verify-delivery',
+  code: string,
+): Promise<Record<string, unknown>> {
+  const { token } = await getAuthDetails();
+  if ( !API_URL || !token ) {
+    throw new Error( 'You must be signed in to verify a handoff code.' );
+  }
+
+  const response = await fetchWithRetry(
+    `${ API_URL }/packages/${ encodeURIComponent( backendPackageId ) }/${ action }`,
+    {
+      method: 'POST',
+      headers: createEdgeHeaders( { 'Content-Type': 'application/json' }, token, true ),
+      body: JSON.stringify( { code } ),
+    },
+  );
+
+  if ( !response.ok ) {
+    let message = '';
+    try {
+      const body = ( await response.json() ) as { error?: string };
+      message = String( body.error ?? '' );
+    } catch {
+      message = '';
+    }
+    throw new Error( message || `Handoff verification failed (${ response.status }).` );
+  }
+
+  return ( await response.json() ) as Record<string, unknown>;
+}
+
+/** Carrier enters the sender's 6-digit pickup code at handoff. */
+export async function verifyPackagePickupCode (
+  pkg: PackageRequest,
+  code: string,
+): Promise<PackageRequest | null> {
+  const backendPackageId = pkg.backendPackageId;
+  if ( !backendPackageId ) {
+    throw new Error( 'This package has no server record to verify against.' );
+  }
+  const trimmed = code.replace( /\D/g, '' );
+  if ( trimmed.length !== 6 ) {
+    throw new Error( 'The pickup code is 6 digits.' );
+  }
+
+  const result = await postPackageVerification( backendPackageId, 'verify-pickup', trimmed );
+  const serverRow = ( result.package ?? result ) as Record<string, unknown>;
+  const verification: PackageVerification = {
+    ...pkg.verification,
+    senderCodeSharedAt: pkg.verification.senderCodeSharedAt ?? new Date().toISOString(),
+    riderPickupConfirmedAt:
+      pickString( [ serverRow.pickup_verified_at ] ) || new Date().toISOString(),
+  };
+  const updated: PackageRequest = {
+    ...pkg,
+    status: 'in_transit',
+    verification,
+    timeline: buildTimeline( 'in_transit', pkg.matchedRideId, verification ),
+  };
+  savePackages( [ updated ], getConnectedPackages() );
+  return updated;
+}
+
+/** Carrier enters the receiver's 6-digit delivery code at drop-off. */
+export async function verifyPackageDeliveryCode (
+  pkg: PackageRequest,
+  code: string,
+): Promise<PackageRequest | null> {
+  const backendPackageId = pkg.backendPackageId;
+  if ( !backendPackageId ) {
+    throw new Error( 'This package has no server record to verify against.' );
+  }
+  const trimmed = code.replace( /\D/g, '' );
+  if ( trimmed.length !== 6 ) {
+    throw new Error( 'The delivery code is 6 digits.' );
+  }
+
+  const result = await postPackageVerification( backendPackageId, 'verify-delivery', trimmed );
+  const serverRow = ( result.package ?? result ) as Record<string, unknown>;
+  const verification: PackageVerification = {
+    ...pkg.verification,
+    senderCodeSharedAt: pkg.verification.senderCodeSharedAt ?? new Date().toISOString(),
+    riderPickupConfirmedAt:
+      pkg.verification.riderPickupConfirmedAt ?? new Date().toISOString(),
+    receiverDeliveryConfirmedAt:
+      pickString( [ serverRow.delivery_verified_at, serverRow.delivered_at ] ) ||
+      new Date().toISOString(),
+  };
+  const updated: PackageRequest = {
+    ...pkg,
+    status: 'delivered',
+    verification,
+    timeline: buildTimeline( 'delivered', pkg.matchedRideId, verification ),
+  };
+  savePackages( [ updated ], getConnectedPackages() );
+  return updated;
+}
+
+/** Bridge a carrier row to a local PackageRequest so the track view can
+ *  display it. Does not persist: the carrier is not the sender. */
+export function carrierRowToLocalRequest ( row: CarrierPackage ): PackageRequest {
+  return {
+    id: row.backendPackageId,
+    backendPackageId: row.backendPackageId,
+    trackingId: row.trackingId,
+    handoffCode: '',
+    from: row.from,
+    to: row.to,
+    weight: '<1 kg',
+    note: '',
+    packageType: 'delivery',
+    recipientName: row.receiverName || undefined,
+    recipientPhone: row.receiverPhone || undefined,
+    status: row.status,
+    createdAt: row.createdAt,
+    verification: {
+      senderCodeSharedAt: row.pickupVerified ? row.createdAt : undefined,
+      riderPickupConfirmedAt: row.pickupVerified ? row.createdAt : undefined,
+      receiverDeliveryConfirmedAt: row.deliveryVerified ? row.createdAt : undefined,
+    },
+    timeline: buildTimeline(
+      row.status,
+      undefined,
+      {
+        senderCodeSharedAt: row.pickupVerified ? row.createdAt : undefined,
+        riderPickupConfirmedAt: row.pickupVerified ? row.createdAt : undefined,
+        receiverDeliveryConfirmedAt: row.deliveryVerified ? row.createdAt : undefined,
+      },
+    ),
+  };
 }

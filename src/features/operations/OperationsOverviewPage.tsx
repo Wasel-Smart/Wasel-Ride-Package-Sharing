@@ -143,7 +143,7 @@ function HeroMetric({
         padding: '12px 14px',
       }}
     >
-      <div style={{ color: 'var(--foreground)', fontSize: TYPE.size.lg, fontWeight: 900 }}>{value}</div>
+      <div style={{ color: 'var(--foreground)', fontSize: TYPE.size.lg, fontWeight: 800 }}>{value}</div>
       <div
         style={{
           marginTop: 4,
@@ -932,7 +932,7 @@ export default function OperationsOverviewPage() {
                         </div>
                       </div>
                       <div style={{ textAlign: 'right' }}>
-                        <div style={{ color: CYAN, fontWeight: 900 }}>
+                        <div style={{ color: CYAN, fontWeight: 800 }}>
                           {signal.priceQuote.finalPriceJod} JOD
                         </div>
                         <div style={{ color: 'var(--muted-foreground)', fontSize: '0.72rem' }}>
@@ -1036,7 +1036,7 @@ export default function OperationsOverviewPage() {
                           </div>
                         </div>
                         <div style={{ textAlign: 'right' }}>
-                          <div style={{ color: GREEN, fontWeight: 900 }}>
+                          <div style={{ color: GREEN, fontWeight: 800 }}>
                             {row.savingsPercent}
                             {t('operationsOverviewPage.cheaper')}
                           </div>

@@ -1,4 +1,4 @@
-﻿import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import {
   isValidJordanCliqPhone,
   isValidJordanIban,
@@ -24,7 +24,7 @@ describe( 'Jordan CliQ Payments (JoPACC Standard)', () => {
   it( 'validates Jordanian IBAN format', () => {
     expect( isValidJordanIban( 'JO21ABCO0000000000000000000000' ) ).toBe( true );
     expect( isValidJordanIban( 'JO99ETHB1234567890123456789012' ) ).toBe( true );
-    expect( isValidJordanIban( 'US21ABCO00000000000000000000' ) ).toBe( false ); // Not JO
+    expect( isValidJordanIban( 'US21ABCO0000000000000000000000' ) ).toBe( false ); // Not JO
     expect( isValidJordanIban( 'JO21ABCO123' ) ).toBe( false );                      // Too short
   } );
 
@@ -106,5 +106,4 @@ describe( 'Double-Entry Cash-on-Delivery (COD) Settlement Ledger', () => {
     expect( SettlementLedger.verifyZeroSum( postings ) ).toBe( true );
   } );
 } );
-
 

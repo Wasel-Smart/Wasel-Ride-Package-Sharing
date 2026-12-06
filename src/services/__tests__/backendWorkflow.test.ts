@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 // ── Module mocks (hoisted before imports) ────────────────────────────────────
 
 vi.mock('../core', () => ({
-  API_URL: 'https://zexlxabdcsjefptmjhuq.supabase.co/functions/v1/make-server-0b1f4071',
+  API_URL: 'https://abkppuprydocccriuitk.supabase.co/functions/v1/make-server-0b1f4071',
   publicAnonKey: 'sb_publishable_test_key',
   createEdgeHeaders: vi.fn(() => new Headers()),
   fetchWithRetry: vi.fn(),

@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import { supabase } from '../../utils/supabase/client';
 import { AlertTriangle, ArrowRight, Brain, Clock, Network, ShieldCheck, Truck, Wifi, WifiOff } from 'lucide-react';
 import { ProtectedPagePreview } from '../../components/system/ProtectedPagePreview';
 import { useLocalAuth } from '../../contexts/LocalAuth';
@@ -9,6 +11,7 @@ import { createDomainEvent, domainEventBus } from '../../platform/event-bus';
 import { C, GRAD_HERO, R, SH } from '../../utils/wasel-ds';
 import { getDriverReadinessSummary } from '../../services/driverOnboarding';
 import { getMovementMembershipSnapshot } from '../../services/movementMembership';
+import { DriverLiveShare } from './DriverLiveShare';
 import { buildDriverRoutePlan, getMarketplaceNodes } from '../../config/wasel-movement-network';
 
 export default function DriverPage() {
@@ -17,10 +20,57 @@ export default function DriverPage() {
   const { t } = useLanguage();
 
   const [offlineMode, setOfflineMode] = useState(false);
+  const [savingAvailability, setSavingAvailability] = useState(false);
 
-  const handleOfflineToggle = () => {
+  // The generated Database types predate app_set_driver_availability / driver_availability.
+  const db = supabase as unknown as {
+    rpc: (fn: string, args: Record<string, unknown>) => Promise<{ error: { message: string } | null }>;
+    from: (table: string) => {
+      select: (cols: string) => {
+        maybeSingle: () => Promise<{ data: { is_online?: boolean } | null; error: unknown }>;
+      };
+    };
+  } | null;
+
+  // Restore the saved availability so a refresh never shows a stale "online" state.
+  useEffect(() => {
+    if (!db || !user) {return;}
+    let active = true;
+    void db
+      .from('driver_availability')
+      .select('is_online')
+      .maybeSingle()
+      .then(({ data }) => {
+        if (active && data && typeof data.is_online === 'boolean') {
+          setOfflineMode(!data.is_online);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+
+  const persistAvailability = async () => {
+    if (savingAvailability) {return;}
     const next = !offlineMode;
     setOfflineMode(next);
+    setSavingAvailability(true);
+    try {
+      if (db) {
+        const { error } = await db.rpc('app_set_driver_availability', { p_online: !next });
+        if (error) {throw new Error(error.message);}
+      }
+    } catch (err) {
+      setOfflineMode(!next); // roll back: the server did not accept the change
+      toast.error('Could not update your availability', {
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
+      setSavingAvailability(false);
+      return;
+    }
+    setSavingAvailability(false);
     if (user) {
       domainEventBus.publish(
         createDomainEvent('DriverAvailabilityChanged', {
@@ -30,6 +80,10 @@ export default function DriverPage() {
         }, 'driver-page'),
       );
     }
+  };
+
+  const handleOfflineToggle = () => {
+    void persistAvailability();
   };
 
   const membership = useMemo(() => getMovementMembershipSnapshot(), []);
@@ -99,6 +153,8 @@ export default function DriverPage() {
           }}
         />
 
+        <DriverLiveShare disabled={offlineMode} />
+
         {/* ── Pending review banner ── */}
         {readiness.status === 'pending_review' && (
           <div
@@ -115,7 +171,7 @@ export default function DriverPage() {
           >
             <Clock size={20} color={DS.gold} style={{ flexShrink: 0, marginTop: 2 }} />
             <div style={{ flex: 1 }}>
-              <div style={{ color: 'var(--foreground)', fontWeight: 900, fontSize: '0.9rem' }}>
+              <div style={{ color: 'var(--foreground)', fontWeight: 800, fontSize: '0.9rem' }}>
                 Documents received — waiting for Wasel approval
               </div>
               <div style={{ color: DS.sub, fontSize: '0.8rem', lineHeight: 1.6, marginTop: 4 }}>
@@ -168,7 +224,7 @@ export default function DriverPage() {
                 <h2
                   style={{
                     color: 'var(--foreground)',
-                    fontWeight: 900,
+                    fontWeight: 800,
                     fontSize: '2rem',
                     lineHeight: 1.05,
                     margin: '8px 0 6px',
@@ -215,7 +271,7 @@ export default function DriverPage() {
                     padding: '16px 16px 14px',
                   }}
                 >
-                  <div style={{ color: item.color, fontWeight: 900, fontSize: '1.22rem' }}>
+                  <div style={{ color: item.color, fontWeight: 800, fontSize: '1.22rem' }}>
                     {item.value}
                   </div>
                   <div style={{ color: 'var(--foreground)', fontWeight: 800, fontSize: '0.8rem', marginTop: 4 }}>
@@ -292,12 +348,12 @@ export default function DriverPage() {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <ShieldCheck size={18} color={DS.green} />
-              <div style={{ color: 'var(--foreground)', fontWeight: 900 }}>
+              <div style={{ color: 'var(--foreground)', fontWeight: 800 }}>
                 {t('driverPageExpanded.readyState')}
               </div>
             </div>
             <div>
-              <div style={{ color: 'var(--foreground)', fontWeight: 900, fontSize: '1.1rem' }}>
+              <div style={{ color: 'var(--foreground)', fontWeight: 800, fontSize: '1.1rem' }}>
                 {readiness.headline}
               </div>
               <div style={{ color: DS.sub, fontSize: '0.8rem', lineHeight: 1.55, marginTop: 6 }}>
@@ -379,7 +435,7 @@ export default function DriverPage() {
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      fontWeight: 900,
+                      fontWeight: 800,
                       flexShrink: 0,
                     }}
                   >
@@ -446,7 +502,7 @@ export default function DriverPage() {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
               <Brain size={18} color={DS.cyan} />
-              <div style={{ color: 'var(--foreground)', fontWeight: 900 }}>
+              <div style={{ color: 'var(--foreground)', fontWeight: 800 }}>
                 {t('driverPageExpanded.routePulse')}
               </div>
             </div>
@@ -500,7 +556,7 @@ export default function DriverPage() {
                   <div
                     style={{
                       color: item.ready ? DS.green : DS.gold,
-                      fontWeight: 900,
+                      fontWeight: 800,
                       fontSize: '0.74rem',
                       marginTop: 6,
                     }}
@@ -524,7 +580,7 @@ export default function DriverPage() {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
               <Network size={18} color={DS.green} />
-              <div style={{ color: 'var(--foreground)', fontWeight: 900 }}>
+              <div style={{ color: 'var(--foreground)', fontWeight: 800 }}>
                 {t('driverPageExpanded.demandAddons')}
               </div>
             </div>

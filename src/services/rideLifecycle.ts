@@ -362,7 +362,9 @@ export function getBookingsForPassenger ( passengerId: string ): RideBookingReco
 export async function updateRideBooking (
   bookingId: string,
   updates: Partial<Pick<RideBookingRecord, 'status' | 'paymentStatus' | 'supportThreadOpen'>>,
+  options: { sync?: boolean } = {},
 ): Promise<RideBookingRecord | null> {
+  const { sync = true } = options;
   const cached = readCache();
   const target = cached.find( b => b.id === bookingId );
   if ( !target ) { return null; }
@@ -371,16 +373,26 @@ export async function updateRideBooking (
     ? resolveLifecycleStatus( target.lifecycleStatus, updates.status )
     : target.lifecycleStatus;
 
-  // Sync to Supabase when we have a canonical backend ID and a status change.
+  // Sync to Supabase when we have a canonical backend ID and a status the
+  // server accepts. 'completed' is the driver's terminal action — the server
+  // credits the driver wallet (app_credit_driver_earnings) in the same call.
+  // 'confirmed' after a wallet settlement is local-only state (the server
+  // already flipped it), so the passenger passes { sync: false } there.
   if (
+    sync &&
     target.backendBookingId &&
     updates.status &&
     ( updates.status === 'rejected' ||
       updates.status === 'cancelled' ||
-      updates.status === 'confirmed' )
+      updates.status === 'confirmed' ||
+      updates.status === 'completed' )
   ) {
-    const apiStatus = updates.status === 'confirmed' ? 'accepted' : updates.status === 'rejected' ? 'rejected' : 'cancelled';
-    await bookingsAPI.updateBookingStatus( target.backendBookingId, apiStatus );
+    const apiStatus =
+      updates.status === 'confirmed' ? 'accepted'
+      : updates.status === 'rejected' ? 'rejected'
+      : updates.status === 'completed' ? 'completed'
+      : 'cancelled';
+    await bookingsAPI.updateBookingStatus( target.backendBookingId, apiStatus as 'accepted' | 'rejected' | 'cancelled' | 'completed' );
   }
 
   const updated: RideBookingRecord = {

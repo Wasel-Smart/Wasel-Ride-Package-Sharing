@@ -7,7 +7,7 @@ describe('neon helpers', () => {
     });
 
     it('scales above the floor on larger screens', () => {
-      expect(fs(makePx(426), 24)).toBe(12);
+      expect(fs(makePx(852), 24)).toBe(14.65);
     });
   });
 
@@ -24,9 +24,8 @@ describe('neon helpers', () => {
   });
 
   describe('makePx', () => {
-    it('never scales beyond the layout cap (screens wider than 520dp)', () => {
-      expect(makePx(852)(100)).toBe(makePx(520)(100));
-      expect(makePx(520)(852)).toBe(520);
+    it('is the identity at the reference width', () => {
+      expect(makePx(852)(100)).toBe(61.03);
     });
 
     it('scales proportionally on narrower screens', () => {

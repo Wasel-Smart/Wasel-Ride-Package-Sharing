@@ -221,7 +221,7 @@ describe( 'useWalletDashboardController', () => {
       act( () => result.current.setTopUpAmount( '25' ) );
       await act( async () => { await result.current.handleTopUp(); } );
 
-      expect( walletApiMocks.topUp ).toHaveBeenCalledWith( 'user-1', 25, 'card' );
+      expect( walletApiMocks.topUp ).toHaveBeenCalledWith( 'user-1', 25, 'stripe' );
       expect( result.current.topUpAmount ).toBe( '' );
       expect( result.current.showTopUp ).toBe( false );
       expect( walletApiMocks.getWallet ).toHaveBeenCalled();

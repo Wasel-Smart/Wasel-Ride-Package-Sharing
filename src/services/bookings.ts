@@ -111,7 +111,7 @@ export const bookingsAPI = {
 
   async updateBookingStatus(
     bookingId: string,
-    status: 'accepted' | 'rejected' | 'cancelled',
+    status: 'accepted' | 'rejected' | 'cancelled' | 'confirmed' | 'completed',
   ): Promise<BookingRecord> {
     return runBackendWorkflow({
       operation: 'Booking update',
@@ -125,6 +125,44 @@ export const bookingsAPI = {
           context,
           body: { status },
           operation: 'Failed to update booking',
+        }),
+    });
+  },
+
+  /**
+   * Canonical money path for ride bookings: debits the passenger wallet
+   * server-side, marks the booking paid, and flips pending_payment →
+   * confirmed. Drives the same RPC (app_settle_booking_payment) the
+   * booking-service exposes, so the driver payout chain has a paid booking
+   * to complete against.
+   */
+  async settlePayment(
+    bookingId: string,
+    options: { paymentMethod?: 'wallet_balance' | 'card_payment' | 'local_gateway'; debitWallet?: boolean; paymentReference?: string } = {},
+  ): Promise<{
+    booking_id: string;
+    payment_status: string;
+    amount?: number;
+    wallet_debit_transaction_id?: string | null;
+    already_settled?: boolean;
+  }> {
+    const { paymentMethod = 'wallet_balance', debitWallet = true, paymentReference } = options;
+    return runBackendWorkflow({
+      operation: 'Booking payment settlement',
+      authMode: 'required',
+      fallbackPolicy: 'never',
+      edge: context =>
+        requestEdgeJson({
+          path: `/bookings/${bookingId}/settle-payment`,
+          method: 'POST',
+          authMode: 'required',
+          context,
+          body: {
+            payment_method: paymentMethod,
+            debit_wallet: debitWallet,
+            ...(paymentReference ? { payment_reference: paymentReference } : {}),
+          },
+          operation: 'Failed to settle booking payment',
         }),
     });
   },

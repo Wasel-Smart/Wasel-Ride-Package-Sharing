@@ -71,7 +71,7 @@ export function CorridorCard({ projection, selected, onSelect }: CorridorCardPro
           >
             {tx('corridorCard.corridor_instrument')}
           </div>
-          <div style={{ marginTop: 6, fontSize: '1.08rem', fontWeight: 900 }}>
+          <div style={{ marginTop: 6, fontSize: '1.08rem', fontWeight: 800 }}>
             {projection.corridor.origin} <span style={{ color: 'var(--muted-foreground)' }}>{'->'}</span>{' '}
             {projection.corridor.destination}
           </div>
@@ -151,7 +151,7 @@ export function CorridorCard({ projection, selected, onSelect }: CorridorCardPro
               display: 'flex',
               alignItems: 'center',
               gap: 8,
-              fontWeight: 900,
+              fontWeight: 800,
               color: C.gold,
             }}
           >
@@ -185,7 +185,7 @@ export function CorridorCard({ projection, selected, onSelect }: CorridorCardPro
               display: 'flex',
               alignItems: 'center',
               gap: 8,
-              fontWeight: 900,
+              fontWeight: 800,
               color: C.green,
             }}
           >

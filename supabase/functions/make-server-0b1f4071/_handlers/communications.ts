@@ -35,7 +35,7 @@ export async function handleGetCommunicationPreferences ( request: Request ) {
     .maybeSingle();
 
   if ( error ) {
-    return json( { error: error.message }, 500 );
+    return json( { error: 'Internal server error' } ), 500 );
   }
 
   return json( { preferences: data ?? null } );
@@ -70,7 +70,7 @@ export async function handlePatchCommunicationPreferences ( request: Request ) {
     .single();
 
   if ( error ) {
-    return json( { error: error.message }, 500 );
+    return json( { error: 'Internal server error' } ), 500 );
   }
 
   return json( { preferences: data } );
@@ -157,7 +157,7 @@ export async function handleQueueCommunicationDeliveries ( request: Request ) {
     .select( '*' );
 
   if ( error ) {
-    return json( { error: error.message }, 500 );
+    return json( { error: 'Internal server error' } ), 500 );
   }
 
   if ( Deno.env.get( 'COMMUNICATION_PROCESS_INLINE' ) === 'true' && hasWorkerAccess( request ) ) {

@@ -95,12 +95,43 @@ const NetworksScreen = React.memo(function NetworksScreen() {
     setLoading(true);
     setFetchError(null);
     try {
-      const res = await apiClient.get<{ corridors?: NetworkCorridor[] }>('mobility/corridors');
-      if (res.error || !res.data?.corridors) {
-        setFetchError(res.error ?? 'تعذّر تحميل الشبكات');
+      const res = await apiClient.get<{
+        corridors?: Array<Record<string, unknown>>;
+        nodes?: Array<Record<string, unknown>>;
+      }>('mobility-os/snapshot');
+      const rawList = res.data?.corridors ?? res.data?.nodes;
+      if (res.error || !Array.isArray(rawList)) {
+        const pubRes = await apiClient.get<{ corridors?: Array<Record<string, unknown>> }>('mobility-os/public-snapshot');
+        if (pubRes.error || !Array.isArray(pubRes.data?.corridors)) {
+          setFetchError(res.error ?? pubRes.error ?? 'تعذّر تحميل الشبكات');
+          return;
+        }
+        setCorridors(pubRes.data.corridors.map((c, idx) => ({
+          id: String(c.id ?? idx),
+          name: `${c.from ?? ''} - ${c.to ?? ''}`.trim(),
+          from: String(c.from ?? ''),
+          to: String(c.to ?? ''),
+          activeRides: Math.max(0, Number(c.seatsBooked ?? 0)),
+          activePackages: 0,
+          avgFareJod: Number(c.priceJod ?? 0),
+          avgPriceJod: Number(c.priceJod ?? 0),
+          operatorCount: Number(c.operatorCount ?? 0),
+          demandScore: Number(c.demand ?? 50),
+        })));
         return;
       }
-      setCorridors(res.data.corridors);
+      setCorridors(rawList.map((c, idx) => ({
+        id: String(c.id ?? idx),
+        name: String(c.name ?? `${c.origin ?? c.from ?? ''} - ${c.destination ?? c.to ?? ''}`).trim(),
+        from: String(c.origin ?? c.from ?? ''),
+        to: String(c.destination ?? c.to ?? ''),
+        activeRides: Number(c.activeRides ?? c.seats_booked ?? c.seatsBooked ?? 0),
+        activePackages: Number(c.activePackages ?? 0),
+        avgFareJod: Number(c.avgFareJod ?? c.base_price_seat ?? c.priceJod ?? 0),
+        avgPriceJod: Number(c.avgPriceJod ?? c.avgFareJod ?? c.base_price_seat ?? c.priceJod ?? 0),
+        operatorCount: Number(c.operatorCount ?? c.operators ?? 0),
+        demandScore: Number(c.demandScore ?? c.demand_index ?? c.demand ?? 50),
+      })));
     } catch {
       setFetchError('خطأ بالشبكة');
     } finally {

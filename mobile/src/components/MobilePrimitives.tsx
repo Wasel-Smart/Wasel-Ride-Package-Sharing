@@ -207,6 +207,8 @@ export const StatusPill = React.memo(function StatusPill({
   );
 });
 
+export const StatusBadge = StatusPill;
+
 export const RoutePreview = React.memo(function RoutePreview({
   from,
   to,

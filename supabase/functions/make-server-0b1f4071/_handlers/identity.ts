@@ -97,7 +97,7 @@ export async function handleProfileRequest ( request: Request, path: string ) {
 
     if ( Object.keys( patch ).length > 0 ) {
       const { error } = await auth.admin.from( 'users' ).update( patch ).eq( 'id', user.id );
-      if ( error ) {return json( { error: error.message }, 500 );}
+      if ( error ) {return json( { error: 'Internal server error' } ), 500 );}
     }
 
     // Wallet balance is NEVER mutated through this endpoint. Balance changes
@@ -114,7 +114,7 @@ export async function handleProfileRequest ( request: Request, path: string ) {
     .select( 'id, auth_user_id, email, phone_number, full_name, role, verification_level, phone_verified_at, profile_status, updated_at, avatar_url, created_at' )
     .eq( 'id', user.id )
     .single();
-  if ( error ) {return json( { error: error.message }, 500 );}
+  if ( error ) {return json( { error: 'Internal server error' } ), 500 );}
   return json( await buildProfilePayload( auth.admin, nextUser ) );
 }
 
@@ -161,7 +161,7 @@ export async function handleTwoFactorSetup ( request: Request ) {
     .eq( 'id', auth.canonicalUser.id );
 
   if ( error ) {
-    return json( { error: error.message }, 500 );
+    return json( { error: 'Internal server error' } ), 500 );
   }
 
   return json( {
@@ -195,7 +195,7 @@ export async function handleTwoFactorVerify ( request: Request ) {
     .single();
 
   if ( error ) {
-    return json( { error: error.message }, 500 );
+    return json( { error: 'Internal server error' } ), 500 );
   }
 
   const result = await verifyTwoFactorChallenge( {
@@ -254,7 +254,7 @@ export async function handleTwoFactorDisable ( request: Request ) {
     .single();
 
   if ( error ) {
-    return json( { error: error.message }, 500 );
+    return json( { error: 'Internal server error' } ), 500 );
   }
 
   const result = await verifyTwoFactorChallenge( {
@@ -319,7 +319,7 @@ export async function handleEnableDriverMode ( request: Request ) {
   const { data: activation, error } = await userClient.rpc( 'app_enable_driver_mode' );
   if ( error ) {
     const status = error.code === '42501' ? 403 : error.code === 'P0002' ? 404 : 500;
-    return json( { error: error.message }, status );
+    return json( { error: 'Internal server error' } ), status );
   }
   if ( !activation || activation.enabled !== true || activation.role !== 'driver' ) {
     return json( { error: 'Driver mode could not be enabled.' }, 500 );

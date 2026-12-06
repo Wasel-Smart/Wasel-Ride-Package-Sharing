@@ -884,7 +884,7 @@ export async function handleAdminVerificationQueue(request: Request) {
     .in('status', ['needs_review', 'pending', 'processing'])
     .order('created_at', { ascending: true })
     .limit(100);
-  if (error) return json({ error: error.message }, 500);
+  if (error) return json({ error: 'Internal server error' }, 500);
   return json({ data: data ?? [] });
 }
 

@@ -95,7 +95,7 @@ export async function handleAdminListUsers ( request: Request ) {
     .order ( 'created_at', { ascending: false } )
     .range ( from, to );
 
-  if ( error ) {return json ( { error: error.message }, 500 );}
+  if ( error ) {return json ( { error: 'Internal server error' }, 500 );}
 
   return json ( { data: data ?? [], meta: { total: toCount ( count ), page, limit } } );
 }
@@ -132,7 +132,7 @@ export async function handleAdminSetUserStatus ( request: Request, userId: strin
     .select ( USER_LIST_COLUMNS )
     .maybeSingle ();
 
-  if ( error ) {return json ( { error: error.message }, 500 );}
+  if ( error ) {return json ( { error: 'Internal server error' }, 500 );}
   if ( !data ) {return json ( { error: 'User not found' }, 404 );}
 
   return json ( { data } );
@@ -159,7 +159,7 @@ export async function handleAdminListDisputes ( request: Request ) {
     .order ( 'created_at', { ascending: false } )
     .range ( from, to );
 
-  if ( error ) {return json ( { error: error.message }, 500 );}
+  if ( error ) {return json ( { error: 'Internal server error' }, 500 );}
 
   return json ( { data: data ?? [], meta: { total: toCount ( count ), page, limit } } );
 }
@@ -215,7 +215,7 @@ export async function handleAdminResolveDispute ( request: Request, disputeId: s
     .select ( DISPUTE_LIST_COLUMNS )
     .single ();
 
-  if ( error ) {return json ( { error: error.message }, 500 );}
+  if ( error ) {return json ( { error: 'Internal server error' }, 500 );}
 
   return json ( { data } );
 }
@@ -312,7 +312,7 @@ export async function handleAdminListPendingDrivers ( request: Request ) {
     .eq ( 'driver_status', 'pending_approval' )
     .order ( 'created_at', { ascending: false } );
 
-  if ( error ) {return json ( { error: error.message }, 500 );}
+  if ( error ) {return json ( { error: 'Internal server error' }, 500 );}
   return json ( { drivers: data ?? [] } );
 }
 
@@ -345,7 +345,7 @@ export async function handleAdminApproveDriver ( request: Request, driverId: str
     .select ( '*' )
     .single ();
 
-  if ( error ) {return json ( { error: error.message }, 500 );}
+  if ( error ) {return json ( { error: 'Internal server error' }, 500 );}
 
   if ( data?.user_id ) {
     const { error: userError } = await admin

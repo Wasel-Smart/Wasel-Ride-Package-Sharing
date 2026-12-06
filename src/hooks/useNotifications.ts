@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { useAuth } from '../contexts/AuthContext';
 import { useLocalAuth } from '../contexts/LocalAuth';
 import { notificationsAPI } from '../services/notifications.js';
+import { useRealtimeNotificationSync } from './useRealtimeNotifications';
 
 export interface Notification {
   id: string;
@@ -95,6 +96,11 @@ export function useNotifications() {
     refetchInterval: 30 * 1000,
     refetchIntervalInBackground: false,
     retry: false,
+  });
+
+  // Live updates: realtime signals a refetch; the 30s poll above remains the fallback.
+  useRealtimeNotificationSync(effectiveUserId, () => {
+    void queryClient.invalidateQueries({ queryKey: notificationsQueryKey(effectiveUserId) });
   });
 
   useEffect(() => {

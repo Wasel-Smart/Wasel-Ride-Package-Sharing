@@ -1,5 +1,5 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -72,11 +72,100 @@ const LABELS = {
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 2.2;
 const ZOOM_STEP = 0.4;
-const REFERENCE_MAP = require('../../../assets/images/dashboard-network-reference.png');
 
 function clampZoom(value: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(value * 100) / 100));
 }
+
+const LiveVehicleDot = React.memo(function LiveVehicleDot({
+  points,
+  color,
+  duration,
+  delay,
+  px,
+}: {
+  points: Point[];
+  color: string;
+  duration: number;
+  delay: number;
+  px: Px;
+}) {
+  const progress = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.delay(delay),
+        Animated.timing(progress, {
+          toValue: 1,
+          duration,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(progress, {
+          toValue: 0,
+          duration,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [delay, duration, progress]);
+
+  const inputRange = useMemo(
+    () => points.map((_, idx) => idx / Math.max(1, points.length - 1)),
+    [points],
+  );
+  const translateX = useMemo(
+    () =>
+      progress.interpolate({
+        inputRange,
+        outputRange: points.map(p => px(p.x)),
+      }),
+    [inputRange, points, progress, px],
+  );
+  const translateY = useMemo(
+    () =>
+      progress.interpolate({
+        inputRange,
+        outputRange: points.map(p => px(p.y)),
+      }),
+    [inputRange, points, progress, px],
+  );
+
+  const haloSize = px(18);
+  const coreSize = px(7);
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        left: -haloSize / 2,
+        top: -haloSize / 2,
+        width: haloSize,
+        height: haloSize,
+        borderRadius: haloSize / 2,
+        backgroundColor: color,
+        opacity: 0.35,
+        alignItems: 'center',
+        justifyContent: 'center',
+        transform: [{ translateX }, { translateY }],
+      }}
+    >
+      <View
+        style={{
+          width: coreSize,
+          height: coreSize,
+          borderRadius: coreSize / 2,
+          backgroundColor: '#F8FBFF',
+        }}
+      />
+    </Animated.View>
+  );
+});
 
 const GlowNode = React.memo(function GlowNode({
   at,
@@ -142,17 +231,19 @@ const CityPill = React.memo(function CityPill({
   label,
   px,
   styles,
+  onPress,
 }: {
   at: Point;
   label: string;
   px: Px;
   styles: ReturnType<typeof makeStyles>;
+  onPress?: () => void;
 }) {
   const wrapperWidth = px(240);
   const wrapperHeight = px(44);
   return (
-    <View
-      pointerEvents="none"
+    <Pressable
+      onPress={onPress}
       style={[
         styles.pillWrap,
         {
@@ -166,7 +257,7 @@ const CityPill = React.memo(function CityPill({
       <View style={styles.pill}>
         <Text style={styles.pillText}>{label}</Text>
       </View>
-    </View>
+    </Pressable>
   );
 });
 
@@ -181,11 +272,6 @@ function makeStyles(px: Px) {
       ...StyleSheet.absoluteFillObject,
       borderRadius: px(34),
       overflow: 'hidden',
-    },
-    referenceImage: {
-      ...StyleSheet.absoluteFillObject,
-      height: '100%',
-      width: '100%',
     },
     layer: {
       ...StyleSheet.absoluteFillObject,
@@ -303,7 +389,7 @@ function makeStyles(px: Px) {
 
 export const JordanNetworkMap = React.memo(function JordanNetworkMap({ testID }: { testID?: string }) {
   const px = useRefScale();
-  const { t, isRTL } = useLanguage();
+  const { t } = useLanguage();
   const styles = useMemo(() => makeStyles(px), [px]);
   const [zoom, setZoom] = useState(1);
 
@@ -320,58 +406,6 @@ export const JordanNetworkMap = React.memo(function JordanNetworkMap({ testID }:
       { scale: zoom },
     ];
   }, [px, zoom]);
-
-  if (!isRTL) {
-    return (
-      <View style={styles.root} testID={testID}>
-        <View style={styles.clip}>
-          <Image
-            accessibilityLabel="Jordan network map with ride, package, and bus routes between Amman, Irbid, Jerash, Mafraq, Zarqa, and Aqaba"
-            accessibilityRole="image"
-            resizeMode="stretch"
-            source={REFERENCE_MAP}
-            style={[styles.referenceImage, { transform: layerTransform }]}
-          />
-          <View style={styles.controls}>
-            <View style={styles.zoomGroup}>
-              <Pressable
-                accessibilityLabel={t('dashboard.zoomIn')}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: zoom >= MAX_ZOOM }}
-                disabled={zoom >= MAX_ZOOM}
-                onPress={zoomIn}
-                style={styles.controlButton}
-                testID="map-zoom-in"
-              >
-                <Ionicons color={neon.white} name="add" size={px(40)} />
-              </Pressable>
-              <View style={styles.controlDivider} />
-              <Pressable
-                accessibilityLabel={t('dashboard.zoomOut')}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: zoom <= MIN_ZOOM }}
-                disabled={zoom <= MIN_ZOOM}
-                onPress={zoomOut}
-                style={styles.controlButton}
-                testID="map-zoom-out"
-              >
-                <Ionicons color={neon.white} name="remove" size={px(40)} />
-              </Pressable>
-            </View>
-            <Pressable
-              accessibilityLabel={t('dashboard.recenter')}
-              accessibilityRole="button"
-              onPress={reset}
-              style={styles.locate}
-              testID="map-recenter"
-            >
-              <Ionicons color={neon.white} name="locate-outline" size={px(38)} />
-            </Pressable>
-          </View>
-        </View>
-      </View>
-    );
-  }
 
   return (
     <GlassCard accent={neon.borderCyan} radius={px(36)} style={styles.root} testID={testID}>
@@ -392,7 +426,7 @@ export const JordanNetworkMap = React.memo(function JordanNetworkMap({ testID }:
             />
           ))}
 
-          {ROUTES.map(route => {
+          {ROUTES.map((route, idx) => {
             const scaled = route.points.map(p => ({ x: px(p.x), y: px(p.y) }));
             return (
               <View key={route.id} style={StyleSheet.absoluteFill}>
@@ -400,8 +434,8 @@ export const JordanNetworkMap = React.memo(function JordanNetworkMap({ testID }:
                   <View
                     key={`glow-${i}`}
                     style={[
-                      segmentStyle(scaled[i] as Point, p, px(route.thickness * 3.2)),
-                      { backgroundColor: route.color, opacity: 0.16 },
+                      segmentStyle(scaled[i] as Point, p, px(route.thickness * 3.6)),
+                      { backgroundColor: route.color, opacity: 0.24 },
                     ]}
                   />
                 ))}
@@ -414,6 +448,22 @@ export const JordanNetworkMap = React.memo(function JordanNetworkMap({ testID }:
                     ]}
                   />
                 ))}
+                {scaled.slice(1).map((p, i) => (
+                  <View
+                    key={`filament-${i}`}
+                    style={[
+                      segmentStyle(scaled[i] as Point, p, Math.max(0.8, px(route.thickness * 0.4))),
+                      { backgroundColor: '#F8FBFF', opacity: 0.65 },
+                    ]}
+                  />
+                ))}
+                <LiveVehicleDot
+                  points={route.points}
+                  color={route.color}
+                  duration={4200 + idx * 550}
+                  delay={idx * 300}
+                  px={px}
+                />
               </View>
             );
           })}

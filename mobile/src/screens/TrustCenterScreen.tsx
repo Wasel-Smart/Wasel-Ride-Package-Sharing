@@ -8,6 +8,8 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import {
   MetricTile,
@@ -20,7 +22,9 @@ import {
 } from '../components/MobilePrimitives';
 import { useAuth } from '../providers/AuthProvider';
 import { apiClient } from '../lib/api';
+import { supabase } from '../lib/config';
 import { useLanguage } from '../contexts/LanguageContext';
+import type { RootStackParamList } from '../navigation/types';
 import { colors, radii, spacing, typography } from '../theme';
 
 type TrustStepState = 'not_started' | 'in_progress' | 'completed' | 'failed';
@@ -60,10 +64,12 @@ const accentByState: Record<TrustStepState, string> = {
 };
 
 const TrustCenterScreen = React.memo(function TrustCenterScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { user, loading } = useAuth();
   const { t, language } = useLanguage();
   const isRTL = language === 'ar';
   const [status, setStatus] = useState<TrustStatus | null>(null);
+  const [verificationStatus, setVerificationStatus] = useState<string | null>(null);
   const [loadingStatus, setLoadingStatus] = useState(false);
   const [phone, setPhone] = useState('');
   const [phoneCode, setPhoneCode] = useState('');
@@ -77,11 +83,17 @@ const TrustCenterScreen = React.memo(function TrustCenterScreen() {
     if (!user) return;
     setLoadingStatus(true);
     try {
-      const response = await apiClient.request<{ status: TrustStatus }>('/trust/status');
-      if (response.data?.status) {
-        setStatus(response.data.status);
+      const [trustRes, progRes] = await Promise.allSettled([
+        apiClient.request<{ status: TrustStatus }>('/trust/status'),
+        apiClient.get<{ latestRun?: { status?: string; decision?: string }; checks?: unknown[] }>('verification/progress'),
+      ]);
+      if (trustRes.status === 'fulfilled' && trustRes.value.data?.status) {
+        setStatus(trustRes.value.data.status);
       } else {
         setStatus(buildLocalFallback(user));
+      }
+      if (progRes.status === 'fulfilled' && progRes.value.data?.latestRun?.status) {
+        setVerificationStatus(String(progRes.value.data.latestRun.status));
       }
     } catch {
       setStatus(buildLocalFallback(user));
@@ -149,6 +161,21 @@ const TrustCenterScreen = React.memo(function TrustCenterScreen() {
       setPhoneCode('');
     });
   }, [phoneCode, run, t]);
+
+  const handleResendEmail = useCallback(async () => {
+    if (!user?.email) {
+      Alert.alert(isRTL ? 'خطأ' : 'Error', isRTL ? 'لا يوجد بريد إلكتروني مسجل.' : 'No email address found.');
+      return;
+    }
+    await run('email-resend', async () => {
+      const { error } = await supabase.auth.resend({ type: 'signup', email: user.email! });
+      if (error) throw error;
+      Alert.alert(
+        isRTL ? 'تم الإرسال' : 'Verification Sent',
+        isRTL ? 'تم إرسال رابط التأكيد إلى بريدك الإلكتروني.' : 'Check your inbox for the verification link.',
+      );
+    });
+  }, [isRTL, run, user?.email]);
 
   const handleEnableDriverMode = useCallback(async () => {
     await run('driver-mode', async () => {
@@ -341,8 +368,9 @@ const TrustCenterScreen = React.memo(function TrustCenterScreen() {
                         : t('trustCenterExpanded.sendConfirmation')
                     }
                     tone={colors.cyan}
-                    disabled={step.state === 'completed'}
-                    onPress={() => {}}
+                    disabled={step.state === 'completed' || actionKey === 'email-resend'}
+                    loading={actionKey === 'email-resend'}
+                    onPress={() => void handleResendEmail()}
                     testID="trust-email-action"
                   />
                 )}
@@ -433,13 +461,26 @@ const TrustCenterScreen = React.memo(function TrustCenterScreen() {
 
                 {isNext && stepId === 'walletStanding' && (
                   <View style={styles.actionStack}>
-                    <PrimaryButton label={t('trustCenterExpanded.openWallet')} tone={colors.teal} onPress={() => {}} testID="trust-wallet" />
+                    <PrimaryButton
+                      label={t('trustCenterExpanded.openWallet')}
+                      tone={colors.teal}
+                      onPress={() => navigation.navigate('MainTabs', { screen: 'Wallet' })}
+                      testID="trust-wallet"
+                    />
                   </View>
                 )}
               </View>
             );
           })}
         </View>
+
+        <PrimaryButton
+          label={verificationStatus ? `فحص المركبات والوثائق (${verificationStatus})` : 'إدارة أو إضافة مركبة'}
+          variant="outline"
+          tone={colors.teal}
+          onPress={() => navigation.navigate('VehicleForm', {})}
+          testID="trust-vehicle-action"
+        />
 
         <PrimaryButton
           label={t('trustCenterExpanded.refreshStatus')}

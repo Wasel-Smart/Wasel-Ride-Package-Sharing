@@ -330,7 +330,7 @@ export function StatStrip({ stats, cols = 4 }: { stats: StatItem[]; cols?: 2 | 3
           <div
             style={{
               color: s.color ?? C.brandBlue,
-              fontWeight: 900,
+              fontWeight: 800,
               fontSize: 'clamp(1.1rem, 2.5vw, 1.35rem)',
               marginBottom: SP[1],
             }}

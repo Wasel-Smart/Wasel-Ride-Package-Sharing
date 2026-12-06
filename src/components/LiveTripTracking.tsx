@@ -41,9 +41,13 @@ import { activeTripAPI } from '../services/activeTrip';
 import { bookingsAPI } from '../services/bookings';
 import { ratingsService } from '../services/ratings';
 import { subscribeToLiveTripPresence, type LiveTripSnapshot } from '../services/liveTripTracking';
+import { subscribeToDriverLocation, type DriverFix } from '../services/realtimeHub';
+import { getAuthDetails } from '../services/core';
 import { shareContent } from '../hooks/useShare';
 import { useLocalAuth } from '../contexts/LocalAuth';
 import { tx } from '../locales/tx';
+import { buildEdgeFunctionUrl } from '../utils/edgeFunctionConfig';
+import { getSupabaseUrl } from '../utils/supabase/info';
 
 const WaselMap = lazy(async () => {
   const mod = await import('./WaselMap');
@@ -198,16 +202,55 @@ function LiveMap(props: WaselMapProps) {
 
 // ─── SOS dialog ───────────────────────────────────────────────────────────────
 
-function SOSDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+// Jordan's unified emergency number. Verify against the Public Security Directorate before release.
+const EMERGENCY_NUMBER = '911';
+
+function SOSDialog({ open, onClose, tripId, driverPosition }: { open: boolean; onClose: () => void; tripId?: string | null; driverPosition?: { lat: number; lng: number } | null }) {
   const [confirmed, setConfirmed] = useState(false);
 
-  const handleSOS = () => {
+  const handleSOS = async () => {
     setConfirmed(true);
-    setTimeout(() => {
-      toast.error('🚨 Emergency alert sent! Help is on the way.');
-      onClose();
+    let sent = false;
+    try {
+      const supabaseUrl = getSupabaseUrl();
+      const edgeUrl = buildEdgeFunctionUrl(supabaseUrl, undefined, '/safety/sos');
+      // The alert must be attributable to the rider. Never block an SOS if auth lookup fails.
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      try {
+        const { token } = await getAuthDetails();
+        if (token) {headers.Authorization = `Bearer ${token}`;}
+      } catch {
+        /* send anyway */
+      }
+      const response = await fetch(edgeUrl, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          tripId,
+          lat: driverPosition?.lat,
+          lng: driverPosition?.lng,
+          description: 'SOS emergency alert triggered by user from live trip tracking',
+        }),
+      });
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || `HTTP ${response.status}`);
+      }
+      sent = true;
+      toast.success('🚨 Emergency alert sent! Help is on the way.');
+    } catch (error) {
+      toast.error('Failed to send emergency alert. Please try again or call emergency services directly.');
+      console.error('SOS dispatch failed:', error);
+    }
+    if (sent) {
+      setTimeout(() => {
+        onClose();
+        setConfirmed(false);
+      }, 2000);
+    } else {
+      // Keep the dialog open so the rider can retry immediately.
       setConfirmed(false);
-    }, 2000);
+    }
   };
 
   return (
@@ -254,6 +297,12 @@ function SOSDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
                 >
                   {tx('liveTripTracking.cancel')}
                 </Button>
+                <a
+                  href={`tel:${EMERGENCY_NUMBER}`}
+                  className="block w-full rounded-xl border border-red-500/30 py-2.5 text-sm font-bold text-red-300 hover:bg-red-500/10"
+                >
+                  Call emergency services ({EMERGENCY_NUMBER})
+                </a>
               </div>
             ) : (
               <motion.div
@@ -580,6 +629,15 @@ export function LiveTripTracking() {
     return unsubscribe;
   }, [user?.id]);
 
+  // Live driver position over realtime broadcast; the snapshot position is the fallback.
+  const [liveFix, setLiveFix] = useState<DriverFix | null>(null);
+  const liveTripId = liveTrip?.tripId;
+  useEffect(() => {
+    setLiveFix(null);
+    if (!liveTripId) {return undefined;}
+    return subscribeToDriverLocation(liveTripId, setLiveFix);
+  }, [liveTripId]);
+
   // Push notification milestones
   useEffect(() => {
     // ~30% → driver approaching pickup
@@ -735,7 +793,10 @@ export function LiveTripTracking() {
       currentStart.lng +
       (currentEnd.lng - currentStart.lng) * Math.max(0, Math.min(currentLegProgress, 1)),
   };
-  const driverPosition = liveTrip?.driverPosition ?? fallbackDriverPosition;
+  const freshLiveFix = liveFix && Date.now() - liveFix.ts < 30_000 ? liveFix : null;
+  const driverPosition = freshLiveFix
+    ? { lat: freshLiveFix.lat, lng: freshLiveFix.lng }
+    : (liveTrip?.driverPosition ?? fallbackDriverPosition);
   const mapCenter = driverPosition;
   const mapRoute = waypoints.map(waypoint => ({
     lat: waypoint.coord.lat,
@@ -1069,7 +1130,12 @@ export function LiveTripTracking() {
       </div>
 
       {/* SOS Dialog */}
-      <SOSDialog open={showSOS} onClose={() => setShowSOS(false)} />
+      <SOSDialog
+        open={showSOS}
+        onClose={() => setShowSOS(false)}
+        tripId={liveTrip?.tripId ?? trip.shareCode}
+        driverPosition={driverPosition}
+      />
 
       {/* Cancel Confirmation */}
       <CancelConfirmDialog

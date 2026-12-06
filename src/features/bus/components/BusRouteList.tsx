@@ -146,7 +146,7 @@ export function BusRouteList({
                     <div
                       style={{
                         color: 'var(--foreground)',
-                        fontWeight: 900,
+                        fontWeight: 800,
                         fontSize: '1.05rem',
                         letterSpacing: 0,
                       }}
@@ -206,7 +206,7 @@ export function BusRouteList({
                   <div
                     style={{
                       color: route.color ?? DS.cyan,
-                      fontWeight: 900,
+                      fontWeight: 800,
                       fontSize: '1.6rem',
                     }}
                   >

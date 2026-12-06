@@ -415,7 +415,7 @@ function SummaryCard({
       >
         {icon}
       </div>
-      <div style={{ color, fontWeight: 900, fontSize: '1.3rem', fontFamily: FONT }}>{value}</div>
+      <div style={{ color, fontWeight: 800, fontSize: '1.3rem', fontFamily: FONT }}>{value}</div>
       <div
         style={{
           color: TEXT,
@@ -538,7 +538,7 @@ function TripCard({ trip, onOpen }: { trip: TripItem; onOpen: () => void }) {
             flexShrink: 0,
           }}
         >
-          <span style={{ fontWeight: 900, color: TEXT, fontFamily: FONT, fontSize: '0.9rem' }}>
+          <span style={{ fontWeight: 800, color: TEXT, fontFamily: FONT, fontSize: '0.9rem' }}>
             {trip.valueLabel}
           </span>
           <LifecycleBadge lifecycle={trip.lifecycle} />
@@ -909,7 +909,7 @@ export default function MyTripsPage() {
                       style={{
                         color: 'var(--foreground)',
                         fontSize: TYPE.size.xl,
-                        fontWeight: 900,
+                        fontWeight: 800,
                         lineHeight: 1.1,
                       }}
                     >
@@ -1030,7 +1030,7 @@ export default function MyTripsPage() {
                         ? 'العنصر الحي التالي'
                         : 'Next live item'}
                   </div>
-                  <div style={{ color: TEXT, fontWeight: 900, fontSize: '1rem', marginTop: 6 }}>
+                  <div style={{ color: TEXT, fontWeight: 800, fontSize: '1rem', marginTop: 6 }}>
                     {nextPriorityTrip
                       ? `${nextPriorityTrip.from} ${t('myTripsPage.to')} ${nextPriorityTrip.to}`
                       : isRTL
@@ -1108,7 +1108,7 @@ export default function MyTripsPage() {
               >
                 {t('myTripsPage.attention_lane')}
               </div>
-              <div style={{ color: TEXT, fontSize: '1.3rem', fontWeight: 900 }}>
+              <div style={{ color: TEXT, fontSize: '1.3rem', fontWeight: 800 }}>
                 {attentionItems.length}
               </div>
               <div style={{ color: MUTED, fontSize: '0.8rem', lineHeight: 1.65 }}>
@@ -1145,7 +1145,7 @@ export default function MyTripsPage() {
               >
                 {t('myTripsPage.support_and_completion')}
               </div>
-              <div style={{ color: TEXT, fontSize: '1.3rem', fontWeight: 900 }}>
+              <div style={{ color: TEXT, fontSize: '1.3rem', fontWeight: 800 }}>
                 {supportBacklog > 0 ? (isRTL ? `${supportBacklog} مفتوحة` : `${supportBacklog} open`) : `${completionRate}%`}
               </div>
               <div style={{ color: MUTED, fontSize: '0.8rem', lineHeight: 1.65 }}>

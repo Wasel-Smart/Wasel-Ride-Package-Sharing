@@ -14,8 +14,6 @@ const localStorageMock = {
 // does not include them, then restore our safe mocks afterward.
 const hadLocalStorage = Object.hasOwn(globalThis, 'localStorage');
 const hadSessionStorage = Object.hasOwn(globalThis, 'sessionStorage');
-const originalLocalStorage = hadLocalStorage ? globalThis.localStorage : undefined;
-const originalSessionStorage = hadSessionStorage ? globalThis.sessionStorage : undefined;
 
 try {
   if (hadLocalStorage) delete globalThis.localStorage;
@@ -59,4 +57,4 @@ class WaselTestEnvironment extends NodeEnvironment {
   }
 }
 
-module.exports = { TestEnvironment: WaselTestEnvironment, default: WaselTestEnvironment };
+module.exports = WaselTestEnvironment;

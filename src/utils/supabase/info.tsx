@@ -236,3 +236,7 @@ export const publicAnonKey = pickConfiguredKey(
 export const projectId: string = publicSupabaseUrl ? getProjectRefFromUrl(publicSupabaseUrl) : '';
 
 export const hasSupabasePublicConfig = Boolean(publicSupabaseUrl && publicAnonKey);
+
+export function getSupabaseUrl(): string {
+  return publicSupabaseUrl;
+}

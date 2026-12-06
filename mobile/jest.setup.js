@@ -103,4 +103,5 @@ jest.mock('@expo/vector-icons', () => ({
   Ionicons: () => null,
   FontAwesome: () => null,
   MaterialIcons: () => null,
+  MaterialCommunityIcons: () => null,
 }));

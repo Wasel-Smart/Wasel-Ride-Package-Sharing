@@ -11,6 +11,7 @@ import {
     CLIQ_CHECKOUT_URL_TEMPLATE,
     CLIQ_MERCHANT_ID,
     authenticateWalletRequest,
+    requireAal2Token,
     buildCliqCheckoutUrl,
     buildWalletInsights,
     createCliqCheckoutSession,
@@ -227,6 +228,10 @@ export async function handleWalletWithdraw ( request: Request, requestedUserId: 
   const auth = await authenticateWalletRequest( request, requestedUserId );
   if ( 'error' in auth ) {return auth.error;}
 
+  // Money leaving the wallet requires an MFA-level session (AAL2).
+  const aalError = await requireAal2Token( request, auth.admin );
+  if ( aalError ) {return aalError;}
+
   const body = await request.json().catch( () => ( {} ) );
   const amountJod = toMoneyNumber( body.amount );
   const bankAccount = String( body.bankAccount ?? '' ).trim();
@@ -299,6 +304,10 @@ export async function handleWalletWithdraw ( request: Request, requestedUserId: 
 export async function handleWalletSend ( request: Request, requestedUserId: string ) {
   const auth = await authenticateWalletRequest( request, requestedUserId );
   if ( 'error' in auth ) {return auth.error;}
+
+  // Money leaving the wallet requires an MFA-level session (AAL2).
+  const aalError = await requireAal2Token( request, auth.admin );
+  if ( aalError ) {return aalError;}
 
   const body = await request.json().catch( () => ( {} ) );
   const amountJod = toMoneyNumber( body.amount );
@@ -592,7 +601,34 @@ export async function handleGetWalletTrustScore ( request: Request, requestedUse
 export async function handleGetWalletRewards ( request: Request, requestedUserId: string ) {
   const auth = await authenticateWalletRequest( request, requestedUserId );
   if ( 'error' in auth ) {return auth.error;}
-  return json( { rewards: [] } );
+  try {
+    const userId = auth.canonicalUser.id;
+    const [ { data: catalog }, { data: claims }, { count: completedTrips } ] = await Promise.all( [
+      auth.admin.from( 'wallet_rewards' ).select( '*' ).eq( 'is_active', true ).order( 'required_trips', { ascending: true } ),
+      auth.admin.from( 'wallet_reward_claims' ).select( 'reward_id, claimed_at' ).eq( 'user_id', userId ),
+      auth.admin.from( 'bookings' ).select( 'booking_id', { count: 'exact', head: true } ).eq( 'passenger_id', userId ).eq( 'booking_status', 'completed' ),
+    ] );
+    const claimedSet = new Set( ( Array.isArray( claims ) ? claims : [] ).map( ( c: Record<string, unknown> ) => String( c.reward_id ) ) );
+    const trips = completedTrips ?? 0;
+    const rewards = ( Array.isArray( catalog ) ? catalog : [] ).map( ( row: Record<string, unknown> ) => {
+      const required = toNumber( row.required_trips, 1 );
+      const claimed = claimedSet.has( String( row.reward_id ) );
+      return {
+        id: String( row.reward_id ),
+        title: String( row.title ?? '' ),
+        description: String( row.description ?? '' ),
+        type: String( row.reward_type ?? 'credit' ),
+        amount: toNumber( row.amount_jod, 0 ),
+        requiredTrips: required,
+        progressTrips: trips,
+        eligible: !claimed && trips >= required,
+        claimed,
+      };
+    } );
+    return json( { rewards } );
+  } catch ( error ) {
+    return walletOperationFailed( 'get-rewards', error );
+  }
 }
 
 export async function handleClaimWalletReward ( request: Request, requestedUserId: string ) {
@@ -601,7 +637,50 @@ export async function handleClaimWalletReward ( request: Request, requestedUserI
   const body = await request.json().catch( () => ( {} ) );
   const rewardId = String( body.rewardId ?? '' ).trim();
   if ( !rewardId ) {return json( { error: 'Reward id is required.' }, 400 );}
-  return json( { error: 'Reward is not available.' }, 404 );
+  try {
+    const userId = auth.canonicalUser.id;
+    const { data: reward, error: rewardErr } = await auth.admin
+      .from( 'wallet_rewards' )
+      .select( '*' )
+      .eq( 'reward_id', rewardId )
+      .eq( 'is_active', true )
+      .maybeSingle();
+    if ( rewardErr ) {return walletOperationFailed( 'claim-reward-lookup', rewardErr );}
+    if ( !reward ) {return json( { error: 'Reward is not available.' }, 404 );}
+
+    const [ { data: existingClaim }, { count: completedTrips } ] = await Promise.all( [
+      auth.admin.from( 'wallet_reward_claims' ).select( 'claim_id' ).eq( 'reward_id', rewardId ).eq( 'user_id', userId ).maybeSingle(),
+      auth.admin.from( 'bookings' ).select( 'booking_id', { count: 'exact', head: true } ).eq( 'passenger_id', userId ).eq( 'booking_status', 'completed' ),
+    ] );
+    if ( existingClaim ) {return json( { error: 'Reward has already been claimed.' }, 409 );}
+    if ( ( completedTrips ?? 0 ) < toNumber( reward.required_trips, 1 ) ) {
+      return json( { error: 'Milestone trips requirement not yet met.' }, 403 );
+    }
+
+    const amountJod = toMoneyNumber( reward.amount_jod );
+    const { error: claimInsertErr } = await auth.admin
+      .from( 'wallet_reward_claims' )
+      .insert( { reward_id: rewardId, user_id: userId } );
+    if ( claimInsertErr ) {return json( { error: 'Reward already claimed.' }, 409 );}
+
+    const { data: wallet } = await auth.admin.from( 'wallets' ).select( 'wallet_id, balance' ).eq( 'user_id', userId ).maybeSingle();
+    if ( wallet?.wallet_id && amountJod > 0 ) {
+      await auth.admin.rpc( 'wallet_post_transaction', {
+        p_wallet_id: wallet.wallet_id,
+        p_amount: amountJod,
+        p_transaction_type: 'reward',
+        p_payment_method: 'wallet_balance',
+        p_direction: 'credit',
+        p_reference_type: 'reward',
+        p_reference_id: null,
+        p_metadata: { reward_id: rewardId, title: reward.title },
+      } ).catch( () => undefined );
+    }
+
+    return json( { claimed: true, rewardId, amountJod } );
+  } catch ( error ) {
+    return walletOperationFailed( 'claim-reward', error );
+  }
 }
 
 export async function handleGetWalletSubscription ( request: Request, requestedUserId: string ) {
@@ -904,7 +983,7 @@ export async function resolvePayableAmount (
     const { data, error } = await admin
       .from( 'packages' )
       .select( '*' )
-      .eq( 'id', referenceId )
+      .eq( 'package_id', referenceId )
       .maybeSingle();
 
     if ( error ) {return { error: walletOperationFailed( 'pay', error ) };}
@@ -925,7 +1004,7 @@ export async function resolvePayableAmount (
       return { error: json( { error: 'This package has no payable amount.' }, 409 ) };
     }
 
-    return { amountJod, metadata: { package_id: data.id } };
+    return { amountJod, metadata: { package_id: String( data.package_id ?? data.id ?? referenceId ) } };
   }
 
   if ( referenceType === 'bus_booking' ) {

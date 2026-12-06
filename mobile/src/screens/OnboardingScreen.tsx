@@ -1,173 +1,282 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useCallback, useMemo, useState } from 'react';
+import { Dimensions, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BrandMark } from '../components/BrandMark';
-import { PrimaryButton, TextLink } from '../components/MobilePrimitives';
-import { colors, motion, radii, spacing, typography } from '../theme';
+import { WaselButton, WaselInput } from '../components/ui/WaselComponents';
+import { SlideUpView, StaggeredItem, FadeInView } from '../animations';
+import { colors, radii, spacing, typography } from '../theme';
+import { WaselLogo } from '../components/neon/WaselLogo';
+import { useLanguage } from '../contexts/LanguageContext';
 
-type Slide = {
-  icon: keyof typeof Ionicons.glyphMap;
-  title: string;
-  body: string;
-  tone: string;
-};
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const PAGE_MARGIN = 28;
 
-const SLIDES: Slide[] = [
+interface OnboardingScreenProps {
+  onDone: () => void;
+}
+
+const SLIDES = [
   {
-    icon: 'car-sport',
-    title: 'تنقّل بين المدن بذكاء',
-    body: 'شارك الرحلة مع سائقين موثوقين، واحجز مقعدك في ثوانٍ وبسعر عادل.',
-    tone: colors.primary,
+    id: 'movement',
+    illustration: require('../assets/images/onboarding-movement.png'),
+    eyebrow: 'ONBOARDING.EYEBROW',
+    title: 'ONBOARDING.TITLE_MOVEMENT',
+    subtitle: 'ONBOARDING.SUBTITLE_MOVEMENT',
+    accent: 'ONBOARDING.ACCENT_MOVEMENT',
+    primaryColor: '#00E5FF',
+    secondaryColor: '#32D8A6',
   },
   {
-    icon: 'cube',
-    title: 'أرسل طرودك مع المسافرين',
-    body: 'وصّل طردك مع رحلات قائمة بالفعل، وتابع حالته خطوة بخطوة حتى التسليم.',
-    tone: colors.secondary,
+    id: 'trust',
+    illustration: require('../assets/images/onboarding-trust.png'),
+    eyebrow: 'ONBOARDING.EYEBROW',
+    title: 'ONBOARDING.TITLE_TRUST',
+    subtitle: 'ONBOARDING.SUBTITLE_TRUST',
+    accent: 'ONBOARDING.ACCENT_TRUST',
+    primaryColor: '#72C70D',
+    secondaryColor: '#00E5FF',
   },
   {
-    icon: 'shield-checkmark',
-    title: 'أمانك أولاً، دائماً',
-    body: 'سائقون موثّقون، ومشاركة مباشرة للرحلة مع من تثق بهم، ودعم متاح عند الحاجة.',
-    tone: colors.primary,
+    id: 'connection',
+    illustration: require('../assets/images/onboarding-connection.png'),
+    eyebrow: 'ONBOARDING.EYEBROW',
+    title: 'ONBOARDING.TITLE_CONNECTION',
+    subtitle: 'ONBOARDING.SUBTITLE_CONNECTION',
+    accent: 'ONBOARDING.ACCENT_CONNECTION',
+    primaryColor: '#FF8A0B',
+    secondaryColor: '#FFBE5C',
   },
 ];
 
-/**
- * First-run value proposition. Three short slides, always skippable, and the
- * final CTA leads into sign-in. Uses a single-slide-at-a-time layout (not a
- * horizontal pager) so it behaves identically in RTL and LTR.
- */
-export default function OnboardingScreen({ onDone }: { onDone: () => void }) {
-  const [index, setIndex] = useState(0);
-  const fade = useRef(new Animated.Value(1)).current;
-  const slide = SLIDES[index] as Slide;
-  const isLast = index === SLIDES.length - 1;
+const OnboardingScreen = React.memo(function OnboardingScreen({ onDone }: OnboardingScreenProps) {
+  const { t, isRTL } = useLanguage();
+  const [currentSlide, setCurrentSlide] = useState(0);
+  const [isLastSlide, setIsLastSlide] = useState(false);
 
-  useEffect(() => {
-    fade.setValue(0);
-    Animated.timing(fade, {
-      toValue: 1,
-      duration: motion.slow,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start();
-  }, [index, fade]);
-
-  const next = useCallback(() => {
-    if (isLast) {
-      onDone();
+  const slide = SLIDES[currentSlide];
+  const nextSlide = useCallback(() => {
+    if (currentSlide < SLIDES.length - 1) {
+      setCurrentSlide(currentSlide + 1);
     } else {
-      setIndex((i) => i + 1);
+      onDone();
     }
-  }, [isLast, onDone]);
+  }, [currentSlide, onDone]);
+
+  const skipOnboarding = useCallback(() => {
+    onDone();
+  }, [onDone]);
+
+  // Update isLastSlide when currentSlide changes
+  React.useEffect(() => {
+    setIsLastSlide(currentSlide === SLIDES.length - 1);
+  }, [currentSlide]);
+
+  const styles = useMemo(() => makeStyles(isRTL), [isRTL]);
 
   return (
-    <View style={styles.container} testID="onboarding-screen">
-      <View style={styles.top}>
-        <BrandMark size={44} />
-        {!isLast ? (
-          <TextLink label="تخطي" onPress={onDone} tone={colors.textMuted} testID="onboarding-skip" />
-        ) : (
-          <View />
-        )}
-      </View>
-
-      <Animated.View
-        accessibilityLiveRegion="polite"
-        style={[styles.slide, { opacity: fade, transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }]}
+    <SafeAreaView style={styles.container}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        horizontal={true}
+        pagingEnabled={true}
+        onMomentumScrollEnd={(e: { nativeEvent: { contentOffset: { x: number } } }) => {
+          const page = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+          setCurrentSlide(page);
+        }}
+        scrollEventThrottle={16}
+        testID="onboarding-scroll"
       >
-        <View style={[styles.iconRing, { borderColor: `${slide.tone}40`, backgroundColor: `${slide.tone}14` }]}>
-          <View style={[styles.iconCore, { backgroundColor: `${slide.tone}26` }]}>
-            <Ionicons name={slide.icon} size={64} color={slide.tone} />
-          </View>
-        </View>
-        <Text accessibilityRole="header" style={styles.title}>
-          {slide.title}
-        </Text>
-        <Text style={styles.body}>{slide.body}</Text>
-      </Animated.View>
+        {SLIDES.map((slideData, index) => (
+          <View key={slideData.id} style={styles.slide}>
+            <StaggeredItem index={0} baseDelay={index * 100} stepDelay={0}>
+              <View style={styles.topBar}>
+                <WaselLogo testID={`onboarding-logo-${index}`} />
+                {!isLastSlide && (
+                  <Pressable
+                    accessibilityLabel={t('onboarding.skip')}
+                    onPress={skipOnboarding}
+                    hitSlop={touch.hitSlop}
+                    testID="onboarding-skip"
+                  >
+                    <Text style={styles.skipText}>{t('onboarding.skip')}</Text>
+                  </Pressable>
+                )}
+              </View>
+            </StaggeredItem>
 
-      <View style={styles.bottom}>
-        <View accessible accessibilityLabel={`الخطوة ${index + 1} من ${SLIDES.length}`} style={styles.dots}>
-          {SLIDES.map((_, i) => (
-            <View key={i} style={[styles.dot, i === index ? styles.dotActive : null]} />
-          ))}
-        </View>
-        <PrimaryButton
-          label={isLast ? 'ابدأ الآن' : 'التالي'}
-          icon={isLast ? 'checkmark' : 'arrow-forward'}
-          onPress={next}
-          testID="onboarding-next"
-        />
-      </View>
-    </View>
+            <StaggeredItem index={1} baseDelay={200} stepDelay={0}>
+              <View style={styles.illustrationWrapper}>
+                <Image
+                  source={slideData.illustration}
+                  style={styles.illustration}
+                  resizeMode="contain"
+                  accessibilityLabel={t(`onboarding.illustrationAlt.${slideData.id}`)}
+                />
+              </View>
+            </StaggeredItem>
+
+            <StaggeredItem index={2} baseDelay={300} stepDelay={0}>
+              <View style={styles.copyWrapper}>
+                <Text style={styles.eyebrow}>{t(slideData.eyebrow)}</Text>
+                <Text style={styles.title}>{t(slideData.title)}</Text>
+                <Text style={styles.accent}>{t(slideData.accent)}</Text>
+                <Text style={styles.subtitle}>{t(slideData.subtitle)}</Text>
+              </View>
+            </StaggeredItem>
+
+            <StaggeredItem index={3} baseDelay={400} stepDelay={0}>
+              <View style={styles.indicatorWrapper}>
+                {SLIDES.map((_, i) => (
+                  <View
+                    key={i}
+                    style={[
+                      styles.indicator,
+                      i === currentSlide && styles.indicatorActive,
+                      {
+                        backgroundColor: i === currentSlide ? slideData.primaryColor : colors.line,
+                      },
+                    ]}
+                  />
+                ))}
+              </View>
+            </StaggeredItem>
+
+            <StaggeredItem index={4} baseDelay={500} stepDelay={0}>
+              <View style={styles.ctaWrapper}>
+                <WaselButton
+                  variant={isLastSlide ? 'primary' : 'secondary'}
+                  fullWidth
+                  onPress={nextSlide}
+                  testID="onboarding-next"
+                  style={styles.ctaButton}
+                >
+                  {isLastSlide ? t('onboarding.getStarted') : t('onboarding.next')}
+                </WaselButton>
+                {!isLastSlide && (
+                  <Text onPress={skipOnboarding} style={styles.skipLink}>
+                    {t('onboarding.skipForNow')}
+                  </Text>
+                )}
+              </View>
+            </StaggeredItem>
+          </View>
+        ))}
+      </ScrollView>
+    </SafeAreaView>
   );
+});
+
+OnboardingScreen.displayName = 'OnboardingScreen';
+
+import { touch } from '../../../packages/shared/src/design-tokens';
+
+function makeStyles(isRTL: boolean) {
+  return StyleSheet.create({
+    container: {
+      backgroundColor: colors.bg,
+      flex: 1,
+    },
+    scrollContent: {
+      flexGrow: 1,
+    },
+    slide: {
+      alignItems: 'center',
+      flex: 1,
+      paddingBottom: spacing.xxl,
+      width: SCREEN_WIDTH,
+    },
+    topBar: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginHorizontal: PAGE_MARGIN,
+      marginTop: spacing.lg,
+      width: '100%',
+    },
+    skipText: {
+      color: colors.textMuted,
+      fontSize: typography.caption.fontSize,
+      fontWeight: typography.caption.fontWeight,
+    },
+    illustrationWrapper: {
+      alignItems: 'center',
+      height: 300,
+      justifyContent: 'center',
+      marginTop: spacing.xl,
+      width: '100%',
+    },
+    illustration: {
+      height: 280,
+      maxWidth: SCREEN_WIDTH - PAGE_MARGIN * 2,
+      width: 280,
+    },
+    copyWrapper: {
+      alignItems: isRTL ? 'flex-end' : 'flex-start',
+      marginHorizontal: PAGE_MARGIN,
+      marginTop: spacing.xl,
+      width: '100%',
+    },
+    eyebrow: {
+      color: colors.cyan,
+      fontSize: typography.overline.fontSize,
+      fontWeight: typography.weights.semibold,
+      letterSpacing: typography.letterSpacing.wide,
+      lineHeight: typography.overline.lineHeight,
+      marginBottom: spacing.xs,
+      textTransform: 'uppercase',
+    },
+    title: {
+      color: colors.textPrimary,
+      fontSize: typography.h2.fontSize,
+      fontWeight: typography.h2.fontWeight,
+      letterSpacing: typography.h2.letterSpacing,
+      lineHeight: typography.h2.lineHeight,
+      marginBottom: spacing.sm,
+      maxWidth: '90%',
+    },
+    accent: {
+      color: colors.primary,
+      fontSize: typography.h1.fontSize,
+      fontWeight: typography.h1.fontWeight,
+      letterSpacing: typography.h1.letterSpacing,
+      lineHeight: typography.h1.lineHeight,
+      marginBottom: spacing.md,
+    },
+    subtitle: {
+      color: colors.textSecondary,
+      fontSize: typography.body.fontSize,
+      fontWeight: typography.body.fontWeight,
+      lineHeight: typography.body.lineHeight,
+      maxWidth: '90%',
+    },
+    indicatorWrapper: {
+      flexDirection: 'row',
+      gap: spacing.xs,
+      marginTop: spacing.xl,
+    },
+    indicator: {
+      borderRadius: radii.pill,
+      height: 6,
+      width: 6,
+    },
+    indicatorActive: {
+      width: 24,
+    },
+    ctaWrapper: {
+      alignItems: 'center',
+      marginHorizontal: PAGE_MARGIN,
+      marginTop: spacing.xxl,
+      width: '100%',
+    },
+    ctaButton: { width: '100%' },
+    skipLink: {
+      color: colors.textMuted,
+      fontSize: typography.caption.fontSize,
+      fontWeight: typography.caption.fontWeight,
+      marginTop: spacing.md,
+    },
+  });
 }
 
-const styles = StyleSheet.create({
-  container: {
-    backgroundColor: colors.bg,
-    flex: 1,
-    padding: spacing.lg,
-  },
-  top: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  slide: {
-    alignItems: 'center',
-    flex: 1,
-    gap: spacing.md,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-  },
-  iconRing: {
-    alignItems: 'center',
-    borderRadius: 999,
-    borderWidth: 1,
-    height: 220,
-    justifyContent: 'center',
-    marginBottom: spacing.lg,
-    width: 220,
-  },
-  iconCore: {
-    alignItems: 'center',
-    borderRadius: 999,
-    height: 140,
-    justifyContent: 'center',
-    width: 140,
-  },
-  title: {
-    ...typography.heading,
-    color: colors.textPrimary,
-    textAlign: 'center',
-  },
-  body: {
-    ...typography.body,
-    color: colors.textSecondary,
-    textAlign: 'center',
-  },
-  bottom: {
-    gap: spacing.lg,
-    paddingBottom: spacing.md,
-  },
-  dots: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: spacing.xs,
-    justifyContent: 'center',
-  },
-  dot: {
-    backgroundColor: colors.lineStrong,
-    borderRadius: radii.pill,
-    height: 8,
-    width: 8,
-  },
-  dotActive: {
-    backgroundColor: colors.primary,
-    width: 26,
-  },
-});
+export default OnboardingScreen;

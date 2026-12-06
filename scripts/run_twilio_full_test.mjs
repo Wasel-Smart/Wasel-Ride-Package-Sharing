@@ -1,8 +1,15 @@
+import fs from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 
-// Load env vars (already set in process.env)
+if (!process.env.VITE_SUPABASE_URL && fs.existsSync('.env')) {
+  for (const line of fs.readFileSync('.env', 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Z0-9_]+)=(.*)$/);
+    if (m && !process.env[m[1]]) process.env[m[1]] = m[2].trim();
+  }
+}
+
 const supabaseUrl = process.env.VITE_SUPABASE_URL;
-const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY;
+const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const supabase = createClient(supabaseUrl, supabaseAnonKey, { auth: { persistSession: false } });
 
 async function requestOtp(phone) {
@@ -20,7 +27,7 @@ async function verifyOtp(phone, token) {
 (async () => {
   try {
     // Use Twilio test number (always works) and known token 123456
-    const testPhone = '+15551234567';   // replace with a real phone number you control
+    const testPhone = '+962792084333';
     await requestOtp(testPhone);
     await verifyOtp(testPhone, '123456');
     console.log('🎉 Full Twilio OTP flow succeeded');

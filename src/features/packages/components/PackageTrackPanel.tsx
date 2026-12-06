@@ -407,78 +407,26 @@ export function PackageTrackPanel({
                   ? 'شارك رمز التسليم'
                   : 'Share OTP handoff'}
             </button>
-            <button
-              onClick={() => { onVerificationAction('confirm_pickup'); }}
-              disabled={
-                !trackedPackage.verification.senderCodeSharedAt ||
-                Boolean(trackedPackage.verification.riderPickupConfirmedAt)
-              }
-              style={{
-                padding: '10px 16px',
-                borderRadius: '99px',
-                border: 'none',
-                background: trackedPackage.verification.riderPickupConfirmedAt
-                  ? C.greenDim
-                  : DS.gradC,
-                color: 'var(--foreground)',
-                cursor:
-                  !trackedPackage.verification.senderCodeSharedAt ||
-                  trackedPackage.verification.riderPickupConfirmedAt
-                    ? 'default'
-                    : 'pointer',
-                fontFamily: DS.F,
-                fontWeight: 700,
-                opacity:
-                  !trackedPackage.verification.senderCodeSharedAt ||
-                  trackedPackage.verification.riderPickupConfirmedAt
-                    ? 0.75
-                    : 1,
-              }}
-            >
-              {trackedPackage.verification.riderPickupConfirmedAt
-                ? ar
-                  ? 'تم تأكيد الاستلام'
-                  : 'Pickup confirmed'
-                : ar
-                  ? 'أكد استلام الراكب'
-                  : 'Confirm rider pickup'}
-            </button>
-            <button
-              onClick={() => { onVerificationAction('confirm_delivery'); }}
-              disabled={
-                !trackedPackage.verification.riderPickupConfirmedAt ||
-                Boolean(trackedPackage.verification.receiverDeliveryConfirmedAt)
-              }
-              style={{
-                padding: '10px 16px',
-                borderRadius: '99px',
-                border: 'none',
-                background: trackedPackage.verification.receiverDeliveryConfirmedAt
-                  ? C.greenDim
-                  : DS.gradG,
-                color: 'var(--foreground)',
-                cursor:
-                  !trackedPackage.verification.riderPickupConfirmedAt ||
-                  trackedPackage.verification.receiverDeliveryConfirmedAt
-                    ? 'default'
-                    : 'pointer',
-                fontFamily: DS.F,
-                fontWeight: 700,
-                opacity:
-                  !trackedPackage.verification.riderPickupConfirmedAt ||
-                  trackedPackage.verification.receiverDeliveryConfirmedAt
-                    ? 0.75
-                    : 1,
-              }}
-            >
-              {trackedPackage.verification.receiverDeliveryConfirmedAt
-                ? ar
-                  ? 'تم تأكيد التسليم'
-                  : 'Delivery confirmed'
-                : ar
-                  ? 'أكد تسليم المستلم'
-                  : 'Confirm receiver handoff'}
-            </button>
+          </div>
+          {/* Server-verified handoff: only the carrier may enter the codes
+              (see the Deliver tab). The old sender-side "confirm pickup /
+              confirm delivery" buttons only mutated local state and could
+              never close the server record or release escrow. */}
+          <div
+            style={{
+              borderRadius: r(12),
+              border: `1px solid ${DS.border}`,
+              background: 'var(--secondary)',
+              padding: '12px 14px',
+              marginBottom: 18,
+              color: DS.sub,
+              fontSize: '0.78rem',
+              lineHeight: 1.55,
+            }}
+          >
+            {ar
+              ? 'السائق يؤكد الاستلام برمز المرسل، والمستلم يعطي السائق رمز التسليم. تحدّث الحالة تلقائياً بعد التحقق من الرمز.'
+              : 'The driver verifies pickup with the sender\u2019s code; the receiver gives the driver the delivery code. Status updates here automatically once the carrier verifies each code.'}
           </div>
           <div className="pkg-track-actions" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 18 }}>
             <button

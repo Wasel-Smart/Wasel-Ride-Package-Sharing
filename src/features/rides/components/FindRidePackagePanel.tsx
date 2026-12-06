@@ -34,16 +34,41 @@ type FindRidePackagePanelProps = {
   setPkg: React.Dispatch<React.SetStateAction<PackageState>>;
 };
 
+/**
+ * The service throws English messages. Arabic users get an Arabic equivalent
+ * for each known failure instead of an English banner in an RTL page.
+ */
+function localizePackageError(message: string, ar: boolean): string {
+  if (!ar) { return message; }
+  if (/sign in again/i.test(message)) { return 'انتهت الجلسة. سجّل الدخول مرة أخرى.'; }
+  if (/too many package requests/i.test(message)) { return 'طلبات كثيرة جداً. حاول لاحقاً.'; }
+  if (/not available right now/i.test(message)) { return 'الخدمة غير متاحة حالياً. حاول بعد قليل.'; }
+  if (/check your connection/i.test(message)) { return 'تعذّر إرسال طلب الطرد. تحقق من الاتصال وحاول مرة أخرى.'; }
+  if (/could not be submitted/i.test(message)) { return 'تعذّر إرسال طلب الطرد. حاول مرة أخرى.'; }
+  return message;
+}
+
+const PHONE_PATTERN = /^\+?\d{7,15}$/;
+
 export function FindRidePackagePanel({ ar, copy, t, pkg, setPkg }: FindRidePackagePanelProps) {
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<PackageRequest | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [recipientName, setRecipientName] = useState('');
+  const [recipientPhone, setRecipientPhone] = useState('');
 
   const handleCreate = async () => {
     if (creating) { return; }
 
     if (pkg.from === pkg.to) {
       setCreateError(ar ? 'اختار مدينتين مختلفتين للطرد.' : 'Pick two different cities for the package.');
+      return;
+    }
+
+    const trimmedName = recipientName.trim();
+    const trimmedPhone = recipientPhone.replace(/[\s-]/g, '');
+    if (trimmedPhone && !PHONE_PATTERN.test(trimmedPhone)) {
+      setCreateError(ar ? 'رقم هاتف المستلم غير صالح.' : 'Enter a valid receiver phone number.');
       return;
     }
 
@@ -56,6 +81,8 @@ export function FindRidePackagePanel({ ar, copy, t, pkg, setPkg }: FindRidePacka
         to: pkg.to,
         weight: pkg.weight,
         note: pkg.note,
+        ...(trimmedName ? { recipientName: trimmedName } : {}),
+        ...(trimmedPhone ? { recipientPhone: trimmedPhone } : {}),
       });
 
       setCreated(packageRequest);
@@ -80,11 +107,14 @@ export function FindRidePackagePanel({ ar, copy, t, pkg, setPkg }: FindRidePacka
       setCreated(null);
       setPkg(previous => ({ ...previous, sent: false }));
       setCreateError(
-        error instanceof Error
-          ? error.message
-          : ar
-            ? 'لم نتمكن من إنشاء طلب الطرد الآن.'
-            : 'We could not create the package request right now.',
+        localizePackageError(
+          error instanceof Error
+            ? error.message
+            : ar
+              ? 'لم نتمكن من إنشاء طلب الطرد الآن.'
+              : 'We could not create the package request right now.',
+          ar,
+        ),
       );
     } finally {
       setCreating(false);
@@ -94,6 +124,8 @@ export function FindRidePackagePanel({ ar, copy, t, pkg, setPkg }: FindRidePacka
   const handleReset = () => {
     setCreated(null);
     setCreateError(null);
+    setRecipientName('');
+    setRecipientPhone('');
     setPkg(previous => ({ ...previous, sent: false }));
   };
 
@@ -109,7 +141,7 @@ export function FindRidePackagePanel({ ar, copy, t, pkg, setPkg }: FindRidePacka
       {created ? (
         <div style={{ textAlign: 'center', padding: '40px 0' }}>
           <div style={{ fontSize: '3rem', marginBottom: 16 }}>{copy.packageIcon}</div>
-          <h3 style={{ color: DS.green, fontWeight: 900, fontSize: '1.3rem' }}>
+          <h3 style={{ color: DS.green, fontWeight: 800, fontSize: '1.3rem' }}>
             {copy.packageSent}
           </h3>
           <p style={{ color: DS.sub, marginTop: 8 }}>
@@ -133,7 +165,7 @@ export function FindRidePackagePanel({ ar, copy, t, pkg, setPkg }: FindRidePacka
               data-testid="find-ride-package-tracking-id"
               style={{
                 color: DS.cyan,
-                fontWeight: 900,
+                fontWeight: 800,
                 fontSize: '1.15rem',
                 margin: '0 0 12px',
               }}
@@ -146,6 +178,33 @@ export function FindRidePackagePanel({ ar, copy, t, pkg, setPkg }: FindRidePacka
             <p style={{ color: DS.gold, fontWeight: 800, fontSize: '1rem', margin: '0 0 12px' }}>
               {created.handoffCode}
             </p>
+            {(created.pickupCode || created.deliveryCode) && (
+              <div data-testid="find-ride-package-codes" style={{ margin: '0 0 12px' }}>
+                {created.pickupCode && (
+                  <>
+                    <p style={{ color: DS.muted, fontSize: '0.72rem', margin: '0 0 4px' }}>
+                      {ar ? 'رمز الاستلام (شاركه مع السائق)' : 'Pickup code (give to the driver)'}
+                    </p>
+                    <p style={{ color: DS.gold, fontWeight: 800, fontSize: '1rem', margin: '0 0 8px' }}>
+                      {created.pickupCode}
+                    </p>
+                  </>
+                )}
+                {created.deliveryCode && (
+                  <>
+                    <p style={{ color: DS.muted, fontSize: '0.72rem', margin: '0 0 4px' }}>
+                      {ar ? 'رمز التسليم (شاركه مع المستلم)' : 'Delivery code (give to the receiver)'}
+                    </p>
+                    <p style={{ color: DS.gold, fontWeight: 800, fontSize: '1rem', margin: '0 0 4px' }}>
+                      {created.deliveryCode}
+                    </p>
+                    <p style={{ color: DS.sub, fontSize: '0.7rem', margin: 0 }}>
+                      {ar ? 'تظهر هذه الرموز مرة واحدة فقط — احفظها الآن.' : 'These codes are shown only once — save them now.'}
+                    </p>
+                  </>
+                )}
+              </div>
+            )}
             <p style={{ color: DS.sub, fontSize: '0.8rem', margin: 0 }}>
               {created.matchedRideId
                 ? ar
@@ -325,6 +384,62 @@ export function FindRidePackagePanel({ ar, copy, t, pkg, setPkg }: FindRidePacka
                 }}
               />
             </div>
+          </div>
+
+          <div style={{ display: 'grid', gap: 14, gridTemplateColumns: '1fr 1fr', marginTop: 14 }}>
+            {[
+              {
+                id: 'package-recipient-name',
+                label: ar ? 'اسم المستلم (اختياري)' : 'Receiver name (optional)',
+                value: recipientName,
+                onChange: setRecipientName,
+                type: 'text',
+                autoComplete: 'name',
+              },
+              {
+                id: 'package-recipient-phone',
+                label: ar ? 'هاتف المستلم (اختياري)' : 'Receiver phone (optional)',
+                value: recipientPhone,
+                onChange: setRecipientPhone,
+                type: 'tel',
+                autoComplete: 'tel',
+              },
+            ].map(field => (
+              <div key={field.id}>
+                <label
+                  htmlFor={field.id}
+                  style={{
+                    display: 'block',
+                    color: DS.muted,
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    letterSpacing: 0,
+                    marginBottom: 6,
+                  }}
+                >
+                  {field.label}
+                </label>
+                <input
+                  id={field.id}
+                  type={field.type}
+                  autoComplete={field.autoComplete}
+                  value={field.value}
+                  onChange={event => field.onChange(event.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '12px 14px',
+                    borderRadius: r(10),
+                    border: `1px solid ${DS.border}`,
+                    background: DS.card2,
+                    color: DS.text,
+                    fontFamily: DS.F,
+                    fontSize: '0.9rem',
+                    outline: 'none',
+                    boxSizing: 'border-box',
+                  }}
+                />
+              </div>
+            ))}
           </div>
 
           <div

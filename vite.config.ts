@@ -143,8 +143,10 @@ export default defineConfig(({ mode }) => ({
     },
   },
 
-  css: {
-    devSourcemap: false,
+  dev: {
+    sourcemap: {
+      css: false,
+    },
   },
 
   preview: {

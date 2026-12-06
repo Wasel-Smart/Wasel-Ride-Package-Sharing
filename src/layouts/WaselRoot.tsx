@@ -53,7 +53,7 @@ const BACKGROUND_OVERLAY_STYLE: CSSProperties = {
   inset: 0,
   pointerEvents: 'none',
   background:
-    'radial-gradient(circle at top center, rgba(0,229,255,0.08), transparent 30%), radial-gradient(circle at 80% 20%, rgba(114,199,13,0.06), transparent 24%)',
+    'radial-gradient(circle at 20% 0%, rgba(0,229,255,0.12), transparent 38%), radial-gradient(circle at 82% 16%, rgba(114,199,13,0.08), transparent 32%), radial-gradient(circle at 50% 60%, rgba(45,156,255,0.07), transparent 45%)',
   zIndex: -1,
 };
 

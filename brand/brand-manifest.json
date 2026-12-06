@@ -1,168 +1,250 @@
 {
   "version": "2.0.0",
-  "updatedAt": "2026-08-25",
-  "brand": {
-    "name": "Wasel",
-    "nameAr": "واصل",
-    "tagline": "Ride. Share. Move.",
-    "colors": {
-      "brandCyan": "#00E5FF",
-      "brandInk": "#081D39",
-      "brandLime": "#72C70D",
-      "brandEmber": "#FF8A0B"
-    },
-    "fonts": {
-      "primary": "'Plus Jakarta Sans', 'Cairo', 'Tajawal', 'Inter', sans-serif",
-      "arabic": "'Cairo', 'Tajawal', 'Plus Jakarta Sans', sans-serif",
-      "mono": "'JetBrains Mono', 'Fira Mono', monospace"
-    }
+  "updated": "2026-12-05",
+  "colors": {
+    "cyan": "#00E5FF",
+    "ink": "#081D39",
+    "green": "#72C70D",
+    "orange": "#FF8A0B",
+    "purple": "#8FA6FF",
+    "gold": "#FFBE5C",
+    "rose": "#FF7C8B",
+    "slate": "#95B2C9"
+  },
+  "gradients": {
+    "primary": ["#00E5FF", "#38BEFF", "#32D8A6"],
+    "orbit": ["#00E5FF", "#38BEFF", "#32D8A6"],
+    "ember": ["#FF8A0B", "#FFB35C", "#FF936A"],
+    "lime": ["#72C70D", "#34D8A7", "#209B7D"],
+    "ink": ["#081D39", "#0a1f3a", "#132b4d"],
+    "aurora": ["rgba(0,229,255,0.18)", "rgba(114,199,13,0.08)", "transparent"],
+    "signal": ["#F8FBFF", "#8DEBFF", "#47D69E"]
   },
   "logos": {
     "primary": {
-      "description": "Full wordmark with symbol + text",
-      "variants": {
-        "default": {
-          "formats": ["svg", "png", "webp", "avif"],
-          "sizes": [64, 96, 160, 280, 512],
-          "path": "brand/assets/logos/primary/logo-default-{size}.{format}",
-          "minSize": 120,
-          "clearSpace": "1x symbol height"
+      "default": {
+        "png": {
+          "64": "brand/assets/logos/primary/logo-default-64.png",
+          "96": "brand/assets/logos/primary/logo-default-96.png",
+          "160": "brand/assets/logos/primary/logo-default-160.png",
+          "280": "brand/assets/logos/primary/logo-default-280.png",
+          "512": "brand/assets/logos/primary/logo-default-512.png"
         },
-        "dark": {
-          "formats": ["svg", "png", "webp", "avif"],
-          "sizes": [64, 96, 160, 280, 512],
-          "path": "brand/assets/logos/primary/logo-dark-{size}.{format}",
-          "minSize": 120,
-          "clearSpace": "1x symbol height"
+        "webp": {
+          "64": "brand/assets/logos/primary/logo-default-64.webp",
+          "96": "brand/assets/logos/primary/logo-default-96.webp",
+          "160": "brand/assets/logos/primary/logo-default-160.webp",
+          "280": "brand/assets/logos/primary/logo-default-280.png",
+          "512": "brand/assets/logos/primary/logo-default-512.webp"
         },
-        "light": {
-          "formats": ["svg", "png", "webp", "avif"],
-          "sizes": [64, 96, 160, 280, 512],
-          "path": "brand/assets/logos/primary/logo-light-{size}.{format}",
-          "minSize": 120,
-          "clearSpace": "1x symbol height"
+        "avif": {
+          "64": "brand/assets/logos/primary/logo-default-64.avif",
+          "96": "brand/assets/logos/primary/logo-default-96.avif",
+          "160": "brand/assets/logos/primary/logo-default-160.avif",
+          "280": "brand/assets/logos/primary/logo-default-280.png",
+          "512": "brand/assets/logos/primary/logo-default-512.avif"
+        }
+      },
+      "dark": {
+        "png": {
+          "64": "brand/assets/logos/primary/logo-dark-64.png",
+          "96": "brand/assets/logos/primary/logo-dark-96.png",
+          "160": "brand/assets/logos/primary/logo-dark-160.png",
+          "280": "brand/assets/logos/primary/logo-dark-280.png",
+          "512": "brand/assets/logos/primary/logo-dark-512.png"
         },
-        "white": {
-          "formats": ["svg"],
-          "path": "brand/assets/logos/primary/logo-white.svg",
-          "minSize": 120,
-          "clearSpace": "1x symbol height"
+        "webp": {
+          "64": "brand/assets/logos/primary/logo-dark-64.webp",
+          "96": "brand/assets/logos/primary/logo-dark-96.webp",
+          "160": "brand/assets/logos/primary/logo-dark-160.webp",
+          "280": "brand/assets/logos/primary/logo-dark-280.webp",
+          "512": "brand/assets/logos/primary/logo-dark-512.webp"
         },
-        "black": {
-          "formats": ["svg"],
-          "path": "brand/assets/logos/primary/logo-black.svg",
-          "minSize": 120,
-          "clearSpace": "1x symbol height"
+        "avif": {
+          "64": "brand/assets/logos/primary/logo-dark-64.avif",
+          "96": "brand/assets/logos/primary/logo-dark-96.avif",
+          "160": "brand/assets/logos/primary/logo-dark-160.avif",
+          "280": "brand/assets/logos/primary/logo-dark-280.avif",
+          "512": "brand/assets/logos/primary/logo-dark-512.avif"
+        }
+      },
+      "light": {
+        "png": {
+          "64": "brand/assets/logos/primary/logo-light-64.png",
+          "96": "brand/assets/logos/primary/logo-light-96.png",
+          "160": "brand/assets/logos/primary/logo-light-160.png",
+          "280": "brand/assets/logos/primary/logo-light-280.png",
+          "512": "brand/assets/logos/primary/logo-light-512.png"
         },
-        "monochrome": {
-          "formats": ["svg"],
-          "path": "brand/assets/logos/primary/logo-monochrome.svg",
-          "minSize": 120,
-          "clearSpace": "1x symbol height"
+        "webp": {
+          "64": "brand/assets/logos/primary/logo-light-64.webp",
+          "96": "brand/assets/logos/primary/logo-light-96.webp",
+          "160": "brand/assets/logos/primary/logo-light-160.webp",
+          "280": "brand/assets/logos/primary/logo-light-280.webp",
+          "512": "brand/assets/logos/primary/logo-light-512.webp"
+        },
+        "avif": {
+          "64": "brand/assets/logos/primary/logo-light-64.avif",
+          "96": "brand/assets/logos/primary/logo-light-96.avif",
+          "160": "brand/assets/logos/primary/logo-light-160.avif",
+          "280": "brand/assets/logos/primary/logo-light-280.avif",
+          "512": "brand/assets/logos/primary/logo-light-512.avif"
+        }
+      },
+      "white": {
+        "png": {
+          "512": "brand/assets/logos/primary/logo-white.png"
+        },
+        "webp": {
+          "512": "brand/assets/logos/primary/logo-white.webp"
+        },
+        "avif": {
+          "512": "brand/assets/logos/primary/logo-white.avif"
         }
       }
     },
     "symbols": {
-      "description": "Symbol/icon-only mark",
-      "variants": {
-        "default": {
-          "formats": ["svg", "png", "webp", "avif"],
-          "path": "brand/assets/logos/symbols/symbol-default.{format}",
-          "minSize": 24,
-          "clearSpace": "0.5x symbol height"
+      "default": {
+        "png": {
+          "64": "brand/assets/logos/symbols/w-mark-64.png",
+          "96": "brand/assets/logos/symbols/w-mark-96.png",
+          "160": "brand/assets/logos/symbols/w-mark-160.png"
         },
-        "white": {
-          "formats": ["svg"],
-          "path": "brand/assets/logos/symbols/symbol-white.svg",
-          "minSize": 24,
-          "clearSpace": "0.5x symbol height"
+        "webp": {
+          "64": "brand/assets/logos/symbols/w-mark-64.webp",
+          "96": "brand/assets/logos/symbols/w-mark-96.webp",
+          "160": "brand/assets/logos/symbols/w-mark-160.webp"
+        },
+        "avif": {
+          "64": "brand/assets/logos/symbols/w-mark-64.avif",
+          "96": "brand/assets/logos/symbols/w-mark-96.avif",
+          "160": "brand/assets/logos/symbols/w-mark-160.avif"
         }
-      }
-    },
-    "wMark": {
-      "description": "W-only mark for compact contexts",
-      "variants": {
-        "default": {
-          "formats": ["png", "webp", "avif"],
-          "sizes": [64, 96, 160, 280, 512],
-          "path": "brand/assets/logos/symbols/w-mark-{size}.{format}",
-          "minSize": 16
+      },
+      "white": {
+        "png": {
+          "512": "brand/assets/logos/symbols/w-mark-512.png"
         }
       }
     }
   },
-  "icons": {
-    "appIcon": {
-      "description": "Mobile app icon",
-      "variants": {
-        "default": {
-          "formats": ["svg", "png", "webp", "avif"],
-          "sizes": [192, 512],
-          "path": "brand/assets/icons/app-icon-{size}.{format}"
-        },
-        "white": {
-          "formats": ["svg"],
-          "path": "brand/assets/icons/app-icon-white.svg"
-        }
-      }
-    },
-    "favicon": {
-      "description": "Browser favicon",
-      "path": "brand/assets/icons/favicon.svg",
-      "formats": ["svg"]
-    }
+  "favicons": {
+    "16": "brand/assets/logos/symbols/w-mark-16.png",
+    "32": "brand/assets/logos/symbols/w-mark-32.png",
+    "48": "brand/assets/logos/symbols/w-mark-48.png",
+    "64": "brand/assets/logos/symbols/w-mark-64.png",
+    "128": "brand/assets/logos/symbols/w-mark-128.png",
+    "256": "brand/assets/logos/symbols/w-mark-256.png",
+    "512": "brand/assets/logos/symbols/w-mark-512.png"
   },
-  "og": {
+  "ogImage": {
     "default": {
-      "description": "Open Graph default image",
-      "path": "brand/assets/og/og-default.png",
-      "formats": ["png", "webp", "avif"],
-      "dimensions": "1200x630"
+      "png": "brand/assets/og/og-default.png",
+      "webp": "brand/assets/og/og-default.webp",
+      "avif": "brand/assets/og/og-default.avif"
     }
   },
   "social": {
     "dark": {
-      "description": "Social media card (dark variant)",
-      "path": "brand/assets/social/social-dark.{format}",
-      "formats": ["svg", "png", "webp", "avif"]
+      "png": "brand/assets/social/social-dark.png",
+      "webp": "brand/assets/social/social-dark.webp",
+      "avif": "brand/assets/social/social-dark.avif"
     }
   },
-  "emails": {
-    "templates": [
-      "ride-confirmed",
-      "package-delivered",
-      "payment-receipt",
-      "welcome",
-      "verification-required"
-    ]
+  "fonts": {
+    "PlusJakartaSans": {
+      "weights": [400, 500, 600, 700, 800],
+      "formats": ["woff2"],
+      "source": "brand/assets/fonts/PlusJakartaSans/"
+    },
+    "Cairo": {
+      "weights": [400, 500, 600, 700],
+      "formats": ["woff2"],
+      "source": "brand/assets/fonts/Cairo/"
+    },
+    "JetBrainsMono": {
+      "weights": [400, 500, 600, 700],
+      "formats": ["woff2"],
+      "source": "brand/assets/fonts/JetBrainsMono/"
+    }
   },
-  "sms": {
-    "templates": [
-      "auth-otp",
-      "auth-otp-ar",
-      "booking-confirmed",
-      "booking-confirmed-ar",
-      "driver-assigned",
-      "ride-started",
-      "ride-completed",
-      "package-picked-up",
-      "package-delivered",
-      "payment-receipt",
-      "wallet-topped-up",
-      "promo-code",
-      "system-maintenance",
-      "safety-check"
-    ]
+  "spacing": {
+    "base": 8,
+    "scale": [0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64]
   },
-  "usage": {
-    "headers": "logo-default or logo-light depending on background",
-    "darkBackgrounds": "logo-light or logo-white",
-    "lightBackgrounds": "logo-dark or logo-default",
-    "favicons": "symbol-default or favicon.svg",
-    "appIcons": "appIcon.default",
-    "socialSharing": "og.default",
-    "marketing": "logo-default at 512px",
-    "emailHeaders": "logo-light-160.png on dark background",
-    "emailFooters": "symbol-default.svg"
+  "radii": {
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 20,
+    "xxl": 24,
+    "xxxl": 36,
+    "pill": 9999
+  },
+  "typography": {
+    "display": { "size": 48, "weight": 800, "lineHeight": 50, "letterSpacing": -1.5 },
+    "h1": { "size": 36, "weight": 700, "lineHeight": 44, "letterSpacing": -0.5 },
+    "h2": { "size": 30, "weight": 700, "lineHeight": 38, "letterSpacing": -0.5 },
+    "h3": { "size": 24, "weight": 600, "lineHeight": 32, "letterSpacing": -0.25 },
+    "h4": { "size": 20, "weight": 600, "lineHeight": 28, "letterSpacing": -0.25 },
+    "title": { "size": 18, "weight": 600, "lineHeight": 26 },
+    "body": { "size": 16, "weight": 400, "lineHeight": 24 },
+    "caption": { "size": 14, "weight": 500, "lineHeight": 20 },
+    "overline": { "size": 12, "weight": 600, "lineHeight": 16, "letterSpacing": 0.6 },
+    "button": { "size": 16, "weight": 700, "lineHeight": 24, "letterSpacing": 0.3 },
+    "label": { "size": 13, "weight": 700, "lineHeight": 18 }
+  },
+  "motion": {
+    "durations": {
+      "instant": 80,
+      "fast": 150,
+      "normal": 200,
+      "slow": 280,
+      "slower": 500
+    },
+    "easing": {
+      "default": "cubic-bezier(0.25, 0.1, 0.25, 1)",
+      "spring": "cubic-bezier(0.34, 1.56, 0.64, 1)",
+      "inOut": "cubic-bezier(0.4, 0, 0.2, 1)",
+      "decel": "cubic-bezier(0, 0, 0.2, 1)"
+    }
+  },
+  "shadows": {
+    "card": { "color": "#081D39", "offset": { "x": 0, "y": 6 }, "opacity": 0.4, "radius": 16, "elevation": 3 },
+    "lift": { "color": "#081D39", "offset": { "x": 0, "y": 12 }, "opacity": 0.5, "radius": 24, "elevation": 6 },
+    "glow": {
+      "cyan": { "color": "#00E5FF", "opacity": 0.4, "radius": 20 },
+      "green": { "color": "#72C70D", "opacity": 0.4, "radius": 20 },
+      "orange": { "color": "#FF8A0B", "opacity": 0.4, "radius": 20 }
+    }
+  },
+  "touch": {
+    "minTarget": 48,
+    "hitSlop": { "top": 10, "right": 10, "bottom": 10, "left": 10 }
+  },
+  "zIndex": {
+    "base": 0,
+    "dropdown": 100,
+    "sticky": 200,
+    "modal": 300,
+    "popover": 400,
+    "tooltip": 500,
+    "toast": 600,
+    "loading": 700
+  },
+  "iconSizes": {
+    "xs": 16,
+    "sm": 20,
+    "md": 24,
+    "lg": 32,
+    "xl": 48,
+    "xxl": 64
+  },
+  "breakpoints": {
+    "sm": 640,
+    "md": 768,
+    "lg": 1024,
+    "xl": 1280,
+    "xxl": 1536
   }
 }

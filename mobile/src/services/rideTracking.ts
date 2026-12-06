@@ -1,8 +1,9 @@
 /**
- * Ride Tracking Service - Real-time GPS tracking integration
- * Connects to backend via WebSocket for live updates
+ * Ride Tracking Service - Real-time GPS tracking integration.
+ * Combines backend /live-trip polling with Socket.io room updates.
  */
 import { apiClient } from '../lib/api';
+import { locationTracking } from './location';
 
 export interface DriverLocation {
   latitude: number;
@@ -37,6 +38,7 @@ interface TrackingState {
 class RideTrackingService {
   private trackingStates = new Map<string, TrackingState>();
   private listeners = new Map<string, Set<(state: TrackingState) => void>>();
+  private cleanups = new Map<string, () => void>();
 
   connectToRide(rideId: string): { state: TrackingState; subscribe: (cb: (state: TrackingState) => void) => () => void } {
     const initialState: TrackingState = {
@@ -48,14 +50,26 @@ class RideTrackingService {
     };
     this.trackingStates.set(rideId, initialState);
 
-    this.fetchLiveRide(rideId);
+    void this.fetchLiveRide(rideId);
+
+    const leaveSocket = locationTracking.joinTripRoom(rideId);
+
+    const timer = setInterval(() => {
+      void this.fetchLiveRide(rideId);
+    }, 10_000);
+
+    this.cleanups.set(rideId, () => {
+      leaveSocket();
+      clearInterval(timer);
+    });
 
     return {
       state: initialState,
       subscribe: (callback: (state: TrackingState) => void) => {
-        const rideListeners = new Set([callback]);
-        this.listeners.set(rideId, rideListeners);
-        callback(initialState);
+        const existing = this.listeners.get(rideId) ?? new Set();
+        existing.add(callback);
+        this.listeners.set(rideId, existing);
+        callback(this.trackingStates.get(rideId) ?? initialState);
 
         return () => {
           this.listeners.get(rideId)?.delete(callback);
@@ -66,12 +80,28 @@ class RideTrackingService {
 
   private async fetchLiveRide(rideId: string): Promise<void> {
     try {
-      const response = await apiClient.get<RideTracking>(`rides/${rideId}/live`);
-      if (response.data) {
+      const response = await apiClient.get<{ snapshot?: Record<string, unknown> | null }>(
+        `live-trip?tripId=${encodeURIComponent(rideId)}`,
+      );
+      const snap = response.data?.snapshot;
+      if (snap) {
+        const pos = snap.driverPosition as { lat?: number; lng?: number } | undefined;
+        const mappedStatus: RideTracking['status'] =
+          snap.status === 'en_route'
+            ? 'in_progress'
+            : snap.status === 'driver_arrived'
+              ? 'driver_arrived'
+              : 'driver_en_route';
         this.updateTrackingState(rideId, {
-          location: response.data.driverLocation ?? null,
-          eta: response.data.eta ?? null,
-          status: response.data.status ?? null,
+          location: pos?.lat && pos?.lng
+            ? {
+                latitude: Number(pos.lat),
+                longitude: Number(pos.lng),
+                timestamp: String(snap.heartbeatAt ?? new Date().toISOString()),
+              }
+            : null,
+          eta: snap.timeLeftMinutes ? `${snap.timeLeftMinutes} min` : null,
+          status: mappedStatus,
           loading: false,
           error: null,
         });
@@ -101,6 +131,8 @@ class RideTrackingService {
   }
 
   disconnect(rideId: string): void {
+    this.cleanups.get(rideId)?.();
+    this.cleanups.delete(rideId);
     this.trackingStates.delete(rideId);
     this.listeners.delete(rideId);
   }

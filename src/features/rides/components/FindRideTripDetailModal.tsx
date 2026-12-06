@@ -219,7 +219,7 @@ export function FindRideTripDetailModal({
               <h2
                 style={{
                   color: 'var(--foreground)',
-                  fontWeight: 900,
+                  fontWeight: 800,
                   fontSize: '1.2rem',
                   margin: 0,
                 }}
@@ -295,7 +295,7 @@ export function FindRideTripDetailModal({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    fontWeight: 900,
+                    fontWeight: 800,
                     color: 'var(--foreground)',
                     fontSize: '1.1rem',
                     flexShrink: 0,
@@ -629,7 +629,7 @@ export function FindRideTripDetailModal({
               <div>
                 <div style={{ color: DS.sub, fontSize: '0.75rem', marginBottom: 4 }}>
                   {tx('findRideTripDetailModal.price_per_seat')}</div>
-                <div style={{ color: DS.cyan, fontWeight: 900, fontSize: '2rem' }}>
+                <div style={{ color: DS.cyan, fontWeight: 800, fontSize: '2rem' }}>
                   {priceQuote.finalPriceJod}{' '}
                   <span style={{ fontSize: '1rem', fontWeight: 600 }}>JOD</span>
                 </div>

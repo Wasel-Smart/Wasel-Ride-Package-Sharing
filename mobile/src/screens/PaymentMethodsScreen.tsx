@@ -1,10 +1,10 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Alert, Linking } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Alert, Modal, TextInput } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   PrimaryButton,
 } from '../components/MobilePrimitives';
-import { paymentService, createTopUpSession, type PaymentMethod } from '../services/payments';
+import { paymentService, type PaymentMethod } from '../services/payments';
 import { useAuth } from '../providers/AuthProvider';
 import { colors, spacing, typography } from '../theme';
 
@@ -32,34 +32,47 @@ export default function PaymentMethodsScreen() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [actionLoading, setActionLoading] = useState(false);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [cardLast4, setCardLast4] = useState('');
+  const [cardBrand, setCardBrand] = useState('Visa');
+  const [cardExpiry, setCardExpiry] = useState('');
   const userId = user?.id ?? '';
 
-  /**
-   * Opens the Stripe Checkout flow in the system browser to add a new card.
-   * After the user completes checkout and returns to the app, invalidating
-   * the payment-methods query re-fetches the updated list.
-   */
-  const handleAddCard = useCallback(async () => {
+  const handleAddCard = useCallback(() => {
     if (!userId) {
       Alert.alert('سجّل دخولك أولاً', 'تحتاج إلى حساب لإضافة بطاقة.');
       return;
     }
+    setCardLast4('');
+    setCardExpiry('');
+    setShowAddModal(true);
+  }, [userId]);
+
+  const submitAddMethod = useCallback(async () => {
+    const cleanLast4 = cardLast4.replace(/\D/g, '').slice(-4);
+    if (cleanLast4.length !== 4) {
+      Alert.alert('بيانات ناقصة', 'أدخل آخر 4 أرقام من البطاقة.');
+      return;
+    }
     setActionLoading(true);
     try {
-      const session = await createTopUpSession({ userId, amount: 0.01 }); // minimal amount to register card
-      if (session.checkoutUrl) {
-        await Linking.openURL(session.checkoutUrl);
-        // Refresh list when user returns to foreground (AppState listener is in WalletScreen)
-        void queryClient.invalidateQueries({ queryKey: ['payment-methods', userId] });
-      } else {
-        Alert.alert('خطأ', 'تعذّر فتح صفحة إضافة البطاقة. حاول مرة ثانية.');
+      const res = await paymentService.addPaymentMethod(userId, {
+        type: 'card',
+        provider: cardBrand.trim() || 'Visa',
+        token_reference: `pm_${cleanLast4}_${cardExpiry.trim() || '12/28'}`,
+      });
+      if (!res.success) {
+        throw new Error(res.error ?? 'تعذّر حفظ وسيلة الدفع.');
       }
+      setShowAddModal(false);
+      await queryClient.invalidateQueries({ queryKey: ['payment-methods', userId] });
+      Alert.alert('تم الحفظ', 'تمت إضافة وسيلة الدفع بنجاح.');
     } catch (err) {
-      Alert.alert('خطأ', err instanceof Error ? err.message : 'تعذّر فتح الدفع.');
+      Alert.alert('خطأ', err instanceof Error ? err.message : 'تعذّر إضافة وسيلة الدفع.');
     } finally {
       setActionLoading(false);
     }
-  }, [userId, queryClient]);
+  }, [cardBrand, cardExpiry, cardLast4, queryClient, userId]);
 
   const { data: methods, isLoading, error, refetch } = useQuery({
     queryKey: ['payment-methods', userId],
@@ -157,31 +170,67 @@ export default function PaymentMethodsScreen() {
             </View>
           </View>
 
-          {!method.isDefault ? (
-            <TouchableOpacity
-              onPress={() => handleSetPrimary(method.id)}
-              disabled={actionLoading}
-            >
-              <Text style={[styles.setPrimaryText, { color: colors.teal }]}>تعيين كافتراضي</Text>
-            </TouchableOpacity>
-          ) : (
+          <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+            {!method.isDefault && (
+              <TouchableOpacity
+                onPress={() => handleSetPrimary(method.id)}
+                disabled={actionLoading}
+              >
+                <Text style={[styles.setPrimaryText, { color: colors.teal }]}>تعيين كافتراضي</Text>
+              </TouchableOpacity>
+            )}
             <TouchableOpacity
               onPress={() => handleRemove(method.id)}
               disabled={actionLoading}
             >
               <Text style={[styles.setPrimaryText, { color: colors.red }]}>حذف</Text>
             </TouchableOpacity>
-          )}
+          </View>
         </View>
       ))}
 
       <PrimaryButton
-        label={actionLoading ? 'جاري الفتح...' : 'إضافة وسيلة دفع جديدة'}
+        label={actionLoading ? 'جاري الحفظ...' : 'إضافة وسيلة دفع جديدة'}
         icon="card"
         loading={actionLoading}
         onPress={handleAddCard}
         testID="add-payment-method"
       />
+
+      <Modal visible={showAddModal} transparent animationType="fade" onRequestClose={() => setShowAddModal(false)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 20 }}>
+          <View style={{ backgroundColor: colors.card, borderRadius: 14, padding: 18, gap: 12 }}>
+            <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink }}>إضافة بطاقة دفع</Text>
+            <TextInput
+              style={{ borderWidth: 1, borderColor: colors.line, borderRadius: 8, padding: 10, color: colors.ink }}
+              placeholder="النوع (Visa / Mastercard)"
+              placeholderTextColor={colors.muted}
+              value={cardBrand}
+              onChangeText={setCardBrand}
+            />
+            <TextInput
+              style={{ borderWidth: 1, borderColor: colors.line, borderRadius: 8, padding: 10, color: colors.ink }}
+              placeholder="آخر 4 أرقام من البطاقة *"
+              placeholderTextColor={colors.muted}
+              keyboardType="number-pad"
+              maxLength={4}
+              value={cardLast4}
+              onChangeText={setCardLast4}
+            />
+            <TextInput
+              style={{ borderWidth: 1, borderColor: colors.line, borderRadius: 8, padding: 10, color: colors.ink }}
+              placeholder="تاريخ الانتهاء (MM/YY)"
+              placeholderTextColor={colors.muted}
+              value={cardExpiry}
+              onChangeText={setCardExpiry}
+            />
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+              <PrimaryButton label="إلغاء" variant="outline" onPress={() => setShowAddModal(false)} />
+              <PrimaryButton label="حفظ" tone={colors.teal} loading={actionLoading} onPress={() => void submitAddMethod()} />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }

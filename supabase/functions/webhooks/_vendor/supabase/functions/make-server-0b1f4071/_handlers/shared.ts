@@ -2,7 +2,7 @@
 // Vendored from supabase/functions/make-server-0b1f4071/_handlers/shared.ts
 // by scripts/prepare-edge-bundles.mjs so that this function is a closed,
 // self-contained module graph. Edit the source of truth instead.
-﻿
+
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
 import { Client } from 'https://deno.land/x/postgres@v0.19.3/mod.ts';
 import Stripe from 'https://esm.sh/stripe@12.12.0?target=deno';
@@ -587,11 +587,17 @@ export function finalizeResponse ( request: Request, response: Response | undefi
 
 export function logUnhandledRouteError ( error: unknown, request: Request ): void {
   const { pathname } = new URL( request.url );
-  console.error( '[Edge] Unhandled request error', {
+  // Structured JSON line (parseable by log drains) -- message stays server-side.
+  console.error( JSON.stringify( {
+    ts: new Date().toISOString(),
+    level: 'error',
+    service: 'make-server-0b1f4071',
+    event: 'unhandled_route_error',
     path: pathname,
     method: request.method,
     message: error instanceof Error ? error.message : String( error ),
-  } );
+    trace_id: request.headers.get( 'x-trace-id' ) ?? undefined,
+  } ) );
 }
 
 export function sanitizedUnhandledErrorResponse (): Response {
@@ -752,6 +758,47 @@ export async function authenticateRequest ( request: Request ): Promise<AuthResu
   return { admin, authUser: authData.user, canonicalUser };
 }
 
+/**
+ * Step-up authentication for money-movement routes (withdrawals, sends).
+ * Any authenticated caller can read their wallet; only a caller whose
+ * session is at authenticator-assurance level 2 (MFA present) may move
+ * money out of it. Returns a Response to send when the check fails, or
+ * null when the caller passed.
+ */
+export async function requireAal2Token (
+  request: Request,
+  admin: ReturnType<typeof getAdminClient>,
+): Promise<Response | null> {
+  const authorization = request.headers.get( 'Authorization' ) ?? '';
+  const token = authorization.startsWith( 'Bearer ' ) ? authorization.slice( 7 ) : '';
+  if ( !token ) {return json( { error: 'Missing bearer token' }, 401 );}
+  try {
+    const { data: claimsData, error: claimsError } = await admin.auth.getClaims( token );
+    if ( claimsError ) {
+      console.error( '[auth] money-route assurance verification failed', claimsError.message );
+      return json(
+        { error: 'Unable to verify your authentication. Please try again.' },
+        503,
+      );
+    }
+    if ( claimsData?.claims.aal !== 'aal2' ) {
+      return json(
+        {
+          error: 'Multi-factor authentication is required to move money from your wallet.',
+          code: 'AAL2_REQUIRED',
+        },
+        403,
+      );
+    }
+    return null;
+  } catch ( verifyError ) {
+    console.error( '[auth] money-route assurance check threw', verifyError );
+    return json(
+      { error: 'Unable to verify your authentication. Please try again.' },
+      503,
+    );
+  }
+}
 export function constantTimeEqual ( a: string, b: string ): boolean {
   if ( a.length !== b.length ) {return false;}
   let result = 0;

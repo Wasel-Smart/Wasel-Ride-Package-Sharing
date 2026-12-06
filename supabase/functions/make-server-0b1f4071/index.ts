@@ -38,7 +38,9 @@ import {
   handleSetPushPreference,
 } from './_handlers/notifications.ts';
 import { handleSubmitReview } from './_handlers/reviews.ts';
-import { handleStripeWebhook, handleCliqWebhook, handleResendWebhook, handleTwilioWebhook, handleSendSmsHook } from './_handlers/webhooks.ts';
+import {
+  handleStripeWebhook, handleCliqWebhook, handleResendWebhook, handleTwilioWebhook, handleSendSmsHook } from './_handlers/webhooks.ts';
+import { logEvent, logHttpRequest } from './_shared/observability.ts';
 
 import {
   handleEnableDriverMode,
@@ -142,7 +144,23 @@ import {
   handleAddCredits,
   handleGenerateInvoice,
   handleGetInvoices,
+  handleCorporateInquiry,
 } from './_handlers/corporate.ts';
+import {
+  handleGetDriverProfile,
+  handleVehicleRequest,
+} from './_handlers/vehicles.ts';
+import {
+  handleBusRequest,
+} from './_handlers/bus.ts';
+import {
+  handleSafetyContactsRequest,
+  handleScheduledPickupsRequest,
+  handleSosDispatch,
+} from './_handlers/schedulingAndSafety.ts';
+import {
+  handleMovementMembershipRequest,
+} from './_handlers/movementMembership.ts';
 
 
 interface RouteDescriptor {
@@ -252,6 +270,81 @@ const ROUTES: RouteDescriptor[] = [
     methods: [ 'GET' ],
     test: ( path ) => path === '/live-trip',
     handle: ( request ) => handleGetLiveTrip( request ),
+  },
+  {
+    id: 'ride-live-alias',
+    methods: [ 'GET' ],
+    test: ( path ) => /^\/rides\/[^/]+\/live$/.test( path ),
+    handle: ( request, path ) => handleGetLiveTrip( request, decodeURIComponent( path.split( '/' )[ 2 ] ?? '' ) ),
+  },
+  {
+    id: 'vehicles',
+    test: ( path ) => path === '/vehicles' || path.startsWith( '/vehicles/' ),
+    handle: ( request, path ) => handleVehicleRequest( request, path ),
+  },
+  {
+    id: 'drivers-get',
+    methods: [ 'GET' ],
+    test: ( path ) => /^\/drivers\/[^/]+$/.test( path ),
+    handle: ( request, path ) => handleGetDriverProfile( request, path ),
+  },
+  {
+    id: 'bus',
+    test: ( path ) => path === '/bus/routes' || path === '/bus/bookings',
+    handle: ( request, path ) => handleBusRequest( request, path ),
+  },
+  {
+    id: 'scheduled-pickups',
+    test: ( path ) => path === '/scheduled-pickups' || path.startsWith( '/scheduled-pickups/' ),
+    handle: ( request, path ) => handleScheduledPickupsRequest( request, path ),
+  },
+  {
+    id: 'safety-contacts',
+    test: ( path ) => path === '/safety/contacts' || path.startsWith( '/safety/contacts/' ),
+    handle: ( request, path ) => handleSafetyContactsRequest( request, path ),
+  },
+  {
+    id: 'safety-sos',
+    methods: [ 'POST' ],
+    test: ( path ) => path === '/safety/sos',
+    handle: ( request ) => handleSosDispatch( request ),
+  },
+  // ── Movement Membership / Wasel Plus ────────────────────────────────────────
+  {
+    id: 'movement-membership-get',
+    methods: [ 'GET' ],
+    test: ( path ) => path === '/movement-membership',
+    handle: ( request ) => handleMovementMembershipRequest( request, '/movement-membership' ),
+  },
+  {
+    id: 'movement-membership-activate-plus',
+    methods: [ 'POST' ],
+    test: ( path ) => path === '/movement-membership/activate-plus',
+    handle: ( request ) => handleMovementMembershipRequest( request, '/movement-membership/activate-plus' ),
+  },
+  {
+    id: 'movement-membership-cancel-plus',
+    methods: [ 'POST' ],
+    test: ( path ) => path === '/movement-membership/cancel-plus',
+    handle: ( request ) => handleMovementMembershipRequest( request, '/movement-membership/cancel-plus' ),
+  },
+  {
+    id: 'movement-membership-start-pass',
+    methods: [ 'POST' ],
+    test: ( path ) => path === '/movement-membership/start-pass',
+    handle: ( request ) => handleMovementMembershipRequest( request, '/movement-membership/start-pass' ),
+  },
+  {
+    id: 'movement-membership-cancel-pass',
+    methods: [ 'POST' ],
+    test: ( path ) => path === '/movement-membership/cancel-pass',
+    handle: ( request ) => handleMovementMembershipRequest( request, '/movement-membership/cancel-pass' ),
+  },
+  {
+    id: 'movement-membership-record-activity',
+    methods: [ 'POST' ],
+    test: ( path ) => path === '/movement-membership/record-activity',
+    handle: ( request ) => handleMovementMembershipRequest( request, '/movement-membership/record-activity' ),
   },
   // ── Ride-in-progress state ────────────────────────────────────────────────
   // One record per user, shared by the Dashboard banner and LiveTripTracking so
@@ -620,6 +713,12 @@ const ROUTES: RouteDescriptor[] = [
     test: ( path ) => /^\/corporate\/organizations\/[^/]+\/invoices$/.test( path ),
     handle: ( request, path ) => handleGetInvoices( request, path ),
   },
+  {
+    id: 'corporate-inquiry',
+    methods: [ 'POST' ],
+    test: ( path ) => path === '/corporate/inquiry',
+    handle: ( request ) => handleCorporateInquiry( request ),
+  },
   // ── Driver & Vehicle Verification System ──────────────────────────────────
   // Literal admin/worker/webhook sub-paths are registered before the generic
   // patterns so a run id can never shadow a route name.
@@ -695,6 +794,19 @@ Deno.serve( async ( request: Request ) => {
   // and chained edge functions can correlate log entries without scanning.
   const trace = resolveTraceContext( request );
   let response: Response | undefined;
+  const startedAt = Date.now();
+
+  // Single completion path: every exit below funnels through done() so each
+  // request gets exactly one structured http_request access-log line with
+  // method, route, status, duration and trace correlation.
+  const done = ( res: Response ): Response => {
+    const traced = withTrace( finalizeResponse( request, res ) );
+    logHttpRequest( 'make-server-0b1f4071', request, traced.status, Date.now() - startedAt, {
+      trace_id: trace.traceId,
+      span_id: trace.spanId,
+    } );
+    return traced;
+  };
 
   const withTrace = ( res: Response ): Response => {
     const headers = new Headers( res.headers );
@@ -705,12 +817,12 @@ Deno.serve( async ( request: Request ) => {
 
   if ( !isOriginAllowed( request ) ) {
     response = json( { error: 'Origin not allowed' }, 403 );
-    return withTrace( finalizeResponse( request, response ) );
+    return done( response );
   }
 
   if ( request.method === 'OPTIONS' ) {
     response = noContent();
-    return withTrace( finalizeResponse( request, response ) );
+    return done( response );
   }
 
   try {
@@ -722,12 +834,12 @@ Deno.serve( async ( request: Request ) => {
 
     const securityResponse = enforceRequestSecurity( request, path );
     if ( securityResponse ) {
-      return withTrace( finalizeResponse( request, securityResponse ) );
+      return done( securityResponse );
     }
 
     if ( request.method === 'GET' && path === '/health' ) {
       response = await handleHealth( request );
-      return withTrace( finalizeResponse( request, response ) );
+      return done( response );
     }
 
     response = await resolveRoute( request );
@@ -736,5 +848,5 @@ Deno.serve( async ( request: Request ) => {
     response = sanitizedUnhandledErrorResponse();
   }
 
-  return withTrace( finalizeResponse( request, response ?? json( { error: 'Route not found' }, 404 ) ) );
+  return done( response ?? json( { error: 'Route not found' }, 404 ) );
 } );

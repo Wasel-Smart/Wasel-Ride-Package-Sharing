@@ -205,7 +205,7 @@ export function SectionHead({
             <h1
               style={{
                 color: DS.text,
-                fontWeight: 900,
+                fontWeight: 800,
                 fontSize: '1.35rem',
                 margin: 0,
                 lineHeight: 1.15,

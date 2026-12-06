@@ -38,7 +38,7 @@ jobs:
         shell: bash
         env:
           # The secret should contain your full production API URL, e.g.,
-          # https://zexlxabdcsjefptmjhuq.supabase.co/functions/v1/make-server-0b1f4071
+          # https://abkppuprydocccriuitk.supabase.co/functions/v1/make-server-0b1f4071
           WASEL_PROD_API_URL: ${{ secrets.WASEL_PROD_API_URL }}
 
       - name: 4. Make script executable

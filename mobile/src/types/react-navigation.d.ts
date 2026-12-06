@@ -14,7 +14,11 @@ declare module '@react-navigation/native' {
   export function NavigationContainer(props: NavigationContainerProps): ReactElement;
   export function useNavigation<T = unknown>(): T;
   export function useRoute<T = unknown>(): { params?: T };
-  export type RouteProp<ParamList, RouteName extends keyof ParamList> = {
+  export function useFocusEffect(effect: () => void | (() => void)): void;
+  export type RouteProp<
+    ParamList extends Record<string, object | undefined>,
+    RouteName extends keyof ParamList = keyof ParamList,
+  > = {
     key: string;
     name: RouteName;
     params: ParamList[RouteName];

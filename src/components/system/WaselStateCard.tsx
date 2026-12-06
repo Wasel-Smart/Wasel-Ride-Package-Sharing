@@ -149,7 +149,7 @@ export const WaselStateCard = memo(({
               fontSize: '1.95rem',
               lineHeight: 1.06,
               letterSpacing: 0,
-              fontWeight: 900,
+              fontWeight: 800,
             }}
           >
             {title}

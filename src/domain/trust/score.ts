@@ -40,7 +40,7 @@ const finiteNumber = (value: unknown, fallback = 0) => {
  * at full marks; the score itself is clamped to TRUST_SCORE_MAX.
  */
 export function deriveAccountTrustScoreFactors(input: TrustScoreInput): TrustScoreFactor[] {
-  const trips = Math.max(0, finiteNumber(input.trips));
+  const rawTrips = Number(input.trips); const trips = Number.isNaN(rawTrips) ? 0 : Math.max(0, Math.min(rawTrips, Infinity));
   const rating = Math.max(0, Math.min(5, finiteNumber(input.rating)));
   const bothVerified = Boolean(input.emailVerified && input.phoneVerified);
 

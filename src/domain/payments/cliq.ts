@@ -33,8 +33,7 @@ export function isValidJordanCliqPhone ( phone: string ): boolean {
 }
 
 /**
- * Validates a Jordanian IBAN (30 characters, starts with JO):
- * country (2) + check digits (2) + bank code (4 letters) + branch (4) + account (18).
+ * Validates a Jordanian IBAN (30 characters, starts with JO).
  */
 export function isValidJordanIban ( iban: string ): boolean {
   const cleaned = iban.replace( /\s/g, '' ).toUpperCase();

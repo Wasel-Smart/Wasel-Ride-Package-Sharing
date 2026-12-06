@@ -21,6 +21,102 @@ export const WASEL_EDGE_FUNCTION: EdgeFunctionConfig = {
 };
 
 /**
+ * Specialized edge functions for domain-specific operations
+ */
+export const SPECIALIZED_EDGE_FUNCTIONS: Record<string, EdgeFunctionConfig> = {
+  tripService: {
+    name: 'trip-service',
+    version: 'v1.0.0',
+    hash: 'trip-service',
+    description: 'Trip management, matching, and lifecycle operations',
+  },
+  bookingService: {
+    name: 'booking-service',
+    version: 'v1.0.0',
+    hash: 'booking-service',
+    description: 'Booking creation, cancellation, and management',
+  },
+  packageService: {
+    name: 'package-service',
+    version: 'v1.0.0',
+    hash: 'package-service',
+    description: 'Package delivery operations and tracking',
+  },
+  mobilityService: {
+    name: 'mobility-service',
+    version: 'v1.0.0',
+    hash: 'mobility-service',
+    description: 'Mobility OS, live data, and corridor intelligence',
+  },
+  trustService: {
+    name: 'trust-service',
+    version: 'v1.0.0',
+    hash: 'trust-service',
+    description: 'Verification, trust scores, and safety operations',
+  },
+  profileService: {
+    name: 'profile-service',
+    version: 'v1.0.0',
+    hash: 'profile-service',
+    description: 'User profile and identity management',
+  },
+  phoneService: {
+    name: 'phone-service',
+    version: 'v1.0.0',
+    hash: 'phone-service',
+    description: 'Phone verification and OTP delivery',
+  },
+  cliqPayments: {
+    name: 'cliq-payments',
+    version: 'v1.0.0',
+    hash: 'cliq-payments',
+    description: 'CliQ (Jordan) payment integration',
+  },
+  webhooks: {
+    name: 'webhooks',
+    version: 'v1.0.0',
+    hash: 'webhooks',
+    description: 'Incoming webhook handlers (Stripe, CliQ, Resend, Twilio)',
+  },
+  matchingWorker: {
+    name: 'matching-worker',
+    version: 'v1.0.0',
+    hash: 'matching-worker',
+    description: 'Background trip/driver matching worker',
+  },
+  outboxWorker: {
+    name: 'outbox-worker',
+    version: 'v1.0.0',
+    hash: 'outbox-worker',
+    description: 'Communication outbox processing worker',
+  },
+  eventBrokerProxy: {
+    name: 'event-broker-proxy',
+    version: 'v1.0.0',
+    hash: 'event-broker-proxy',
+    description: 'Event broker proxy for real-time updates',
+  },
+  rateLimitedApi: {
+    name: 'rate-limited-api',
+    version: 'v1.0.0',
+    hash: 'rate-limited-api',
+    description: 'Rate-limited API gateway with CORS handling',
+  },
+  gdprDeletionScheduler: {
+    name: 'gdpr-deletion-scheduler',
+    version: 'v1.0.0',
+    hash: 'gdpr-deletion-scheduler',
+    description: 'GDPR data deletion scheduler',
+  },
+  stripeSetup: {
+    name: 'stripe-setup',
+    version: 'v1.0.0',
+    hash: 'stripe-setup',
+    description: 'Stripe Connect onboarding and setup',
+  },
+};
+
+/**
  * Retired compatibility edge function. All payment operations belong to the
  * primary backend; this endpoint now returns 410 for old clients.
  */
@@ -90,6 +186,12 @@ export function getEdgeFunctionVersion(): string {
     return STRIPE_PAYMENTS_FUNCTION.version;
   }
 
+  for (const fn of Object.values(SPECIALIZED_EDGE_FUNCTIONS)) {
+    if (name === fn.hash) {
+      return fn.version;
+    }
+  }
+
   return 'unknown';
 }
 
@@ -112,5 +214,5 @@ export function buildEdgeFunctionUrl(
  * Get all configured edge functions
  */
 export function getAllEdgeFunctions(): EdgeFunctionConfig[] {
-  return [WASEL_EDGE_FUNCTION, STRIPE_PAYMENTS_FUNCTION];
+  return [WASEL_EDGE_FUNCTION, STRIPE_PAYMENTS_FUNCTION, ...Object.values(SPECIALIZED_EDGE_FUNCTIONS)];
 }

@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
+import { z } from 'https://esm.sh/zod@3.23.8';
 import { calculatePackageDeliveryFee } from './_shared/package-pricing.ts';
 import { checkDbRateLimit } from './_shared/rate-limiter.ts';
 
@@ -196,19 +197,7 @@ async function authenticateRequest(request: Request) {
   if (!canonicalUser) {
     const fallback = await admin.from('users').select('*').eq('id', authData.user.id).maybeSingle();
     canonicalUser = fallback.data;
-    if (fallback.error || !canonicalUser) {
-      // New user: profile trigger may not have fired yet -- create the row
-      const { data: created, error: createErr } = await admin.from('users').insert({
-        id: authData.user.id,
-        auth_user_id: authData.user.id,
-        email: authData.user.email ?? '',
-        full_name: authData.user.user_metadata?.full_name ?? authData.user.email ?? '',
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      }).select('*').maybeSingle();
-      if (createErr || !created) { return { error: json({ error: 'User not found' }, 404) }; }
-      canonicalUser = created;
-    }
+    if (fallback.error || !canonicalUser) {return { error: json({ error: 'User not found' }, 404) };}
   }
   return { admin, authUser: authData.user, canonicalUser };
 }
@@ -259,88 +248,38 @@ function parseEntityRoute(path: string, prefix: string) {
   return { id: decodeURIComponent(match[1]), action: match[2] ? decodeURIComponent(match[2]) : null };
 }
 
+// ---------------------------------------------------------------------------
+// Zod: the create-package body is validated before anything is written.
+// ---------------------------------------------------------------------------
+const coordsSchema = z.object({
+  lat: z.coerce.number().min(-90).max(90),
+  lng: z.coerce.number().min(-180).max(180),
+}).strip();
 
-/**
- * releaseEscrowToDriver — called after delivery is verified.
- * Atomically:
- *   1. Reads the package's carrier_id and delivery_fee.
- *   2. Finds or creates the carrier's wallet row.
- *   3. Credits the delivery_fee to the carrier's wallet balance.
- *   4. Inserts a wallet_transactions row (direction: credit, type: package_delivery_payout).
- *   5. Marks packages.escrow_released = true.
- * Returns { released: true } or throws on failure.
- */
-async function releaseEscrowToDriver(admin: ReturnType<typeof getAdminClient>, packageId: string): Promise<{ released: boolean; amount: number }> {
-  // 1. Load package with fee and carrier
-  const { data: pkg, error: pkgErr } = await admin
-    .from('packages')
-    .select('package_id, carrier_id, delivery_fee, fee_amount, escrow_released')
-    .eq('package_id', packageId)
-    .maybeSingle();
-  if (pkgErr) { throw new Error(`releaseEscrow: package lookup failed: ${pkgErr.message}`); }
-  if (!pkg) { throw new Error('releaseEscrow: package not found'); }
-  if (pkg.escrow_released) { return { released: false, amount: 0 }; } // idempotent
-  const carrierId = String(pkg.carrier_id ?? '');
-  if (!carrierId) { return { released: false, amount: 0 }; } // no carrier assigned yet
-  const amount = toNumber(pkg.delivery_fee ?? pkg.fee_amount, 0);
-  if (amount <= 0) { return { released: false, amount: 0 }; }
+const createPackageSchema = z.object({
+  receiver_name: z.string().trim().min(2).max(120),
+  receiver_phone: z.string().trim().min(7).max(20),
+  origin_name: z.string().trim().min(2).max(160).optional(),
+  from: z.string().trim().min(2).max(160).optional(),
+  destination_name: z.string().trim().min(2).max(160).optional(),
+  to: z.string().trim().min(2).max(160).optional(),
+  origin_coords: coordsSchema.optional(),
+  destination_coords: coordsSchema.optional(),
+  size: z.enum(['small', 'medium', 'large', 'xlarge']).default('medium'),
+  weight: z.coerce.number().min(0).max(100).default(0),
+  description: z.string().trim().max(500).default(''),
+  declared_value: z.coerce.number().min(0).max(10000).default(0),
+  fragile: z.coerce.boolean().default(false),
+}).strip();
 
-  // 2. Find or create wallet row for carrier
-  const { data: wallet, error: walletErr } = await admin
-    .from('wallets')
-    .select('wallet_id, balance, currency_code')
-    .eq('user_id', carrierId)
-    .maybeSingle();
-  if (walletErr) { throw new Error(`releaseEscrow: wallet lookup failed: ${walletErr.message}`); }
+const verifyCodeSchema = z.object({
+  code: z.string().trim().regex(/^[0-9]{6}$/),
+}).strip();
 
-  let walletId: string;
-  let currentBalance: number;
-  if (!wallet) {
-    const { data: newWallet, error: createErr } = await admin
-      .from('wallets')
-      .insert({ user_id: carrierId, balance: 0, currency_code: 'JOD' })
-      .select('wallet_id, balance')
-      .single();
-    if (createErr || !newWallet) { throw new Error(`releaseEscrow: wallet create failed: ${createErr?.message}`); }
-    walletId = String(newWallet.wallet_id);
-    currentBalance = 0;
-  } else {
-    walletId = String(wallet.wallet_id);
-    currentBalance = toNumber(wallet.balance, 0);
-  }
-
-  // 3. Credit balance
-  const newBalance = Math.round((currentBalance + amount) * 100) / 100;
-  const { error: balanceErr } = await admin
-    .from('wallets')
-    .update({ balance: newBalance, updated_at: new Date().toISOString() })
-    .eq('wallet_id', walletId);
-  if (balanceErr) { throw new Error(`releaseEscrow: balance update failed: ${balanceErr.message}`); }
-
-  // 4. Record transaction
-  const { error: txErr } = await admin.from('wallet_transactions').insert({
-    wallet_id: walletId,
-    user_id: carrierId,
-    amount,
-    direction: 'credit',
-    transaction_type: 'package_delivery_payout',
-    reference_id: packageId,
-    reference_type: 'package',
-    description: `Package delivery payout for ${packageId}`,
-    currency_code: 'JOD',
-    status: 'completed',
-    metadata: JSON.stringify({ packageId, source: 'escrow_release' }),
-  });
-  if (txErr) { throw new Error(`releaseEscrow: transaction insert failed: ${txErr.message}`); }
-
-  // 5. Mark escrow released
-  const { error: escrowErr } = await admin
-    .from('packages')
-    .update({ escrow_released: true, escrow_released_at: new Date().toISOString() })
-    .eq('package_id', packageId);
-  if (escrowErr) { throw new Error(`releaseEscrow: escrow flag update failed: ${escrowErr.message}`); }
-
-  return { released: true, amount };
+function zodFail(result: { success: boolean; error?: z.ZodError }): Response {
+  const first = result.error?.issues?.[0];
+  const field = first?.path?.join('.') ?? 'body';
+  return json({ error: `Invalid request: ${field} ${first?.message ?? 'is invalid'}.` }, 400);
 }
 // eslint-disable-next-line complexity
 async function handlePackageRequest(request: Request, path: string) {
@@ -348,7 +287,10 @@ async function handlePackageRequest(request: Request, path: string) {
   if ('error' in auth) {return auth.error;}
 
   if (request.method === 'POST' && path === '/packages') {
-    const body = await request.json().catch(() => ({}));
+    const rawBody = await request.json().catch(() => ({}));
+    const parsedBody = createPackageSchema.safeParse(rawBody);
+    if (!parsedBody.success) {return zodFail(parsedBody as { success: boolean; error: z.ZodError });}
+    const body = parsedBody.data;
 
     // Distributed rate limit: 10 package creations per hour per user.
     const rl = await checkDbRateLimit(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, auth.canonicalUser.id, 'package-create', { maxAttempts: 10, windowMinutes: 60 });
@@ -400,7 +342,11 @@ async function handlePackageRequest(request: Request, path: string) {
   }
 
   const packageRoute = parseEntityRoute(path, 'packages');
-  if (request.method === 'GET' && packageRoute?.id) {
+  // List routes ('/packages/sender/...', '/packages/carrier/...') parse as
+  // packageRoute.id === 'sender'/'carrier'; guard the single-package GET so
+  // it only fires for a real package id.
+  const isListKeyword = ['sender', 'carrier', 'track'].includes(String(packageRoute?.id));
+  if (request.method === 'GET' && packageRoute?.id && !isListKeyword) {
     const { data, error } = await auth.admin.from('packages').select('*').eq('package_id', packageRoute.id).maybeSingle();
     if (error) {return json({ error: 'Internal server error' }, 500);}
     if (!data) {return json({ error: 'Package not found' }, 404);}
@@ -420,10 +366,38 @@ async function handlePackageRequest(request: Request, path: string) {
     return json((Array.isArray(data) ? data : []).map(mapPackageRow));
   }
 
+  // Packages assigned to the signed-in carrier (driver). Powers the carrier
+  // handoff console: the driver needs the list to know which parcels to
+  // collect, then enters the sender's pickup code / receiver's delivery code.
+  if (request.method === 'GET' && path.startsWith('/packages/carrier/')) {
+    const userId = path.split('/packages/carrier/')[1]?.split('/')[0];
+    if (!userId) {return json({ error: 'User ID required' }, 400);}
+    if (userId !== auth.canonicalUser.id && userId !== auth.authUser.id) {
+      return json({ error: 'Not authorized to view these packages.' }, 403);
+    }
+    const { data, error } = await auth.admin.from('packages').select('*').eq('carrier_id', auth.canonicalUser.id).order('created_at', { ascending: false });
+    if (error) {return json({ error: 'Internal server error' }, 500);}
+    return json((Array.isArray(data) ? data : []).map(mapPackageRow));
+  }
+
+  // Tracking lookup by the public tracking number (WSL-PKG-...). Sender or
+  // carrier only; the row carries no code hashes (mapPackageRow strips them).
+  if (request.method === 'GET' && path.startsWith('/packages/track/')) {
+    const trackingId = decodeURIComponent(path.split('/packages/track/')[1] ?? '').trim().toUpperCase();
+    if (!trackingId) {return json({ error: 'Tracking ID required' }, 400);}
+    const { data, error } = await auth.admin.from('packages').select('*').eq('tracking_number', trackingId).maybeSingle();
+    if (error) {return json({ error: 'Internal server error' }, 500);}
+    if (!data) {return json({ error: 'Package not found' }, 404);}
+    const isOwner = data.sender_id === auth.canonicalUser.id || data.carrier_id === auth.canonicalUser.id;
+    if (!isOwner) {return json({ error: 'Not authorized to view this package.' }, 403);}
+    return json(mapPackageRow(data));
+  }
+
   if (request.method === 'POST' && packageRoute?.id && packageRoute.action === 'verify-pickup') {
-    const body = await request.json().catch(() => ({}));
-    const submittedCode = typeof body.code === 'string' ? body.code.trim() : '';
-    if (!submittedCode) {return json({ error: 'Verification code is required' }, 400);}
+    const rawBody = await request.json().catch(() => ({}));
+    const parsedCode = verifyCodeSchema.safeParse(rawBody);
+    if (!parsedCode.success) {return zodFail(parsedCode as { success: boolean; error: z.ZodError });}
+    const submittedCode = parsedCode.data.code;
     const { data: pkg, error: pkgErr } = await auth.admin.from('packages').select('package_id, sender_id, carrier_id, pickup_verification_code, pickup_verified, status').eq('package_id', packageRoute.id).maybeSingle();
     if (pkgErr) {return json({ error: 'Internal server error' }, 500);}
     if (!pkg) {return json({ error: 'Package not found' }, 404);}
@@ -441,10 +415,11 @@ async function handlePackageRequest(request: Request, path: string) {
   }
 
   if (request.method === 'POST' && packageRoute?.id && packageRoute.action === 'verify-delivery') {
-    const body = await request.json().catch(() => ({}));
-    const submittedCode = typeof body.code === 'string' ? body.code.trim() : '';
-    if (!submittedCode) {return json({ error: 'Verification code is required' }, 400);}
-    const { data: pkg, error: pkgErr } = await auth.admin.from('packages').select('package_id, sender_id, carrier_id, delivery_verification_code, delivery_verified, status').eq('package_id', packageRoute.id).maybeSingle();
+    const rawBody = await request.json().catch(() => ({}));
+    const parsedCode = verifyCodeSchema.safeParse(rawBody);
+    if (!parsedCode.success) {return zodFail(parsedCode as { success: boolean; error: z.ZodError });}
+    const submittedCode = parsedCode.data.code;
+    const { data: pkg, error: pkgErr } = await auth.admin.from('packages').select('package_id, sender_id, carrier_id, trip_id, delivery_verification_code, delivery_verified, status, escrow_status').eq('package_id', packageRoute.id).maybeSingle();
     if (pkgErr) {return json({ error: 'Internal server error' }, 500);}
     if (!pkg) {return json({ error: 'Package not found' }, 404);}
     // Only the carrier may confirm delivery.
@@ -455,14 +430,19 @@ async function handlePackageRequest(request: Request, path: string) {
     if (!constantTimeEqual(submittedHash, String(pkg.delivery_verification_code))) {
       return json({ error: 'Invalid delivery code.' }, 400);
     }
-    const { data, error } = await auth.admin.from('packages').update({ delivery_verified: true, status: 'delivered', delivered_at: new Date().toISOString(), delivery_verified_at: new Date().toISOString() }).eq('package_id', packageRoute.id).select('*').single();
+    // Resolve the carrier's driver row: the payout RPC is keyed by driver_id.
+    const { data: driverRow } = await auth.admin.from('drivers').select('driver_id').eq('user_id', pkg.carrier_id).maybeSingle();
+    if (!driverRow) {return json({ error: 'Carrier driver record not found.' }, 409);}
+    // Atomic settlement: credits the driver wallet (commission split), records
+    // the platform fee, sets package_status=delivered and writes the event.
+    // Runs at most once per package (guarded by delivery_verified above).
+    const { error: settleErr } = await auth.admin.rpc('app_confirm_package_delivery', { p_package_id: packageRoute.id, p_driver_id: driverRow.driver_id });
+    if (settleErr) {return json({ error: 'Internal server error' }, 500);}
+    // The RPC owns status and money; this update records the verification
+    // timestamps and the escrow release on the row the API returns.
+    const { data, error } = await auth.admin.from('packages').update({ delivery_verified: true, status: 'delivered', delivered_at: new Date().toISOString(), delivery_verified_at: new Date().toISOString(), escrow_status: 'released' }).eq('package_id', packageRoute.id).select('*').single();
     if (error) {return json({ error: 'Internal server error' }, 500);}
-    // Release escrow: credit delivery fee to carrier wallet
-    let escrowResult = { released: false, amount: 0 };
-    try { escrowResult = await releaseEscrowToDriver(auth.admin, packageRoute.id); } catch (escrowErr) {
-      console.error(JSON.stringify({ level: 'error', service: 'package-service', message: 'escrow release failed', packageId: packageRoute.id, detail: escrowErr instanceof Error ? escrowErr.message : String(escrowErr) }));
-    }
-    return json({ ok: true, package: mapPackageRow(data), escrow: escrowResult });
+    return json({ ok: true, package: mapPackageRow(data), payout: 'released' });
   }
 
   if (request.method === 'POST' && packageRoute?.id && packageRoute.action === 'deliver') {
@@ -481,14 +461,13 @@ async function handlePackageRequest(request: Request, path: string) {
     if (!constantTimeEqual(submittedHash, String(pkg.delivery_verification_code))) {
       return json({ error: 'Invalid delivery code.' }, 400);
     }
-    const { data, error } = await auth.admin.from('packages').update({ status: 'delivered', delivered_at: new Date().toISOString(), delivery_verified: true, delivery_verified_at: new Date().toISOString() }).eq('package_id', packageRoute.id).select('*').single();
+    const { data: driverRow } = await auth.admin.from('drivers').select('driver_id').eq('user_id', pkg.carrier_id).maybeSingle();
+    if (!driverRow) {return json({ error: 'Carrier driver record not found.' }, 409);}
+    const { error: settleErr } = await auth.admin.rpc('app_confirm_package_delivery', { p_package_id: packageRoute.id, p_driver_id: driverRow.driver_id });
+    if (settleErr) {return json({ error: 'Internal server error' }, 500);}
+    const { data, error } = await auth.admin.from('packages').update({ status: 'delivered', delivered_at: new Date().toISOString(), delivery_verified: true, delivery_verified_at: new Date().toISOString(), escrow_status: 'released' }).eq('package_id', packageRoute.id).select('*').single();
     if (error) {return json({ error: 'Internal server error' }, 500);}
-    // Release escrow: credit delivery fee to carrier wallet
-    let escrowResult = { released: false, amount: 0 };
-    try { escrowResult = await releaseEscrowToDriver(auth.admin, packageRoute.id); } catch (escrowErr) {
-      console.error(JSON.stringify({ level: 'error', service: 'package-service', message: 'escrow release failed (legacy)', packageId: packageRoute.id, detail: escrowErr instanceof Error ? escrowErr.message : String(escrowErr) }));
-    }
-    return json({ ...mapPackageRow(data), escrow: escrowResult });
+    return json(mapPackageRow(data));
   }
 
   return undefined;

@@ -3,6 +3,7 @@ export type OfflineActionType =
   | 'RIDE_CANCEL'
   | 'RIDE_RATING'
   | 'PACKAGE_REQUEST'
+  | 'BUS_BOOKING'
   | 'PROFILE_UPDATE'
   | 'SCHEDULED_RIDE_CREATE'
   | 'ISSUE_REPORT';

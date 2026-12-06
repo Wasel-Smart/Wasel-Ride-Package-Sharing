@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Modal, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import {
   ActionRow,
   InfoCard,
@@ -8,15 +8,24 @@ import {
   ScreenShell,
   SectionHeader,
 } from '../components/MobilePrimitives';
+import { apiClient } from '../lib/api';
 import { useAuth } from '../providers/AuthProvider';
 import { biometricAuth } from '../services/biometricAuth';
 import { colors, radii, spacing } from '../theme';
 
+type ActiveModal = null | 'password' | 'email' | 'phone' | 'delete';
+
 export default function SecuritySettingsScreen() {
-  const { signOut, signOutAllDevices, changePassword, updateEmail, updatePhone } = useAuth();
+  const { user, signOut, signOutAllDevices, changePassword, updateEmail, updatePhone } = useAuth();
   const [biometricEnabled, setBiometricEnabled] = useState(biometricAuth.isEnabled());
   const [biometricSupported] = useState(biometricAuth.isSupported());
   const [loading, setLoading] = useState(false);
+  const [activeModal, setActiveModal] = useState<ActiveModal>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [newEmail, setNewEmail] = useState('');
+  const [newPhone, setNewPhone] = useState('');
+  const [deleteReason, setDeleteReason] = useState('');
 
   const handleToggleBiometric = useCallback(async () => {
     if (biometricEnabled) {
@@ -37,78 +46,110 @@ export default function SecuritySettingsScreen() {
   }, [biometricEnabled, biometricSupported]);
 
   const handleChangePassword = useCallback(() => {
-    Alert.alert(
-      'Change Password',
-      'Enter your new password below.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Change',
-          onPress: async () => {
-            try {
-              await changePassword('new-password-123');
-              Alert.alert('Success', 'Password changed successfully.');
-            } catch {
-              Alert.alert('Error', 'Failed to change password.');
-            }
-          },
-        },
-      ],
-    );
-  }, [changePassword]);
+    setNewPassword('');
+    setConfirmPassword('');
+    setActiveModal('password');
+  }, []);
+
+  const submitPasswordChange = useCallback(async () => {
+    if (newPassword.length < 8) {
+      Alert.alert('كلمة مرور قصيرة', 'يجب أن تكون كلمة المرور 8 أحرف على الأقل.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      Alert.alert('غير متطابقة', 'كلمتا المرور غير متطابقتين.');
+      return;
+    }
+    setLoading(true);
+    try {
+      await changePassword(newPassword);
+      setActiveModal(null);
+      Alert.alert('تم بنجاح', 'تم تغيير كلمة المرور بنجاح.');
+    } catch (err) {
+      Alert.alert('خطأ', err instanceof Error ? err.message : 'فشل تغيير كلمة المرور.');
+    } finally {
+      setLoading(false);
+    }
+  }, [changePassword, confirmPassword, newPassword]);
 
   const handleChangeEmail = useCallback(() => {
-    Alert.prompt(
-      'Change Email',
-      'Enter your new email address:',
-      async (newEmail: string) => {
-        if (!newEmail) return;
-        try {
-          await updateEmail(newEmail);
-          Alert.alert('Success', 'Email updated. Please verify your new email.');
-        } catch {
-          Alert.alert('Error', 'Failed to update email.');
-        }
-      },
-      undefined,
-      '',
-      'email-address',
-    );
-  }, [updateEmail]);
+    setNewEmail(user?.email ?? '');
+    setActiveModal('email');
+  }, [user?.email]);
+
+  const submitEmailChange = useCallback(async () => {
+    const trimmed = newEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      Alert.alert('بريد غير صالح', 'أدخل بريداً إلكترونياً صحيحاً.');
+      return;
+    }
+    setLoading(true);
+    try {
+      await updateEmail(trimmed);
+      setActiveModal(null);
+      Alert.alert('تم بنجاح', 'تم إرسال رسالة تأكيد لبريدك الجديد.');
+    } catch (err) {
+      Alert.alert('خطأ', err instanceof Error ? err.message : 'فشل تحديث البريد الإلكتروني.');
+    } finally {
+      setLoading(false);
+    }
+  }, [newEmail, updateEmail]);
 
   const handleChangePhone = useCallback(() => {
-    Alert.prompt(
-      'Change Phone',
-      'Enter your new phone number (+962XXXXXXXXX):',
-      async (newPhone: string) => {
-        if (!newPhone) return;
-        try {
-          await updatePhone(newPhone);
-          Alert.alert('Success', 'Phone number updated.');
-        } catch {
-          Alert.alert('Error', 'Failed to update phone number.');
-        }
-      },
-      undefined,
-      '',
-      'phone-pad',
-    );
-  }, [updatePhone]);
+    setNewPhone('');
+    setActiveModal('phone');
+  }, []);
+
+  const submitPhoneChange = useCallback(async () => {
+    const cleaned = newPhone.replace(/[^\d+]/g, '');
+    if (!/^\+?\d{8,15}$/.test(cleaned)) {
+      Alert.alert('رقم غير صالح', 'أدخل رقم هاتف صحيح مثل +962791234567.');
+      return;
+    }
+    setLoading(true);
+    try {
+      await updatePhone(cleaned);
+      setActiveModal(null);
+      Alert.alert('تم بنجاح', 'تم تحديث رقم الهاتف.');
+    } catch (err) {
+      Alert.alert('خطأ', err instanceof Error ? err.message : 'فشل تحديث رقم الهاتف.');
+    } finally {
+      setLoading(false);
+    }
+  }, [newPhone, updatePhone]);
+
+  const handleExportData = useCallback(async () => {
+    setLoading(true);
+    try {
+      await apiClient.post('gdpr/exports', {});
+      Alert.alert('تم إرسال الطلب', 'تم تسجيل طلب تصدير بياناتك الشخصية وفق GDPR.');
+    } catch (err) {
+      Alert.alert('تعذر التصدير', err instanceof Error ? err.message : 'تعذر طلب تصدير البيانات.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   const handleDeleteAccount = useCallback(() => {
-    Alert.alert(
-      'Delete Account',
-      'Are you sure you want to delete your account? This action cannot be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => { setLoading(true); try { await signOut(); } finally { setLoading(false); } },
-        },
-      ],
-    );
-  }, [signOut]);
+    setDeleteReason('');
+    setActiveModal('delete');
+  }, []);
+
+  const confirmDeleteAccount = useCallback(async () => {
+    setLoading(true);
+    try {
+      await apiClient.post('gdpr/deletions', {
+        reason: deleteReason.trim() || 'User requested account deletion from mobile app',
+      });
+      setActiveModal(null);
+      await signOut();
+      Alert.alert('تمت جدولة الحذف', 'تم تسجيل طلب حذف الحساب وتأمين جلساتك.');
+    } catch (err) {
+      Alert.alert('خطأ', err instanceof Error ? err.message : 'فشل إرسال طلب حذف الحساب.');
+    } finally {
+      setLoading(false);
+    }
+  }, [deleteReason, signOut]);
 
   const handleSignOutAll = useCallback(() => {
     Alert.alert(
@@ -139,12 +180,104 @@ export default function SecuritySettingsScreen() {
           <ActionRow icon="call" label="تغيير رقم الهاتف" onPress={handleChangePhone} />
         </PremiumPanel>
         <PremiumPanel>
+          <ActionRow icon="download" label="تصدير بياناتي (GDPR)" onPress={() => void handleExportData()} />
           <ActionRow icon="phone-portrait" label="تسجيل الخروج من جميع الأجهزة" onPress={handleSignOutAll} />
         </PremiumPanel>
         <PremiumPanel>
           <ActionRow destructive icon="trash" label="حذف الحساب" onPress={handleDeleteAccount} />
         </PremiumPanel>
       </ScrollView>
+
+      <Modal visible={activeModal !== null} transparent animationType="fade" onRequestClose={() => setActiveModal(null)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            {activeModal === 'password' && (
+              <>
+                <Text style={styles.modalTitle}>تغيير كلمة المرور</Text>
+                <TextInput
+                  style={styles.modalInput}
+                  placeholder="كلمة المرور الجديدة (8 أحرف فأكثر)"
+                  placeholderTextColor={colors.muted}
+                  secureTextEntry
+                  value={newPassword}
+                  onChangeText={setNewPassword}
+                  testID="security-new-password"
+                />
+                <TextInput
+                  style={styles.modalInput}
+                  placeholder="تأكيد كلمة المرور الجديدة"
+                  placeholderTextColor={colors.muted}
+                  secureTextEntry
+                  value={confirmPassword}
+                  onChangeText={setConfirmPassword}
+                  testID="security-confirm-password"
+                />
+                <View style={styles.modalActions}>
+                  <PrimaryButton label="إلغاء" variant="outline" onPress={() => setActiveModal(null)} />
+                  <PrimaryButton label="تحديث" tone={colors.teal} loading={loading} onPress={() => void submitPasswordChange()} />
+                </View>
+              </>
+            )}
+
+            {activeModal === 'email' && (
+              <>
+                <Text style={styles.modalTitle}>تغيير البريد الإلكتروني</Text>
+                <TextInput
+                  style={styles.modalInput}
+                  placeholder="name@example.com"
+                  placeholderTextColor={colors.muted}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  value={newEmail}
+                  onChangeText={setNewEmail}
+                />
+                <View style={styles.modalActions}>
+                  <PrimaryButton label="إلغاء" variant="outline" onPress={() => setActiveModal(null)} />
+                  <PrimaryButton label="تحديث" tone={colors.teal} loading={loading} onPress={() => void submitEmailChange()} />
+                </View>
+              </>
+            )}
+
+            {activeModal === 'phone' && (
+              <>
+                <Text style={styles.modalTitle}>تغيير رقم الهاتف</Text>
+                <TextInput
+                  style={styles.modalInput}
+                  placeholder="+962791234567"
+                  placeholderTextColor={colors.muted}
+                  keyboardType="phone-pad"
+                  value={newPhone}
+                  onChangeText={setNewPhone}
+                />
+                <View style={styles.modalActions}>
+                  <PrimaryButton label="إلغاء" variant="outline" onPress={() => setActiveModal(null)} />
+                  <PrimaryButton label="تحديث" tone={colors.teal} loading={loading} onPress={() => void submitPhoneChange()} />
+                </View>
+              </>
+            )}
+
+            {activeModal === 'delete' && (
+              <>
+                <Text style={styles.modalTitle}>تأكيد حذف الحساب</Text>
+                <Text style={styles.modalHint}>
+                  سيتم جدولة حذف حسابك وفق سياسة الخصوصية وتسجيل الخروج من كل الجلسات.
+                </Text>
+                <TextInput
+                  style={styles.modalInput}
+                  placeholder="السبب (اختياري)"
+                  placeholderTextColor={colors.muted}
+                  value={deleteReason}
+                  onChangeText={setDeleteReason}
+                />
+                <View style={styles.modalActions}>
+                  <PrimaryButton label="إلغاء" variant="outline" onPress={() => setActiveModal(null)} />
+                  <PrimaryButton label="حذف نهائي" tone={colors.red} loading={loading} onPress={() => void confirmDeleteAccount()} />
+                </View>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
     </ScreenShell>
   );
 }
@@ -153,4 +286,30 @@ const styles = StyleSheet.create({
   scroll: { gap: spacing.lg, paddingBottom: spacing.xxl },
   row: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', minHeight: 52 },
   rowText: { color: colors.ink, fontSize: 16, fontWeight: '700' },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    justifyContent: 'center',
+    padding: spacing.lg,
+  },
+  modalCard: {
+    backgroundColor: colors.card,
+    borderRadius: radii.xl,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  modalTitle: { color: colors.ink, fontSize: 18, fontWeight: '800' },
+  modalHint: { color: colors.textMuted, fontSize: 13, lineHeight: 18 },
+  modalInput: {
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    color: colors.ink,
+    backgroundColor: colors.surface,
+  },
+  modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },
 });

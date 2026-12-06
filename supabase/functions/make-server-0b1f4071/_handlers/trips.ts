@@ -26,6 +26,21 @@ export async function handleTripRequest ( request: Request, path: string ) {
   const admin = getAdminClient();
   const url = new URL( request.url );
 
+  if ( request.method === 'GET' && path === '/trips' ) {
+    const limitParam = Math.min( Math.max( Number( url.searchParams.get( 'limit' ) ?? 50 ) || 50, 1 ), 100 );
+    const { data, error } = await admin
+      .from( 'trips' )
+      .select( 'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' )
+      .is( 'deleted_at', null )
+      .in( 'trip_status', [ 'open', 'booked', 'in_progress' ] )
+      .order( 'departure_time', { ascending: true } )
+      .limit( limitParam );
+    if ( error ) {return json( { error: 'Trip listing is temporarily unavailable' }, 503 );}
+    const rows = Array.isArray( data ) ? data : [];
+    const profiles = await fetchDriverProfiles( admin, rows.map( ( row: Record<string, unknown> ) => String( row.driver_id ?? '' ) ) );
+    return json( rows.map( ( row: Record<string, unknown> ) => mapTripRow( row, profiles[ String( row.driver_id ?? '' ) ] ) ) );
+  }
+
   if ( request.method === 'GET' && path === '/trips/search' ) {
     let query = admin
       .from( 'trips' )
@@ -79,7 +94,7 @@ export async function handleTripRequest ( request: Request, path: string ) {
       .select( 'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' )
       .eq( 'driver_id', driver.driver_id )
       .order( 'departure_time', { ascending: false } );
-    if ( error ) {return json( { error: error.message }, 500 );}
+    if ( error ) {return json( { error: 'Internal server error' } ), 500 );}
     const profile = await buildProfilePayload( auth.admin, auth.canonicalUser );
     return json( ( Array.isArray( data ) ? data : [] ).map( ( row: Record<string, unknown> ) => mapTripRow( row, profile ) ) );
   }
@@ -90,7 +105,7 @@ export async function handleTripRequest ( request: Request, path: string ) {
       .select( 'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' )
       .eq( 'trip_id', tripRoute.id )
       .maybeSingle();
-    if ( error ) {return json( { error: error.message }, 500 );}
+    if ( error ) {return json( { error: 'Internal server error' } ), 500 );}
     if ( !data ) {return json( { error: 'Trip not found' }, 404 );}
     const profiles = await fetchDriverProfiles( admin, [ String( data.driver_id ?? '' ) ] );
     return json( mapTripRow( data, profiles[ String( data.driver_id ?? '' ) ] ) );
@@ -127,8 +142,51 @@ export async function handleTripRequest ( request: Request, path: string ) {
       } )
       .select( 'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' )
       .single();
-    if ( error ) {return json( { error: error.message }, 500 );}
+    if ( error ) {return json( { error: 'Internal server error' } ), 500 );}
     return json( mapTripRow( data, await buildProfilePayload( auth.admin, auth.canonicalUser ) ) );
+  }
+
+  if ( request.method === 'POST' && tripRoute?.id && ( tripRoute.action === 'start' || tripRoute.action === 'complete' ) ) {
+    const auth = await authenticateRequest( request );
+    if ( 'error' in auth ) {return auth.error;}
+    const { data: tripRow, error: tripErr } = await auth.admin
+      .from( 'trips' )
+      .select( 'trip_id, driver_id, trip_status' )
+      .eq( 'trip_id', tripRoute.id )
+      .maybeSingle();
+    if ( tripErr ) {return json( { error: 'Unable to verify trip.' }, 500 );}
+    if ( !tripRow ) {return json( { error: 'Trip not found' }, 404 );}
+    const driver = await getDriverForUser( auth.admin, auth.canonicalUser.id );
+    const isOwner = Boolean( driver?.driver_id ) && String( tripRow.driver_id ) === String( driver.driver_id );
+    const canManageTrips = hasPermission( resolveAccessRole( auth.canonicalUser.role ), 'rides:assign' );
+    if ( !isOwner && !canManageTrips ) {
+      return json( { error: 'Not authorized to transition this trip.' }, 403 );
+    }
+    const nextStatus = tripRoute.action === 'start' ? 'in_progress' : 'completed';
+    if ( tripRoute.action === 'start' && !['open', 'booked'].includes( String( tripRow.trip_status ) ) ) {
+      return json( { error: 'Only open or booked trips can be started.' }, 409 );
+    }
+    if ( tripRoute.action === 'complete' && !['open', 'booked', 'in_progress'].includes( String( tripRow.trip_status ) ) ) {
+      return json( { error: 'Only active trips can be completed.' }, 409 );
+    }
+    const { data: updated, error: updateErr } = await auth.admin
+      .from( 'trips' )
+      .update( { trip_status: nextStatus, updated_at: new Date().toISOString() } )
+      .eq( 'trip_id', tripRoute.id )
+      .select( 'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' )
+      .single();
+    if ( updateErr || !updated ) {return json( { error: 'Unable to update trip status.' }, 500 );}
+
+    if ( nextStatus === 'completed' ) {
+      await auth.admin
+        .from( 'bookings' )
+        .update( { booking_status: 'completed', updated_at: new Date().toISOString() } )
+        .eq( 'trip_id', tripRoute.id )
+        .in( 'booking_status', [ 'confirmed', 'checked_in' ] );
+    }
+
+    const profiles = await fetchDriverProfiles( auth.admin, [ String( updated.driver_id ?? '' ) ] );
+    return json( mapTripRow( updated, profiles[ String( updated.driver_id ?? '' ) ] ) );
   }
 
   if ( ( request.method === 'PUT' || request.method === 'DELETE' || ( request.method === 'POST' && tripRoute?.action === 'publish' ) ) && tripRoute?.id ) {
@@ -157,7 +215,7 @@ export async function handleTripRequest ( request: Request, path: string ) {
         .update( { trip_status: 'cancelled', deleted_at: new Date().toISOString() } )
         .eq( 'trip_id', tripRoute.id )
         .eq( 'driver_id', tripOwner.driver_id );
-      return error ? json( { error: error.message }, 500 ) : json( { success: true } );
+      return error ? json( { error: 'Internal server error' } ), 500 ) : json( { success: true } );
     }
     if ( request.method === 'POST' ) {
       const { error } = await auth.admin
@@ -165,7 +223,7 @@ export async function handleTripRequest ( request: Request, path: string ) {
         .update( { trip_status: 'open' } )
         .eq( 'trip_id', tripRoute.id )
         .eq( 'driver_id', tripOwner.driver_id );
-      return error ? json( { error: error.message }, 500 ) : json( { success: true } );
+      return error ? json( { error: 'Internal server error' } ), 500 ) : json( { success: true } );
     }
     const body = await request.json().catch( () => ( {} ) );
     const patch: Record<string, unknown> = {};
@@ -184,7 +242,7 @@ export async function handleTripRequest ( request: Request, path: string ) {
       .eq( 'driver_id', tripOwner.driver_id )
       .select( 'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' )
       .single();
-    if ( error ) {return json( { error: error.message }, 500 );}
+    if ( error ) {return json( { error: 'Internal server error' } ), 500 );}
     const profiles = await fetchDriverProfiles( auth.admin, [ String( data.driver_id ?? '' ) ] );
     return json( mapTripRow( data, profiles[ String( data.driver_id ?? '' ) ] ) );
   }
@@ -217,7 +275,7 @@ export async function handleBookingCollectionForTrip ( request: Request, tripId:
     .select( '*' )
     .eq( 'trip_id', tripId )
     .order( 'created_at', { ascending: false } );
-  if ( error ) {return json( { error: error.message }, 500 );}
+  if ( error ) {return json( { error: 'Internal server error' } ), 500 );}
   return json( ( Array.isArray( data ) ? data : [] ).map( mapBookingRow ) );
 }
 
@@ -241,8 +299,8 @@ export async function handleCancelTrip ( request: Request ) {
   const { admin, canonicalUser } = auth;
   const { data: trip, error: fetchError } = await admin
     .from( 'trips' )
-    .select( 'id, driver_id, status' )
-    .eq( 'id', tripId )
+    .select( 'trip_id, driver_id, trip_status' )
+    .eq( 'trip_id', tripId )
     .maybeSingle();
 
   if ( fetchError ) {return json( { error: fetchError.message }, 500 );}
@@ -250,23 +308,23 @@ export async function handleCancelTrip ( request: Request ) {
   const driver = await getDriverForUser( admin, canonicalUser.id );
   const isTripDriver = Boolean( driver?.driver_id ) && String( trip.driver_id ) === String( driver.driver_id );
   if ( !canCancelAny && !isTripDriver ) {return json( { error: 'Unauthorized' }, 403 );}
-  if ( trip.status === 'cancelled' ) {return json( { error: 'Trip already cancelled' }, 409 );}
-  if ( trip.status === 'completed' ) {return json( { error: 'Cannot cancel completed trip' }, 409 );}
+  if ( trip.trip_status === 'cancelled' ) {return json( { error: 'Trip already cancelled' }, 409 );}
+  if ( trip.trip_status === 'completed' ) {return json( { error: 'Cannot cancel completed trip' }, 409 );}
 
   const { data: bookings, error: bookingsError } = await admin
     .from( 'bookings' )
-    .select( 'id, user_id, payment_status' )
+    .select( 'booking_id, passenger_id, payment_status, booking_status' )
     .eq( 'trip_id', tripId )
-    .in( 'status', [ 'pending', 'confirmed' ] );
+    .in( 'booking_status', [ 'pending_payment', 'pending_driver', 'confirmed' ] );
 
   if ( bookingsError ) {return json( { error: bookingsError.message }, 500 );}
 
   const { data: cancelledTrip, error: tripUpdateError } = await admin
     .from( 'trips' )
-    .update( { status: 'cancelled', cancelled_at: new Date().toISOString() } )
-    .eq( 'id', tripId )
-    .eq( 'status', trip.status )
-    .select( 'id' )
+    .update( { trip_status: 'cancelled', deleted_at: new Date().toISOString(), updated_at: new Date().toISOString() } )
+    .eq( 'trip_id', tripId )
+    .eq( 'trip_status', trip.trip_status )
+    .select( 'trip_id' )
     .maybeSingle();
 
   if ( tripUpdateError ) {return json( { error: tripUpdateError.message }, 500 );}
@@ -274,75 +332,152 @@ export async function handleCancelTrip ( request: Request ) {
 
   const activeBookings = bookings ?? [];
   if ( activeBookings.length > 0 ) {
-    const bookingIds = activeBookings.map( ( booking: Record<string, unknown> ) => booking.id );
+    const bookingIds = activeBookings.map( ( booking: Record<string, unknown> ) => String( booking.booking_id ) );
     const { error: bookingUpdateError } = await admin
       .from( 'bookings' )
       .update( {
-        status: 'cancelled',
-        cancelled_by: canonicalUser.id,
-        cancelled_at: new Date().toISOString(),
-        cancellation_reason: `Trip cancelled by driver: ${ reason }`,
+        booking_status: 'cancelled',
+        updated_at: new Date().toISOString(),
       } )
-      .in( 'id', bookingIds );
+      .in( 'booking_id', bookingIds );
 
     if ( bookingUpdateError ) {return json( { error: bookingUpdateError.message }, 500 );}
 
+    // Trigger idempotent refunds for any paid bookings when trip is cancelled
+    for ( const booking of activeBookings as Array<Record<string, unknown>> ) {
+      if ( booking.payment_status === 'paid' || booking.payment_status === 'held' ) {
+        await admin.rpc( 'app_refund_booking_on_cancel', {
+          p_booking_id: String( booking.booking_id ),
+        } ).catch( () => undefined );
+      }
+    }
+
     await admin.from( 'notifications' ).insert(
       activeBookings.map( ( booking: Record<string, unknown> ) => ( {
-        user_id: booking.user_id,
+        user_id: booking.passenger_id,
         type: 'trip_cancelled',
         title: 'Trip Cancelled',
         body: `Your trip has been cancelled by the driver. Reason: ${ reason }`,
-        data: { bookingId: booking.id, tripId },
+        data: { bookingId: booking.booking_id, tripId },
       } ) ),
     );
   }
 
   return json( {
     ok: true,
-    refundRequired: activeBookings.some( ( booking: Record<string, unknown> ) => booking.payment_status === 'succeeded' ),
+    refundRequired: activeBookings.some( ( booking: Record<string, unknown> ) => booking.payment_status === 'paid' || booking.payment_status === 'succeeded' ),
   } );
 }
 
-export async function handleGetLiveTrip ( request: Request ) {
+function haversineKm( a: { lat: number; lng: number }, b: { lat: number; lng: number } ): number {
+  const toRad = ( d: number ) => ( d * Math.PI ) / 180;
+  const R = 6371;
+  const dLat = toRad( b.lat - a.lat );
+  const dLng = toRad( b.lng - a.lng );
+  const sinLat = Math.sin( dLat / 2 );
+  const sinLng = Math.sin( dLng / 2 );
+  const h = sinLat * sinLat + Math.cos( toRad( a.lat ) ) * Math.cos( toRad( b.lat ) ) * sinLng * sinLng;
+  return Number( ( 2 * R * Math.asin( Math.sqrt( h ) ) ).toFixed( 1 ) );
+}
+
+export async function handleGetLiveTrip ( request: Request, explicitId?: string ) {
   const auth = await authenticateRequest( request );
   if ( 'error' in auth ) {return auth.error;}
 
-  const { data: booking, error: bookingError } = await auth.admin
-    .from( 'bookings' )
-    .select( 'id, trip_id, seats_requested, total_price, amount, created_at, status, booking_status' )
-    .eq( 'user_id', auth.canonicalUser.id )
-    .in( 'status', [ 'confirmed', 'in_progress' ] )
-    .order( 'created_at', { ascending: false } )
-    .limit( 1 )
-    .maybeSingle();
+  const url = new URL( request.url );
+  const requestedId = explicitId?.trim() || url.searchParams.get( 'tripId' )?.trim() || url.searchParams.get( 'bookingId' )?.trim() || '';
 
-  if ( bookingError ) {return json( { error: bookingError.message }, 500 );}
-  if ( !booking?.trip_id ) {return json( { snapshot: null } );}
+  let booking: Record<string, unknown> | null = null;
+  if ( requestedId ) {
+    const { data: byBooking } = await auth.admin
+      .from( 'bookings' )
+      .select( 'booking_id, trip_id, passenger_id, seats_requested, amount, created_at, booking_status' )
+      .or( `booking_id.eq.${ requestedId },trip_id.eq.${ requestedId }` )
+      .eq( 'passenger_id', auth.canonicalUser.id )
+      .order( 'created_at', { ascending: false } )
+      .limit( 1 )
+      .maybeSingle();
+    booking = byBooking ?? null;
+  } else {
+    const { data: latestBooking, error: bookingError } = await auth.admin
+      .from( 'bookings' )
+      .select( 'booking_id, trip_id, passenger_id, seats_requested, amount, created_at, booking_status' )
+      .eq( 'passenger_id', auth.canonicalUser.id )
+      .in( 'booking_status', [ 'confirmed', 'checked_in', 'pending_driver' ] )
+      .order( 'created_at', { ascending: false } )
+      .limit( 1 )
+      .maybeSingle();
+    if ( bookingError ) {return json( { error: bookingError.message }, 500 );}
+    booking = latestBooking ?? null;
+  }
+
+  // Fallback for driver viewing their own live trip by tripId or active in_progress trip
+  let targetTripId = booking?.trip_id ? String( booking.trip_id ) : '';
+  if ( !targetTripId ) {
+    const driver = await getDriverForUser( auth.admin, auth.canonicalUser.id );
+    if ( requestedId ) {
+      targetTripId = requestedId;
+    } else if ( driver?.driver_id ) {
+      const { data: activeDriverTrip } = await auth.admin
+        .from( 'trips' )
+        .select( 'trip_id' )
+        .eq( 'driver_id', driver.driver_id )
+        .in( 'trip_status', [ 'in_progress', 'booked', 'open' ] )
+        .order( 'departure_time', { ascending: true } )
+        .limit( 1 )
+        .maybeSingle();
+      if ( activeDriverTrip?.trip_id ) {
+        targetTripId = String( activeDriverTrip.trip_id );
+      }
+    }
+  }
+
+  if ( !targetTripId ) {return json( { snapshot: null } );}
 
   const [ { data: trip }, { data: presence } ] = await Promise.all( [
     auth.admin
       .from( 'trips' )
-      .select( 'trip_id, id, driver_id, origin_city, destination_city, origin_name, destination_name, departure_time, price_per_seat, trip_status' )
-      .or( `id.eq.${ booking.trip_id },trip_id.eq.${ booking.trip_id }` )
+      .select( 'trip_id, driver_id, origin_city, destination_city, departure_time, price_per_seat, trip_status, vehicle_make, vehicle_model' )
+      .eq( 'trip_id', targetTripId )
       .maybeSingle(),
     auth.admin
       .from( 'trip_presence' )
       .select( 'last_location, last_heartbeat_at' )
-      .eq( 'trip_id', booking.trip_id )
+      .eq( 'trip_id', targetTripId )
       .maybeSingle(),
   ] );
 
   if ( !trip ) {return json( { snapshot: null } );}
 
-  const { data: driver } = await auth.admin
-    .from( 'users' )
-    .select( 'id, full_name, phone_number, avatar_url' )
-    .eq( 'id', trip.driver_id )
-    .maybeSingle();
+  const driverId = String( trip.driver_id ?? '' );
+  const [ { data: driverRow }, { data: vehicleRows }, { count: driverTripCount } ] = await Promise.all( [
+    auth.admin.from( 'drivers' ).select( 'driver_id, user_id, vehicle_id, rating' ).eq( 'driver_id', driverId ).maybeSingle(),
+    auth.admin.from( 'vehicles' ).select( '*' ).eq( 'driver_id', driverId ).order( 'created_at', { ascending: false } ).limit( 5 ),
+    auth.admin.from( 'trips' ).select( 'trip_id', { count: 'exact', head: true } ).eq( 'driver_id', driverId ),
+  ] );
 
-  const fromCoord = cityCoord( trip.origin_city ?? trip.origin_name );
-  const toCoord = cityCoord( trip.destination_city ?? trip.destination_name );
+  const driverUserId = String( driverRow?.user_id ?? driverId );
+  const [ { data: driverUser }, { data: ratingsData } ] = await Promise.all( [
+    auth.admin.from( 'users' ).select( 'id, full_name, phone_number, avatar_url' ).eq( 'id', driverUserId ).maybeSingle(),
+    auth.admin.from( 'ratings' ).select( 'score' ).eq( 'driver_id', driverUserId ).limit( 100 ),
+  ] );
+
+  const ratingScores = ( Array.isArray( ratingsData ) ? ratingsData : [] )
+    .map( ( r: Record<string, unknown> ) => Number( r.score ) )
+    .filter( ( n ) => Number.isFinite( n ) && n > 0 );
+  const avgRating = ratingScores.length > 0
+    ? Number( ( ratingScores.reduce( ( a, b ) => a + b, 0 ) / ratingScores.length ).toFixed( 2 ) )
+    : Number( driverRow?.rating ?? 0 );
+
+  const vehiclesList = Array.isArray( vehicleRows ) ? vehicleRows : [];
+  const primaryVehicle = vehiclesList.find( ( v: Record<string, unknown> ) => v.vehicle_id === driverRow?.vehicle_id ) ?? vehiclesList[ 0 ] ?? null;
+  const fallbackModel = [ trip.vehicle_make, trip.vehicle_model ].filter( Boolean ).join( ' ' ).trim();
+  const vehicleModel = primaryVehicle
+    ? ( [ primaryVehicle.make, primaryVehicle.model ].filter( Boolean ).join( ' ' ).trim() || String( primaryVehicle.vehicle_type ?? 'Wasel Vehicle' ) )
+    : ( fallbackModel || 'Assigned vehicle' );
+
+  const fromCoord = cityCoord( trip.origin_city );
+  const toCoord = cityCoord( trip.destination_city );
   const driverPosition = presence?.last_location?.lat && ( presence.last_location.lng ?? presence.last_location.lon )
     ? {
       lat: Number( presence.last_location.lat ),
@@ -350,37 +485,50 @@ export async function handleGetLiveTrip ( request: Request ) {
     }
     : fromCoord;
 
+  const totalDistanceKm = Math.max( haversineKm( fromCoord, toCoord ), 1 );
+  const remainingKm = haversineKm( driverPosition, toCoord );
+  const progress = trip.trip_status === 'completed'
+    ? 100
+    : Math.max( 0, Math.min( 99, Math.round( ( ( totalDistanceKm - remainingKm ) / totalDistanceKm ) * 100 ) ) );
+  const timeLeftMinutes = trip.trip_status === 'completed' ? 0 : Math.max( 1, Math.round( ( remainingKm / 65 ) * 60 ) );
+  const shareRef = String( booking?.booking_id ?? trip.trip_id );
+
   return json( {
     snapshot: {
-      bookingId: booking.id,
-      tripId: booking.trip_id,
-      status: trip.trip_status === 'completed' ? 'completed' : 'en_route_to_pickup',
-      from: String( trip.origin_name ?? trip.origin_city ?? 'Origin' ),
+      bookingId: booking?.booking_id ? String( booking.booking_id ) : null,
+      tripId: String( trip.trip_id ),
+      status: trip.trip_status === 'completed' ? 'completed' : trip.trip_status === 'in_progress' ? 'en_route' : 'en_route_to_pickup',
+      from: String( trip.origin_city ?? 'Origin' ),
       fromCoord,
-      to: String( trip.destination_name ?? trip.destination_city ?? 'Destination' ),
+      to: String( trip.destination_city ?? 'Destination' ),
       toCoord,
       driver: {
-        id: String( trip.driver_id ?? '' ),
-        name: String( driver?.full_name ?? 'Driver' ),
-        rating: 0,
-        trips: 0,
-        img: String( driver?.avatar_url ?? '' ),
-        phone: String( driver?.phone_number ?? '' ),
-        initials: String( driver?.full_name ?? 'D' ).slice( 0, 2 ).toUpperCase(),
+        id: driverId,
+        name: String( driverUser?.full_name ?? 'Wasel Driver' ),
+        rating: avgRating,
+        trips: driverTripCount ?? 0,
+        img: String( driverUser?.avatar_url ?? '' ),
+        phone: String( driverUser?.phone_number ?? '' ),
+        initials: String( driverUser?.full_name ?? 'WD' ).slice( 0, 2 ).toUpperCase(),
       },
-      vehicle: { model: 'Assigned vehicle', color: '', plate: '', year: new Date().getFullYear() },
-      price: Number( booking.total_price ?? booking.amount ?? trip.price_per_seat ?? 0 ),
-      startedAt: String( booking.created_at ?? new Date().toISOString() ),
+      vehicle: {
+        model: vehicleModel,
+        color: String( primaryVehicle?.color ?? '' ),
+        plate: String( primaryVehicle?.plate_number ?? '' ),
+        year: primaryVehicle?.year ? Number( primaryVehicle.year ) : new Date().getFullYear(),
+      },
+      price: Number( booking?.amount ?? trip.price_per_seat ?? 0 ),
+      startedAt: String( booking?.created_at ?? trip.departure_time ?? new Date().toISOString() ),
       estimatedArrival: String( trip.departure_time ?? new Date().toISOString() ),
-      totalDistanceKm: 0,
-      passengers: Number( booking.seats_requested ?? 1 ),
-      shareCode: String( booking.id ).slice( 0, 8 ).toUpperCase(),
-      progress: 0,
-      timeLeftMinutes: 0,
+      totalDistanceKm,
+      passengers: Number( booking?.seats_requested ?? 1 ),
+      shareCode: shareRef.slice( 0, 8 ).toUpperCase(),
+      progress,
+      timeLeftMinutes,
       driverPosition,
       waypoints: [
-        { label: String( trip.origin_name ?? trip.origin_city ?? 'Origin' ), coord: fromCoord },
-        { label: String( trip.destination_name ?? trip.destination_city ?? 'Destination' ), coord: toCoord },
+        { label: String( trip.origin_city ?? 'Origin' ), coord: fromCoord },
+        { label: String( trip.destination_city ?? 'Destination' ), coord: toCoord },
       ],
       heartbeatAt: presence?.last_heartbeat_at ?? null,
       telemetryFresh: Boolean( presence?.last_heartbeat_at ),

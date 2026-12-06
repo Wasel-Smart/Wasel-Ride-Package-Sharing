@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 
+import { apiClient } from '../../lib/api';
 import { rideLifecycle, type AvailableTrip } from '../../services/ride';
 
 /**
@@ -76,12 +77,33 @@ const EMPTY_CORRIDOR: CorridorSnapshot = {
   highDemand: false,
 };
 
+/**
+ * Merges the live trip (if any) into the base corridor snapshot.
+ * "High demand" is derived, not assumed: at least one seat on the trip is
+ * already taken. Exported for unit testing.
+ */
+export function buildCorridor(
+  base: CorridorSnapshot,
+  trip: Pick<AvailableTrip, 'seats' | 'price'> | null,
+): CorridorSnapshot {
+  if (!trip) return base;
+  return {
+    ...base,
+    seatsAvailable: trip.seats,
+    pricePerSeatJod: trip.price,
+    highDemand: trip.seats < base.seatsTotal,
+  };
+}
+
 export function useDashboardData(isOnline: boolean): {
   metrics: DashboardMetrics;
   corridor: CorridorSnapshot;
   trip: AvailableTrip | null;
 } {
   const [trip, setTrip] = useState<AvailableTrip | null>(null);
+  /** null = not loaded yet; once the API answers, the real value always wins (even 0). */
+  const [unreadCount, setUnreadCount] = useState<number | null>(null);
+  const [corridorCount, setCorridorCount] = useState<number | null>(null);
 
   useEffect(() => {
     if (!isOnline) return undefined;
@@ -94,23 +116,41 @@ export function useDashboardData(isOnline: boolean): {
       .catch(() => {
         /* Silent fallback if offline or backend missing */
       });
+
+    Promise.allSettled([
+      apiClient.get<{ notifications?: Array<{ read?: boolean; is_read?: boolean }> }>('notifications'),
+      apiClient.get<{ corridors?: unknown[] }>('mobility-os/public-snapshot'),
+    ]).then(([notifRes, mobRes]) => {
+      if (cancelled) return;
+      if (notifRes.status === 'fulfilled' && Array.isArray(notifRes.value.data?.notifications)) {
+        const unread = notifRes.value.data.notifications.filter(n => !n.read && !n.is_read).length;
+        setUnreadCount(unread);
+      }
+      if (mobRes.status === 'fulfilled' && Array.isArray(mobRes.value.data?.corridors)) {
+        setCorridorCount(mobRes.value.data.corridors.length);
+      }
+    }).catch(() => undefined);
+
     return () => {
       cancelled = true;
     };
   }, [isOnline]);
 
-  const corridor = useMemo<CorridorSnapshot>(() => {
-    const base = USE_SAMPLE_METRICS ? SAMPLE_CORRIDOR : EMPTY_CORRIDOR;
-    if (!trip) return base;
+  const corridor = useMemo<CorridorSnapshot>(
+    () => buildCorridor(USE_SAMPLE_METRICS ? SAMPLE_CORRIDOR : EMPTY_CORRIDOR, trip),
+    [trip],
+  );
+
+  const metrics = useMemo<DashboardMetrics>(() => {
+    const base = USE_SAMPLE_METRICS ? SAMPLE_METRICS : EMPTY_METRICS;
     return {
       ...base,
-      seatsAvailable: trip.seats,
-      pricePerSeatJod: trip.price,
-      highDemand: true,
+      unreadNotifications: unreadCount ?? base.unreadNotifications,
+      pressureLane: corridorCount !== null
+        ? { from: 'Amman', to: 'Aqaba', corridors: corridorCount }
+        : base.pressureLane,
     };
-  }, [trip]);
-
-  const metrics = USE_SAMPLE_METRICS ? SAMPLE_METRICS : EMPTY_METRICS;
+  }, [corridorCount, unreadCount]);
 
   return { metrics, corridor, trip };
 }

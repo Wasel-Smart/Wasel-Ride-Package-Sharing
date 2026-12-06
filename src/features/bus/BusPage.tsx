@@ -12,6 +12,7 @@ import {
   createBusBooking,
   fetchBusRoutes,
   getOfficialBusRoutes,
+  hydrateOfficialBusRoutes,
   type BusRoute,
 } from '../../services/bus';
 import { createSupportTicket } from '../../services/supportInbox';
@@ -100,6 +101,25 @@ export function BusPage() {
   useEffect(() => {
     if (tripDate < today) {setTripDate(today);}
   }, [today, tripDate]);
+
+  // Database truth: hydrate the official schedule from public.bus_routes so
+  // routes can be corrected in the DB without an app release. The static
+  // module list remains the offline fallback.
+  useEffect(() => {
+    let cancelled = false;
+    void hydrateOfficialBusRoutes().then(() => {
+      if (cancelled) {return;}
+      setBusRoutes(prev =>
+        prev.length > 0
+          ? getOfficialBusRoutes({ from: origin, to: destination, seats: passengers })
+          : prev,
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -307,7 +327,7 @@ export function BusPage() {
             }}
           >
             <div>
-              <div style={{ color: 'var(--foreground)', fontWeight: 900, letterSpacing: 0 }}>
+              <div style={{ color: 'var(--foreground)', fontWeight: 800, letterSpacing: 0 }}>
                 {tx('busPage.trip_details')}
               </div>
               <div style={{ color: DS.sub, fontSize: '0.82rem', marginTop: 4 }}>
@@ -536,7 +556,7 @@ export function BusPage() {
                 {item.icon}
               </div>
               <div
-                style={{ color: item.color, fontWeight: 900, fontSize: '1.05rem', marginBottom: 4 }}
+                style={{ color: item.color, fontWeight: 800, fontSize: '1.05rem', marginBottom: 4 }}
               >
                 {item.value}
               </div>

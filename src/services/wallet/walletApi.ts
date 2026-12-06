@@ -190,9 +190,10 @@ export const walletApi = {
   },
 
   async topUp(userId: string, amount: number, paymentMethod: string) {
+    const normalizedMethod = paymentMethod === 'cliq' ? 'cliq' : 'stripe';
     if (canUseEdgeApi()) {
       try {
-        return await requestWalletJson(userId, '/top-up', 'Create wallet top-up', { method: 'POST', body: { amount, paymentMethod } });
+        return await requestWalletJson(userId, '/top-up', 'Create wallet top-up', { method: 'POST', body: { amount, paymentMethod: normalizedMethod } });
       } catch (error) {
         if (isConnectivityError(error)) {throw new Error('Secure wallet top-up is unavailable because the checkout backend is not configured. Deploy the wallet edge function and configure Stripe server secrets before adding funds.', { cause: error });}
         throw error;

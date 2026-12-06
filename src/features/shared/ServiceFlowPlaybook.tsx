@@ -370,7 +370,7 @@ export function ServiceFlowPlaybook({
       >
         <div style={{ maxWidth: 720, textAlign: isArabic ? 'right' : 'left' }}>
           <div style={{ ...pill(active.accent), marginBottom: 10 }}>{active.label}</div>
-          <div style={{ color: 'var(--foreground)', fontWeight: 900, fontSize: '1.04rem', marginBottom: 8 }}>
+          <div style={{ color: 'var(--foreground)', fontWeight: 800, fontSize: '1.04rem', marginBottom: 8 }}>
             {resolvedTitle}
           </div>
           <div style={{ color: DS.sub, fontSize: '0.82rem', lineHeight: 1.65 }}>
@@ -446,7 +446,7 @@ export function ServiceFlowPlaybook({
                 background: `${active.accent}14`,
                 border: `1px solid ${active.accent}28`,
                 color: active.accent,
-                fontWeight: 900,
+                fontWeight: 800,
                 marginBottom: 12,
               }}
             >
@@ -477,7 +477,7 @@ export function ServiceFlowPlaybook({
             <div
               style={{
                 color: active.accent,
-                fontWeight: 900,
+                fontWeight: 800,
                 fontSize: '0.72rem',
                 letterSpacing: 0,
                 textTransform: 'uppercase',

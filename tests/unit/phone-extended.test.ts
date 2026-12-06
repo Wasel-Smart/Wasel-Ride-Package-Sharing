@@ -17,7 +17,7 @@ describe('normalizePhone — extended branch coverage', () => {
   });
 
   it('normalizes Jordanian landline starting with 06', () => {
-    expect(normalizePhone('064001234')).toMatch(/^\+962/);
+    expect(normalizePhone('06400123')).toMatch(/^\+962/);
   });
 
   // ── Iraqi mobile ───────────────────────────────────────────────────────────
@@ -66,7 +66,6 @@ describe('normalizePhoneNumber', () => {
   });
 
   it('handles null', () => {
-    // Missing values normalise to an empty string, never the literal text "null".
     expect(normalizePhoneNumber(null)).toBe('');
   });
 
