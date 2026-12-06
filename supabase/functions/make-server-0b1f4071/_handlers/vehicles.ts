@@ -86,7 +86,7 @@ export async function handleVehicleRequest( request: Request, path: string ) {
   if ( 'error' in auth ) {return auth.error;}
 
   const role = resolveAccessRole( auth.canonicalUser.role );
-  const canManageVehicles = hasPermission( role, 'drivers:verify' ) || hasPermission( role, 'users:write' );
+  const canManageVehicles = hasPermission( role, 'users:write' );
   const route = parseEntityRoute( path, 'vehicles' );
 
   // GET /vehicles — list authenticated caller's vehicles

@@ -305,7 +305,7 @@ async function resolveInspection(ctx: CheckContext): Promise<ProviderResult> {
   const expiry = res.data.expiry ?? null;
   const expired = (status === 'expired') || (expiry && new Date(String(expiry)).getTime() <= Date.now());
   const resultStatus: VerificationCheckStatus = expired
-    ? 'expired'
+    ? 'failed'
     : ['approved', 'passed', 'valid'].includes(status)
       ? 'passed'
       : 'failed';
@@ -448,18 +448,19 @@ export async function processRun(admin: AdminClient, runId: string): Promise<voi
     ocr_data: (d.ocr_data as Record<string, unknown>) ?? {},
   }));
 
+  const runRecord = run as Record<string, unknown>;
   const ctx: CheckContext = {
     runId,
     userId,
     driverFullName: String(userRow?.full_name ?? ''),
     documents,
     licence: {
-      number: (run.licence_number as string) ?? '',
-      requiredCategories: (run.required_categories as string[]) ?? [],
+      number: (runRecord.licence_number as string) ?? '',
+      requiredCategories: (runRecord.required_categories as string[]) ?? [],
     },
     vehicle: {
-      plateNumber: (run.plate_number as string) ?? '',
-      insurancePolicyNumber: (run.insurance_policy_number as string) ?? '',
+      plateNumber: (runRecord.plate_number as string) ?? '',
+      insurancePolicyNumber: (runRecord.insurance_policy_number as string) ?? '',
     },
   };
 
