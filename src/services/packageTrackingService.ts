@@ -564,7 +564,7 @@ export class PackageTrackingService {
           table: 'packages',
           filter: `id=eq.${packageId}`,
         },
-        (payload) => {
+        () => {
           if (!active) return;
           const updatedPkg = this.packages.get(packageId);
           if (updatedPkg) {
