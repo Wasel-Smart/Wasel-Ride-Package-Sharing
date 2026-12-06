@@ -309,7 +309,7 @@ const PhoneAuthScreen = ({ navigation }: PhoneAuthScreenProps) => {
   );
 };
 
-import { touch } from '../../packages/shared/src/design-tokens';
+import { touch } from '../../../packages/shared/src/design-tokens';
 
 function makeStyles(isRTL: boolean) {
   return StyleSheet.create({

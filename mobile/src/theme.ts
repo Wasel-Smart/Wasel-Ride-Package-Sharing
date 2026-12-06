@@ -14,14 +14,22 @@ import {
   lightColors,
   spacing,
   radii,
-  typography,
+  typography as sharedTypography,
   motion,
   touch,
 } from '../../packages/shared/src/design-tokens';
 import { neon } from './styles/neon';
 
 // Re-export unified tokens so existing imports from '../theme' keep working.
-export { brand, darkColors, lightColors, spacing, radii, typography, motion, touch };
+export const typography = {
+  ...sharedTypography,
+  heading: sharedTypography.h2,
+  lead: sharedTypography.body,
+  subtitle: sharedTypography.h3,
+  micro: sharedTypography.caption,
+};
+
+export { brand, darkColors, lightColors, spacing, radii, motion, touch };
 export type WaselColors = typeof darkColors;
 
 // Default export shape (dark mode) — preserved for all existing call sites
@@ -31,7 +39,11 @@ export type WaselColors = typeof darkColors;
 // dashboard palette so every screen (not just the dashboard) uses the same
 // navy / cyan / green surfaces. The shared token file is intentionally left
 // untouched so the web app keeps its own values.
-export type ColorTokens = { -readonly [K in keyof WaselColors]: string };
+export type ColorTokens = { -readonly [K in keyof WaselColors]: string } & {
+  muted: string;
+  ink: string;
+  card: string;
+};
 
 export const colors: ColorTokens = {
   ...darkColors,
@@ -46,6 +58,8 @@ export const colors: ColorTokens = {
   textSecondary: neon.textSecondary,
   textMuted: neon.textMuted,
   muted: neon.textMuted,
+  ink: darkColors.text,
+  card: neon.panelSolid,
   line: 'rgba(45, 156, 255, 0.28)',
   lineStrong: 'rgba(45, 156, 255, 0.5)',
   lineInput: neon.borderCyan,
