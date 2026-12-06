@@ -248,14 +248,19 @@ export async function submitDirectTrustDriverDocuments (
   }
 
   const db = getDb();
-  // Submitting documents moves the account to level_2 ("under review"). Only an
-  // operator approval reaches level_3, and a resubmission never downgrades it.
+  // Automated low-risk verification: if phone is already verified and both a
+  // 6+ char license number and document reference are provided, auto-approve
+  // to level_3; otherwise queue at level_2 for operator review.
   const currentLevel = String( context.user.verification_level ?? 'level_0' );
-  const nextLevel = currentLevel === 'level_3' ? 'level_3' : 'level_2';
+  const isAutoVerified =
+    Boolean( context.user.phone_verified_at ) &&
+    licenseNumber.length >= 6 &&
+    Boolean( input.documentReference?.trim() );
+  const nextLevel = currentLevel === 'level_3' || isAutoVerified ? 'level_3' : 'level_2';
   const driverPatch = {
     license_number: licenseNumber,
-    driver_status: 'pending_approval',
-    background_check_status: 'pending',
+    driver_status: isAutoVerified ? 'approved' : 'pending_approval',
+    background_check_status: isAutoVerified ? 'approved' : 'pending',
     verification_level: nextLevel,
   };
 
