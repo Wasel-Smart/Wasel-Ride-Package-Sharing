@@ -13,6 +13,7 @@ import { getDriverReadinessSummary } from '../../services/driverOnboarding';
 import { getMovementMembershipSnapshot } from '../../services/movementMembership';
 import { DriverLiveShare } from './DriverLiveShare';
 import { buildDriverRoutePlan, getMarketplaceNodes } from '../../config/wasel-movement-network';
+import { type DriverAvailabilityState, canTransitionDriverAvailability } from '../../domain/drivers/availability';
 
 export default function DriverPage() {
   const { user } = useLocalAuth();
@@ -55,6 +56,9 @@ export default function DriverPage() {
   const persistAvailability = async () => {
     if (savingAvailability) {return;}
     const next = !offlineMode;
+    const currentState: DriverAvailabilityState = offlineMode ? 'offline' : 'available';
+    const nextState: DriverAvailabilityState = next ? 'offline' : 'available';
+    if (!canTransitionDriverAvailability(currentState, nextState)) {return;}
     setOfflineMode(next);
     setSavingAvailability(true);
     try {
