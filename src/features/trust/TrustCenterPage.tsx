@@ -393,6 +393,9 @@ export default function TrustCenterPage () {
       }
       await refreshProfile();
       await reloadTrustStatus( true );
+      window.setTimeout( () => {
+        document.getElementById( 'phone-code' )?.focus();
+      }, 150 );
     }, ( current ) => applyOptimisticStepUpdate( current, 'phone', 'in_progress' ) );
   };
 
@@ -413,6 +416,12 @@ export default function TrustCenterPage () {
       await refreshProfile();
       await reloadTrustStatus( true );
       toast.success( t( 'trustCenterExpanded.confirmPhone' ) );
+      window.setTimeout( () => {
+        if ( driverStep?.state !== 'completed' ) {
+          documentsRef.current?.scrollIntoView( { behavior: 'smooth', block: 'center' } );
+          document.getElementById( 'driver-license' )?.focus();
+        }
+      }, 200 );
     }, ( current ) => applyOptimisticStepUpdate( current, 'phone', 'completed' ) );
   };
 
@@ -436,8 +445,13 @@ export default function TrustCenterPage () {
         await safeRefreshProfile();
         await reloadTrustStatus( true );
         window.setTimeout( () => {
-          documentsRef.current?.scrollIntoView( { behavior: 'smooth', block: 'center' } );
-          document.getElementById( 'driver-license' )?.focus();
+          if ( phoneStep?.state !== 'completed' ) {
+            contactRef.current?.scrollIntoView( { behavior: 'smooth', block: 'center' } );
+            document.getElementById( 'phone-number' )?.focus();
+          } else {
+            documentsRef.current?.scrollIntoView( { behavior: 'smooth', block: 'center' } );
+            document.getElementById( 'driver-license' )?.focus();
+          }
         }, 200 );
       },
       ( current ) => {
@@ -471,32 +485,26 @@ export default function TrustCenterPage () {
   };
 
   const handleSubmitDriverDocuments = async () => {
-    if ( licenseNumber.trim().length < 6 ) {
-      setValidationErrors( ( prev ) => ( { ...prev, licenseNumber: t( 'trustCenterExpanded.validationTooShort' ).replace( '{min}', '6' ) } ) );
+    if ( licenseNumber.trim().length < 4 ) {
+      setValidationErrors( ( prev ) => ( { ...prev, licenseNumber: t( 'trustCenterExpanded.validationTooShort' ).replace( '{min}', '4' ) } ) );
       return;
     }
     setValidationErrors( ( prev ) => ( { ...prev, licenseNumber: null } ) );
 
-    setConfirmState( {
-      open: true,
-      title: t( 'trustCenterExpanded.driverDocumentsTitle' ),
-      description:
-        t( 'trustCenterExpanded.submitDocuments' ) + '. ' + t( 'trustCenterExpanded.reviewFlowBelow' ),
-      onConfirm: async () => {
-        setConfirmState( prev => ( { ...prev, open: false } ) );
-        await runAction( 'driver-documents', async () => {
-          await submitTrustDriverDocuments( {
-            licenseNumber: licenseNumber.trim(),
-            documentReference: driverDocumentReference.trim() || undefined,
-          } );
-          updateUser( { verificationLevel: 'level_2', driverStatus: 'pending_approval' } );
-          await reloadTrustStatus( true );
-          await safeRefreshProfile();
-          await loadReviewHistory();
-          toast.success( t( 'trustCenterExpanded.submitDocuments' ) );
-        }, ( current ) => applyOptimisticStepUpdate( current, 'driver_documents', 'in_progress' ) );
-      },
-    } );
+    await runAction( 'driver-documents', async () => {
+      await submitTrustDriverDocuments( {
+        licenseNumber: licenseNumber.trim(),
+        documentReference: driverDocumentReference.trim() || undefined,
+      } );
+      updateUser( { verificationLevel: 'level_2', driverStatus: 'pending_approval' } );
+      await reloadTrustStatus( true );
+      await safeRefreshProfile();
+      await loadReviewHistory();
+      toast.success( t( 'trustCenterExpanded.submitDocuments' ) );
+      window.setTimeout( () => {
+        workflowRef.current?.scrollIntoView( { behavior: 'smooth', block: 'start' } );
+      }, 200 );
+    }, ( current ) => applyOptimisticStepUpdate( current, 'driver_documents', 'in_progress' ) );
   };
 
   const emailStep = effectiveStatus?.steps.email;

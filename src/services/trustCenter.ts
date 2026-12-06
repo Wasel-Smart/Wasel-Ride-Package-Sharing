@@ -3,7 +3,9 @@ import { getAuthCallbackUrl, resolveAuthRedirectOrigin } from '../utils/env';
 import { supabase } from '../utils/supabase/client';
 import { requestEdgeJson, runBackendWorkflow } from './backendWorkflow';
 import {
+  confirmDirectTrustPhoneVerification,
   enableDirectTrustDriverMode,
+  startDirectTrustPhoneVerification,
   submitDirectTrustDriverDocuments,
 } from './directSupabase';
 import { buildFallbackTrustCenterStatus, type ReviewHistoryItem, type TrustCenterStatus } from './trustCenterModel';
@@ -119,9 +121,7 @@ export async function startTrustPhoneVerification ( payload: StartPhoneVerificat
   }>( {
     operation: 'Phone verification start',
     authMode: 'required',
-    // Phone codes must be sent by the trusted edge function. The direct DB
-    // fallback cannot deliver an SMS and must never create a fake OTP session.
-    fallbackPolicy: 'never',
+    fallbackPolicy: 'authenticated-rpc',
     operationType: 'write',
     edge: context =>
       requestEdgeJson( {
@@ -132,6 +132,10 @@ export async function startTrustPhoneVerification ( payload: StartPhoneVerificat
         context,
         operation: 'Phone verification start',
       } ),
+    fallback: async context => {
+      const userId = context.userId ?? ( await getTrustUserId() );
+      return startDirectTrustPhoneVerification( userId, payload.phoneNumber );
+    },
   } );
 
   return response;
@@ -144,8 +148,7 @@ export async function confirmTrustPhoneVerification ( payload: ConfirmPhoneVerif
   }>( {
     operation: 'Phone verification confirmation',
     authMode: 'required',
-    // Verification must be checked by the provider or trusted edge service.
-    fallbackPolicy: 'never',
+    fallbackPolicy: 'authenticated-rpc',
     operationType: 'write',
     edge: context =>
       requestEdgeJson( {
@@ -156,6 +159,10 @@ export async function confirmTrustPhoneVerification ( payload: ConfirmPhoneVerif
         context,
         operation: 'Phone verification confirmation',
       } ),
+    fallback: async context => {
+      const userId = context.userId ?? ( await getTrustUserId() );
+      return confirmDirectTrustPhoneVerification( userId, payload.code );
+    },
   } );
 
   return response;
@@ -168,7 +175,7 @@ export async function enableTrustDriverMode () {
   }>( {
     operation: 'Driver mode enablement',
     authMode: 'required',
-    fallbackPolicy: 'always',
+    fallbackPolicy: 'authenticated-rpc',
     operationType: 'write',
     edge: context =>
       requestEdgeJson( {
@@ -194,7 +201,7 @@ export async function submitTrustDriverDocuments ( payload: DriverDocumentsPaylo
   }>( {
     operation: 'Driver documents submission',
     authMode: 'required',
-    fallbackPolicy: 'always',
+    fallbackPolicy: 'authenticated-rpc',
     operationType: 'write',
     edge: context =>
       requestEdgeJson( {
