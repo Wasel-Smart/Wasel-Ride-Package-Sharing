@@ -565,7 +565,15 @@ export default function TrustCenterPage () {
               accent={ heroAccent }
               actions={
                 <>
-                  <WaselButton onClick={ () => { void handleNextAction(); } } variant="primary">
+                  { !effectiveStatus?.nextStepId && effectiveStatus && (
+                    <WaselButton onClick={ () => { nav( '/offer-ride' ); } } variant="primary">
+                      { t( 'trustCenterExpanded.postRides' ) }
+                    </WaselButton>
+                  ) }
+                  <WaselButton
+                    onClick={ () => { void handleNextAction(); } }
+                    variant={ !effectiveStatus?.nextStepId && effectiveStatus ? 'outline' : 'primary' }
+                  >
                     { effectiveStatus?.nextStepId
                       ? t( 'trustCenterExpanded.openNextStep' )
                       : t( 'trustCenterExpanded.reviewSteps' ) }
