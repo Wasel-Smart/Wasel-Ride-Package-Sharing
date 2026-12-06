@@ -22,6 +22,12 @@ function readPublicEnv(key: string, fallback?: string): string {
   return processEnv[key] ?? fallback ?? '';
 }
 
+function readBooleanEnv(key: string, defaultValue = true): boolean {
+  const raw = processEnv[key];
+  if (raw === undefined || raw === '') return defaultValue;
+  return raw.toLowerCase() !== 'false' && raw !== '0';
+}
+
 const supabaseUrl = readPublicEnv('EXPO_PUBLIC_SUPABASE_URL', extra.supabaseUrl);
 const supabaseAnonKey = readPublicEnv('EXPO_PUBLIC_SUPABASE_ANON_KEY', extra.supabaseAnonKey);
 const googleMapsKey = readPublicEnv('EXPO_PUBLIC_GOOGLE_MAPS_KEY', extra.googleMapsKey);
@@ -51,6 +57,16 @@ export const waselMobileConfig = {
   hasMaps: Boolean(googleMapsKey),
   hasStripe: Boolean(stripePublishableKey),
   hasFunctions: Boolean(supabaseFunctionUrl),
+  features: {
+    biometricAuth: readBooleanEnv('EXPO_PUBLIC_ENABLE_BIOMETRIC_AUTH', true),
+    pushNotifications: readBooleanEnv('EXPO_PUBLIC_ENABLE_PUSH_NOTIFICATIONS', true),
+    offlineMode: readBooleanEnv('EXPO_PUBLIC_ENABLE_OFFLINE_MODE', true),
+  },
+  support: {
+    whatsapp: readPublicEnv('EXPO_PUBLIC_SUPPORT_WHATSAPP', '962790000000'),
+    email: readPublicEnv('EXPO_PUBLIC_SUPPORT_EMAIL', 'support@wasel14.online'),
+    phone: readPublicEnv('EXPO_PUBLIC_SUPPORT_PHONE', '962790000000'),
+  },
 };
 
 export function validateMobileEnvironment(): { valid: boolean; missing: string[] } {

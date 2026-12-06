@@ -85,4 +85,20 @@ describe('mobile Supabase configuration', () => {
     expect(waselMobileConfig.supabaseAnonKey).toBe('configured-anon-key');
     expect(waselMobileConfig.hasSupabase).toBe(true);
   });
+
+  it('wires feature flags and support contact from Expo public env', () => {
+    process.env.EXPO_PUBLIC_ENABLE_BIOMETRIC_AUTH = 'false';
+    process.env.EXPO_PUBLIC_ENABLE_PUSH_NOTIFICATIONS = '0';
+    process.env.EXPO_PUBLIC_ENABLE_OFFLINE_MODE = 'true';
+    process.env.EXPO_PUBLIC_SUPPORT_EMAIL = 'help@wasel14.online';
+    const { waselMobileConfig } = require('./config') as typeof import('./config');
+
+    expect(waselMobileConfig.features).toEqual({
+      biometricAuth: false,
+      pushNotifications: false,
+      offlineMode: true,
+    });
+    expect(waselMobileConfig.support.email).toBe('help@wasel14.online');
+    expect(waselMobileConfig.support.whatsapp).toBe('962790000000');
+  });
 });

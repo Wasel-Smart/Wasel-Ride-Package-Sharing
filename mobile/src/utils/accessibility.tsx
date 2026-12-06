@@ -1,5 +1,6 @@
 import React from 'react';
 import { PixelRatio, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { colors } from '../theme';
 
 export function getFontSize(size: number): number {
   return size * PixelRatio.getFontScale();
@@ -14,7 +15,7 @@ export const accessibilityStyles = StyleSheet.create({
   },
   focusRing: {
     borderWidth: 2,
-    borderColor: '#00E5FF',
+    borderColor: colors.cyan,
     borderStyle: 'solid',
   },
   touchTargetMinimum: {

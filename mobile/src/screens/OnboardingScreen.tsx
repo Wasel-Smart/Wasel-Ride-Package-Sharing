@@ -23,8 +23,8 @@ const SLIDES = [
     title: 'ONBOARDING.TITLE_MOVEMENT',
     subtitle: 'ONBOARDING.SUBTITLE_MOVEMENT',
     accent: 'ONBOARDING.ACCENT_MOVEMENT',
-    primaryColor: '#00E5FF',
-    secondaryColor: '#32D8A6',
+    primaryColor: colors.cyan,
+    secondaryColor: colors.teal,
   },
   {
     id: 'trust',
@@ -33,8 +33,8 @@ const SLIDES = [
     title: 'ONBOARDING.TITLE_TRUST',
     subtitle: 'ONBOARDING.SUBTITLE_TRUST',
     accent: 'ONBOARDING.ACCENT_TRUST',
-    primaryColor: '#72C70D',
-    secondaryColor: '#00E5FF',
+    primaryColor: colors.green,
+    secondaryColor: colors.cyan,
   },
   {
     id: 'connection',
@@ -43,8 +43,8 @@ const SLIDES = [
     title: 'ONBOARDING.TITLE_CONNECTION',
     subtitle: 'ONBOARDING.SUBTITLE_CONNECTION',
     accent: 'ONBOARDING.ACCENT_CONNECTION',
-    primaryColor: '#FF8A0B',
-    secondaryColor: '#FFBE5C',
+    primaryColor: colors.orange,
+    secondaryColor: colors.gold,
   },
 ];
 

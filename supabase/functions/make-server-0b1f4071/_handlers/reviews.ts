@@ -175,7 +175,7 @@ export async function handleSubmitReview ( request: Request ) {
     .select( '*' )
     .single();
 
-  if ( error ) {return json( { error: 'Internal server error' } ), 500 );}
+  if ( error ) {return json( { error: 'Internal server error' }, 500 );}
 
   // Best-effort: a failed notification must not fail the review.
   await admin.from( 'notifications' ).insert( {

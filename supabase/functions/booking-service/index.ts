@@ -221,9 +221,10 @@ async function handleBookingRequest(request: Request, path: string) {
       .eq('trip_id', tripId)
       .maybeSingle();
     if (trip && typeof trip.origin_lat === 'number' && typeof trip.origin_lng === 'number') {
-      const { data: surgeRow } = await auth.admin
+      const { data: rawSurgeRow } = await auth.admin
         .rpc('get_surge_data', { p_latitude: trip.origin_lat, p_longitude: trip.origin_lng })
         .maybeSingle();
+      const surgeRow = rawSurgeRow as { recommended_surge?: number; pending_trips?: number; available_drivers?: number } | null;
       if (surgeRow && typeof surgeRow.recommended_surge === 'number' && surgeRow.recommended_surge >= 1) {
         surge = Math.min(surgeRow.recommended_surge, 2);
         surgeDemand = { pending_trips: surgeRow.pending_trips ?? 0, available_drivers: surgeRow.available_drivers ?? 0 };
