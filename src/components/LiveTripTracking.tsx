@@ -202,6 +202,9 @@ function LiveMap(props: WaselMapProps) {
 
 // ─── SOS dialog ───────────────────────────────────────────────────────────────
 
+// Jordan's unified emergency number. Verify against the Public Security Directorate before release.
+const EMERGENCY_NUMBER = '911';
+
 function SOSDialog({ open, onClose, tripId, driverPosition }: { open: boolean; onClose: () => void; tripId?: string | null; driverPosition?: { lat: number; lng: number } | null }) {
   const [confirmed, setConfirmed] = useState(false);
 
@@ -294,6 +297,12 @@ function SOSDialog({ open, onClose, tripId, driverPosition }: { open: boolean; o
                 >
                   {tx('liveTripTracking.cancel')}
                 </Button>
+                <a
+                  href={`tel:${EMERGENCY_NUMBER}`}
+                  className="block w-full rounded-xl border border-red-500/30 py-2.5 text-sm font-bold text-red-300 hover:bg-red-500/10"
+                >
+                  Call emergency services ({EMERGENCY_NUMBER})
+                </a>
               </div>
             ) : (
               <motion.div

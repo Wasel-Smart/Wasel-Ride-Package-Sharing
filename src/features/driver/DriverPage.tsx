@@ -12,6 +12,7 @@ import { C,  R, SH  } from '../../utils/wasel-ds'
 import { GRAD_HERO } from '../../utils/wasel-ds';;
 import { getDriverReadinessSummary } from '../../services/driverOnboarding';
 import { getMovementMembershipSnapshot } from '../../services/movementMembership';
+import { DriverLiveShare } from './DriverLiveShare';
 import { buildDriverRoutePlan, getMarketplaceNodes } from '../../config/wasel-movement-network';
 
 export default function DriverPage() {
@@ -152,6 +153,8 @@ export default function DriverPage() {
             onClick: () => navigate('/app/offer-ride'),
           }}
         />
+
+        <DriverLiveShare disabled={offlineMode} />
 
         {/* ── Pending review banner ── */}
         {readiness.status === 'pending_review' && (
