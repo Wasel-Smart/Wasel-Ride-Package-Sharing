@@ -1,204 +1,111 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Animated, AppState, AppStateStatus, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import NetInfo, { NetInfoState } from '@react-native-community/netinfo';
-import { useMutation, UseMutationOptions, useQuery, UseQueryOptions, useQueryClient } from '@tanstack/react-query';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useMutation, UseMutationOptions, useQuery, UseQueryOptions } from '@tanstack/react-query';
+import { Ionicons } from '@expo/vector-icons';
 
-import { useMutationQueue } from './mutationQueue';
+import { offlineService } from '../services/offline';
+import { colors, spacing, typography } from '../theme';
+import { usePulse, FadeInView } from '../animations';
+import { touch } from '../../../packages/shared/src/design-tokens';
 
-const OFFLINE_STORAGE_KEY = '@wasel/offline-queue';
-const LAST_SYNC_KEY = '@wasel/last-sync';
-
+/**
+ * Offline state for components.
+ *
+ * Backed by `offlineService` (MMKV queue with idempotency keys, ordered sync,
+ * retry limits). An earlier replacement of this file used a placeholder queue
+ * that "processed" actions with a timer and then discarded them, which would
+ * silently lose queued ride/package requests — do not reintroduce it.
+ */
 export interface OfflineState {
   isOnline: boolean;
   wasOnline: boolean;
+  /** Number of actions waiting in the offline queue. */
+  queueSize: number;
+  /** Alias of `queueSize` (kept for components written against the other name). */
   pendingMutations: number;
-  lastSync: number | null;
+  /** Number of cached payloads in local storage. */
+  cacheSize: number;
+  isSyncing: boolean;
+  /** Alias of `isSyncing`. */
   syncInProgress: boolean;
+  /** Timestamp (ms) of the last successful sync started from this hook, if any. */
+  lastSync: number | null;
 }
 
-interface UseOfflineReturn extends OfflineState {
+export interface UseOfflineReturn extends OfflineState {
+  sync: () => Promise<void>;
   forceSync: () => Promise<void>;
+  clearCache: () => Promise<void>;
+  clearQueue: () => Promise<void>;
   clearOfflineQueue: () => Promise<void>;
 }
 
 export function useOffline(): UseOfflineReturn {
-  const queryClient = useQueryClient();
-  const { queue, addMutation, processQueue, clearQueue, size } = useMutationQueue();
-  const [state, setState] = useState<OfflineState>({
-    isOnline: true,
-    wasOnline: true,
-    pendingMutations: 0,
-    lastSync: null,
-    syncInProgress: false,
-  });
+  const [isOnline, setIsOnline] = useState<boolean>(offlineService.isDeviceOnline());
+  const [wasOnline, setWasOnline] = useState<boolean>(offlineService.isDeviceOnline());
+  const [stats, setStats] = useState({ queueSize: 0, cacheSize: 0 });
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [lastSync, setLastSync] = useState<number | null>(null);
+  const mounted = useRef(true);
 
-  const syncTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const isMountedRef = useRef(true);
-
-  // Initialize from storage
   useEffect(() => {
-    let mounted = true;
-    AsyncStorage.getItem(LAST_SYNC_KEY).then(lastSync => {
-      if (mounted) {
-        setState(prev => ({ ...prev, lastSync: lastSync ? parseInt(lastSync, 10) : null }));
-      }
-    });
-    AsyncStorage.getItem(OFFLINE_STORAGE_KEY).then(queueData => {
-      if (mounted && queueData) {
-        try {
-          const parsed = JSON.parse(queueData);
-          setState(prev => ({ ...prev, pendingMutations: parsed.length || 0 }));
-        } catch {
-          // Ignore parse errors
-        }
-      }
-    });
-    return () => { mounted = false; };
-  }, []);
-
-  // NetInfo listener
-  useEffect(() => {
-    const unsubscribe = NetInfo.addEventListener((netInfo: NetInfoState) => {
-      if (!isMountedRef.current) return;
-
-      const isOnline = netInfo.isConnected === true && netInfo.isInternetReachable !== false;
-
-      setState(prev => {
-        const wasOnline = prev.isOnline;
-        const newPending = size;
-
-        // Trigger sync when coming back online
-        if (!wasOnline && isOnline) {
-          // Debounce sync to avoid rapid reconnections
-          if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current);
-          syncTimeoutRef.current = setTimeout(() => {
-            if (isMountedRef.current) {
-              triggerSync();
-            }
-          }, 1000);
-        }
-
-        return {
-          ...prev,
-          isOnline,
-          wasOnline: wasOnline,
-          pendingMutations: newPending,
-        };
+    mounted.current = true;
+    const unsubscribeNetwork = offlineService.subscribeToNetworkState((online: boolean) => {
+      if (!mounted.current) return;
+      setIsOnline(prev => {
+        setWasOnline(prev);
+        return online;
       });
     });
-
+    const unsubscribeStats = offlineService.subscribeToStats(next => {
+      if (!mounted.current) return;
+      setStats({ queueSize: next.queueSize, cacheSize: next.cacheSize });
+    });
     return () => {
-      unsubscribe();
-      if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current);
+      mounted.current = false;
+      unsubscribeNetwork();
+      unsubscribeStats();
     };
-  }, [size]);
+  }, []);
 
-  // App state listener for background sync
-  useEffect(() => {
-    const handleAppStateChange = (nextAppState: AppStateStatus) => {
-      if (nextAppState === 'active' && state.isOnline && state.pendingMutations > 0) {
-        triggerSync();
-      }
-    };
-
-    const subscription = AppState.addEventListener('change', handleAppStateChange);
-    return () => subscription.remove();
-  }, [state.isOnline, state.pendingMutations]);
-
-  const triggerSync = useCallback(async () => {
-    if (state.syncInProgress || !state.isOnline || state.pendingMutations === 0) return;
-
-    setState(prev => ({ ...prev, syncInProgress: true }));
-
+  const sync = useCallback(async () => {
+    setIsSyncing(true);
     try {
-      await processQueue(queryClient);
-      const timestamp = Date.now();
-      await AsyncStorage.setItem(LAST_SYNC_KEY, timestamp.toString());
-      setState(prev => ({
-        ...prev,
-        syncInProgress: false,
-        pendingMutations: 0,
-        lastSync: timestamp,
-      }));
-    } catch (error) {
-      console.error('[Offline] Sync failed:', error);
-      setState(prev => ({ ...prev, syncInProgress: false }));
+      await offlineService.syncOfflineQueue();
+      if (mounted.current) setLastSync(Date.now());
+    } finally {
+      if (mounted.current) setIsSyncing(false);
     }
-  }, [state.syncInProgress, state.isOnline, state.pendingMutations, processQueue, queryClient]);
+  }, []);
 
-  const forceSync = useCallback(async () => {
-    await triggerSync();
-  }, [triggerSync]);
+  const clearCache = useCallback(async () => {
+    await offlineService.clearCache();
+  }, []);
 
-  const clearOfflineQueue = useCallback(async () => {
-    await clearQueue();
-    await AsyncStorage.removeItem(OFFLINE_STORAGE_KEY);
-    setState(prev => ({ ...prev, pendingMutations: 0 }));
-  }, [clearQueue]);
+  const clearQueue = useCallback(async () => {
+    await offlineService.clearOfflineQueue();
+  }, []);
 
   return {
-    ...state,
-    forceSync,
-    clearOfflineQueue,
+    isOnline,
+    wasOnline,
+    queueSize: stats.queueSize,
+    pendingMutations: stats.queueSize,
+    cacheSize: stats.cacheSize,
+    isSyncing,
+    syncInProgress: isSyncing,
+    lastSync,
+    sync,
+    forceSync: sync,
+    clearCache,
+    clearQueue,
+    clearOfflineQueue: clearQueue,
   };
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // OFFLINE INDICATOR COMPONENT
 // ═══════════════════════════════════════════════════════════════════════════════
-
-import { Ionicons } from '@expo/vector-icons';
-import { colors, motion, radii, spacing, typography } from '../theme';
-import { usePulse, FadeInView } from '../animations';
-
-export const OfflineBanner = () => {
-  const { isOnline, pendingMutations, syncInProgress, lastSync } = useOffline();
-  const [visible, setVisible] = useState(false);
-  const pulseOpacity = usePulse(0.6, 1, 1200);
-
-  useEffect(() => {
-    if (!isOnline) {
-      setVisible(true);
-    } else if (visible) {
-      // Keep visible for a moment after coming online to show "reconnected"
-      setTimeout(() => setVisible(false), 3000);
-    }
-  }, [isOnline, visible]);
-
-  if (!visible && isOnline) return null;
-
-  return (
-    <FadeInView delay={0} distance={-60}>
-      <FadeInView delay={0}>
-        <View style={styles.banner}>
-          <View style={styles.content}>
-            <Animated.View style={[styles.pulseDot, { opacity: pulseOpacity }]} />
-            <Text style={styles.text}>
-              {isOnline
-                ? syncInProgress
-                  ? 'Syncing...'
-                  : 'Back online — syncing changes'
-                : pendingMutations > 0
-                  ? `Offline — ${pendingMutations} pending`
-                  : 'Offline — changes saved locally'}
-            </Text>
-            {lastSync && !isOnline && (
-              <Text style={styles.lastSync}>
-                Last synced {formatRelativeTime(lastSync)}
-              </Text>
-            )}
-          </View>
-          <Pressable onPress={() => setVisible(false)} hitSlop={touch.hitSlop} style={styles.dismiss}>
-            <Ionicons name="close" size={20} color={colors.textMuted} />
-          </Pressable>
-        </View>
-      </FadeInView>
-    </FadeInView>
-  );
-};
-
-import { touch } from '../../../packages/shared/src/design-tokens';
 
 function formatRelativeTime(timestamp: number): string {
   const diff = Date.now() - timestamp;
@@ -211,6 +118,52 @@ function formatRelativeTime(timestamp: number): string {
   if (hours < 24) return `${hours}h ago`;
   return `${days}d ago`;
 }
+
+export const OfflineBanner = () => {
+  const { isOnline, pendingMutations, syncInProgress, lastSync } = useOffline();
+  const [visible, setVisible] = useState(false);
+  const pulseOpacity = usePulse(0.6, 1, 1200);
+
+  useEffect(() => {
+    if (!isOnline) {
+      setVisible(true);
+      return undefined;
+    }
+    if (visible) {
+      // Keep visible for a moment after coming online to show "reconnected"
+      const timer = setTimeout(() => setVisible(false), 3000);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [isOnline, visible]);
+
+  if (!visible && isOnline) return null;
+
+  return (
+    <FadeInView delay={0}>
+      <View style={styles.banner}>
+        <View style={styles.content}>
+          <Animated.View style={[styles.pulseDot, { opacity: pulseOpacity }]} />
+          <Text style={styles.text}>
+            {isOnline
+              ? syncInProgress
+                ? 'Syncing...'
+                : 'Back online — syncing changes'
+              : pendingMutations > 0
+                ? `Offline — ${pendingMutations} pending`
+                : 'Offline — changes saved locally'}
+          </Text>
+          {lastSync && !isOnline && (
+            <Text style={styles.lastSync}>Last synced {formatRelativeTime(lastSync)}</Text>
+          )}
+        </View>
+        <Pressable onPress={() => setVisible(false)} hitSlop={touch.hitSlop} style={styles.dismiss}>
+          <Ionicons name="close" size={20} color={colors.textMuted} />
+        </Pressable>
+      </View>
+    </FadeInView>
+  );
+};
 
 const styles = StyleSheet.create({
   banner: {
@@ -242,8 +195,8 @@ const styles = StyleSheet.create({
   },
   lastSync: {
     color: colors.textMuted,
-    fontSize: typography.overline.fontSize,
-    fontWeight: typography.overline.fontWeight,
+    fontSize: 11,
+    fontWeight: '600',
     marginTop: spacing.xs,
   },
   dismiss: {
@@ -269,8 +222,7 @@ export function useOfflineStatus() {
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // NETWORK-AWARE QUERY HOOK
-// ════════════════════════════════════════════════════════════════════════════════
-
+// ═══════════════════════════════════════════════════════════════════════════════
 
 export function useNetworkAwareQuery<TQueryFnData = unknown>(
   key: readonly unknown[],
@@ -293,50 +245,27 @@ export function useNetworkAwareQuery<TQueryFnData = unknown>(
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// OFFLINE-FIRST MUTATION HOOK
-// ════════════════════════════════════════════════════════════════════════════════
+// NETWORK-AWARE MUTATION HOOK
+// ═══════════════════════════════════════════════════════════════════════════════
 
-
+/**
+ * Mutation that refuses to run while offline with a clear error, instead of
+ * pretending to succeed. Actions that must survive offline (ride requests,
+ * packages, bookings, ratings…) go through `offlineService.queueOfflineAction`.
+ */
 export function useOfflineMutation<TData = unknown, TVariables = unknown>(
   mutationFn: (variables: TVariables) => Promise<TData>,
   options?: UseMutationOptions<TData, Error, TVariables>,
 ) {
-  const { addMutation, isOnline } = useOffline();
+  const { isOnline } = useOffline();
 
-  return useMutation({
-    mutationFn,
-    onMutate: async (variables) => {
-      // Cancel outgoing refetches
-      await queryClient.cancelQueries({ queryKey: options?.onMutate ? [] : [] });
-
-      // Snapshot previous value
-      const previousData = options?.onMutate ? await options.onMutate(variables) : undefined;
-
-      // If offline, queue the mutation
+  return useMutation<TData, Error, TVariables>({
+    ...options,
+    mutationFn: async (variables: TVariables) => {
       if (!isOnline) {
-        const mutationId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-        await addMutation({
-          id: mutationId,
-          mutationKey: options?.mutationKey ?? [],
-          variables,
-          timestamp: Date.now(),
-        });
-        // Return optimistic update
-        return { ...previousData, __offline: true, __mutationId: mutationId };
+        throw new Error('You are offline. Queue this action with offlineService.queueOfflineAction.');
       }
-
-      return previousData;
-    },
-    onError: (error, variables, context) => {
-      options?.onError?.(error, variables, context);
-    },
-    onSuccess: (data, variables, context) => {
-      options?.onSuccess?.(data, variables, context);
-    },
-    onSettled: (data, error, variables, context) => {
-      options?.onSettled?.(data, error, variables, context);
+      return mutationFn(variables);
     },
   });
 }
-
-import { queryClient } from '../lib/queryClient';

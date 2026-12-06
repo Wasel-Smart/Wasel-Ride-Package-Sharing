@@ -55,6 +55,10 @@ declare module 'react-native' {
   export const PureComponent: any;
   export const Switch: any;
   export const Easing: any;
+  export const Modal: any;
+  export const AccessibilityInfo: any;
+  export const InteractionManager: any;
+  export type ScaledSize = { width: number; height: number; scale: number; fontScale: number };
 
   export type StyleProp<T> = any;
   export type ViewStyle = any;
@@ -105,6 +109,15 @@ declare module 'react-native-permissions' {
 declare module '@testing-library/react-native' {
   export const render: any;
   export const fireEvent: any;
+  export function act<T = void>(callback: () => T | Promise<T>): Promise<void>;
+  export function waitFor<T>(
+    expectation: () => T | Promise<T>,
+    options?: { timeout?: number; interval?: number },
+  ): Promise<T>;
+  export function renderHook<Result, Props = unknown>(
+    callback: (props: Props) => Result,
+    options?: { initialProps?: Props; wrapper?: any },
+  ): { result: { current: Result }; rerender: (props?: Props) => void; unmount: () => void };
 }
 
 declare const __DEV__: boolean;

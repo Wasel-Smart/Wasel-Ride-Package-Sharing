@@ -203,7 +203,7 @@ const ChatScreen = React.memo(function ChatScreen({ route }: ChatScreenProps) {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) return;
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: ['images'],
         quality: 0.6,
       });
       if (!result.canceled && result.assets[0]?.uri) {
