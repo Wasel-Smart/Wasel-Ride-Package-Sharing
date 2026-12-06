@@ -565,7 +565,9 @@ export class PackageTrackingService {
           filter: `id=eq.${packageId}`,
         },
         () => {
-          if (!active) return;
+          if (!active) {
+            return;
+          }
           const updatedPkg = this.packages.get(packageId);
           if (updatedPkg) {
             // Refresh from local state, or could fetch from Supabase
@@ -577,7 +579,9 @@ export class PackageTrackingService {
 
     return () => {
       active = false;
-      if (!supabase) return;
+      if (!supabase) {
+        return;
+      }
       void supabase.removeChannel(channel);
     };
   }
@@ -608,7 +612,9 @@ export class PackageTrackingService {
           filter: `sender_id=eq.${senderId}`,
         },
         () => {
-          if (!active) return;
+          if (!active) {
+            return;
+          }
           onUpdate(this.getSenderPackages(senderId));
         },
       )
@@ -616,7 +622,9 @@ export class PackageTrackingService {
 
     return () => {
       active = false;
-      if (!supabase) return;
+      if (!supabase) {
+        return;
+      }
       void supabase.removeChannel(channel);
     };
   }

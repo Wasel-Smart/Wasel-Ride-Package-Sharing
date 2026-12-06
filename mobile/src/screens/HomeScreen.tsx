@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -69,8 +69,19 @@ const HomeScreen = React.memo(function HomeScreen() {
 
   if (loading) {
     return (
-      <View accessible accessibilityLabel={t('common.loading')} style={styles.loading} testID="home-loading">
-        <ActivityIndicator color={neon.cyan} size="large" />
+      <View
+        accessible
+        accessibilityLabel={t('common.loading')}
+        style={[styles.loadingSkeleton, { paddingTop: insets.top + 16 }]}
+        testID="home-loading"
+      >
+        <View style={styles.skeletonHeader} />
+        <View style={styles.skeletonHero} />
+        <View style={styles.skeletonRow}>
+          <View style={styles.skeletonMetric} />
+          <View style={styles.skeletonMetric} />
+        </View>
+        <View style={styles.skeletonCorridor} />
       </View>
     );
   }
@@ -243,6 +254,49 @@ function makeStyles(px: Px) {
     map: {
       marginHorizontal: px(PAGE_MARGIN),
       marginTop: px(22),
+    },
+    loadingSkeleton: {
+      backgroundColor: neon.bg,
+      flex: 1,
+      paddingHorizontal: px(PAGE_MARGIN),
+      gap: px(18),
+    },
+    skeletonHeader: {
+      backgroundColor: neon.panelSolid,
+      borderColor: 'rgba(45, 156, 255, 0.14)',
+      borderRadius: px(16),
+      borderWidth: 1,
+      height: px(52),
+      opacity: 0.72,
+    },
+    skeletonHero: {
+      backgroundColor: neon.panelSolid,
+      borderColor: 'rgba(0, 229, 255, 0.16)',
+      borderRadius: px(22),
+      borderWidth: 1,
+      height: px(164),
+      opacity: 0.65,
+    },
+    skeletonRow: {
+      flexDirection: 'row',
+      gap: px(20),
+    },
+    skeletonMetric: {
+      backgroundColor: neon.panelSolid,
+      borderColor: 'rgba(45, 156, 255, 0.14)',
+      borderRadius: px(18),
+      borderWidth: 1,
+      flex: 1,
+      height: px(112),
+      opacity: 0.68,
+    },
+    skeletonCorridor: {
+      backgroundColor: neon.panelSolid,
+      borderColor: 'rgba(45, 156, 255, 0.14)',
+      borderRadius: px(20),
+      borderWidth: 1,
+      height: px(180),
+      opacity: 0.6,
     },
   });
 }

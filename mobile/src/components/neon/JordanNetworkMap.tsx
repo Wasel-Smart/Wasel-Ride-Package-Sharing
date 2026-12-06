@@ -342,8 +342,8 @@ export const JordanNetworkMap = React.memo(function JordanNetworkMap({ testID }:
                   <View
                     key={`glow-${i}`}
                     style={[
-                      segmentStyle(scaled[i] as Point, p, px(route.thickness * 3.2)),
-                      { backgroundColor: route.color, opacity: 0.16 },
+                      segmentStyle(scaled[i] as Point, p, px(route.thickness * 3.6)),
+                      { backgroundColor: route.color, opacity: 0.24 },
                     ]}
                   />
                 ))}
@@ -353,6 +353,15 @@ export const JordanNetworkMap = React.memo(function JordanNetworkMap({ testID }:
                     style={[
                       segmentStyle(scaled[i] as Point, p, Math.max(1.5, px(route.thickness))),
                       { backgroundColor: route.color },
+                    ]}
+                  />
+                ))}
+                {scaled.slice(1).map((p, i) => (
+                  <View
+                    key={`filament-${i}`}
+                    style={[
+                      segmentStyle(scaled[i] as Point, p, Math.max(0.8, px(route.thickness * 0.4))),
+                      { backgroundColor: '#F8FBFF', opacity: 0.65 },
                     ]}
                   />
                 ))}

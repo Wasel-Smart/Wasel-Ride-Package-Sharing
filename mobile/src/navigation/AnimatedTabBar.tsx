@@ -217,9 +217,13 @@ const styles = StyleSheet.create({
   indicator: {
     backgroundColor: colors.primary,
     borderRadius: radii.sm,
-    bottom: 0,
+    top: 0,
     height: 3,
     position: 'absolute',
+    shadowColor: colors.primary,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.75,
+    shadowRadius: 8,
     width: '20%',
   },
   tabButton: {
@@ -229,7 +233,12 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
     paddingTop: 8,
   },
-  tabButtonActive: {},
+  tabButtonActive: {
+    backgroundColor: 'rgba(0, 229, 255, 0.12)',
+    borderRadius: 14,
+    marginHorizontal: 4,
+    marginVertical: 4,
+  },
   iconWrapper: {
     alignItems: 'center',
     height: 28,

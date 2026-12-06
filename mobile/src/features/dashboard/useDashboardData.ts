@@ -101,7 +101,8 @@ export function useDashboardData(isOnline: boolean): {
   trip: AvailableTrip | null;
 } {
   const [trip, setTrip] = useState<AvailableTrip | null>(null);
-  const [unreadCount, setUnreadCount] = useState<number>(0);
+  /** null = not loaded yet; once the API answers, the real value always wins (even 0). */
+  const [unreadCount, setUnreadCount] = useState<number | null>(null);
   const [corridorCount, setCorridorCount] = useState<number | null>(null);
 
   useEffect(() => {
@@ -144,7 +145,7 @@ export function useDashboardData(isOnline: boolean): {
     const base = USE_SAMPLE_METRICS ? SAMPLE_METRICS : EMPTY_METRICS;
     return {
       ...base,
-      unreadNotifications: unreadCount > 0 ? unreadCount : base.unreadNotifications,
+      unreadNotifications: unreadCount ?? base.unreadNotifications,
       pressureLane: corridorCount !== null
         ? { from: 'Amman', to: 'Aqaba', corridors: corridorCount }
         : base.pressureLane,

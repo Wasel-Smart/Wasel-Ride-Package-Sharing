@@ -150,4 +150,25 @@
   .tap-highlight-none {
     -webkit-tap-highlight-color: transparent;
   }
+
+  /* Tactile micro-interaction for cards and interactive surfaces */
+  .wasel-interactive {
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.2s ease;
+    will-change: transform;
+  }
+  .wasel-interactive:hover {
+    transform: translateY(-2px);
+    border-color: rgba(0, 229, 255, 0.34);
+    box-shadow: 0 12px 28px -8px rgba(0, 229, 255, 0.14);
+  }
+  .wasel-interactive:active {
+    transform: scale(0.985);
+  }
+}
+
+::selection {
+  background: rgba(0, 229, 255, 0.24);
+  color: #f8fbff;
 }
