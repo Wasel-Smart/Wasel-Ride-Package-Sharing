@@ -44,6 +44,8 @@ import { subscribeToLiveTripPresence, type LiveTripSnapshot } from '../services/
 import { shareContent } from '../hooks/useShare';
 import { useLocalAuth } from '../contexts/LocalAuth';
 import { tx } from '../locales/tx';
+import { buildEdgeFunctionUrl } from '../utils/edgeFunctionConfig';
+import { getSupabaseUrl } from '../utils/supabase/info';
 
 const WaselMap = lazy(async () => {
   const mod = await import('./WaselMap');
@@ -198,13 +200,37 @@ function LiveMap(props: WaselMapProps) {
 
 // ─── SOS dialog ───────────────────────────────────────────────────────────────
 
-function SOSDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+function SOSDialog({ open, onClose, tripId, driverPosition }: { open: boolean; onClose: () => void; tripId?: string | null; driverPosition?: { lat: number; lng: number } | null }) {
   const [confirmed, setConfirmed] = useState(false);
 
-  const handleSOS = () => {
+  const handleSOS = async () => {
     setConfirmed(true);
+    setSending(true);
+    try {
+      const supabaseUrl = getSupabaseUrl();
+      const edgeUrl = buildEdgeFunctionUrl(supabaseUrl, undefined, '/safety/sos');
+      const response = await fetch(edgeUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          tripId,
+          lat: driverPosition?.lat,
+          lng: driverPosition?.lng,
+          description: 'SOS emergency alert triggered by user from live trip tracking',
+        }),
+      });
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || `HTTP ${response.status}`);
+      }
+      toast.success('🚨 Emergency alert sent! Help is on the way.');
+    } catch (error) {
+      toast.error('Failed to send emergency alert. Please try again or call emergency services directly.');
+      console.error('SOS dispatch failed:', error);
+    }
     setTimeout(() => {
-      toast.error('🚨 Emergency alert sent! Help is on the way.');
       onClose();
       setConfirmed(false);
     }, 2000);
@@ -1069,7 +1095,12 @@ export function LiveTripTracking() {
       </div>
 
       {/* SOS Dialog */}
-      <SOSDialog open={showSOS} onClose={() => setShowSOS(false)} />
+      <SOSDialog
+        open={showSOS}
+        onClose={() => setShowSOS(false)}
+        tripId={liveTrip?.tripId ?? trip.shareCode}
+        driverPosition={driverPosition}
+      />
 
       {/* Cancel Confirmation */}
       <CancelConfirmDialog

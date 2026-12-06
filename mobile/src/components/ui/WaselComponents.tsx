@@ -1,7 +1,7 @@
 import React, { forwardRef, useMemo } from 'react';
 import { ActivityIndicator, Image, StyleProp, StyleSheet, Text, TextInput, TextStyle, View, ViewStyle } from 'react-native';
 
-import { colors, radii, spacing, typography, touch } from '../../theme';
+import { colors, radii, shadows, spacing, typography, touch } from '../../theme';
 
 /**
  * WaselCard — Brand-compliant card component
@@ -18,7 +18,7 @@ export interface WaselCardProps {
   accent?: string;
 }
 
-export const WaselCard = forwardRef<View, WaselCardProps>(
+export const WaselCard = forwardRef<React.ComponentRef<typeof View>, WaselCardProps>(
   (
     {
       children,
@@ -103,7 +103,7 @@ export interface WaselButtonProps {
   rightIcon?: React.ReactNode;
 }
 
-export const WaselButton = forwardRef<View, WaselButtonProps>(
+export const WaselButton = forwardRef<React.ComponentRef<typeof View>, WaselButtonProps>(
   (
     {
       children,
@@ -261,7 +261,7 @@ export interface WaselInputProps {
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
 }
 
-export const WaselInput = forwardRef<View, WaselInputProps>(
+export const WaselInput = forwardRef<React.ComponentRef<typeof View>, WaselInputProps>(
   (
     {
       label,
@@ -384,7 +384,7 @@ export interface WaselAvatarProps {
   testID?: string;
 }
 
-export const WaselAvatar = forwardRef<View, WaselAvatarProps>(
+export const WaselAvatar = forwardRef<React.ComponentRef<typeof View>, WaselAvatarProps>(
   ({ source, initials = 'W', size = 'md', style, testID }, ref) => {
     const styles = useMemo(() => makeAvatarStyles(size), [size]);
 

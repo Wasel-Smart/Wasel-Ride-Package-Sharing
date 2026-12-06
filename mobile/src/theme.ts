@@ -29,7 +29,7 @@ export const typography = {
   micro: sharedTypography.caption,
 };
 
-export { brand, darkColors, lightColors, spacing, radii, motion, touch };
+export { brand, darkColors, lightColors, darkColors as DARK_COLORS, lightColors as LIGHT_COLORS, spacing, radii, motion, touch };
 export type WaselColors = typeof darkColors;
 
 // Default export shape (dark mode) — preserved for all existing call sites
@@ -43,6 +43,7 @@ export type ColorTokens = { -readonly [K in keyof WaselColors]: string } & {
   muted: string;
   ink: string;
   card: string;
+  text: string;
 };
 
 export const colors: ColorTokens = {
@@ -58,7 +59,8 @@ export const colors: ColorTokens = {
   textSecondary: neon.textSecondary,
   textMuted: neon.textMuted,
   muted: neon.textMuted,
-  ink: darkColors.text,
+  ink: darkColors.textPrimary,
+  text: darkColors.textPrimary,
   card: neon.panelSolid,
   line: 'rgba(45, 156, 255, 0.28)',
   lineStrong: 'rgba(45, 156, 255, 0.5)',

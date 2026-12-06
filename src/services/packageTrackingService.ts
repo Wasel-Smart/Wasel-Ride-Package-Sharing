@@ -8,6 +8,7 @@ import {
 } from '../platform/geo-stream';
 import { generateId } from '../utils/api';
 import { sanitizeEventPayload, sanitizeTrackingId } from '../utils/sanitization';
+import { supabase } from '../utils/supabase/client';
 
 const PACKAGE_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 const VERIFICATION_CODE_PATTERN = /^\d{6}$/;
@@ -536,6 +537,88 @@ export class PackageTrackingService {
       escrow.releaseConditions.photoProvided &&
       escrow.releaseConditions.noDisputes
     );
+  }
+
+  /**
+   * Subscribe to realtime package updates for a specific package.
+   * Returns an unsubscribe function.
+   */
+  subscribeToPackageUpdates(
+    packageId: string,
+    onUpdate: (pkg: PackageTracking | null) => void,
+  ): () => void {
+    if (!supabase) {
+      onUpdate(this.packages.get(packageId) ?? null);
+      return () => {};
+    }
+
+    let active = true;
+
+    const channel = supabase
+      .channel(`package-tracking-${packageId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'packages',
+          filter: `id=eq.${packageId}`,
+        },
+        (payload) => {
+          if (!active) return;
+          const updatedPkg = this.packages.get(packageId);
+          if (updatedPkg) {
+            // Refresh from local state, or could fetch from Supabase
+            onUpdate(updatedPkg);
+          }
+        },
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      if (!supabase) return;
+      void supabase.removeChannel(channel);
+    };
+  }
+
+  /**
+   * Subscribe to realtime package updates for all packages of a sender.
+   * Returns an unsubscribe function.
+   */
+  subscribeToSenderPackages(
+    senderId: string,
+    onUpdate: (packages: PackageTracking[]) => void,
+  ): () => void {
+    if (!supabase) {
+      onUpdate(this.getSenderPackages(senderId));
+      return () => {};
+    }
+
+    let active = true;
+
+    const channel = supabase
+      .channel(`sender-packages-${senderId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'packages',
+          filter: `sender_id=eq.${senderId}`,
+        },
+        () => {
+          if (!active) return;
+          onUpdate(this.getSenderPackages(senderId));
+        },
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      if (!supabase) return;
+      void supabase.removeChannel(channel);
+    };
   }
 }
 

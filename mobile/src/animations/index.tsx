@@ -14,7 +14,7 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
  */
 export function useFadeIn(
   delay = 0,
-  duration = motion.durations.normal,
+  duration: number = motion.durations.normal,
   easing = motion.easing.decel,
 ) {
   const opacity = useRef(new Animated.Value(0)).current;
@@ -41,7 +41,7 @@ export function useFadeIn(
 export function useSlideUp(
   delay = 0,
   distance = 20,
-  duration = motion.durations.normal,
+  duration: number = motion.durations.normal,
   easing = motion.easing.spring,
 ) {
   const translateY = useRef(new Animated.Value(distance)).current;
@@ -68,7 +68,7 @@ export function useSlideUp(
 export function useSlideDown(
   delay = 0,
   distance = 20,
-  duration = motion.durations.normal,
+  duration: number = motion.durations.normal,
   easing = motion.easing.spring,
 ) {
   const translateY = useRef(new Animated.Value(-distance)).current;
@@ -95,7 +95,7 @@ export function useSlideDown(
 export function useScaleIn(
   delay = 0,
   from = 0.95,
-  duration = motion.durations.fast,
+  duration: number = motion.durations.fast,
   easing = motion.easing.spring,
 ) {
   const scale = useRef(new Animated.Value(from)).current;

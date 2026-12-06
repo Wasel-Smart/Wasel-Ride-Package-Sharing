@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Animated, AppState, AppStateStatus, NetInfo, NetInfoState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Animated, AppState, AppStateStatus, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import NetInfo, { NetInfoState } from '@react-native-community/netinfo';
 import { useMutation, UseMutationOptions, useQuery, UseQueryOptions, useQueryClient } from '@tanstack/react-query';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -148,9 +149,8 @@ export function useOffline(): UseOfflineReturn {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 import { Ionicons } from '@expo/vector-icons';
-import { useOffline } from './useOffline';
 import { colors, motion, radii, spacing, typography } from '../theme';
-import { usePulse, FadeInView, SlideDownView } from '../animations';
+import { usePulse, FadeInView } from '../animations';
 
 export const OfflineBanner = () => {
   const { isOnline, pendingMutations, syncInProgress, lastSync } = useOffline();
@@ -169,7 +169,7 @@ export const OfflineBanner = () => {
   if (!visible && isOnline) return null;
 
   return (
-    <SlideDownView delay={0} distance={-60}>
+    <FadeInView delay={0} distance={-60}>
       <FadeInView delay={0}>
         <View style={styles.banner}>
           <View style={styles.content}>
@@ -194,11 +194,11 @@ export const OfflineBanner = () => {
           </Pressable>
         </View>
       </FadeInView>
-    </SlideDownView>
+    </FadeInView>
   );
 };
 
-import { touch } from '../../packages/shared/src/design-tokens';
+import { touch } from '../../../packages/shared/src/design-tokens';
 
 function formatRelativeTime(timestamp: number): string {
   const diff = Date.now() - timestamp;

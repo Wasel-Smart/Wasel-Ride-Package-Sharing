@@ -13,13 +13,13 @@ const AppLoadingScreen = React.memo(function AppLoadingScreen() {
     Animated.parallel([
       Animated.timing(opacity, {
         toValue: 1,
-        duration: motion.slow,
+        duration: motion.durations.slow,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(rise, {
         toValue: 0,
-        duration: motion.slow,
+        duration: motion.durations.slow,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),

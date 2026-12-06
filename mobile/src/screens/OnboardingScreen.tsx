@@ -169,7 +169,7 @@ const OnboardingScreen = React.memo(function OnboardingScreen({ onDone }: Onboar
 
 OnboardingScreen.displayName = 'OnboardingScreen';
 
-import { touch } from '../../packages/shared/src/design-tokens';
+import { touch } from '../../../packages/shared/src/design-tokens';
 
 function makeStyles(isRTL: boolean) {
   return StyleSheet.create({
