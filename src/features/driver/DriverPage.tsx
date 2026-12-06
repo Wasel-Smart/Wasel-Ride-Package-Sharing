@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import { supabase } from '../../utils/supabase/client';
 import { AlertTriangle, ArrowRight, Brain, Clock, Network, ShieldCheck, Truck, Wifi, WifiOff } from 'lucide-react';
 import { ProtectedPagePreview } from '../../components/system/ProtectedPagePreview';
 import { useLocalAuth } from '../../contexts/LocalAuth';
@@ -18,10 +20,57 @@ export default function DriverPage() {
   const { t } = useLanguage();
 
   const [offlineMode, setOfflineMode] = useState(false);
+  const [savingAvailability, setSavingAvailability] = useState(false);
 
-  const handleOfflineToggle = () => {
+  // The generated Database types predate app_set_driver_availability / driver_availability.
+  const db = supabase as unknown as {
+    rpc: (fn: string, args: Record<string, unknown>) => Promise<{ error: { message: string } | null }>;
+    from: (table: string) => {
+      select: (cols: string) => {
+        maybeSingle: () => Promise<{ data: { is_online?: boolean } | null; error: unknown }>;
+      };
+    };
+  } | null;
+
+  // Restore the saved availability so a refresh never shows a stale "online" state.
+  useEffect(() => {
+    if (!db || !user) {return;}
+    let active = true;
+    void db
+      .from('driver_availability')
+      .select('is_online')
+      .maybeSingle()
+      .then(({ data }) => {
+        if (active && data && typeof data.is_online === 'boolean') {
+          setOfflineMode(!data.is_online);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+
+  const persistAvailability = async () => {
+    if (savingAvailability) {return;}
     const next = !offlineMode;
     setOfflineMode(next);
+    setSavingAvailability(true);
+    try {
+      if (db) {
+        const { error } = await db.rpc('app_set_driver_availability', { p_online: !next });
+        if (error) {throw new Error(error.message);}
+      }
+    } catch (err) {
+      setOfflineMode(!next); // roll back: the server did not accept the change
+      toast.error('Could not update your availability', {
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
+      setSavingAvailability(false);
+      return;
+    }
+    setSavingAvailability(false);
     if (user) {
       domainEventBus.publish(
         createDomainEvent('DriverAvailabilityChanged', {
@@ -31,6 +80,10 @@ export default function DriverPage() {
         }, 'driver-page'),
       );
     }
+  };
+
+  const handleOfflineToggle = () => {
+    void persistAvailability();
   };
 
   const membership = useMemo(() => getMovementMembershipSnapshot(), []);

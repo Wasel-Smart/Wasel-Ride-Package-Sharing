@@ -41,6 +41,16 @@ export default function WaselPlusPage() {
   const [membershipMessage, setMembershipMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // Compute corridor objects from IDs (API returns IDs, not full objects)
+  const dailyRoute = useMemo(
+    () => membership?.dailyRouteId ? getMembershipCorridor(membership.dailyRouteId) : null,
+    [membership?.dailyRouteId],
+  );
+  const commuterPassRoute = useMemo(
+    () => membership?.commuterPassRouteId ? getMembershipCorridor(membership.commuterPassRouteId) : null,
+    [membership?.commuterPassRouteId],
+  );
+
   const routeIntelligence = useLiveRouteIntelligence({
     from: dailyRoute?.from,
     to: dailyRoute?.to,
@@ -53,16 +63,6 @@ export default function WaselPlusPage() {
   );
 
   const dailySignal = routeIntelligence.selectedSignal;
-
-  // Compute corridor objects from IDs (API returns IDs, not full objects)
-  const dailyRoute = useMemo(
-    () => membership?.dailyRouteId ? getMembershipCorridor(membership.dailyRouteId) : null,
-    [membership?.dailyRouteId],
-  );
-  const commuterPassRoute = useMemo(
-    () => membership?.commuterPassRouteId ? getMembershipCorridor(membership.commuterPassRouteId) : null,
-    [membership?.commuterPassRouteId],
-  );
 
   // Load membership from API on mount
   useEffect(() => {
@@ -211,25 +211,25 @@ export default function WaselPlusPage() {
           {[
             {
               label: 'Membership',
-              value: membership.plusActive ? 'Active' : `${PLUS_PRICE_JOD} JOD/mo`,
-              detail: membership.plusActive ? 'Benefits are on' : 'Tap below to activate',
+              value: membership?.plusActive ? 'Active' : `${PLUS_PRICE_JOD} JOD/mo`,
+              detail: membership?.plusActive ? 'Benefits are on' : 'Tap below to activate',
               color: DS.gold,
             },
             {
               label: 'Credits',
-              value: String(membership.movementCredits),
-              detail: membership.movementCredits > 0 ? 'Earned from trips' : 'Earn on every ride',
+              value: String(membership?.movementCredits ?? 0),
+              detail: (membership?.movementCredits ?? 0) > 0 ? 'Earned from trips' : 'Earn on every ride',
               color: DS.green,
             },
             {
               label: 'Streak',
-              value: `${membership.streakDays}d`,
+              value: `${membership?.streakDays ?? 0}d`,
               detail: 'Daily activity',
               color: DS.cyan,
             },
             {
               label: 'Tier',
-              value: tierLabel(membership.loyaltyTier),
+              value: tierLabel(membership?.loyaltyTier ?? 'starter'),
               detail: dailySignal
                 ? `${dailySignal.priceQuote.finalPriceJod} JOD daily route`
                 : (commuterPassRoute?.label ?? 'No pass selected'),
@@ -304,7 +304,7 @@ export default function WaselPlusPage() {
             )}
             <div style={{ display: 'grid', gap: 10 }}>
               {[
-                membership.plusActive
+                membership?.plusActive
                   ? 'Wasel Plus is active.'
                   : `Activate Wasel Plus for ${PLUS_PRICE_JOD} JOD/month.`,
                 commuterPassRoute
@@ -332,7 +332,7 @@ export default function WaselPlusPage() {
             </div>
             <button
               onClick={() => {
-                if (membership.plusActive) {
+                if (membership?.plusActive) {
                   handleCancelPlus();
                 } else {
                   handleActivatePlus();
@@ -360,10 +360,10 @@ export default function WaselPlusPage() {
             >
               {plusPending ? (
                 <Loader2 size={16} className="animate-spin" />
-              ) : membership.plusActive ? (
+              ) : membership?.plusActive ? (
                 <CheckCircle size={16} />
               ) : null}
-              {membership.plusActive ? tx('waselPlusPage.cancel_plan') : `Activate Wasel Plus · ${PLUS_PRICE_JOD} JOD/mo`}
+              {membership?.plusActive ? tx('waselPlusPage.cancel_plan') : `Activate Wasel Plus · ${PLUS_PRICE_JOD} JOD/mo`}
             </button>
           </div>
 

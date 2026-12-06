@@ -120,6 +120,13 @@ function isValidFix(v: unknown): v is DriverFix {
   );
 }
 
+/**
+ * Private broadcast channels are enforced by RLS on realtime.messages
+ * (migration 20261206120000). Enable with VITE_REALTIME_PRIVATE_CHANNELS=true ONLY after
+ * that migration is applied; otherwise a private channel delivers nothing.
+ */
+const PRIVATE_CHANNELS = import.meta.env.VITE_REALTIME_PRIVATE_CHANNELS === 'true';
+
 /** Rider side: receive the driver's position for one trip. */
 export function subscribeToDriverLocation(
   tripId: string,
@@ -128,7 +135,9 @@ export function subscribeToDriverLocation(
 ): Unsubscribe {
   if (!supabase || !tripId) {return NOOP;}
   const channel = supabase
-    .channel(`driver-location:${tripId}`, { config: { broadcast: { self: false } } })
+    .channel(`driver-location:${tripId}`, {
+      config: { broadcast: { self: false }, private: PRIVATE_CHANNELS },
+    })
     .on('broadcast', { event: 'fix' }, ({ payload }) => {
       if (isValidFix(payload)) {onFix(payload);}
     })
@@ -144,7 +153,9 @@ export function createDriverLocationPublisher(tripId: string, minIntervalMs = 30
   if (!supabase || !tripId) {
     return { publish: (_fix: DriverFix) => undefined, stop: NOOP };
   }
-  const channel = supabase.channel(`driver-location:${tripId}`);
+  const channel = supabase.channel(`driver-location:${tripId}`, {
+    config: { private: PRIVATE_CHANNELS },
+  });
   let ready = false;
   let last = 0;
   channel.subscribe(status => {
