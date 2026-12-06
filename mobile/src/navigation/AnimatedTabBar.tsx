@@ -55,6 +55,14 @@ export function createTabNavigator(t: (key: string) => string) {
               <Ionicons name={focused ? pair[1] : pair[0]} size={26} color={color} />
             </View>
           ),
+          tabBarStyle: {
+            backgroundColor: colors.surface,
+            borderTopColor: colors.line,
+            borderTopWidth: 1.5,
+            height: tabBarHeight,
+            paddingBottom: insets.bottom + 4,
+            paddingTop: 6,
+          },
           tabBarButtonTestID: `${route.name.toLowerCase()}-tab`,
           headerShown: false,
         };
@@ -66,23 +74,6 @@ export function createTabNavigator(t: (key: string) => string) {
       <Tab.Navigator
         initialRouteName="Home"
         screenOptions={getTabScreenOptions}
-        tabBarOptions={{
-          activeTintColor: colors.primary,
-          inactiveTintColor: colors.textMuted,
-          labelStyle: {
-            fontSize: typography.caption.fontSize,
-            fontWeight: '700',
-            marginTop: spacing.xs,
-          },
-          style: {
-            backgroundColor: colors.surface,
-            borderTopColor: colors.line,
-            borderTopWidth: 1.5,
-            height: tabBarHeight,
-            paddingBottom: insets.bottom + 4,
-            paddingTop: 6,
-          },
-        }}
       >
         <Tab.Screen name="Home" component={() => null} options={{ title: t(tabLabels.Home) }} />
         <Tab.Screen name="Rides" component={() => null} options={{ title: t(tabLabels.Rides) }} />

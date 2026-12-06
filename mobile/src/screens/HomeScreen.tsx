@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, ScrollView, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -67,12 +67,26 @@ const HomeScreen = React.memo(function HomeScreen() {
     [language, setLanguage],
   );
 
+  const shimmer = useRef(new Animated.Value(0.45)).current;
+
+  useEffect(() => {
+    if (!loading) return;
+    const pulse = Animated.loop(
+      Animated.sequence([
+        Animated.timing(shimmer, { toValue: 0.85, duration: 750, useNativeDriver: true }),
+        Animated.timing(shimmer, { toValue: 0.45, duration: 750, useNativeDriver: true }),
+      ]),
+    );
+    pulse.start();
+    return () => pulse.stop();
+  }, [loading, shimmer]);
+
   if (loading) {
     return (
-      <View
+      <Animated.View
         accessible
         accessibilityLabel={t('common.loading')}
-        style={[styles.loadingSkeleton, { paddingTop: insets.top + 16 }]}
+        style={[styles.loadingSkeleton, { paddingTop: insets.top + 16, opacity: shimmer }]}
         testID="home-loading"
       >
         <View style={styles.skeletonHeader} />
@@ -82,7 +96,7 @@ const HomeScreen = React.memo(function HomeScreen() {
           <View style={styles.skeletonMetric} />
         </View>
         <View style={styles.skeletonCorridor} />
-      </View>
+      </Animated.View>
     );
   }
 

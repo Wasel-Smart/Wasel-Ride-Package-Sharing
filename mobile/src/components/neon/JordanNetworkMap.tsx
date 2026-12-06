@@ -231,17 +231,19 @@ const CityPill = React.memo(function CityPill({
   label,
   px,
   styles,
+  onPress,
 }: {
   at: Point;
   label: string;
   px: Px;
   styles: ReturnType<typeof makeStyles>;
+  onPress?: () => void;
 }) {
   const wrapperWidth = px(240);
   const wrapperHeight = px(44);
   return (
-    <View
-      pointerEvents="none"
+    <Pressable
+      onPress={onPress}
       style={[
         styles.pillWrap,
         {
@@ -255,7 +257,7 @@ const CityPill = React.memo(function CityPill({
       <View style={styles.pill}>
         <Text style={styles.pillText}>{label}</Text>
       </View>
-    </View>
+    </Pressable>
   );
 });
 

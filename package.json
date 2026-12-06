@@ -39,7 +39,7 @@
   "scripts": {
     "full-check": "npm run lint && npm run type-check && npm run test:unit && npm run test:e2e && npm run test:accessibility",
     "predev": "node scripts/generate-locale-assets.mjs",
-    "dev": "vite",
+    "dev": "vite --bypass-lock",
     "prebuild": "node scripts/verify-supabase-key.mjs && node scripts/generate-locale-assets.mjs",
     "verify:supabase-key": "node scripts/verify-supabase-key.mjs",
     "build": "tsc && vite build && node scripts/generate-pwa-manifest.mjs && node scripts/version-sw.mjs",
