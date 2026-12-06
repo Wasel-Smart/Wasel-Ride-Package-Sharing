@@ -9,6 +9,50 @@ import {
 import { trackGrowthEvent } from './growthEngine';
 import { tripsAPI } from './trips';
 
+const PACKAGE_SUBMIT_ERROR_PREFIX = 'Package request could not be submitted.';
+
+/** Error raised when the edge answered with a non-2xx status. Carries the HTTP
+ *  status so the caller can tell a rejection apart from a network failure. */
+class PackageServerError extends Error {
+  readonly status: number;
+
+  constructor ( message: string, status: number ) {
+    super( message );
+    this.name = 'PackageServerError';
+    this.status = status;
+  }
+}
+
+/**
+ * Turn the real failure into a user-safe message. The previous implementation
+ * replaced every failure (CORS block, missing config, expired session, 429,
+ * 5xx) with "check your connection", which made each one look identical and
+ * hid the actual cause. The original error is always kept on `cause` and
+ * logged in development.
+ */
+function describePackageSubmitError ( error: unknown ): string {
+  if ( error instanceof PackageServerError ) {
+    if ( error.status === 401 ) {
+      return `${ PACKAGE_SUBMIT_ERROR_PREFIX } Your session is not valid. Please sign in again.`;
+    }
+    if ( error.status === 429 ) {
+      return `${ PACKAGE_SUBMIT_ERROR_PREFIX } Too many package requests. Please try again later.`;
+    }
+    return `${ PACKAGE_SUBMIT_ERROR_PREFIX } ${ error.message }`;
+  }
+
+  if ( error instanceof Error ) {
+    if ( /session expired/i.test( error.message ) ) {
+      return `${ PACKAGE_SUBMIT_ERROR_PREFIX } Your session expired. Please sign in again.`;
+    }
+    if ( /not initialised|not configured|invalid or unauthorized url/i.test( error.message ) ) {
+      return `${ PACKAGE_SUBMIT_ERROR_PREFIX } The service is not available right now.`;
+    }
+  }
+
+  return `${ PACKAGE_SUBMIT_ERROR_PREFIX } Please check your connection and try again.`;
+}
+
 export interface PostedRide {
   id: string;
   ownerId?: string;
@@ -698,10 +742,9 @@ export async function createConnectedPackage ( input: {
     if ( API_URL ) {
       const response = await fetchWithRetry( `${ API_URL }/packages`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${ token }`,
-        },
+        // createEdgeHeaders adds the apikey, Bearer token and CSRF header the
+        // edge gateway expects on every mutating request.
+        headers: createEdgeHeaders( { 'Content-Type': 'application/json' }, token, true ),
         body: JSON.stringify( buildServerPackagePayload( pkg, requestedRide?.id ) ),
       } );
 
@@ -713,12 +756,18 @@ export async function createConnectedPackage ( input: {
         // The edge returns the single-use verification codes at the top level
         // of the creation response (never again). Persist them into the local
         // package record so the sender can share them with the driver/receiver.
-        const pickupCode = typeof server.pickup_code === 'string'
-          ? server.pickup_code
-          : undefined;
-        const deliveryCode = typeof server.delivery_code === 'string'
-          ? server.delivery_code
-          : undefined;
+        // The edge names these fields pickup_verification_code /
+        // delivery_verification_code. The client used to read pickup_code /
+        // delivery_code, so the codes were silently dropped. Both spellings are
+        // accepted so older deployments keep working.
+        const readCode = ( ...candidates: unknown[] ): string | undefined => {
+          for ( const candidate of candidates ) {
+            if ( typeof candidate === 'string' && candidate.trim() ) { return candidate.trim(); }
+          }
+          return undefined;
+        };
+        const pickupCode = readCode( server.pickup_verification_code, server.pickup_code );
+        const deliveryCode = readCode( server.delivery_verification_code, server.delivery_code );
         const createdWithCodes: PackageRequest = { ...created, pickupCode, deliveryCode };
         savePackages( [ createdWithCodes ], getConnectedPackages() );
         void trackGrowthEvent( {
@@ -743,7 +792,7 @@ export async function createConnectedPackage ( input: {
           const errBody = await response.json() as Record<string, unknown>;
           if ( typeof errBody.error === 'string' ) { serverMessage = errBody.error; }
         } catch { /* ignore parse errors */ }
-        throw new Error( serverMessage );
+        throw new PackageServerError( serverMessage, response.status );
       }
     } else {
       const createdDirect = await createDirectPackage( {
@@ -782,10 +831,10 @@ export async function createConnectedPackage ( input: {
       return created;
     }
   } catch (error) {
-    throw new Error(
-      'Package request could not be submitted. Please check your connection and try again.',
-      { cause: error },
-    );
+    if ( import.meta.env.DEV ) {
+      console.error( '[Wasel] createConnectedPackage failed', error );
+    }
+    throw new Error( describePackageSubmitError( error ), { cause: error } );
   }
 
   throw new Error('Package request could not be submitted. Please try again.');
