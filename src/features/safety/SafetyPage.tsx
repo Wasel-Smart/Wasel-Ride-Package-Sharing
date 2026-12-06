@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { Headphones, Phone, Shield, ShieldCheck, Siren, UserCheck } from 'lucide-react';
+import { dispatchEmergencySos } from '../../services/safetySos';
 import {
   PageHero,
   PageShell,
@@ -11,6 +13,32 @@ import { C,  R, SH, SPACE, TYPE, card, pillStyle  } from '../../utils/wasel-ds';
 export default function SafetyPage() {
   const { language, t } = useLanguage();
   const ar = language === 'ar';
+  const [sosState, setSosState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const [sosMessage, setSosMessage] = useState<string | null>(null);
+
+  const handleSosDispatch = async () => {
+    if (sosState === 'sending') return;
+    setSosState('sending');
+    setSosMessage(null);
+    try {
+      const result = await dispatchEmergencySos({ reason: 'user_triggered_sos' });
+      setSosState('sent');
+      setSosMessage(
+        ar
+          ? `تم إرسال تنبيه الطوارئ (${result.incidentId})`
+          : `SOS dispatched (${result.incidentId})`,
+      );
+    } catch (err) {
+      setSosState('error');
+      setSosMessage(
+        err instanceof Error
+          ? err.message
+          : ar
+            ? 'تعذر إرسال التنبيه — استخدم الاتصال المباشر 911'
+            : 'Dispatch failed — please call 911 directly',
+      );
+    }
+  };
 
   const SAFETY_STACK = [
     {
@@ -91,20 +119,15 @@ export default function SafetyPage() {
               </div>
             </div>
           </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {/*
-              No emergency dispatch path exists in this codebase: nothing here
-              contacts a responder, a monitoring desk or the emergency number.
-              So this banner offers only the two channels that really work —
-              Wasel urgent support and the local emergency line — instead of a
-              control that used to relabel itself "SOS sent" without sending
-              anything.
-            */}
-            <a
-              href="/app/support?urgent=1"
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <button
+              type="button"
+              onClick={() => void handleSosDispatch()}
+              disabled={sosState === 'sending'}
               style={{
                 ...pillStyle('var(--destructive)'),
-                textDecoration: 'none',
+                border: 'none',
+                cursor: sosState === 'sending' ? 'wait' : 'pointer',
                 whiteSpace: 'nowrap',
                 padding: '10px 18px',
                 background: 'var(--destructive)',
@@ -113,9 +136,29 @@ export default function SafetyPage() {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 6,
+                opacity: sosState === 'sending' ? 0.7 : 1,
               }}
             >
               <Siren size={14} />
+              {sosState === 'sending'
+                ? (ar ? 'جاري الإرسال…' : 'Sending SOS…')
+                : sosState === 'sent'
+                  ? (ar ? 'تم إرسال SOS' : 'SOS Sent')
+                  : (ar ? 'إرسال SOS فوري' : 'Send SOS Alert')}
+            </button>
+            <a
+              href="/app/support?urgent=1"
+              style={{
+                ...pillStyle('var(--destructive)'),
+                textDecoration: 'none',
+                whiteSpace: 'nowrap',
+                padding: '10px 18px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <Headphones size={14} />
               {t('safetyExpanded.getHelpNow')}
             </a>
             <a
@@ -133,6 +176,18 @@ export default function SafetyPage() {
               <Phone size={14} />
               {t('safetyExpanded.callEmergency')}
             </a>
+            {sosMessage && (
+              <span
+                role="status"
+                style={{
+                  fontSize: TYPE.size.xs,
+                  fontWeight: 600,
+                  color: sosState === 'error' ? 'var(--destructive)' : C.green,
+                }}
+              >
+                {sosMessage}
+              </span>
+            )}
           </div>
         </div>
 

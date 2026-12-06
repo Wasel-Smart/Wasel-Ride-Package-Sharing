@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { initOfflineQueueSync } from './utils/offlineQueue';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from 'react-router';
 import { Toaster } from 'sonner';
@@ -97,6 +98,12 @@ function AppRuntimeCoordinator() {
             console.info('[Wasel] Online:', navigator.onLine);
           }
         }
+        const stopOfflineSync = initOfflineQueueSync();
+        const prevCleanup = cleanup;
+        cleanup = () => {
+          stopOfflineSync();
+          prevCleanup?.();
+        };
 
         cancelScheduledWork = scheduleWhenIdle(() => {
           void (async () => {

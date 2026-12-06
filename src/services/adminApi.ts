@@ -56,3 +56,34 @@ export async function dispatchRide(rideId: string, driverId: string) {
   const response = await api.patch(`/v1/admin/rides/${rideId}/dispatch`, { driverId });
   return response as { data: unknown };
 }
+
+export type PayoutStatus = 'pending' | 'approved' | 'paid' | 'rejected';
+
+export interface AdminPayout {
+  id: string;
+  driverId: string;
+  driverName?: string;
+  amountJOD: number;
+  method: string;
+  reference?: string;
+  status: PayoutStatus;
+  requestedAt: string;
+  processedAt?: string;
+  note?: string;
+}
+
+export async function getPayouts(status?: PayoutStatus, page = 1, limit = 20) {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (status) { params.set('status', status); }
+  const response = await api.get(`/v1/admin/payouts?${params.toString()}`);
+  return response as { data: AdminPayout[]; meta: { total: number; page: number; limit: number } };
+}
+
+export async function updatePayoutStatus(
+  payoutId: string,
+  status: Exclude<PayoutStatus, 'pending'>,
+  note?: string,
+) {
+  const response = await api.patch(`/v1/admin/payouts/${payoutId}/status`, { status, note });
+  return response as { data: AdminPayout };
+}

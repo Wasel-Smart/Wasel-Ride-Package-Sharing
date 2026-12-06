@@ -329,6 +329,10 @@ const buildMainChildren = (): RouteObject[] => [
         path: 'admin/verification',
         lazy: lazy(() => import('./features/verification/AdminVerificationPage'), 'AdminVerificationPage'),
       },
+      {
+        path: 'admin/payouts',
+        lazy: lazy(() => import('./features/admin/AdminPayoutsPage'), 'AdminPayoutsPage'),
+      },
     ],
   } as unknown as RouteObject,
 
