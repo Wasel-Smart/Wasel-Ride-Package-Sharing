@@ -77,6 +77,24 @@ const EMPTY_CORRIDOR: CorridorSnapshot = {
   highDemand: false,
 };
 
+/**
+ * Merges the live trip (if any) into the base corridor snapshot.
+ * "High demand" is derived, not assumed: at least one seat on the trip is
+ * already taken. Exported for unit testing.
+ */
+export function buildCorridor(
+  base: CorridorSnapshot,
+  trip: Pick<AvailableTrip, 'seats' | 'price'> | null,
+): CorridorSnapshot {
+  if (!trip) return base;
+  return {
+    ...base,
+    seatsAvailable: trip.seats,
+    pricePerSeatJod: trip.price,
+    highDemand: trip.seats < base.seatsTotal,
+  };
+}
+
 export function useDashboardData(isOnline: boolean): {
   metrics: DashboardMetrics;
   corridor: CorridorSnapshot;
@@ -117,16 +135,10 @@ export function useDashboardData(isOnline: boolean): {
     };
   }, [isOnline]);
 
-  const corridor = useMemo<CorridorSnapshot>(() => {
-    const base = USE_SAMPLE_METRICS ? SAMPLE_CORRIDOR : EMPTY_CORRIDOR;
-    if (!trip) return base;
-    return {
-      ...base,
-      seatsAvailable: trip.seats,
-      pricePerSeatJod: trip.price,
-      highDemand: true,
-    };
-  }, [trip]);
+  const corridor = useMemo<CorridorSnapshot>(
+    () => buildCorridor(USE_SAMPLE_METRICS ? SAMPLE_CORRIDOR : EMPTY_CORRIDOR, trip),
+    [trip],
+  );
 
   const metrics = useMemo<DashboardMetrics>(() => {
     const base = USE_SAMPLE_METRICS ? SAMPLE_METRICS : EMPTY_METRICS;
