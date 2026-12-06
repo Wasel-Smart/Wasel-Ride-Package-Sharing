@@ -330,7 +330,7 @@ describe('bus service -- getStoredBusBookings', () => {
   });
 
   it('returns stored bookings in order (newest first)', async () => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined') {return;}
 
     const stored = [
       { id: 'b2', tripId: 't1', ticket_code: 'BUS-002', status: 'confirmed', seatsRequested: 1, pickupStop: 'A', dropoffStop: 'B', scheduleDate: '2026-12-02', departureTime: '09:00', seatPreference: 'any', scheduleMode: 'depart-now', totalPrice: 5, created_at: '2026-12-02T09:00:00Z' },
@@ -345,7 +345,7 @@ describe('bus service -- getStoredBusBookings', () => {
   });
 
   it('gracefully handles corrupt localStorage', async () => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined') {return;}
     window.localStorage.setItem('wasel-bus-bookings', '}{invalid json');
 
     const { getStoredBusBookings } = await import('@/services/bus');

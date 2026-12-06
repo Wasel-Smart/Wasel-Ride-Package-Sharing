@@ -1,4 +1,5 @@
-import React, { memo, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type React from 'react';
+import { memo, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Menu } from 'lucide-react';
 import { Outlet, useLocation } from 'react-router';
 import { CORE_NAV_ITEMS } from '../config/user-navigation';

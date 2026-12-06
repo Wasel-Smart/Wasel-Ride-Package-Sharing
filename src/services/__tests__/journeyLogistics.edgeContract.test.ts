@@ -70,10 +70,15 @@ describe('createConnectedPackage edge contract', () => {
     const cause = new Error('Session expired. Please sign in again.');
     fetchWithRetryMock.mockRejectedValue(cause);
 
-    const error = await createConnectedPackage(input).catch((e: unknown) => e as Error);
+    let error: Error | undefined;
+    try {
+      await createConnectedPackage(input);
+    } catch (e) {
+      error = e as Error;
+    }
 
-    expect(error.message).toContain('sign in again');
-    expect(error.cause).toBe(cause);
+    expect(error?.message).toContain('sign in again');
+    expect(error?.cause).toBe(cause);
   });
 
   it('only says "check your connection" for genuine network failures', async () => {

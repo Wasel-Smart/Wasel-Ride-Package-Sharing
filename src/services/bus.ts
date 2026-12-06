@@ -273,8 +273,8 @@ export async function fetchBusRoutes(query: BusRouteQuery): Promise<BusRoute[]> 
     }
 
     const params = new URLSearchParams();
-    if (query.from) params.set('from', query.from);
-    if (query.to) params.set('to', query.to);
+    if (query.from) {params.set('from', query.from);}
+    if (query.to) {params.set('to', query.to);}
     const qs = params.toString();
     const busEdge = await requestEdgeJson<{ routes?: Record<string, unknown>[] }>({
       path: `/bus/routes${qs ? `?${qs}` : ''}`,

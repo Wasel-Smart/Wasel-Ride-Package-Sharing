@@ -342,3 +342,6 @@ vitest.config.mjs
 .env*
 
 .env.twilio.production
+
+# Android native C++ build cache
+mobile/android/app/.cxx/

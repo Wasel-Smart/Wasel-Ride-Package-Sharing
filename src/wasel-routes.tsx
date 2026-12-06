@@ -9,7 +9,8 @@
  *  - Shared primitives extracted to src/features/shared/pageShared.tsx
  *  - WaselServicePage.tsx now a compatibility barrel only (re-exports from feature files)
  */
-import React, { memo, Suspense, useEffect } from 'react';
+import type React from 'react';
+import { memo, Suspense, useEffect } from 'react';
 import { AlertTriangle, LoaderCircle, SearchX } from 'lucide-react';
 import {
   createBrowserRouter,

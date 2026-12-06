@@ -24,8 +24,8 @@ export interface MovementMembershipSnapshot {
 const DEFAULT_SNAPSHOT: MovementMembershipSnapshot = {
   plusActive: false,
   commuterPassRouteId: null,
-  movementCredits: 120,
-  streakDays: 3,
+  movementCredits: 0,
+  streakDays: 0,
   dailyRouteId: DEFAULT_CORRIDOR_ID,
   loyaltyTier: 'starter',
   lastActivityDate: null,

@@ -1,4 +1,4 @@
-export * from './types';
+export type * from './types';
 export * from './risk';
 export * from './eligibility';
 export * from './rules';

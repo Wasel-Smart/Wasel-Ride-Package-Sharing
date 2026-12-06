@@ -113,7 +113,7 @@ export interface DriverFix {
 function isValidFix(v: unknown): v is DriverFix {
   const f = v as DriverFix;
   return (
-    !!f &&
+    Boolean(f) &&
     typeof f.lat === 'number' && f.lat >= -90 && f.lat <= 90 &&
     typeof f.lng === 'number' && f.lng >= -180 && f.lng <= 180 &&
     typeof f.ts === 'number'

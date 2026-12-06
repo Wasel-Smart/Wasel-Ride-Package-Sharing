@@ -36,7 +36,7 @@ export function enqueueMutation(mutation: Omit<QueuedMutation, 'id' | 'queuedAt'
 
 export async function flushOfflineMutations(): Promise<{ flushed: number; remaining: number }> {
   const queue = getQueuedMutations();
-  if (queue.length === 0) return { flushed: 0, remaining: 0 };
+  if (queue.length === 0) {return { flushed: 0, remaining: 0 };}
 
   const remaining: QueuedMutation[] = [];
   let flushed = 0;
