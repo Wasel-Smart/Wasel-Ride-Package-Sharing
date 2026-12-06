@@ -410,6 +410,7 @@ export function useFindRideController() {
         priceJod: finalPrice,
         ticketCode: booking.ticketCode,
       });
+      setSelected(null);
 
       notificationsAPI.createNotification({
         title: effectiveStatus === 'confirmed'

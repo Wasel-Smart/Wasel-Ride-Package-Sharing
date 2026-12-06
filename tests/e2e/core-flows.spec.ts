@@ -43,7 +43,7 @@ test('packages flow creates tracking @smoke', async ({ page }) => {
   await page.getByTestId('package-create-request').click();
   await expect(page.getByRole('heading', { name: /package request created/i })).toBeVisible();
   await expect(page.getByText('Tracking ID', { exact: true })).toBeVisible();
-  await expect(page.getByText('Handoff code', { exact: true })).toBeVisible();
+  await expect(page.getByText('Pickup code (give to driver)', { exact: true })).toBeVisible();
 });
 
 test('wallet stays available in local fallback mode @smoke', async ({ page }) => {
