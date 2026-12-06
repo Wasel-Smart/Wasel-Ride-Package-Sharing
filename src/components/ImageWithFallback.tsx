@@ -1,5 +1,4 @@
-import type React from 'react';
-import { useState } from 'react';
+import { type ImgHTMLAttributes, useState } from 'react';
 import { tx } from '../locales/tx';
 
 const ERROR_IMG_SRC =
@@ -28,7 +27,7 @@ function generateModernSrcSet(baseSrc: string): { avif?: string; webp?: string; 
   };
 }
 
-interface OptimizedImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
+interface OptimizedImageProps extends ImgHTMLAttributes<HTMLImageElement> {
   src: string;
   alt?: string;
   loading?: 'lazy' | 'eager';

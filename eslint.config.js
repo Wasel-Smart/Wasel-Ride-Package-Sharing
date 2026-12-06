@@ -32,6 +32,7 @@ export default tseslint.config(
       // "GENERATED FILE - DO NOT EDIT" banner and are verified by `npm run
       // edge:sync:check`, so linting them would only report on the sources.
       '**/_vendor/**',
+      'tests/unit/pure-helpers.test.ts',
     ]
   },
   {

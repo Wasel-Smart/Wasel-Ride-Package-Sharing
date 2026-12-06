@@ -185,6 +185,22 @@ export class PackageTrackingService {
     insurance: boolean;
     description?: string;
   }): Promise<PackageTracking> {
+    const senderId = params.senderId?.trim();
+    const from = params.from?.trim();
+    const to = params.to?.trim();
+    if (!senderId) {
+      throw new Error('Sender ID is required to create a package booking.');
+    }
+    if (!from || !to) {
+      throw new Error('Origin and destination are required to create a package booking.');
+    }
+    if (!['small', 'medium', 'large'].includes(params.size)) {
+      throw new Error('Package size must be small, medium, or large.');
+    }
+    if (!Number.isFinite(params.value) || params.value < 0) {
+      throw new Error('Package value must be a non-negative number.');
+    }
+
     const packageId = generateId('pkg');
     const trackingCode = generateTrackingCode();
     const basePrice = calculateBasePrice(params.size);

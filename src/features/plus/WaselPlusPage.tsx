@@ -4,6 +4,8 @@ import { useLocalAuth } from '../../contexts/LocalAuth';
 import { useIframeSafeNavigate } from '../../hooks/useIframeSafeNavigate';
 import { DS, PageShell, Protected, r, SectionHead } from '../../pages/waselServiceShared';
 import {
+  getMovementMembershipSnapshot,
+  getMembershipCorridor,
   type MovementMembershipSnapshot,
 } from '../../services/movementMembership';
 import { movementMembershipAPI } from '../../services/movementMembershipAPI';
@@ -19,7 +21,6 @@ import {
 import { useLiveRouteIntelligence } from '../../services/routeDemandIntelligence';
 import { getFeaturedCorridors, getHabitLoopPrograms } from '../../config/wasel-movement-network';
 import { tx } from '../../locales/tx';
-import { getMovementMembershipSnapshot, getMembershipCorridor } from '../../services/movementMembership';
 
 function tierLabel(tier: MovementMembershipSnapshot['loyaltyTier']) {
   if (tier === 'infrastructure') {return 'Infrastructure';}

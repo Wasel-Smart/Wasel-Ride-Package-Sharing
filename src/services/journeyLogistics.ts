@@ -1088,7 +1088,7 @@ async function postPackageVerification (
   );
 
   if ( !response.ok ) {
-    let message = '';
+    let message: string;
     try {
       const body = ( await response.json() ) as { error?: string };
       message = String( body.error ?? '' );

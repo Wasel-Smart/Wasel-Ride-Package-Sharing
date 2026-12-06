@@ -18,7 +18,7 @@ interface OnboardingScreenProps {
 const SLIDES = [
   {
     id: 'movement',
-    illustration: require('../assets/images/onboarding-movement.png'),
+    illustration: require('../../assets/images/dashboard-hero-reference.png'),
     eyebrow: 'ONBOARDING.EYEBROW',
     title: 'ONBOARDING.TITLE_MOVEMENT',
     subtitle: 'ONBOARDING.SUBTITLE_MOVEMENT',
@@ -28,7 +28,7 @@ const SLIDES = [
   },
   {
     id: 'trust',
-    illustration: require('../assets/images/onboarding-trust.png'),
+    illustration: require('../../assets/images/dashboard-corridor-reference.png'),
     eyebrow: 'ONBOARDING.EYEBROW',
     title: 'ONBOARDING.TITLE_TRUST',
     subtitle: 'ONBOARDING.SUBTITLE_TRUST',
@@ -38,7 +38,7 @@ const SLIDES = [
   },
   {
     id: 'connection',
-    illustration: require('../assets/images/onboarding-connection.png'),
+    illustration: require('../../assets/images/dashboard-network-reference.png'),
     eyebrow: 'ONBOARDING.EYEBROW',
     title: 'ONBOARDING.TITLE_CONNECTION',
     subtitle: 'ONBOARDING.SUBTITLE_CONNECTION',

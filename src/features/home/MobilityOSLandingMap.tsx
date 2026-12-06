@@ -492,7 +492,7 @@ export function MobilityOSLandingMap({
           const x    = width * (0.44 + (step / 40) * 0.46);
           const wave = Math.sin(step * 0.34 + line * 9 + time * 0.00024 + index * 0.4) * 4.5;
           const y    = height * line + wave + index * 18;
-          step === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          if (step === 0) { ctx.moveTo(x, y); } else { ctx.lineTo(x, y); }
         }
         ctx.strokeStyle = withAlpha(C.blueLight, (isLight ? 0.08 : 0.04) + index * 0.008);
         ctx.lineWidth   = 0.7;
@@ -543,7 +543,7 @@ export function MobilityOSLandingMap({
       ctx.beginPath();
       BORDER.forEach((pt, i) => {
         const p = project(pt.lat, pt.lon, width, height);
-        i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y);
+        if (i === 0) { ctx.moveTo(p.x, p.y); } else { ctx.lineTo(p.x, p.y); }
       });
       ctx.closePath();
       ctx.fillStyle   = withAlpha(fg, 0.015);

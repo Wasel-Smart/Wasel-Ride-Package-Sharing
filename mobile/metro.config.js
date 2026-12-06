@@ -1,6 +1,18 @@
+const path = require('path');
 const { getDefaultConfig } = require('expo/metro-config');
 
-const config = getDefaultConfig(__dirname);
+const projectRoot = __dirname;
+const workspaceRoot = path.resolve(projectRoot, '..');
+const sharedPackageRoot = path.resolve(workspaceRoot, 'packages/shared');
+
+const config = getDefaultConfig(projectRoot);
+
+// Watch monorepo shared package so Metro resolves ../../packages/shared/* imports
+config.watchFolders = [sharedPackageRoot];
+config.resolver.nodeModulesPaths = [
+  path.resolve(projectRoot, 'node_modules'),
+  path.resolve(workspaceRoot, 'node_modules'),
+];
 
 // Enable symlinks for monorepo support
 config.resolver.unstable_enableSymlinks = true;

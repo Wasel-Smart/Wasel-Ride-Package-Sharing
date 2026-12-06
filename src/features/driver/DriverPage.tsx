@@ -8,8 +8,7 @@ import { useIframeSafeNavigate } from '../../hooks/useIframeSafeNavigate';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { DS, PageShell, Protected, r, SectionHead } from '../../pages/waselServiceShared';
 import { createDomainEvent, domainEventBus } from '../../platform/event-bus';
-import { C,  R, SH  } from '../../utils/wasel-ds'
-import { GRAD_HERO } from '../../utils/wasel-ds';;
+import { C, GRAD_HERO, R, SH } from '../../utils/wasel-ds';
 import { getDriverReadinessSummary } from '../../services/driverOnboarding';
 import { getMovementMembershipSnapshot } from '../../services/movementMembership';
 import { DriverLiveShare } from './DriverLiveShare';

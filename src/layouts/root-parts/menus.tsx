@@ -1,5 +1,4 @@
-import type React from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Activity, Settings, ShieldCheck, Sparkles, UserCircle2, Wallet, X } from 'lucide-react';
 import { WaselLogo } from '../../components/wasel-ui/WaselLogo';
 import { useIframeSafeNavigate } from '../../hooks/useIframeSafeNavigate';
@@ -31,7 +30,7 @@ export function NavDropdown({
   if ('direct' in group && group.direct) {return null;}
   const items = getVisibleNavItems(group, isAuthenticated);
   if (!items.length) {return null;}
-  const posStyle: React.CSSProperties =
+  const posStyle: CSSProperties =
     align === 'right'
       ? { right: 0 }
       : align === 'left'
