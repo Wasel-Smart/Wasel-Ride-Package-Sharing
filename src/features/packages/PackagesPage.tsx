@@ -14,11 +14,14 @@ import {
 } from '../../pages/waselServiceShared';
 import { createPackageComposer, validatePackageComposer } from '../../pages/waselCorePageHelpers';
 import {
+  cancelConnectedPackage,
   createConnectedPackage,
+  disputeConnectedPackage,
   getConnectedPackages,
   getConnectedRides,
   getConnectedStats,
   getPackageByTrackingId,
+  getSenderPackages,
   updatePackageVerification,
   type PackageRequest,
 } from '../../services/journeyLogistics';
@@ -26,7 +29,7 @@ import { notificationsAPI } from '../../services/notifications.js';
 import { recordMovementActivity } from '../../services/movementMembership';
 import { createSupportTicket } from '../../services/supportInbox';
 import { walletApi } from '../../services/wallet/walletApi';
-import { calculateDirectPrice } from '../../shared/pricing/priceCalculator';
+import { calculatePackageQuote } from '../../shared/pricing/priceCalculator';
 import { getCorridorOpportunity } from '../../config/wasel-movement-network';
 import { SH  } from '../../utils/wasel-ds';
 import { ServiceFlowPlaybook } from '../shared/ServiceFlowPlaybook';
@@ -95,6 +98,18 @@ export function PackagesPage() {
     refreshPackageSnapshot();
   }, [pkg.sent, activeTab]);
 
+  useEffect(() => {
+    if (!user?.id) { return; }
+    let active = true;
+    void getSenderPackages().then(list => {
+      if (!active) { return; }
+      setNetworkStats(getConnectedStats());
+      setRecentPackages(list.slice(0, 4));
+      setTrackedPackage(prev => prev ?? list[0] ?? null);
+    });
+    return () => { active = false; };
+  }, [user?.id]);
+
   const resetComposer = () => {
     setPkg(createPackageComposer());
     setCreateError(null);
@@ -116,7 +131,14 @@ export function PackagesPage() {
 
     try {
       const weightKg = parseFloat(pkg.weight.match(/\d+(?:\.\d+)?/)?.[0] || '0.5');
-      const priceResult = calculateDirectPrice('package', weightKg, 8);
+      const priceResult = calculatePackageQuote({
+        originName: pkg.from,
+        destinationName: pkg.to,
+        weightKg,
+        size: pkg.size ?? 'medium',
+        fragile: Boolean(pkg.fragile),
+        declaredValue: pkg.declaredValue ?? 0,
+      });
 
       const created = await createConnectedPackage({
         from: pkg.from,
@@ -126,6 +148,9 @@ export function PackagesPage() {
         packageType,
         recipientName: pkg.recipientName,
         recipientPhone: pkg.recipientPhone,
+        size: pkg.size ?? 'medium',
+        fragile: Boolean(pkg.fragile),
+        declaredValue: pkg.declaredValue ?? 0,
       });
 
       setPkg(previous => ({
@@ -232,6 +257,48 @@ export function PackagesPage() {
         error instanceof Error
           ? error.message
           : ar ? 'تأكيد الطرد غير متاح الآن.' : 'Package verification is unavailable right now.',
+      );
+    } finally {
+      setBusyState('idle');
+    }
+  };
+
+  const handleCancelPackage = async (target: PackageRequest) => {
+    setBusyState('tracking');
+    try {
+      const cancelled = await cancelConnectedPackage(target);
+      setTrackedPackage(cancelled);
+      setTrackId(cancelled.trackingId);
+      setTrackingMessage(
+        ar ? `تم إلغاء الطرد ${cancelled.trackingId}.` : `Package ${cancelled.trackingId} cancelled.`,
+      );
+      refreshPackageSnapshot();
+    } catch (error) {
+      setTrackingMessage(
+        error instanceof Error
+          ? error.message
+          : ar ? 'تعذّر إلغاء الطرد الآن.' : 'Could not cancel package right now.',
+      );
+    } finally {
+      setBusyState('idle');
+    }
+  };
+
+  const handleDisputePackage = async (target: PackageRequest, reason: string) => {
+    setBusyState('tracking');
+    try {
+      const disputed = await disputeConnectedPackage(target, reason);
+      setTrackedPackage(disputed);
+      setTrackId(disputed.trackingId);
+      setTrackingMessage(
+        ar ? `تم فتح نزاع للطرد ${disputed.trackingId}.` : `Dispute opened for ${disputed.trackingId}.`,
+      );
+      refreshPackageSnapshot();
+    } catch (error) {
+      setTrackingMessage(
+        error instanceof Error
+          ? error.message
+          : ar ? 'تعذّر فتح النزاع الآن.' : 'Could not open dispute right now.',
       );
     } finally {
       setBusyState('idle');
@@ -443,6 +510,8 @@ export function PackagesPage() {
               recentPackages={recentPackages}
               onSearch={handleTrackingSearch}
               onVerificationAction={handleVerificationAction}
+              onCancelPackage={handleCancelPackage}
+              onDisputePackage={handleDisputePackage}
               onOpenSupport={handleOpenSupport}
               onOpenRecent={item => focusTrackingItem(item)}
             />

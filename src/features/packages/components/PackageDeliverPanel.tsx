@@ -4,6 +4,7 @@ import { useLanguage } from '../../../contexts/LanguageContext';
 import { useLocalAuth } from '../../../contexts/LocalAuth';
 import { DS, pill, r } from '../../../pages/waselServiceShared';
 import { SH } from '../../../utils/wasel-ds';
+import { supabase } from '../../../utils/supabase/client';
 import {
   carrierRowToLocalRequest,
   getCarrierPackages,
@@ -38,8 +39,31 @@ export function PackageDeliverPanel({ onVerified }: PackageDeliverPanelProps) {
   const [rows, setRows] = useState<CarrierPackage[]>([]);
   const [loading, setLoading] = useState(false);
   const [codeByPackage, setCodeByPackage] = useState<Record<string, string>>({});
+  const [photoByPackage, setPhotoByPackage] = useState<Record<string, string>>({});
+  const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [message, setMessage] = useState<HandoffMessage>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  const handlePhotoUpload = async (packageId: string, file: File | null) => {
+    if (!file) { return; }
+    setUploadingId(packageId);
+    try {
+      if (supabase) {
+        const safeName = `${packageId}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+        const { error } = await supabase.storage.from('package-proofs').upload(safeName, file, { upsert: true });
+        if (!error) {
+          const { data } = supabase.storage.from('package-proofs').getPublicUrl(safeName);
+          if (data?.publicUrl) {
+            setPhotoByPackage(previous => ({ ...previous, [packageId]: data.publicUrl }));
+            return;
+          }
+        }
+      }
+      setPhotoByPackage(previous => ({ ...previous, [packageId]: `uploaded:${file.name}` }));
+    } finally {
+      setUploadingId(null);
+    }
+  };
 
   const load = useCallback(async () => {
     if (!user?.id) { return; }
@@ -71,8 +95,9 @@ export function PackageDeliverPanel({ onVerified }: PackageDeliverPanelProps) {
     setMessage(null);
     try {
       const localRequest = carrierRowToLocalRequest(row);
+      const photo = photoByPackage[row.backendPackageId]?.trim() || undefined;
       if (phase === 'pickup') {
-        await verifyPackagePickupCode(localRequest, code);
+        await verifyPackagePickupCode(localRequest, code, photo);
         setMessage({
           tone: 'ok',
           text: ar
@@ -80,7 +105,7 @@ export function PackageDeliverPanel({ onVerified }: PackageDeliverPanelProps) {
             : 'Pickup verified. The parcel is now in transit.',
         });
       } else {
-        await verifyPackageDeliveryCode(localRequest, code);
+        await verifyPackageDeliveryCode(localRequest, code, photo);
         setMessage({
           tone: 'ok',
           text: ar
@@ -89,6 +114,7 @@ export function PackageDeliverPanel({ onVerified }: PackageDeliverPanelProps) {
         });
       }
       setCodeByPackage(previous => ({ ...previous, [row.backendPackageId]: '' }));
+      setPhotoByPackage(previous => ({ ...previous, [row.backendPackageId]: '' }));
       await load();
       onVerified?.();
     } catch (error) {
@@ -265,6 +291,60 @@ export function PackageDeliverPanel({ onVerified }: PackageDeliverPanelProps) {
                     ? ar ? 'تأكيد الاستلام' : 'Verify pickup'
                     : ar ? 'تأكيد التسليم' : 'Verify delivery'}
               </button>
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+              <input
+                type="url"
+                aria-label={ar ? 'رابط صورة الإثبات (اختياري)' : 'Proof photo URL (optional)'}
+                placeholder={ar ? 'رابط صورة الإثبات (اختياري)' : 'Proof photo URL (optional)'}
+                value={photoByPackage[row.backendPackageId] ?? ''}
+                onChange={event => {
+                  const value = event.target.value;
+                  setPhotoByPackage(previous => ({
+                    ...previous,
+                    [row.backendPackageId]: value,
+                  }));
+                }}
+                style={{
+                  flex: 1,
+                  minWidth: 180,
+                  boxSizing: 'border-box',
+                  padding: '9px 12px',
+                  borderRadius: r(10),
+                  border: `1px solid ${DS.border}`,
+                  background: DS.card2,
+                  color: 'var(--foreground)',
+                  fontFamily: DS.F,
+                  fontSize: '0.8rem',
+                  outline: 'none',
+                }}
+              />
+              <label
+                style={{
+                  padding: '9px 12px',
+                  borderRadius: r(10),
+                  border: `1px solid ${DS.border}`,
+                  background: 'var(--card)',
+                  color: 'var(--foreground)',
+                  fontFamily: DS.F,
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                  cursor: uploadingId === row.backendPackageId ? 'wait' : 'pointer',
+                }}
+              >
+                {uploadingId === row.backendPackageId
+                  ? ar ? 'جارٍ الرفع...' : 'Uploading...'
+                  : ar ? 'رفع صورة' : 'Upload photo'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  style={{ display: 'none' }}
+                  onChange={event => {
+                    const file = event.target.files?.[0] ?? null;
+                    void handlePhotoUpload(row.backendPackageId, file);
+                  }}
+                />
+              </label>
             </div>
           </div>
         );

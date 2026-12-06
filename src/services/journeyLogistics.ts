@@ -1,4 +1,4 @@
-﻿import { API_URL, createEdgeHeaders, fetchWithRetry, getAuthDetails } from './core';
+import { API_URL, createEdgeHeaders, fetchWithRetry, getAuthDetails } from './core';
 import { supabase } from '../utils/supabase/client';
 import { isLocalOnlySession } from '../utils/localSession';
 import {
@@ -73,7 +73,7 @@ export interface PostedRide {
   status?: 'active' | 'cancelled' | 'completed';
 }
 
-export type PackageStatus = 'searching' | 'matched' | 'in_transit' | 'delivered';
+export type PackageStatus = 'searching' | 'matched' | 'in_transit' | 'delivered' | 'cancelled' | 'disputed';
 
 export interface PackageVerification {
   senderCodeSharedAt?: string;
@@ -170,6 +170,8 @@ function sortByCreatedAtDesc<T extends { createdAt: string }> ( items: T[] ): T[
 
 function normalizeStatus ( value: unknown, matchedRideId?: string ): PackageStatus {
   const status = String( value ?? '' ).toLowerCase();
+  if ( status === 'disputed' ) { return 'disputed'; }
+  if ( status === 'cancelled' ) { return 'cancelled'; }
   if ( status === 'delivered' ) { return 'delivered'; }
   if ( status === 'in_transit' || status === 'picked_up' ) { return 'in_transit'; }
   if (
@@ -344,7 +346,7 @@ function normalizeServerPackage (
 
   return {
     ...fallback,
-    id: pickString( [ raw.id ], String( fallback.id ) ),
+    id: pickString( [ raw.package_id, raw.id ], String( fallback.id ) ),
     backendPackageId:
       pickString( [ raw.package_id, raw.id ] ) || fallback.backendPackageId || undefined,
     trackingId: pickString( [
@@ -607,20 +609,21 @@ export function getConnectedPackages (): PackageRequest[] {
 function buildServerPackagePayload (
   pkg: PackageRequest,
   rideId?: string,
+  options?: { size?: 'small' | 'medium' | 'large' | 'xlarge'; fragile?: boolean; declaredValue?: number },
 ) {
   return {
     origin_name: pkg.from,
     destination_name: pkg.to,
-    // The edge's Zod schema expects receiver_name / receiver_phone; the old
-    // recipientName / recipientPhone keys were silently stripped and every
-    // create failed validation with "receiver_name is required".
     receiver_name: pkg.recipientName ?? '',
     receiver_phone: pkg.recipientPhone ?? '',
     weight: parseWeight( pkg.weight ),
     description: pkg.note,
+    ...( options?.size ? { size: options.size } : {} ),
+    ...( options?.fragile !== undefined ? { fragile: options.fragile } : {} ),
+    ...( options?.declaredValue !== undefined ? { declared_value: options.declaredValue } : {} ),
     ...( pkg.recipientName ? { recipientName: pkg.recipientName } : {} ),
     ...( pkg.recipientPhone ? { recipientPhone: pkg.recipientPhone } : {} ),
-    ...( pkg.packageType === 'return' ? { packageType: pkg.packageType } : {} ),
+    ...( pkg.packageType === 'return' ? { packageType: pkg.packageType, package_type: pkg.packageType } : {} ),
     ...( rideId ? { trip_id: rideId } : {} ),
   };
 }
@@ -633,13 +636,9 @@ export async function createConnectedPackage ( input: {
   packageType?: 'delivery' | 'return';
   recipientName?: string;
   recipientPhone?: string;
-  /**
-   * Explicit ride chosen by the user. When it resolves to a live
-   * package-ready ride on this exact corridor it is attached instead of
-   * re-running automatic matching. When it does not resolve, automatic
-   * matching still runs and the returned record reflects what actually
-   * happened — the service never pretends the request landed elsewhere.
-   */
+  size?: 'small' | 'medium' | 'large' | 'xlarge';
+  fragile?: boolean;
+  declaredValue?: number;
   rideId?: string;
 } ): Promise<PackageRequest> {
   const from = input.from.trim();
@@ -745,7 +744,13 @@ export async function createConnectedPackage ( input: {
         // createEdgeHeaders adds the apikey, Bearer token and CSRF header the
         // edge gateway expects on every mutating request.
         headers: createEdgeHeaders( { 'Content-Type': 'application/json' }, token, true ),
-        body: JSON.stringify( buildServerPackagePayload( pkg, requestedRide?.id ) ),
+        body: JSON.stringify(
+          buildServerPackagePayload( pkg, requestedRide?.id, {
+            size: input.size,
+            fragile: input.fragile,
+            declaredValue: input.declaredValue,
+          } ),
+        ),
       } );
 
       if ( response.ok ) {
@@ -954,6 +959,10 @@ export function updatePackageVerification (
   const target = packages.find( item => item.trackingId === normalizedTrackingId );
   if ( !target ) { return null; }
 
+  if ( target.backendPackageId && action !== 'share_code' ) {
+    throw new Error( 'Use the Deliver tab to verify pickup or delivery with the 6-digit code.' );
+  }
+
   const now = new Date().toISOString();
   const verification: PackageVerification = { ...target.verification };
   let status = target.status;
@@ -1048,6 +1057,115 @@ function mapCarrierRow ( row: Record<string, unknown> ): CarrierPackage {
   };
 }
 
+export async function getSenderPackages (): Promise<PackageRequest[]> {
+  const local = getConnectedPackages();
+  try {
+    if ( isLocalOnlySession() ) { return local; }
+    const { userId } = await getAuthDetails();
+    if ( !API_URL || !userId ) { return local; }
+
+    const response = await fetchWithRetry(
+      `${ API_URL }/packages/sender/${ encodeURIComponent( userId ) }`,
+      { headers: await buildTrackedPackageHeaders() },
+    );
+    if ( !response.ok ) { return local; }
+    const rows = ( await response.json() ) as unknown;
+    if ( !Array.isArray( rows ) ) { return local; }
+
+    const localByTracking = new Map( local.map( item => [ item.trackingId, item ] ) );
+    const remote = rows.map( row => {
+      const record = row as Record<string, unknown>;
+      const trackingId = pickString( [ record.tracking_number, record.tracking_code ] ).toUpperCase();
+      const cached = localByTracking.get( trackingId );
+      const fallback = cached ?? buildFallbackPackage( record, trackingId );
+      const normalized = normalizeServerPackage( record, fallback );
+      return {
+        ...normalized,
+        pickupCode: cached?.pickupCode,
+        deliveryCode: cached?.deliveryCode,
+      };
+    } );
+
+    savePackages( remote, local );
+    return getConnectedPackages();
+  } catch {
+    return local;
+  }
+}
+
+export async function cancelConnectedPackage ( pkg: PackageRequest ): Promise<PackageRequest> {
+  if ( pkg.status === 'in_transit' || pkg.status === 'delivered' || pkg.status === 'cancelled' ) {
+    throw new Error( 'This package can no longer be cancelled.' );
+  }
+
+  if ( pkg.backendPackageId && !isLocalOnlySession() && API_URL ) {
+    const { token } = await getAuthDetails();
+    if ( !token ) {
+      throw new Error( 'You must be signed in to cancel a package.' );
+    }
+    const response = await fetchWithRetry(
+      `${ API_URL }/packages/${ encodeURIComponent( pkg.backendPackageId ) }/cancel`,
+      {
+        method: 'POST',
+        headers: createEdgeHeaders( { 'Content-Type': 'application/json' }, token, true ),
+      },
+    );
+    if ( !response.ok ) {
+      let message = `Could not cancel package (${ response.status }).`;
+      try {
+        const errBody = ( await response.json() ) as { error?: string };
+        if ( errBody.error ) { message = errBody.error; }
+      } catch { /* ignore */ }
+      throw new Error( message );
+    }
+  }
+
+  const cancelled: PackageRequest = {
+    ...pkg,
+    status: 'cancelled',
+  };
+  savePackages( [ cancelled ], getConnectedPackages() );
+  return cancelled;
+}
+
+export async function disputeConnectedPackage (
+  pkg: PackageRequest,
+  reason: string,
+): Promise<PackageRequest> {
+  const trimmed = reason.trim();
+  if ( trimmed.length < 5 ) {
+    throw new Error( 'Please provide a brief dispute reason (at least 5 characters).' );
+  }
+  if ( pkg.backendPackageId && !isLocalOnlySession() && API_URL ) {
+    const { token } = await getAuthDetails();
+    if ( !token ) {
+      throw new Error( 'You must be signed in to open a dispute.' );
+    }
+    const response = await fetchWithRetry(
+      `${ API_URL }/packages/${ encodeURIComponent( pkg.backendPackageId ) }/dispute`,
+      {
+        method: 'POST',
+        headers: createEdgeHeaders( { 'Content-Type': 'application/json' }, token, true ),
+        body: JSON.stringify( { reason: trimmed } ),
+      },
+    );
+    if ( !response.ok ) {
+      let message = `Could not open dispute (${ response.status }).`;
+      try {
+        const errBody = ( await response.json() ) as { error?: string };
+        if ( errBody.error ) { message = errBody.error; }
+      } catch { /* ignore */ }
+      throw new Error( message );
+    }
+  }
+  const disputed: PackageRequest = {
+    ...pkg,
+    status: 'disputed',
+  };
+  savePackages( [ disputed ], getConnectedPackages() );
+  return disputed;
+}
+
 /** Packages assigned to the signed-in user as carrier. Empty for non-drivers. */
 export async function getCarrierPackages (): Promise<CarrierPackage[]> {
   try {
@@ -1072,18 +1190,23 @@ async function postPackageVerification (
   backendPackageId: string,
   action: 'verify-pickup' | 'verify-delivery',
   code: string,
+  photo?: string,
 ): Promise<Record<string, unknown>> {
   const { token } = await getAuthDetails();
   if ( !API_URL || !token ) {
     throw new Error( 'You must be signed in to verify a handoff code.' );
   }
 
+  const trimmedPhoto = photo?.trim();
   const response = await fetchWithRetry(
     `${ API_URL }/packages/${ encodeURIComponent( backendPackageId ) }/${ action }`,
     {
       method: 'POST',
       headers: createEdgeHeaders( { 'Content-Type': 'application/json' }, token, true ),
-      body: JSON.stringify( { code } ),
+      body: JSON.stringify( {
+        code,
+        ...( trimmedPhoto ? { photo: trimmedPhoto } : {} ),
+      } ),
     },
   );
 
@@ -1105,6 +1228,7 @@ async function postPackageVerification (
 export async function verifyPackagePickupCode (
   pkg: PackageRequest,
   code: string,
+  photo?: string,
 ): Promise<PackageRequest | null> {
   const backendPackageId = pkg.backendPackageId;
   if ( !backendPackageId ) {
@@ -1115,7 +1239,7 @@ export async function verifyPackagePickupCode (
     throw new Error( 'The pickup code is 6 digits.' );
   }
 
-  const result = await postPackageVerification( backendPackageId, 'verify-pickup', trimmed );
+  const result = await postPackageVerification( backendPackageId, 'verify-pickup', trimmed, photo );
   const serverRow = ( result.package ?? result ) as Record<string, unknown>;
   const verification: PackageVerification = {
     ...pkg.verification,
@@ -1137,6 +1261,7 @@ export async function verifyPackagePickupCode (
 export async function verifyPackageDeliveryCode (
   pkg: PackageRequest,
   code: string,
+  photo?: string,
 ): Promise<PackageRequest | null> {
   const backendPackageId = pkg.backendPackageId;
   if ( !backendPackageId ) {
@@ -1147,7 +1272,7 @@ export async function verifyPackageDeliveryCode (
     throw new Error( 'The delivery code is 6 digits.' );
   }
 
-  const result = await postPackageVerification( backendPackageId, 'verify-delivery', trimmed );
+  const result = await postPackageVerification( backendPackageId, 'verify-delivery', trimmed, photo );
   const serverRow = ( result.package ?? result ) as Record<string, unknown>;
   const verification: PackageVerification = {
     ...pkg.verification,

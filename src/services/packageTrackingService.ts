@@ -578,16 +578,30 @@ export class PackageTrackingService {
           event: '*',
           schema: 'public',
           table: 'packages',
-          filter: `id=eq.${packageId}`,
+          filter: `package_id=eq.${packageId}`,
         },
-        () => {
+        (payload: { new?: Record<string, unknown> }) => {
           if (!active) {
             return;
           }
-          const updatedPkg = this.packages.get(packageId);
-          if (updatedPkg) {
-            // Refresh from local state, or could fetch from Supabase
-            onUpdate(updatedPkg);
+          const existing = this.packages.get(packageId);
+          if (existing && payload?.new) {
+            const nextStatus = typeof payload.new.status === 'string'
+              ? mapLegacyPackageStatusToLifecycle(payload.new.status as PackageStatus)
+              : existing.lifecycleStatus;
+            const merged: PackageTracking = {
+              ...existing,
+              lifecycleStatus: nextStatus,
+              pickupVerified: Boolean(payload.new.pickup_verified ?? existing.pickupVerified),
+              deliveryVerified: Boolean(payload.new.delivery_verified ?? existing.deliveryVerified),
+              lastUpdated: new Date(),
+            };
+            this.packages.set(packageId, merged);
+            onUpdate(merged);
+            return;
+          }
+          if (existing) {
+            onUpdate(existing);
           }
         },
       )

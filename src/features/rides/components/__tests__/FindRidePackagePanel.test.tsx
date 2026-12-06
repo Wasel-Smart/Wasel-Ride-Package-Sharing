@@ -18,6 +18,14 @@ vi.mock('../../../../services/notifications.js', () => ({
   notificationsAPI: { createNotification: vi.fn(() => Promise.resolve({ success: true })) },
 }));
 
+vi.mock('../../../../contexts/LocalAuth', () => ({
+  useLocalAuth: () => ({ user: null }),
+}));
+
+vi.mock('../../../../services/wallet/walletApi', () => ({
+  walletApi: { pay: vi.fn(() => Promise.resolve({ success: true })) },
+}));
+
 const createConnectedPackageMock = vi.mocked(createConnectedPackage);
 
 function Harness() {
@@ -85,6 +93,8 @@ describe('FindRidePackagePanel', () => {
     const user = userEvent.setup();
     render(<Harness />);
 
+    await user.type(screen.getByLabelText(/receiver name/i), 'Ahmad Al-Masri');
+    await user.type(screen.getByLabelText(/receiver phone/i), '+962790000000');
     await user.click(screen.getByRole('button', { name: /send package with ride/i }));
 
     await waitFor(() => {
@@ -95,6 +105,8 @@ describe('FindRidePackagePanel', () => {
       to: 'Aqaba',
       weight: '<1 kg',
       note: '',
+      recipientName: 'Ahmad Al-Masri',
+      recipientPhone: '+962790000000',
     });
 
     // The success panel must show the ID the service returned, not a local flag.
@@ -108,6 +120,8 @@ describe('FindRidePackagePanel', () => {
     const user = userEvent.setup();
     render(<Harness />);
 
+    await user.type(screen.getByLabelText(/receiver name/i), 'Ahmad Al-Masri');
+    await user.type(screen.getByLabelText(/receiver phone/i), '+962790000000');
     await user.click(screen.getByRole('button', { name: /send package with ride/i }));
 
     const error = await screen.findByTestId('find-ride-package-error');

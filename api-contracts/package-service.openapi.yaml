@@ -1,10 +1,11 @@
 openapi: 3.0.3
 info:
   title: Wasel Package Service API
-  version: 1.0.0
+  version: 1.1.0
   description: |
     Package delivery management for Wasel platform.
-    Handles package creation, tracking, assignment, and delivery confirmation.
+    Handles package creation, route-matched trip assignment, tracking,
+    6-digit handoff verification, cancellation, and atomic escrow settlement.
   contact:
     name: Wasel Platform Team
     email: platform@wasel.jo
@@ -36,13 +37,27 @@ components:
           example: "Package not found"
       required: [error]
 
+    Coordinates:
+      type: object
+      required: [lat, lng]
+      properties:
+        lat:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+        lng:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+
     Package:
       type: object
       properties:
         id:
           type: string
           format: uuid
-          description: Package ID
         package_id:
           type: string
           format: uuid
@@ -73,16 +88,14 @@ components:
         origin_location:
           type: string
           nullable: true
-          description: PostGIS POINT geometry
         destination_name:
           type: string
         destination_location:
           type: string
           nullable: true
-          description: PostGIS POINT geometry
         size:
           type: string
-          enum: [small, medium, large]
+          enum: [small, medium, large, xlarge]
         weight_kg:
           type: number
           format: decimal
@@ -98,13 +111,33 @@ components:
         delivery_fee:
           type: number
           format: decimal
+        fee_amount:
+          type: number
+          format: decimal
+        platform_fee:
+          type: number
+          format: decimal
+        driver_earning:
+          type: number
+          format: decimal
+        escrow_status:
+          type: string
+          enum: [pending, escrowed, released, refunded]
+        pickup_verified:
+          type: boolean
+        delivery_verified:
+          type: boolean
         status:
           type: string
-          enum: [posted, assigned, picked_up, delivered, cancelled]
+          enum: [posted, assigned, picked_up, in_transit, delivered, cancelled, disputed]
         created_at:
           type: string
           format: date-time
-        picked_up_at:
+        pickup_verified_at:
+          type: string
+          format: date-time
+          nullable: true
+        delivery_verified_at:
           type: string
           format: date-time
           nullable: true
@@ -116,82 +149,135 @@ components:
 
     CreatePackageRequest:
       type: object
-      required: [receiver_name, receiver_phone, origin_name, destination_name]
+      required: [receiver_name, receiver_phone]
       properties:
         receiver_name:
           type: string
-          maxLength: 255
+          minLength: 2
+          maxLength: 120
         receiver_phone:
           type: string
-          pattern: "^\\+?[1-9]\\d{1,14}$"
+          minLength: 7
+          maxLength: 20
           example: "+962790000000"
         origin_name:
           type: string
-          maxLength: 255
-        origin_coords:
-          type: object
-          properties:
-            lat:
-              type: number
-              format: double
-              minimum: -90
-              maximum: 90
-            lng:
-              type: number
-              format: double
-              minimum: -180
-              maximum: 180
-          required: [lat, lng]
-          description: Optional origin coordinates for auto-assignment
+          minLength: 2
+          maxLength: 160
+        from:
+          type: string
+          minLength: 2
+          maxLength: 160
         destination_name:
           type: string
-          maxLength: 255
+          minLength: 2
+          maxLength: 160
+        to:
+          type: string
+          minLength: 2
+          maxLength: 160
+        origin_coords:
+          $ref: '#/components/schemas/Coordinates'
         destination_coords:
-          type: object
-          properties:
-            lat:
-              type: number
-              format: double
-              minimum: -90
-              maximum: 90
-            lng:
-              type: number
-              format: double
-              minimum: -180
-              maximum: 180
-          required: [lat, lng]
-          description: Optional destination coordinates for auto-assignment
+          $ref: '#/components/schemas/Coordinates'
         size:
           type: string
-          enum: [small, medium, large]
+          enum: [small, medium, large, xlarge]
           default: medium
         weight:
           type: number
           format: decimal
           minimum: 0
+          maximum: 100
           default: 0
-          description: Weight in kg
         description:
           type: string
+          maxLength: 500
           default: ""
         declared_value:
           type: number
           format: decimal
           minimum: 0
+          maximum: 10000
           default: 0
         fragile:
           type: boolean
           default: false
-        base_price:
-          type: number
-          format: decimal
-          default: 5
-          description: Base delivery price (overrides calculated price)
+        trip_id:
+          type: string
+          maxLength: 128
+        package_type:
+          type: string
+          enum: [delivery, return]
+          default: delivery
 
-    PackageDeliveryRequest:
+    CreatePackageResponse:
       type: object
+      required: [package, pickup_code, delivery_code]
       properties:
-        # Empty body - delivery confirmed by carrier or sender
+        package:
+          $ref: '#/components/schemas/Package'
+        pickup_code:
+          type: string
+          pattern: "^[0-9]{6}$"
+        delivery_code:
+          type: string
+          pattern: "^[0-9]{6}$"
+        pickup_verification_code:
+          type: string
+          pattern: "^[0-9]{6}$"
+        delivery_verification_code:
+          type: string
+          pattern: "^[0-9]{6}$"
+
+    VerifyCodeRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          pattern: "^[0-9]{6}$"
+        photo:
+          type: string
+          maxLength: 1000
+
+    AssignTripRequest:
+      type: object
+      required: [tripId]
+      properties:
+        tripId:
+          type: string
+          minLength: 1
+          maxLength: 128
+
+    DisputePackageRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+
+    PackageEventRequest:
+      type: object
+      required: [id, topic, payload]
+      properties:
+        id:
+          type: string
+          maxLength: 128
+        topic:
+          type: string
+          enum: [packages.created, packages.location-updated]
+        payload:
+          type: object
+          required: [packageId]
+          properties:
+            packageId:
+              type: string
+            location:
+              type: string
+              maxLength: 500
 
     HealthResponse:
       type: object
@@ -214,7 +300,6 @@ components:
       schema:
         type: string
         format: uuid
-      description: Package UUID
 
     UserIdParam:
       name: userId
@@ -223,53 +308,53 @@ components:
       schema:
         type: string
         format: uuid
-      description: User UUID (sender)
+
+    TrackingIdParam:
+      name: trackingId
+      in: path
+      required: true
+      schema:
+        type: string
 
   responses:
+    BadRequest:
+      description: Invalid request payload or parameters
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
     Unauthorized:
       description: Missing or invalid bearer token
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
-          example:
-            error: "Invalid auth token"
     Forbidden:
       description: Not authorized to access this package
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
-          example:
-            error: "Not authorized to view this package."
     NotFound:
       description: Package not found
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
-          example:
-            error: "Package not found"
-    InternalError:
-      description: Server error
+    Conflict:
+      description: Invalid package state transition
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
-          example:
-            error: "Internal server error"
     RateLimited:
       description: Rate limit exceeded
-      headers:
-        X-RateLimit-Remaining:
+      content:
+        application/json:
           schema:
-            type: integer
-        X-RateLimit-Reset:
-          schema:
-            type: integer
-        Retry-After:
-          schema:
-            type: integer
+            $ref: '#/components/schemas/Error'
+    InternalError:
+      description: Server error
       content:
         application/json:
           schema:
@@ -279,9 +364,6 @@ paths:
   /packages:
     post:
       summary: Create a new package
-      description: |
-        Create a package for delivery. Auto-assigns to available trip with package capacity.
-        Requires authenticated sender.
       operationId: createPackage
       tags: [Packages]
       requestBody:
@@ -290,45 +372,15 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreatePackageRequest'
-            examples:
-              standard:
-                summary: Standard package
-                value:
-                  receiver_name: "Ahmad Al-Masri"
-                  receiver_phone: "+962790000000"
-                  origin_name: "Amman - 7th Circle"
-                  destination_name: "Zarqa - Main Station"
-                  size: medium
-                  weight: 2.5
-                  description: "Documents"
-                  declared_value: 50
-                  fragile: false
-              with_coords:
-                summary: Package with coordinates for better matching
-                value:
-                  receiver_name: "Ahmad Al-Masri"
-                  receiver_phone: "+962790000000"
-                  origin_name: "Amman - 7th Circle"
-                  origin_coords:
-                    lat: 31.9539
-                    lng: 35.9106
-                  destination_name: "Zarqa - Main Station"
-                  destination_coords:
-                    lat: 32.0732
-                    lng: 36.0926
-                  size: small
-                  weight: 0.5
-                  fragile: true
       responses:
         '200':
           description: Package created
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  package:
-                    $ref: '#/components/schemas/Package'
+                $ref: '#/components/schemas/CreatePackageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '429':
@@ -336,28 +388,16 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-    get:
-      summary: List packages (requires userId path)
-      description: |
-        Use GET /packages/sender/{userId} instead.
-      operationId: listPackages
-      tags: [Packages]
-      deprecated: true
-      responses:
-        '400':
-          $ref: '#/components/responses/InternalError'
-
   /packages/sender/{userId}:
     get:
       summary: List packages sent by user
-      description: Returns all packages where the authenticated user is the sender
       operationId: listSenderPackages
       tags: [Packages]
       parameters:
         - $ref: '#/components/parameters/UserIdParam'
       responses:
         '200':
-          description: List of packages
+          description: List of sender packages
           content:
             application/json:
               schema:
@@ -368,15 +408,58 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '429':
-          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /packages/carrier/{userId}:
+    get:
+      summary: List packages assigned to carrier
+      operationId: listCarrierPackages
+      tags: [Packages]
+      parameters:
+        - $ref: '#/components/parameters/UserIdParam'
+      responses:
+        '200':
+          description: List of carrier packages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Package'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /packages/track/{trackingId}:
+    get:
+      summary: Lookup package by tracking number
+      operationId: trackPackage
+      tags: [Packages]
+      parameters:
+        - $ref: '#/components/parameters/TrackingIdParam'
+      responses:
+        '200':
+          description: Package details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Package'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
 
   /packages/{id}:
     get:
       summary: Get package details
-      description: Returns package details. Accessible by sender or assigned carrier.
       operationId: getPackage
       tags: [Packages]
       parameters:
@@ -394,17 +477,13 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '429':
-          $ref: '#/components/responses/RateLimited'
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /packages/{id}/deliver:
+  /packages/{id}/assign-to-trip:
     post:
-      summary: Confirm package delivery
-      description: |
-        Mark package as delivered. Can be called by assigned carrier or sender.
-      operationId: deliverPackage
+      summary: Assign package to an open trip
+      operationId: assignPackageToTrip
       tags: [Packages]
       parameters:
         - $ref: '#/components/parameters/PackageIdParam'
@@ -413,22 +492,212 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PackageDeliveryRequest'
+              $ref: '#/components/schemas/AssignTripRequest'
       responses:
         '200':
-          description: Package delivered
+          description: Package assigned
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Package'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /packages/{id}/dispute:
+    post:
+      summary: Open a dispute on a package
+      operationId: disputePackage
+      tags: [Packages]
+      parameters:
+        - $ref: '#/components/parameters/PackageIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisputePackageRequest'
+      responses:
+        '200':
+          description: Dispute opened
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /packages/{id}/cancel:
+    post:
+      summary: Cancel a package before pickup
+      operationId: cancelPackage
+      tags: [Packages]
+      parameters:
+        - $ref: '#/components/parameters/PackageIdParam'
+      responses:
+        '200':
+          description: Package cancelled
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /packages/{id}/dispute:
+    post:
+      summary: Open a dispute on a package
+      operationId: disputePackage
+      tags: [Packages]
+      parameters:
+        - $ref: '#/components/parameters/PackageIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisputePackageRequest'
+      responses:
+        '200':
+          description: Dispute opened
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /packages/{id}/verify-pickup:
+    post:
+      summary: Verify parcel pickup with 6-digit code
+      operationId: verifyPackagePickup
+      tags: [Packages]
+      parameters:
+        - $ref: '#/components/parameters/PackageIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyCodeRequest'
+      responses:
+        '200':
+          description: Pickup verified
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
+
+  /packages/{id}/verify-delivery:
+    post:
+      summary: Verify parcel delivery with 6-digit code and release escrow
+      operationId: verifyPackageDelivery
+      tags: [Packages]
+      parameters:
+        - $ref: '#/components/parameters/PackageIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyCodeRequest'
+      responses:
+        '200':
+          description: Delivery verified and settled
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /packages/{id}/deliver:
+    post:
+      summary: Confirm package delivery (legacy alias for verify-delivery)
+      operationId: deliverPackage
+      tags: [Packages]
+      deprecated: true
+      parameters:
+        - $ref: '#/components/parameters/PackageIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyCodeRequest'
+      responses:
+        '200':
+          description: Package delivered
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /events:
+    post:
+      summary: Outbox worker event sink
+      operationId: handlePackageEvent
+      tags: [Events]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackageEventRequest'
+      responses:
+        '200':
+          description: Event processed
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
 

@@ -338,9 +338,6 @@ vitest.config.mjs
 # (No trailing `.env*` / `.vercel` here by design; see the note above. The `.env.*` catch-all
 # sits before the template negations so templates stay committable.)
 
-.vercel
-.env*
-
 .env.twilio.production
 
 # Android native C++ build cache

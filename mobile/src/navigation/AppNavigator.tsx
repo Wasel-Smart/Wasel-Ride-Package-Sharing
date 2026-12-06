@@ -160,7 +160,7 @@ export const AppNavigator = React.memo(function AppNavigator() {
       screenOptions={{
         animation: 'slide_from_right',
         contentStyle: { backgroundColor: colors.bg },
-        headerBackTitleVisible: false,
+        headerBackButtonDisplayMode: 'minimal',
         headerShadowVisible: false,
         headerStyle: { backgroundColor: colors.bg },
         headerTintColor: colors.primary,
@@ -193,6 +193,7 @@ export const AppNavigator = React.memo(function AppNavigator() {
           <Stack.Screen name="Trips" component={TripsScreen} options={{ title: t('nav.trips') }} />
           <Stack.Screen name="Bus" component={BusScreen} options={{ title: t('nav.bus') }} />
           <Stack.Screen name="Driver" component={DriverScreen} options={{ title: t('nav.driver') }} />
+          <Stack.Screen name="VehicleForm" component={VehicleFormScreen} options={{ title: t('nav.vehicleForm') }} />
           <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: t('nav.notifications') }} />
           <Stack.Screen
             name="LiveTracking"
