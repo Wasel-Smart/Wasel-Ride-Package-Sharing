@@ -9,6 +9,7 @@ import {
 
 import { hasPermission, resolveAccessRole } from '../_shared/rbac.ts';
 import { isTerminalBookingStatus, canTransitionBookingStatus } from '../_shared/booking-workflow.ts';
+import { decidePassengerSettlement } from '../_shared/booking-policy.ts';
 import {
   toNumber,
 } from '../_shared/pricing.ts';
@@ -47,11 +48,71 @@ export async function handleBookingRequest ( request: Request, path: string ) {
     return listPassengerBookings( auth, bookingRoute.action ?? '' );
   }
 
+  // POST /bookings/:id/settle-payment — passenger wallet payment only. External
+  // methods are settled by the signature-verified Stripe / CliQ webhooks.
+  if ( request.method === 'POST' && bookingRoute?.id && bookingRoute.action === 'settle-payment' ) {
+    return settleBookingPayment( request, auth, bookingRoute.id );
+  }
+
   if ( request.method === 'PUT' && bookingRoute?.id ) {
     return updateBooking( request, auth, bookingRoute.id );
   }
 
   return undefined;
+}
+
+async function settleBookingPayment ( request: Request, auth: BookingAuth, bookingId: string ): Promise<Response> {
+  const body = await request.json().catch( () => ( {} ) ) as Record<string, unknown>;
+  const paymentMethod = typeof body.payment_method === 'string' ? body.payment_method : 'wallet_balance';
+
+  const limited = await consumeRateLimit( auth.admin, `booking-settle:${ auth.canonicalUser.id }`, 20, {
+    windowSeconds: 3600,
+    failClosed: true,
+  } );
+  if ( limited ) {return limited;}
+
+  const { data: booking, error: lookupError } = await auth.admin
+    .from( 'bookings' )
+    .select( 'booking_id, passenger_id, payment_status, booking_status' )
+    .eq( 'booking_id', bookingId )
+    .maybeSingle();
+  if ( lookupError ) {return bookingServerError( 'settle-lookup', lookupError );}
+  if ( !booking ) {return json( { error: 'Booking not found.' }, 404 );}
+  if ( booking.passenger_id !== auth.canonicalUser.id ) {
+    return json( { error: 'Only the passenger may settle this booking.' }, 403 );
+  }
+  if ( String( booking.payment_status ) === 'paid' ) {
+    return json( { payment_status: 'paid', already_settled: true } );
+  }
+
+  const decision = decidePassengerSettlement( {
+    paymentMethod,
+    bookingStatus: String( booking.booking_status ?? '' ),
+    paymentStatus: String( booking.payment_status ?? '' ),
+  } );
+  if ( !decision.ok ) {return json( { error: decision.error }, decision.status );}
+
+  // The wallet is always debited server-side; a client reference is never forwarded.
+  const { data, error } = await auth.admin.rpc( 'app_settle_booking_payment', {
+    p_booking_id: bookingId,
+    p_payment_method: decision.paymentMethod,
+    p_payment_reference: null,
+    p_debit_wallet: decision.debitWallet,
+  } );
+  if ( error ) {
+    const message = String( error.message ?? '' ).toLowerCase();
+    if ( message.includes( 'insufficient wallet balance' ) ) {
+      return json( { error: 'Insufficient wallet balance.', code: 'insufficient_balance' }, 402 );
+    }
+    if ( message.includes( 'wallet not found' ) ) {
+      return json( { error: 'Wallet not found.', code: 'wallet_not_found' }, 404 );
+    }
+    if ( message.includes( 'can no longer be paid' ) ) {
+      return json( { error: 'This booking can no longer be paid.', code: 'booking_closed' }, 409 );
+    }
+    return bookingServerError( 'settle-payment', error );
+  }
+  return json( data );
 }
 
 async function createBooking ( request: Request, auth: BookingAuth ): Promise<Response> {
