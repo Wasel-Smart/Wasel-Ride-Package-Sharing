@@ -205,7 +205,6 @@ function SOSDialog({ open, onClose, tripId, driverPosition }: { open: boolean; o
 
   const handleSOS = async () => {
     setConfirmed(true);
-    setSending(true);
     try {
       const supabaseUrl = getSupabaseUrl();
       const edgeUrl = buildEdgeFunctionUrl(supabaseUrl, undefined, '/safety/sos');
