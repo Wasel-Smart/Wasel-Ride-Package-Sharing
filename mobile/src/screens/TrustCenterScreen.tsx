@@ -22,7 +22,7 @@ import {
 } from '../components/MobilePrimitives';
 import { useAuth } from '../providers/AuthProvider';
 import { apiClient } from '../lib/api';
-import { supabase } from '../lib/supabase';
+import { supabase } from '../lib/config';
 import { useLanguage } from '../contexts/LanguageContext';
 import type { RootStackParamList } from '../navigation/types';
 import { colors, radii, spacing, typography } from '../theme';

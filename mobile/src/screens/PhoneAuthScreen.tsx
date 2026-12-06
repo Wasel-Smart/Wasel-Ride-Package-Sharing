@@ -14,7 +14,7 @@ interface PhoneAuthScreenProps {
 }
 
 const PhoneAuthScreen = ({ navigation }: PhoneAuthScreenProps) => {
-  const { signInWithPhone, verifyPhoneCode, loading, error: authError } = useAuth();
+  const { signInWithPhone, verifyOtp, loading } = useAuth();
   const { t, isRTL } = useLanguage();
 
   const [step, setStep] = useState<'phone' | 'code'>('phone');
@@ -83,14 +83,14 @@ const PhoneAuthScreen = ({ navigation }: PhoneAuthScreenProps) => {
 
     const fullCode = code.join('');
     try {
-      await verifyPhoneCode(fullCode);
+      await verifyOtp(phone, fullCode);
     } catch (err: any) {
       setErrors({ code: err.message || t('auth.codeInvalid') });
       // Clear code on error
       setCode(['', '', '', '', '', '']);
       codeRefs.current[0]?.focus();
     }
-  }, [code, verifyPhoneCode, t, validateCode]);
+  }, [code, phone, verifyOtp, t, validateCode]);
 
   const handleResendCode = useCallback(async () => {
     if (resendTimer > 0) return;
@@ -184,7 +184,6 @@ const PhoneAuthScreen = ({ navigation }: PhoneAuthScreenProps) => {
                   keyboardType="phone-pad"
                   autoCompleteType="tel"
                   testID="phoneauth-phone"
-                  onSubmitEditing={handleSendCode}
                 />
 
                 <WaselButton
@@ -257,14 +256,14 @@ const PhoneAuthScreen = ({ navigation }: PhoneAuthScreenProps) => {
               {code.map((digit, index) => (
                 <TextInput
                   key={index}
-                  ref={ref => { codeRefs.current[index] = ref; }}
+                  ref={(ref: TextInput | null) => { codeRefs.current[index] = ref; }}
                   style={[
                     styles.codeInput,
                     digit ? styles.codeInputFilled : {},
                     errors.code && styles.codeInputError,
                   ]}
                   value={digit}
-                  onChangeText={v => handleCodeChange(index, v)}
+                  onChangeText={(v: string) => handleCodeChange(index, v)}
                   onFocus={() => setErrors({ code: '' })}
                   maxLength={1}
                   keyboardType="number-pad"

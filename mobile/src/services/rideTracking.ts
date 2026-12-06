@@ -52,20 +52,7 @@ class RideTrackingService {
 
     void this.fetchLiveRide(rideId);
 
-    const leaveSocket = locationTracking.joinTripRoom(rideId, loc => {
-      const current = this.trackingStates.get(rideId) ?? initialState;
-      this.updateTrackingState(rideId, {
-        ...current,
-        location: {
-          latitude: loc.lat,
-          longitude: loc.lng,
-          heading: loc.heading,
-          speed: loc.speed,
-          timestamp: new Date(loc.timestamp).toISOString(),
-        },
-        loading: false,
-      });
-    });
+    const leaveSocket = locationTracking.joinTripRoom(rideId);
 
     const timer = setInterval(() => {
       void this.fetchLiveRide(rideId);

@@ -80,7 +80,7 @@ const OnboardingScreen = React.memo(function OnboardingScreen({ onDone }: Onboar
         showsVerticalScrollIndicator={false}
         horizontal={true}
         pagingEnabled={true}
-        onMomentumScrollEnd={(e) => {
+        onMomentumScrollEnd={(e: { nativeEvent: { contentOffset: { x: number } } }) => {
           const page = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
           setCurrentSlide(page);
         }}

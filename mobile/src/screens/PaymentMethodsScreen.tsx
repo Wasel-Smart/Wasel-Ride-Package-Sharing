@@ -58,9 +58,8 @@ export default function PaymentMethodsScreen() {
     try {
       const res = await paymentService.addPaymentMethod(userId, {
         type: 'card',
-        brand: cardBrand.trim() || 'Visa',
-        last4: cleanLast4,
-        expiryDate: cardExpiry.trim() || '12/28',
+        provider: cardBrand.trim() || 'Visa',
+        token_reference: `pm_${cleanLast4}_${cardExpiry.trim() || '12/28'}`,
       });
       if (!res.success) {
         throw new Error(res.error ?? 'تعذّر حفظ وسيلة الدفع.');

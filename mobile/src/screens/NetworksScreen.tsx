@@ -114,6 +114,8 @@ const NetworksScreen = React.memo(function NetworksScreen() {
           activeRides: Math.max(0, Number(c.seatsBooked ?? 0)),
           activePackages: 0,
           avgFareJod: Number(c.priceJod ?? 0),
+          avgPriceJod: Number(c.priceJod ?? 0),
+          operatorCount: Number(c.operatorCount ?? 0),
           demandScore: Number(c.demand ?? 50),
         })));
         return;
@@ -126,6 +128,8 @@ const NetworksScreen = React.memo(function NetworksScreen() {
         activeRides: Number(c.activeRides ?? c.seats_booked ?? c.seatsBooked ?? 0),
         activePackages: Number(c.activePackages ?? 0),
         avgFareJod: Number(c.avgFareJod ?? c.base_price_seat ?? c.priceJod ?? 0),
+        avgPriceJod: Number(c.avgPriceJod ?? c.avgFareJod ?? c.base_price_seat ?? c.priceJod ?? 0),
+        operatorCount: Number(c.operatorCount ?? c.operators ?? 0),
         demandScore: Number(c.demandScore ?? c.demand_index ?? c.demand ?? 50),
       })));
     } catch {

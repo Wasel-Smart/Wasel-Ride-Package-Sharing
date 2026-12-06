@@ -54,10 +54,9 @@ const fetchLiveRide = async (rideId: string): Promise<LiveRideData | null> => {
     fare: `${Number(s.price ?? 0).toFixed(2)} JOD`,
     driverLocation: pos?.lat && pos?.lng
       ? {
-          driverId: String(driver.id ?? ''),
-          lat: Number(pos.lat),
-          lng: Number(pos.lng),
-          timestamp: Date.now(),
+          latitude: Number(pos.lat),
+          longitude: Number(pos.lng),
+          timestamp: new Date().toISOString(),
         }
       : undefined,
   };

@@ -59,7 +59,7 @@ export function useFontScale(): number {
   const [fontScale, setFontScale] = useState(1);
 
   useEffect(() => {
-    AccessibilityInfo.getRecommendedTimeoutMs().then(ms => {
+    AccessibilityInfo.getRecommendedTimeoutMs(1000).then((ms: number) => {
       // Font scale is approximately timeout / 1000
       setFontScale(Math.max(0.8, Math.min(2.0, ms / 1000)));
     });

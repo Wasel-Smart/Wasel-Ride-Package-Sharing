@@ -131,9 +131,10 @@ function reportMetric(name: string, value: number, tags?: Record<string, string>
   }
 
   try {
-    Sentry.metrics.increment(`wasel.${name}`, 1, {
-      unit: 'millisecond',
-      ...tags,
+    Sentry.addBreadcrumb({
+      category: 'perf',
+      message: `wasel.${name}`,
+      data: { value, unit: 'millisecond', ...tags },
     });
   } catch {
     // Sentry not initialized
@@ -220,7 +221,7 @@ export function trackBundleSize(bundleName: string, size: number) {
   metrics.bundleSizes.set(bundleName, size);
 
   if (bundleName === 'initial' && size > BUNDLE_SIZE_THRESHOLDS.initial) {
-    reportMetric('bundle_size_exceeded', size, { bundle: bundleName, threshold: BUNDLE_SIZE_THRESHOLDS.initial });
+    reportMetric('bundle_size_exceeded', size, { bundle: bundleName, threshold: String(BUNDLE_SIZE_THRESHOLDS.initial) });
   }
 }
 
@@ -363,8 +364,10 @@ export function reportWebVitals(metric: {
   }
 
   try {
-    Sentry.metrics.increment(`web_vitals.${metric.name}`, 1, {
-      rating: metric.rating,
+    Sentry.addBreadcrumb({
+      category: 'web_vitals',
+      message: `web_vitals.${metric.name}`,
+      data: { value: metric.value, rating: metric.rating },
     });
   } catch {
     // Sentry not initialized

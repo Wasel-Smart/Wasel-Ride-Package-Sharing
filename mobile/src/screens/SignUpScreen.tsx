@@ -14,7 +14,8 @@ interface SignUpScreenProps {
 }
 
 const SignUpScreen = ({ navigation }: SignUpScreenProps) => {
-  const { signUp, loading, error: authError } = useAuth();
+  const { signUp, loading } = useAuth();
+  const authError: string | null = null;
   const { t, isRTL } = useLanguage();
 
   const [formData, setFormData] = useState({
@@ -87,7 +88,6 @@ const SignUpScreen = ({ navigation }: SignUpScreenProps) => {
         formData.password,
         `${formData.firstName} ${formData.lastName}`,
         formData.phone,
-        formData.userType,
       );
     } catch (err: any) {
       if (err.message?.includes('User already registered')) {

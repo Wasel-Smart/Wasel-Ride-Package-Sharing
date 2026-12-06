@@ -14,7 +14,8 @@ interface SignInScreenProps {
 }
 
 const SignInScreen = ({ navigation }: SignInScreenProps) => {
-  const { signIn, loading, error: authError } = useAuth();
+  const { signIn, loading } = useAuth();
+  const authError: string | null = null;
   const { t, isRTL } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

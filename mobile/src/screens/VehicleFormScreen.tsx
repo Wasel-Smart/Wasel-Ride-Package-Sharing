@@ -26,7 +26,7 @@ export default function VehicleFormScreen() {
   const navigation = useNavigation<NavProp>();
   const route = useRoute<RouteProps>();
   const { user } = useAuth();
-  const vehicleId = route.params?.vehicleId;
+  const vehicleId = (route.params as { vehicleId?: string } | undefined)?.vehicleId;
   const isEdit = Boolean(vehicleId);
 
   const [vehicleType, setVehicleType] = useState<string>('Sedan');

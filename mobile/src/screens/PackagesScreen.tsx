@@ -242,7 +242,7 @@ const PackagesScreen = React.memo(function PackagesScreen() {
               body="يحصل المرسل والمستلم على رمز تحقق من 6 أرقام لضمان التسليم الآمن."
             />
 
-            <RoutePreview from={pickup} to={dropoff} note={quoteFee ? `التكلفة التقديرية ${quoteFee.toFixed(2)} JOD` : undefined} />
+            <RoutePreview from={pickup} to={dropoff} eta={quoteFee ? `${quoteFee.toFixed(2)} JOD` : '—'} distance="—" />
 
             <PremiumPanel>
               <TextInput style={styles.input} value={pickup} onChangeText={setPickup} placeholder="مدينة الاستلام" placeholderTextColor={colors.muted} />
@@ -326,7 +326,7 @@ const PackagesScreen = React.memo(function PackagesScreen() {
                           keyboardType="number-pad"
                           maxLength={6}
                           value={otpInputs[pkgId] ?? ''}
-                          onChangeText={val => setOtpInputs(prev => ({ ...prev, [pkgId]: val }))}
+                          onChangeText={(val: string) => setOtpInputs(prev => ({ ...prev, [pkgId]: val }))}
                         />
                         <PrimaryButton
                           label={p.status === 'in_transit' ? 'تأكيد التسليم' : 'تأكيد الاستلام'}

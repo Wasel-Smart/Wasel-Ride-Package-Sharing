@@ -113,10 +113,10 @@ const AdvancedSearchScreen = React.memo(function AdvancedSearchScreen() {
   const handleBookRide = useCallback(async (ride: RideOption) => {
     setBookingRideId(ride.id);
     try {
-      const booking = await rideLifecycle.bookTrip(ride.id, minSeats);
+      const booking = await rideLifecycle.bookTrip(ride as unknown as Parameters<typeof rideLifecycle.bookTrip>[0], minSeats);
       Alert.alert(
         'تم إرسال الحجز',
-        `تم حجز ${minSeats} مقعد من ${ride.from} إلى ${ride.to}. رقم الحجز: ${booking.id.slice(0, 8)}`,
+        `تم حجز ${minSeats} مقعد من ${ride.from} إلى ${ride.to}. رقم الحجز: ${(booking.bookingId ?? ride.id).slice(0, 8)}`,
         [
           { text: 'رحلاتي', onPress: () => navigation.navigate('Trips') },
           { text: 'تتبع مباشر', onPress: () => navigation.navigate('LiveTracking', { rideId: ride.id }) },

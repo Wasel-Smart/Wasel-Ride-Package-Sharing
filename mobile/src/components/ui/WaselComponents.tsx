@@ -52,7 +52,7 @@ export const WaselCard = forwardRef<React.ComponentRef<typeof View>, WaselCardPr
 
 WaselCard.displayName = 'WaselCard';
 
-function makeStyles(variant: WaselCardProps['variant'], padding: keyof typeof spacing, radius: keyof typeof radii, accent?: string) {
+function makeStyles(variant: NonNullable<WaselCardProps['variant']>, padding: keyof typeof spacing, radius: keyof typeof radii, accent?: string) {
   const variants = {
     default: {
       backgroundColor: colors.surface,
@@ -67,7 +67,7 @@ function makeStyles(variant: WaselCardProps['variant'], padding: keyof typeof sp
     elevated: {
       backgroundColor: colors.surfaceElevated,
       borderWidth: 0,
-      ...colors.shadows?.lift,
+      ...shadows.lift,
     },
     brand: {
       backgroundColor: colors.primaryMuted,
@@ -164,7 +164,7 @@ export const WaselButton = forwardRef<React.ComponentRef<typeof View>, WaselButt
 WaselButton.displayName = 'WaselButton';
 
 
-function makeButtonStyles(variant: WaselButtonProps['variant'], size: WaselButtonProps['size']) {
+function makeButtonStyles(variant: NonNullable<WaselButtonProps['variant']>, size: NonNullable<WaselButtonProps['size']>) {
   const sizeMap = {
     sm: { paddingV: spacing.sm, paddingH: spacing.md, fontSize: typography.caption.fontSize, radius: radii.md, iconSize: 18 },
     md: { paddingV: spacing.md, paddingH: spacing.lg, fontSize: typography.button.fontSize, radius: radii.lg, iconSize: 22 },
@@ -413,7 +413,7 @@ export const WaselAvatar = forwardRef<React.ComponentRef<typeof View>, WaselAvat
 WaselAvatar.displayName = 'WaselAvatar';
 
 
-function makeAvatarStyles(size: WaselAvatarProps['size']) {
+function makeAvatarStyles(size: NonNullable<WaselAvatarProps['size']>) {
   const sizeMap = { xs: 28, sm: 40, md: 48, lg: 64, xl: 80 };
 
   return StyleSheet.create({
@@ -460,7 +460,7 @@ export const WaselBadge = ({ children, variant = 'default', size = 'md', style, 
   );
 };
 
-function makeBadgeStyles(variant: WaselBadgeProps['variant'], size: WaselBadgeProps['size']) {
+function makeBadgeStyles(variant: NonNullable<WaselBadgeProps['variant']>, size: NonNullable<WaselBadgeProps['size']>) {
   const variantColors = {
     default: { bg: colors.surfaceMuted, text: colors.textSecondary, border: colors.line },
     success: { bg: colors.success + '20', text: colors.success, border: colors.borderGreen },

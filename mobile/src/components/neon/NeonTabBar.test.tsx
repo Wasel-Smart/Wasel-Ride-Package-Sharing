@@ -27,7 +27,7 @@ function setup(index = 0, preventDefault = false) {
     insets: { top: 0, bottom: 0, left: 0, right: 0 },
     navigation: { emit, navigate },
     state: { index, routes: ROUTES.map(r => ({ key: r.key, name: r.name })) },
-  } as never;
+  } as unknown as React.ComponentProps<typeof NeonTabBar>;
   return { emit, navigate, ...render(<NeonTabBar {...props} />) };
 }
 

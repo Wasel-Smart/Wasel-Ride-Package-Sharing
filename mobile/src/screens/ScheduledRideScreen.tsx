@@ -176,10 +176,10 @@ const ScheduledRideScreen = React.memo(function ScheduledRideScreen() {
     try {
       const scheduledPayload = {
         item_type: 'ride',
-        pickup_location: pickupCity.label ?? pickupCity.id,
+        pickup_location: pickupCity.id,
         pickup_lat: pickupCity.lat,
         pickup_lng: pickupCity.lng,
-        dropoff_location: dropoffCity.label ?? dropoffCity.id,
+        dropoff_location: dropoffCity.id,
         dropoff_lat: dropoffCity.lat,
         dropoff_lng: dropoffCity.lng,
         scheduled_at: scheduledTime,
