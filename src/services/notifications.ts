@@ -558,3 +558,36 @@ export const notificationsAPI = {
     }
   },
 };
+
+export async function registerPushSubscription(
+  vapidPublicKey: string,
+): Promise<PushSubscription | null> {
+  if (
+    typeof window === 'undefined' ||
+    !('serviceWorker' in navigator) ||
+    !('PushManager' in window) ||
+    !vapidPublicKey
+  ) {
+    return null;
+  }
+
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') return null;
+
+  const registration = await navigator.serviceWorker.ready;
+  const existing = await registration.pushManager.getSubscription();
+  if (existing) return existing;
+
+  const padding = '='.repeat((4 - (vapidPublicKey.length % 4)) % 4);
+  const base64 = (vapidPublicKey + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = atob(base64);
+  const applicationServerKey = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; i += 1) {
+    applicationServerKey[i] = rawData.charCodeAt(i);
+  }
+
+  return registration.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey,
+  });
+}
