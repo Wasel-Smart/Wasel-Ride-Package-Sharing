@@ -293,7 +293,7 @@ export async function handleSosDispatch( request: Request ) {
         subject: 'Wasel Emergency SOS Alert',
         payload: { body: smsText, incident_id: incident.id, contact_name: c.name },
       } ) ),
-    ).catch( () => undefined );
+    );
   }
 
   return json( {

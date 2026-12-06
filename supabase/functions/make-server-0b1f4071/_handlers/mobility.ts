@@ -82,7 +82,7 @@ export async function handleMobilityOSRequest ( request: Request, path: string )
 
   if ( request.method === 'GET' && path === '/mobility-os/snapshot' ) {
     const { data, error } = await auth.admin.from( 'mobility_corridors' ).select( '*' ).order( 'demand_index', { ascending: false } );
-    if ( error ) {return json( { error: 'Internal server error' } ), 500 );}
+    if ( error ) {return json( { error: 'Internal server error' }, 500 );}
     return json( buildMobilitySnapshot( ( Array.isArray( data ) ? data : [] ) as MobilityCorridorRow[] ) );
   }
 

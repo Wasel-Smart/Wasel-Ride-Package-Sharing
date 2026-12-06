@@ -674,7 +674,7 @@ export async function handleClaimWalletReward ( request: Request, requestedUserI
         p_reference_type: 'reward',
         p_reference_id: null,
         p_metadata: { reward_id: rewardId, title: reward.title },
-      } ).catch( () => undefined );
+      } );
     }
 
     return json( { claimed: true, rewardId, amountJod } );

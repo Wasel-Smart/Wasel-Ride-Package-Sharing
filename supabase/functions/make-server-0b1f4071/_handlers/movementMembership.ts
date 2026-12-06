@@ -61,7 +61,8 @@ function updateStreak(previousDate: string | null) {
     return { streakDays: 1, lastActivityDate: today };
 }
 
-async function getMembership(admin: ReturnType<typeof import('https://esm.sh/@supabase/supabase-js@2').createClient>, userId: string): Promise<MovementMembershipSnapshot> {
+// deno-lint-ignore no-explicit-any
+async function getMembership(admin: any, userId: string): Promise<MovementMembershipSnapshot> {
     const { data, error } = await admin
         .from('movement_membership')
         .select('*')
@@ -91,7 +92,8 @@ async function getMembership(admin: ReturnType<typeof import('https://esm.sh/@su
 }
 
 async function upsertMembership(
-    admin: ReturnType<typeof import('https://esm.sh/@supabase/supabase-js@2').createClient>,
+    // deno-lint-ignore no-explicit-any
+    admin: any,
     userId: string,
     patch: Partial<MovementMembershipSnapshot>
 ): Promise<MovementMembershipSnapshot> {
@@ -102,7 +104,7 @@ async function upsertMembership(
     if (patch.plusActive !== undefined) {dbPatch.plus_active = patch.plusActive;}
     if (patch.commuterPassRouteId !== undefined) {dbPatch.commuter_pass_route_id = patch.commuterPassRouteId;}
     if (patch.movementCredits !== undefined) {dbPatch.movement_credits = patch.movementCredits;}
-    if (patch.streakDays !== undefined && patch.streakDays !== 'increment') {dbPatch.streak_days = patch.streakDays;}
+    if (typeof patch.streakDays === 'number') {dbPatch.streak_days = patch.streakDays;}
     if (patch.dailyRouteId !== undefined) {dbPatch.daily_route_id = patch.dailyRouteId;}
     if (patch.loyaltyTier !== undefined) {dbPatch.loyalty_tier = patch.loyaltyTier;}
     if (patch.lastActivityDate !== undefined) {dbPatch.last_activity_date = patch.lastActivityDate;}

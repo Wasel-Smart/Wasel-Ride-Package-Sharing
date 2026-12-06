@@ -719,7 +719,7 @@ export async function authenticateRequest ( request: Request ): Promise<AuthResu
     // New users: auth row exists but the public.users trigger hasn't fired yet
     // (e.g. cold start, signup race). Create the row now so the request succeeds.
     try {
-      canonicalUser = await ensureCanonicalUserForAuth( admin, authData.user ) as CanonicalUserRow;
+      canonicalUser = await ensureCanonicalUserForAuth( admin, authData.user as unknown as Record<string, unknown> ) as CanonicalUserRow;
     } catch ( createError ) {
       console.error( '[auth] auto-create canonical user failed', createError );
       return { error: json( { error: 'Unable to create your user profile. Please try again.' }, 500 ) };
