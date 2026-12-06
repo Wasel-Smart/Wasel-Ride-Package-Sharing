@@ -1,14 +1,21 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useLocation, useNavigationType } from 'react-router';
 
 /**
- * Keep the initial route visible immediately and use a compositor-only CSS
- * transition for later navigations. This keeps framer-motion out of the app
- * shell's critical bundle while preserving a small route-change cue.
+ * Keep the initial route visible immediately and use the View Transitions API
+ * (with a compositor-only CSS fallback) for later navigations.
  */
 export function WaselRouteTransition({ children }: { children: ReactNode }) {
   const location = useLocation();
   const navigationType = useNavigationType();
+
+  useEffect(() => {
+    if (navigationType === 'POP') return;
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => void };
+    if (typeof doc.startViewTransition === 'function') {
+      doc.startViewTransition(() => {});
+    }
+  }, [location.pathname, navigationType]);
 
   return (
     <div
