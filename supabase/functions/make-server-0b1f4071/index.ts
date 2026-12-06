@@ -144,6 +144,7 @@ import {
   handleAddCredits,
   handleGenerateInvoice,
   handleGetInvoices,
+  handleCorporateInquiry,
 } from './_handlers/corporate.ts';
 import {
   handleGetDriverProfile,
@@ -671,6 +672,12 @@ const ROUTES: RouteDescriptor[] = [
     methods: [ 'GET' ],
     test: ( path ) => /^\/corporate\/organizations\/[^/]+\/invoices$/.test( path ),
     handle: ( request, path ) => handleGetInvoices( request, path ),
+  },
+  {
+    id: 'corporate-inquiry',
+    methods: [ 'POST' ],
+    test: ( path ) => path === '/corporate/inquiry',
+    handle: ( request ) => handleCorporateInquiry( request ),
   },
   // ── Driver & Vehicle Verification System ──────────────────────────────────
   // Literal admin/worker/webhook sub-paths are registered before the generic

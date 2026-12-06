@@ -1,5 +1,5 @@
 import React, { forwardRef, useMemo } from 'react';
-import { StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
+import { ActivityIndicator, Image, StyleProp, StyleSheet, Text, TextInput, TextStyle, View, ViewStyle } from 'react-native';
 
 import { colors, radii, spacing, typography, touch } from '../../theme';
 
@@ -163,7 +163,6 @@ export const WaselButton = forwardRef<View, WaselButtonProps>(
 
 WaselButton.displayName = 'WaselButton';
 
-import { ActivityIndicator } from 'react-native';
 
 function makeButtonStyles(variant: WaselButtonProps['variant'], size: WaselButtonProps['size']) {
   const sizeMap = {
@@ -323,7 +322,6 @@ export const WaselInput = forwardRef<View, WaselInputProps>(
 
 WaselInput.displayName = 'WaselInput';
 
-import { TextInput } from 'react-native';
 
 function makeInputStyles(error: string | undefined, focused: boolean, disabled: boolean) {
   const borderColor = error
@@ -414,7 +412,6 @@ export const WaselAvatar = forwardRef<View, WaselAvatarProps>(
 
 WaselAvatar.displayName = 'WaselAvatar';
 
-import { Image } from 'react-native';
 
 function makeAvatarStyles(size: WaselAvatarProps['size']) {
   const sizeMap = { xs: 28, sm: 40, md: 48, lg: 64, xl: 80 };

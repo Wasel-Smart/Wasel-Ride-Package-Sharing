@@ -260,3 +260,37 @@ export async function handleGetInvoices ( request: Request, path: string ) {
 
   return json( { data: invoices } );
 }
+
+export async function handleCorporateInquiry ( request: Request ) {
+  const body = await request.json().catch( () => ( {} ) );
+  const { companyName, workEmail, passengerCount, scheduleMode, locale, submittedAt } = body;
+
+  if ( !companyName || !workEmail ) {
+    return json( { error: 'companyName and workEmail are required' }, 400 );
+  }
+
+  const supabase = ( await import( 'https://esm.sh/@supabase/supabase-js@2' ) ).createClient(
+    Deno.env.get( 'SUPABASE_URL' ) ?? '',
+    Deno.env.get( 'SUPABASE_SERVICE_ROLE_KEY' ) ?? ''
+  );
+
+  const { data, error } = await supabase
+    .from( 'corporate_inquiries' )
+    .insert( {
+      company_name: companyName,
+      work_email: workEmail,
+      passenger_count: passengerCount,
+      schedule_mode: scheduleMode,
+      locale: locale || 'en',
+      submitted_at: submittedAt || new Date().toISOString(),
+      status: 'new',
+    } )
+    .select()
+    .single();
+
+  if ( error ) {
+    return json( { error: 'Failed to submit inquiry' }, 500 );
+  }
+
+  return json( { data } );
+}

@@ -35,7 +35,7 @@ const metrics: PerformanceMetrics = {
   frameDrops: 0,
 };
 
-let appStartTime = Date.now();
+const appStartTime = Date.now();
 let firstPaintTime = 0;
 let interactiveTime = 0;
 

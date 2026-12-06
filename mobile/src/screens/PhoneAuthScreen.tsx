@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { WaselButton, WaselInput } from '../components/ui/WaselComponents';
@@ -310,7 +310,6 @@ const PhoneAuthScreen = ({ navigation }: PhoneAuthScreenProps) => {
 };
 
 import { touch } from '../../packages/shared/src/design-tokens';
-import { TextInput } from 'react-native';
 
 function makeStyles(isRTL: boolean) {
   return StyleSheet.create({

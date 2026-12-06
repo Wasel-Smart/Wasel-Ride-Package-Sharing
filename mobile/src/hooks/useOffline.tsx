@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, AppStateStatus, NetInfo, NetInfoState, Platform } from 'react-native';
-import { useQueryClient } from '@tanstack/react-query';
+import { Alert, Animated, AppState, AppStateStatus, NetInfo, NetInfoState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useMutation, UseMutationOptions, useQuery, UseQueryOptions, useQueryClient } from '@tanstack/react-query';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { useMutationQueue } from './mutationQueue';
@@ -147,7 +147,6 @@ export function useOffline(): UseOfflineReturn {
 // OFFLINE INDICATOR COMPONENT
 // ═══════════════════════════════════════════════════════════════════════════════
 
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useOffline } from './useOffline';
 import { colors, motion, radii, spacing, typography } from '../theme';
@@ -200,7 +199,6 @@ export const OfflineBanner = () => {
 };
 
 import { touch } from '../../packages/shared/src/design-tokens';
-import { useState } from 'react';
 
 function formatRelativeTime(timestamp: number): string {
   const diff = Date.now() - timestamp;
@@ -273,7 +271,6 @@ export function useOfflineStatus() {
 // NETWORK-AWARE QUERY HOOK
 // ════════════════════════════════════════════════════════════════════════════════
 
-import { useQuery, UseQueryOptions } from '@tanstack/react-query';
 
 export function useNetworkAwareQuery<TQueryFnData = unknown>(
   key: readonly unknown[],
@@ -299,7 +296,6 @@ export function useNetworkAwareQuery<TQueryFnData = unknown>(
 // OFFLINE-FIRST MUTATION HOOK
 // ════════════════════════════════════════════════════════════════════════════════
 
-import { useMutation, UseMutationOptions } from '@tanstack/react-query';
 
 export function useOfflineMutation<TData = unknown, TVariables = unknown>(
   mutationFn: (variables: TVariables) => Promise<TData>,

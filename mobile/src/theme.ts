@@ -10,20 +10,18 @@
 
 import {
   brand,
-  colors as sharedColors,
+  darkColors,
+  lightColors,
   spacing,
   radii,
   typography,
   motion,
-  shadows,
   touch,
 } from '../../packages/shared/src/design-tokens';
 import { neon } from './styles/neon';
 
-const { dark: darkColors, light: lightColors } = sharedColors;
-
 // Re-export unified tokens so existing imports from '../theme' keep working.
-export { brand, darkColors, lightColors, spacing, radii, typography, motion, shadows, touch };
+export { brand, darkColors, lightColors, spacing, radii, typography, motion, touch };
 export type WaselColors = typeof darkColors;
 
 // Default export shape (dark mode) — preserved for all existing call sites

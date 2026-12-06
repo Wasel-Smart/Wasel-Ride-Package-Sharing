@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { PageShell } from '../../components/wasel-ui/WaselPagePrimitives';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { buildEdgeFunctionUrl } from '../../utils/edgeFunctionConfig';
+import { getSupabaseUrl } from '../../utils/supabase/info';
 import { Briefcase, Building, Users, MapPin, CheckCircle, Loader2 } from 'lucide-react';
 
 export function CorporatePage() {
@@ -28,23 +30,17 @@ export function CorporatePage() {
     };
 
     try {
-      // Send the inquiry to the corporate inbox endpoint. If it is not
-      // configured, fall back to storing locally so nothing is lost.
-      const response = await fetch('/api/corporate-inquiry', {
+      const supabaseUrl = getSupabaseUrl();
+      const apiUrl = buildEdgeFunctionUrl(supabaseUrl, undefined, '/corporate/inquiry');
+      
+      const response = await fetch(apiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      if (!response.ok && response.status !== 404) {
-        throw new Error(`Request failed: ${response.status}`);
-      }
-      if (response.status === 404) {
-        // Endpoint not deployed yet — keep a local record so the lead is
-        // recoverable from the client console at minimum.
-        const existing = JSON.parse(localStorage.getItem('wasel.corporateInquiries') ?? '[]');
-        existing.push(payload);
-        localStorage.setItem('wasel.corporateInquiries', JSON.stringify(existing));
-        console.warn('Corporate inquiry endpoint not available; stored locally.', payload);
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || `Request failed: ${response.status}`);
       }
       setSubmitted(true);
     } catch (error) {
