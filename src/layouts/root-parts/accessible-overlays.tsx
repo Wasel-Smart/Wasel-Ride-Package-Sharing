@@ -6,7 +6,7 @@
  * - Layering uses the shared Z scale (never hard-coded values).
  * - Logical CSS properties only, so Arabic (RTL) mirrors correctly.
  */
-import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from 'react';
 import { Activity, Settings, ShieldCheck, Sparkles, UserCircle2, Wallet, X } from 'lucide-react';
 import { WaselLogo } from '../../components/wasel-ui/WaselLogo';
 import { useIframeSafeNavigate } from '../../hooks/useIframeSafeNavigate';
@@ -23,7 +23,7 @@ import { Badge, SocialLinks, getDrawerSectionLabel } from './shared';
 
 const FOCUSABLE = 'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
-function moveFocusInMenu(e: KeyboardEvent<HTMLElement>) {
+function moveFocusInMenu(e: ReactKeyboardEvent<HTMLElement>) {
   if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {return;}
   const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'));
   if (!items.length) {return;}

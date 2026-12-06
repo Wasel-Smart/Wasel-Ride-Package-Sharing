@@ -17,7 +17,7 @@ export function ObservabilityDashboard() {
   const isLive = Boolean(metrics);
 
   useEffect(() => {
-    if (!user || user.role !== 'admin') return;
+    if (!user || user.role !== 'admin') { return; }
     const fetchMetrics = async () => {
       try {
         const response = await fetch('/api/metrics/summary');

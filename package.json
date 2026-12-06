@@ -102,7 +102,7 @@
     "edge:sync:check": "node scripts/prepare-edge-bundles.mjs --check",
     "edge:graph": "node scripts/check-edge-module-graph.mjs",
     "edge:types": "node scripts/check-edge-types.mjs",
-    "edge:deploy": "npm run edge:sync && npm run edge:graph && npm run edge:types && supabase functions deploy $EDGE_FUNCTION_NAME --project-ref $SUPABASE_PROJECT_REF"
+    "edge:deploy": "npm run edge:sync && npm run edge:graph && npm run edge:types && supabase functions deploy --project-ref abkppuprydocccriuitk"
   },
   "dependencies": {
     "@google/genai": "^2.19.0",
