@@ -158,6 +158,9 @@ import {
   handleScheduledPickupsRequest,
   handleSosDispatch,
 } from './_handlers/schedulingAndSafety.ts';
+import {
+  handleMovementMembershipRequest,
+} from './_handlers/movementMembership.ts';
 
 
 interface RouteDescriptor {
@@ -305,6 +308,43 @@ const ROUTES: RouteDescriptor[] = [
     methods: [ 'POST' ],
     test: ( path ) => path === '/safety/sos',
     handle: ( request ) => handleSosDispatch( request ),
+  },
+  // ── Movement Membership / Wasel Plus ────────────────────────────────────────
+  {
+    id: 'movement-membership-get',
+    methods: [ 'GET' ],
+    test: ( path ) => path === '/movement-membership',
+    handle: ( request ) => handleMovementMembershipRequest( request, '/movement-membership' ),
+  },
+  {
+    id: 'movement-membership-activate-plus',
+    methods: [ 'POST' ],
+    test: ( path ) => path === '/movement-membership/activate-plus',
+    handle: ( request ) => handleMovementMembershipRequest( request, '/movement-membership/activate-plus' ),
+  },
+  {
+    id: 'movement-membership-cancel-plus',
+    methods: [ 'POST' ],
+    test: ( path ) => path === '/movement-membership/cancel-plus',
+    handle: ( request ) => handleMovementMembershipRequest( request, '/movement-membership/cancel-plus' ),
+  },
+  {
+    id: 'movement-membership-start-pass',
+    methods: [ 'POST' ],
+    test: ( path ) => path === '/movement-membership/start-pass',
+    handle: ( request ) => handleMovementMembershipRequest( request, '/movement-membership/start-pass' ),
+  },
+  {
+    id: 'movement-membership-cancel-pass',
+    methods: [ 'POST' ],
+    test: ( path ) => path === '/movement-membership/cancel-pass',
+    handle: ( request ) => handleMovementMembershipRequest( request, '/movement-membership/cancel-pass' ),
+  },
+  {
+    id: 'movement-membership-record-activity',
+    methods: [ 'POST' ],
+    test: ( path ) => path === '/movement-membership/record-activity',
+    handle: ( request ) => handleMovementMembershipRequest( request, '/movement-membership/record-activity' ),
   },
   // ── Ride-in-progress state ────────────────────────────────────────────────
   // One record per user, shared by the Dashboard banner and LiveTripTracking so

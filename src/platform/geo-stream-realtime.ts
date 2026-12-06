@@ -35,6 +35,18 @@ class GeoStreamService {
   private listeners: Map<string, Set<(data: GeoUpdate) => void>> = new Map();
   private heartbeatInterval: NodeJS.Timeout | null = null;
   private subscriptions: Set<string> = new Set();
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private stateListeners: Set<(state: 'connected' | 'reconnecting' | 'failed') => void> = new Set();
+
+  /** Observe connection health so the UI can show a degraded-live banner. */
+  onConnectionState(cb: (state: 'connected' | 'reconnecting' | 'failed') => void): () => void {
+    this.stateListeners.add(cb);
+    return () => { this.stateListeners.delete(cb); };
+  }
+
+  private emitState(state: 'connected' | 'reconnecting' | 'failed'): void {
+    this.stateListeners.forEach(cb => cb(state));
+  }
 
   constructor(private endpoint: string) {}
 
@@ -59,6 +71,7 @@ class GeoStreamService {
 
           telemetry.endSpan(spanId, 'ok');
           this.reconnectAttempts = 0;
+          this.emitState('connected');
           this.startHeartbeat();
 
           // Resubscribe to previous subscriptions
@@ -94,14 +107,17 @@ class GeoStreamService {
             const delay = this.reconnectDelay * Math.pow(2, this.reconnectAttempts);
             this.reconnectAttempts++;
 
-            setTimeout(() => {
+            this.emitState('reconnecting');
+            this.reconnectTimer = setTimeout(() => {
               console.info(
                 createStructuredLogEntry('info', 'Attempting to reconnect', 'geo-stream', {
                   attempt: this.reconnectAttempts,
                 }),
               );
-              this.connect();
+              this.connect().catch(() => undefined);
             }, delay);
+          } else {
+            this.emitState('failed');
           }
         };
       } catch (error) {
@@ -113,6 +129,11 @@ class GeoStreamService {
 
   disconnect(): void {
     this.stopHeartbeat();
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    this.reconnectAttempts = this.maxReconnectAttempts; // suppress auto-reconnect after manual close
     if (this.ws) {
       this.ws.close();
       this.ws = null;
@@ -229,8 +250,26 @@ class GeoStreamService {
             },
       };
 
-      const listeners = this.listeners.get(sanitizedMessage.type) || new Set();
-      listeners.forEach(callback => callback(sanitizedMessage));
+      // Route by topic. Listeners are registered per topic (driver:ID, area:...),
+      // so dispatching by message.type (the previous behaviour) never matched.
+      const rawTopic = (message as { topic?: unknown }).topic;
+      const targets = new Set<string>();
+      if (typeof rawTopic === 'string' && this.listeners.has(rawTopic)) {
+        targets.add(rawTopic);
+      }
+      if (!Array.isArray(sanitizedMessage.payload) && sanitizedMessage.payload.driverId) {
+        const driverTopic = `driver:${sanitizedMessage.payload.driverId}`;
+        if (this.listeners.has(driverTopic)) {targets.add(driverTopic);}
+      }
+      if (targets.size === 0) {
+        // Server already filters per subscription, so area feeds go to area listeners.
+        for (const topic of this.listeners.keys()) {
+          if (topic.startsWith('area:')) {targets.add(topic);}
+        }
+      }
+      targets.forEach(topic => {
+        this.listeners.get(topic)?.forEach(callback => callback(sanitizedMessage));
+      });
 
       telemetry.recordMetric('geo_stream.message_received', 1, 'count', {
         type: sanitizedMessage.type,

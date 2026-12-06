@@ -24,6 +24,12 @@ type NotificationCacheEntry = {
 const notificationCache = new Map<string, NotificationCacheEntry>();
 const NOTIFICATION_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
+/** Called by the realtime layer so pushed notifications are never hidden by the cache. */
+export function invalidateNotificationCache(userId?: string): void {
+  if (userId) {notificationCache.delete(userId);}
+  else {notificationCache.clear();}
+}
+
 type StoredNotification = {
   id: string;
   title: string;

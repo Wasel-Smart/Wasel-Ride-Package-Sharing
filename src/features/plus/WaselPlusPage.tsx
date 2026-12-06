@@ -4,13 +4,9 @@ import { useLocalAuth } from '../../contexts/LocalAuth';
 import { useIframeSafeNavigate } from '../../hooks/useIframeSafeNavigate';
 import { DS, PageShell, Protected, r, SectionHead } from '../../pages/waselServiceShared';
 import {
-  activateWaselPlus,
-  cancelCommuterPass,
-  getMovementMembershipSnapshot,
-  setWaselPlusActive,
-  startCommuterPass,
   type MovementMembershipSnapshot,
 } from '../../services/movementMembership';
+import { movementMembershipAPI } from '../../services/movementMembershipAPI';
 import {
   areRouteRemindersEqual,
   createReminderFromSuggestion,
@@ -23,7 +19,7 @@ import {
 import { useLiveRouteIntelligence } from '../../services/routeDemandIntelligence';
 import { getFeaturedCorridors, getHabitLoopPrograms } from '../../config/wasel-movement-network';
 import { tx } from '../../locales/tx';
-import { authAPI } from '../../services/auth';
+import { getMovementMembershipSnapshot, getMembershipCorridor } from '../../services/movementMembership';
 
 function tierLabel(tier: MovementMembershipSnapshot['loyaltyTier']) {
   if (tier === 'infrastructure') {return 'Infrastructure';}
@@ -39,14 +35,15 @@ export default function WaselPlusPage() {
   const { user } = useLocalAuth();
   const habitPrograms = useMemo(() => getHabitLoopPrograms(), []);
   const featuredCorridors = useMemo(() => getFeaturedCorridors(4), []);
-  const [membership, setMembership] = useState(() => getMovementMembershipSnapshot());
+  const [membership, setMembership] = useState<MovementMembershipSnapshot | null>(null);
   const [savedReminders, setSavedReminders] = useState(() => getRouteReminders());
   const [retentionMessage, setRetentionMessage] = useState<string | null>(null);
   const [membershipMessage, setMembershipMessage] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const routeIntelligence = useLiveRouteIntelligence({
-    from: membership.dailyRoute?.from,
-    to: membership.dailyRoute?.to,
+    from: dailyRoute?.from,
+    to: dailyRoute?.to,
     userId: user?.id,
   });
 
@@ -56,6 +53,38 @@ export default function WaselPlusPage() {
   );
 
   const dailySignal = routeIntelligence.selectedSignal;
+
+  // Compute corridor objects from IDs (API returns IDs, not full objects)
+  const dailyRoute = useMemo(
+    () => membership?.dailyRouteId ? getMembershipCorridor(membership.dailyRouteId) : null,
+    [membership?.dailyRouteId],
+  );
+  const commuterPassRoute = useMemo(
+    () => membership?.commuterPassRouteId ? getMembershipCorridor(membership.commuterPassRouteId) : null,
+    [membership?.commuterPassRouteId],
+  );
+
+  // Load membership from API on mount
+  useEffect(() => {
+    let mounted = true;
+    async function load() {
+      try {
+        const { membership: apiMembership } = await movementMembershipAPI.getMembership();
+        if (mounted) {
+          setMembership(apiMembership);
+        }
+      } catch (error) {
+        console.warn('[WaselPlusPage] Failed to load membership from API, using localStorage fallback:', error);
+        if (mounted) {
+          setMembership(getMovementMembershipSnapshot());
+        }
+      } finally {
+        if (mounted) {setLoading(false);}
+      }
+    }
+    load();
+    return () => { mounted = false; };
+  }, []);
 
   // Merged into one effect to prevent double-sync on updatedAt change
   useEffect(() => {
@@ -77,41 +106,60 @@ export default function WaselPlusPage() {
 
   const [plusPending, setPlusPending] = useState(false);
 
-  const handleActivatePlus = () => {
-    activateWaselPlus();
-    setMembership(getMovementMembershipSnapshot());
-    // Persist to Supabase so the subscription survives a page refresh.
-    // Run in the background -- the local state update is immediate.
-    if (user) {
-      setPlusPending(true);
-      void authAPI
-        .updateProfile({ wasel_plus_active: true, wasel_plus_activated_at: new Date().toISOString() })
-        .finally(() => { setPlusPending(false); });
+  const handleActivatePlus = async () => {
+    setPlusPending(true);
+    try {
+      const { membership: updated } = await movementMembershipAPI.activatePlus();
+      setMembership(updated);
+      setMembershipMessage(tx('waselPlusPage.plus_activated'));
+    } catch (error) {
+      setMembershipMessage(tx('waselPlusPage.activation_failed'));
+      console.error('[WaselPlusPage] Activate Plus failed:', error);
+    } finally {
+      setPlusPending(false);
     }
   };
 
-  const handleCancelPlus = () => {
-    setWaselPlusActive(false);
-    setMembership(getMovementMembershipSnapshot());
-    setMembershipMessage(tx('waselPlusPage.plus_cancelled'));
-    if (user) {
-      setPlusPending(true);
-      void authAPI
-        .updateProfile({ wasel_plus_active: false, wasel_plus_cancelled_at: new Date().toISOString() })
-        .finally(() => { setPlusPending(false); });
+  const handleCancelPlus = async () => {
+    setPlusPending(true);
+    try {
+      const { membership: updated } = await movementMembershipAPI.cancelPlus();
+      setMembership(updated);
+      setMembershipMessage(tx('waselPlusPage.plus_cancelled'));
+    } catch (error) {
+      setMembershipMessage(tx('waselPlusPage.cancellation_failed'));
+      console.error('[WaselPlusPage] Cancel Plus failed:', error);
+    } finally {
+      setPlusPending(false);
     }
   };
 
-  const handleStartPass = (routeId: string) => {
-    startCommuterPass(routeId);
-    setMembership(getMovementMembershipSnapshot());
-    setMembershipMessage(tx('waselPlusPage.pass_started'));
+  const handleStartPass = async (routeId: string) => {
+    setPlusPending(true);
+    try {
+      const { membership: updated } = await movementMembershipAPI.startPass(routeId);
+      setMembership(updated);
+      setMembershipMessage(tx('waselPlusPage.pass_started'));
+    } catch (error) {
+      setMembershipMessage(tx('waselPlusPage.pass_start_failed'));
+      console.error('[WaselPlusPage] Start pass failed:', error);
+    } finally {
+      setPlusPending(false);
+    }
   };
 
-  const handleCancelPass = () => {
-    cancelCommuterPass();
-    setMembership(getMovementMembershipSnapshot());
-    setMembershipMessage(tx('waselPlusPage.pass_cancelled'));
+  const handleCancelPass = async () => {
+    setPlusPending(true);
+    try {
+      const { membership: updated } = await movementMembershipAPI.cancelPass();
+      setMembership(updated);
+      setMembershipMessage(tx('waselPlusPage.pass_cancelled'));
+    } catch (error) {
+      setMembershipMessage(tx('waselPlusPage.pass_cancel_failed'));
+      console.error('[WaselPlusPage] Cancel pass failed:', error);
+    } finally {
+      setPlusPending(false);
+    }
   };
 
   const handleSaveReminder = (corridorId: string) => {
@@ -122,6 +170,18 @@ export default function WaselPlusPage() {
     setRetentionMessage(`Reminder saved. ${formatRouteReminderSchedule(reminder)}.`);
   };
 
+  if (loading) {
+    return (
+      <Protected>
+        <PageShell>
+          <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}>
+            <Loader2 size={32} className="animate-spin" style={{ color: DS.gold }} />
+          </div>
+        </PageShell>
+      </Protected>
+    );
+  }
+
   return (
     <Protected>
       <PageShell>
@@ -130,8 +190,8 @@ export default function WaselPlusPage() {
           title={tx('waselPlusPage.wasel_plus')}
           titleAr="واصل بلس"
           sub={
-            monthlySavingsJOD && membership.dailyRoute
-              ? `Est. ~${monthlySavingsJOD} JOD/month on ${membership.dailyRoute.label} (based on 22 trips)`
+            monthlySavingsJOD && dailyRoute
+              ? `Est. ~${monthlySavingsJOD} JOD/month on ${dailyRoute.label} (based on 22 trips)`
               : 'Credits, passes, and reminders for repeat commuters.'
           }
           color={DS.gold}
@@ -172,7 +232,7 @@ export default function WaselPlusPage() {
               value: tierLabel(membership.loyaltyTier),
               detail: dailySignal
                 ? `${dailySignal.priceQuote.finalPriceJod} JOD daily route`
-                : (membership.commuterPassRoute?.label ?? 'No pass selected'),
+                : (commuterPassRoute?.label ?? 'No pass selected'),
               color: DS.blue,
             },
           ].map(item => (
@@ -247,11 +307,11 @@ export default function WaselPlusPage() {
                 membership.plusActive
                   ? 'Wasel Plus is active.'
                   : `Activate Wasel Plus for ${PLUS_PRICE_JOD} JOD/month.`,
-                membership.commuterPassRoute
-                  ? `Pass: ${membership.commuterPassRoute.label} · ${membership.commuterPassRoute.subscriptionPriceJod} JOD/mo`
+                commuterPassRoute
+                  ? `Pass: ${commuterPassRoute.label} · ${commuterPassRoute.subscriptionPriceJod} JOD/mo`
                   : 'Choose a commuter route below.',
-                membership.dailyRoute
-                  ? `Daily route: ${membership.dailyRoute.label} at ${dailySignal?.priceQuote.finalPriceJod ?? membership.dailyRoute.sharedPriceJod} JOD`
+                dailyRoute
+                  ? `Daily route: ${dailyRoute.label} at ${dailySignal?.priceQuote.finalPriceJod ?? dailyRoute.sharedPriceJod} JOD`
                   : 'Your daily route will appear here.',
               ].map(line => (
                 <div
@@ -370,7 +430,7 @@ export default function WaselPlusPage() {
             style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 14 }}
           >
             {featuredCorridors.map(corridor => {
-              const active = membership.commuterPassRoute?.id === corridor.id;
+              const active = commuterPassRoute?.id === corridor.id;
               const liveSignal =
                 routeIntelligence.allSignals.find(s => s.id === corridor.id) ?? null;
               const passPrice = corridor.subscriptionPriceJod;

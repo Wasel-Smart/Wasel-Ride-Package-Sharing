@@ -138,6 +138,11 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (isApiRequest(request)) {
+    // Auth, realtime and storage responses are user/token specific: never cache them.
+    if (/^\/(auth|realtime|storage)\//.test(url.pathname)) {
+      event.respondWith(networkOnly(request));
+      return;
+    }
     event.respondWith(networkFirst(request));
     return;
   }
@@ -212,7 +217,7 @@ async function networkFirst(request) {
 
     const response = await fetchWithTimeout(request);
 
-    if (response && response.ok) {
+    if (response && response.ok && !/no-store|private/i.test(response.headers.get('Cache-Control') || '')) {
       const cache = await caches.open(RUNTIME);
       await cache.put(request, response.clone());
       await trimRuntimeCache(cache);
@@ -339,7 +344,7 @@ self.addEventListener('push', (event) => {
     badge: '/icon-192.png',
     data: payload.data || {},
     vibrate: [200, 100, 200],
-    tag: 'wasel-notification',
+    tag: typeof payload.tag === 'string' ? payload.tag.slice(0, 64) : `wasel-${Date.now()}`,
     renotify: true,
 
     actions: [
@@ -361,7 +366,9 @@ self.addEventListener('notificationclick', (event) => {
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
-      const existingClient = clients.find((client) => client.url.includes(targetUrl));
+      const existingClient = clients.find((client) => {
+        try { return new URL(client.url).pathname === targetUrl.split('?')[0]; } catch { return false; }
+      });
 
       if (existingClient) {
         existingClient.postMessage({ type: 'NAVIGATE', url: targetUrl });

@@ -41,6 +41,8 @@ import { activeTripAPI } from '../services/activeTrip';
 import { bookingsAPI } from '../services/bookings';
 import { ratingsService } from '../services/ratings';
 import { subscribeToLiveTripPresence, type LiveTripSnapshot } from '../services/liveTripTracking';
+import { subscribeToDriverLocation, type DriverFix } from '../services/realtimeHub';
+import { getAuthDetails } from '../services/core';
 import { shareContent } from '../hooks/useShare';
 import { useLocalAuth } from '../contexts/LocalAuth';
 import { tx } from '../locales/tx';
@@ -205,14 +207,21 @@ function SOSDialog({ open, onClose, tripId, driverPosition }: { open: boolean; o
 
   const handleSOS = async () => {
     setConfirmed(true);
+    let sent = false;
     try {
       const supabaseUrl = getSupabaseUrl();
       const edgeUrl = buildEdgeFunctionUrl(supabaseUrl, undefined, '/safety/sos');
+      // The alert must be attributable to the rider. Never block an SOS if auth lookup fails.
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      try {
+        const { token } = await getAuthDetails();
+        if (token) {headers.Authorization = `Bearer ${token}`;}
+      } catch {
+        /* send anyway */
+      }
       const response = await fetch(edgeUrl, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers,
         body: JSON.stringify({
           tripId,
           lat: driverPosition?.lat,
@@ -224,15 +233,21 @@ function SOSDialog({ open, onClose, tripId, driverPosition }: { open: boolean; o
         const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.error || `HTTP ${response.status}`);
       }
+      sent = true;
       toast.success('🚨 Emergency alert sent! Help is on the way.');
     } catch (error) {
       toast.error('Failed to send emergency alert. Please try again or call emergency services directly.');
       console.error('SOS dispatch failed:', error);
     }
-    setTimeout(() => {
-      onClose();
+    if (sent) {
+      setTimeout(() => {
+        onClose();
+        setConfirmed(false);
+      }, 2000);
+    } else {
+      // Keep the dialog open so the rider can retry immediately.
       setConfirmed(false);
-    }, 2000);
+    }
   };
 
   return (
@@ -605,6 +620,15 @@ export function LiveTripTracking() {
     return unsubscribe;
   }, [user?.id]);
 
+  // Live driver position over realtime broadcast; the snapshot position is the fallback.
+  const [liveFix, setLiveFix] = useState<DriverFix | null>(null);
+  const liveTripId = liveTrip?.tripId;
+  useEffect(() => {
+    setLiveFix(null);
+    if (!liveTripId) {return undefined;}
+    return subscribeToDriverLocation(liveTripId, setLiveFix);
+  }, [liveTripId]);
+
   // Push notification milestones
   useEffect(() => {
     // ~30% → driver approaching pickup
@@ -760,7 +784,10 @@ export function LiveTripTracking() {
       currentStart.lng +
       (currentEnd.lng - currentStart.lng) * Math.max(0, Math.min(currentLegProgress, 1)),
   };
-  const driverPosition = liveTrip?.driverPosition ?? fallbackDriverPosition;
+  const freshLiveFix = liveFix && Date.now() - liveFix.ts < 30_000 ? liveFix : null;
+  const driverPosition = freshLiveFix
+    ? { lat: freshLiveFix.lat, lng: freshLiveFix.lng }
+    : (liveTrip?.driverPosition ?? fallbackDriverPosition);
   const mapCenter = driverPosition;
   const mapRoute = waypoints.map(waypoint => ({
     lat: waypoint.coord.lat,

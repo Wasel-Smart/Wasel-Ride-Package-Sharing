@@ -1,5 +1,5 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -76,6 +76,96 @@ const ZOOM_STEP = 0.4;
 function clampZoom(value: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(value * 100) / 100));
 }
+
+const LiveVehicleDot = React.memo(function LiveVehicleDot({
+  points,
+  color,
+  duration,
+  delay,
+  px,
+}: {
+  points: Point[];
+  color: string;
+  duration: number;
+  delay: number;
+  px: Px;
+}) {
+  const progress = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.delay(delay),
+        Animated.timing(progress, {
+          toValue: 1,
+          duration,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(progress, {
+          toValue: 0,
+          duration,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [delay, duration, progress]);
+
+  const inputRange = useMemo(
+    () => points.map((_, idx) => idx / Math.max(1, points.length - 1)),
+    [points],
+  );
+  const translateX = useMemo(
+    () =>
+      progress.interpolate({
+        inputRange,
+        outputRange: points.map(p => px(p.x)),
+      }),
+    [inputRange, points, progress, px],
+  );
+  const translateY = useMemo(
+    () =>
+      progress.interpolate({
+        inputRange,
+        outputRange: points.map(p => px(p.y)),
+      }),
+    [inputRange, points, progress, px],
+  );
+
+  const haloSize = px(18);
+  const coreSize = px(7);
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        left: -haloSize / 2,
+        top: -haloSize / 2,
+        width: haloSize,
+        height: haloSize,
+        borderRadius: haloSize / 2,
+        backgroundColor: color,
+        opacity: 0.35,
+        alignItems: 'center',
+        justifyContent: 'center',
+        transform: [{ translateX }, { translateY }],
+      }}
+    >
+      <View
+        style={{
+          width: coreSize,
+          height: coreSize,
+          borderRadius: coreSize / 2,
+          backgroundColor: '#F8FBFF',
+        }}
+      />
+    </Animated.View>
+  );
+});
 
 const GlowNode = React.memo(function GlowNode({
   at,
@@ -334,7 +424,7 @@ export const JordanNetworkMap = React.memo(function JordanNetworkMap({ testID }:
             />
           ))}
 
-          {ROUTES.map(route => {
+          {ROUTES.map((route, idx) => {
             const scaled = route.points.map(p => ({ x: px(p.x), y: px(p.y) }));
             return (
               <View key={route.id} style={StyleSheet.absoluteFill}>
@@ -365,6 +455,13 @@ export const JordanNetworkMap = React.memo(function JordanNetworkMap({ testID }:
                     ]}
                   />
                 ))}
+                <LiveVehicleDot
+                  points={route.points}
+                  color={route.color}
+                  duration={4200 + idx * 550}
+                  delay={idx * 300}
+                  px={px}
+                />
               </View>
             );
           })}
