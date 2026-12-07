@@ -329,11 +329,9 @@ vitest.config.mjs
 # the `!.env.example` / `!.env.*.template` negations above and would hide the committed
 # templates from git. `.vercel` is already ignored in the Vercel section.
 
-.vercel
-.env*
 
-.vercel
-.env*
-
-.vercel
-.env*
+# Re-allow committed environment templates after the catch-all ignore rule.
+!.env.example
+!.env.production.template
+!.env.production.staging.template
+!.env.edge.template
