@@ -8,7 +8,7 @@ const ORGANIZATION_SCHEMA = {
   '@context': 'https://schema.org',
   '@type': 'Organization',
   name: 'Wasel',
-  alternateName: 'وصل',
+  alternateName: 'واصل',
   url: 'https://wasel14.online',
   logo: 'https://wasel14.online/brand/assets/logos/primary/logo-dark.png',
   // sameAs, telephone and foundingDate are intentionally omitted: they were
@@ -27,7 +27,7 @@ const WEBSITE_SCHEMA = {
   '@context': 'https://schema.org',
   '@type': 'WebSite',
   name: 'Wasel',
-  alternateName: 'وصل',
+  alternateName: 'واصل',
   url: 'https://wasel14.online',
   potentialAction: {
     '@type': 'SearchAction',
