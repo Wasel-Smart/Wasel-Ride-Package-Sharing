@@ -72,7 +72,7 @@
     "verify:contracts": "node scripts/verify-contracts.js",
     "verify:oauth": "node scripts/verify-oauth-config.mjs",
     "verify:coverage": "node scripts/generate-locale-assets.mjs && vitest run --coverage",
-    "verify:ci": "npm run type-check && npm run lint && npm run verify:coverage && node scripts/verify-translations.mjs && npm run check:routes && npm run secrets:check && npm run env:check && npm run edge:check && node scripts/validate-cliq-config.mjs && node scripts/reconcile-migrations.mjs && npm run test:contracts && node scripts/check-observability-config.mjs",
+    "verify:ci": "npm run test:rls && npm run type-check && npm run lint && npm run verify:coverage && node scripts/verify-translations.mjs && npm run check:routes && npm run secrets:check && npm run env:check && npm run edge:check && node scripts/validate-cliq-config.mjs && node scripts/reconcile-migrations.mjs && npm run test:contracts && node scripts/check-observability-config.mjs",
     "verify": "npm run verify:ci && npm run build && npm run test:e2e",
     "audit:rbac": "node scripts/audit-rbac.mjs",
     "sweep:i18n": "node scripts/sweep-i18n.mjs",
@@ -103,7 +103,8 @@
     "edge:graph": "node scripts/check-edge-module-graph.mjs",
     "edge:types": "node scripts/check-edge-types.mjs",
     "edge:deploy": "npm run edge:sync && npm run edge:graph && npm run edge:types && supabase functions deploy $EDGE_FUNCTION_NAME --project-ref $SUPABASE_PROJECT_REF",
-    "build:rbac": "tsc -p packages/rbac/tsconfig.json"
+    "build:rbac": "tsc -p packages/rbac/tsconfig.json",
+    "test:rls": "node --test scripts/tests/check-rls-coverage.test.mjs && node scripts/check-rls-coverage.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.19.0",
