@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 
 import HomeScreen from './HomeScreen';
+import { rideLifecycle } from '../services/ride';
 
 const mockNavigate = jest.fn();
 
@@ -80,5 +81,6 @@ describe('HomeScreen', () => {
     mockOnline = false;
     const r = render(<HomeScreen />);
     expect(r.getByTestId('home-screen')).toBeTruthy();
+    expect(rideLifecycle.searchTrips).not.toHaveBeenCalled();
   });
 });
