@@ -63,6 +63,14 @@ if (typeof globalThis.fetch === 'undefined') {
   }
 }
 
+jest.mock('@react-native-community/netinfo', () => ({
+  __esModule: true,
+  default: {
+    fetch: jest.fn().mockResolvedValue({ isConnected: true, isInternetReachable: true }),
+    addEventListener: jest.fn(() => jest.fn()),
+  },
+}));
+
 jest.mock('react-native-screens', () => ({
   ...jest.requireActual('react-native-screens'),
   enableScreens: jest.fn(),
