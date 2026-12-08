@@ -26,7 +26,7 @@ import {
   type ServiceProviderWorkflowSnapshot,
 } from '../../services/serviceProviderWorkflows';
 import { useLiveRouteIntelligence } from '../../services/routeDemandIntelligence';
-import { C, F, GRAD_HERO, R, SH, SPACE, TYPE } from '../../utils/wasel-ds';
+import { C, F, R, SH, SPACE, TYPE, GRAD_HERO } from '../../utils/wasel-ds';
 const CYAN = 'var(--primary)';
 const GOLD = C.gold;
 const GREEN = C.green;
@@ -143,7 +143,7 @@ function HeroMetric({
         padding: '12px 14px',
       }}
     >
-      <div style={{ color: 'var(--foreground)', fontSize: TYPE.size.lg, fontWeight: 800 }}>{value}</div>
+      <div style={{ color: 'var(--foreground)', fontSize: TYPE.size.lg, fontWeight: 900 }}>{value}</div>
       <div
         style={{
           marginTop: 4,
@@ -932,7 +932,7 @@ export default function OperationsOverviewPage() {
                         </div>
                       </div>
                       <div style={{ textAlign: 'right' }}>
-                        <div style={{ color: CYAN, fontWeight: 800 }}>
+                        <div style={{ color: CYAN, fontWeight: 900 }}>
                           {signal.priceQuote.finalPriceJod} JOD
                         </div>
                         <div style={{ color: 'var(--muted-foreground)', fontSize: '0.72rem' }}>
@@ -1036,7 +1036,7 @@ export default function OperationsOverviewPage() {
                           </div>
                         </div>
                         <div style={{ textAlign: 'right' }}>
-                          <div style={{ color: GREEN, fontWeight: 800 }}>
+                          <div style={{ color: GREEN, fontWeight: 900 }}>
                             {row.savingsPercent}
                             {t('operationsOverviewPage.cheaper')}
                           </div>

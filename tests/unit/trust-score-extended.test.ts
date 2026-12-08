@@ -96,7 +96,7 @@ describe('deriveAccountTrustScoreFactors — individual factors', () => {
     const nanTrips: TrustScoreInput = { trips: NaN };
     const infTrips: TrustScoreInput = { trips: Infinity };
     expect(deriveAccountTrustScoreFactors(nanTrips).find(f => f.key === 'trips')!.value).toBe(0);
-    // Non-finite input is treated as missing data (0 points), never as maximum trust.
+    // Non-finite trip counts are untrusted input and earn no trip points.
     expect(deriveAccountTrustScoreFactors(infTrips).find(f => f.key === 'trips')!.value).toBe(0);
   });
 

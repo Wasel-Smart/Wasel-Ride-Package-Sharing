@@ -25,6 +25,9 @@ export interface DriverReadinessSummary {
   headline: string;
   detail: string;
   steps: DriverReadinessStep[];
+  completedSteps: number;
+  totalSteps: number;
+  progressPercent: number;
   canOfferRide: boolean;
   canCarryPackages: boolean;
 }
@@ -86,6 +89,16 @@ function buildSteps(user: WaselUser | null | undefined): DriverReadinessStep[] {
   ];
 }
 
+function getProgress(steps: DriverReadinessStep[]) {
+  const completedSteps = steps.filter(step => step.complete).length;
+  const totalSteps = steps.length;
+  return {
+    completedSteps,
+    totalSteps,
+    progressPercent: totalSteps > 0 ? Math.round((completedSteps / totalSteps) * 100) : 0,
+  };
+}
+
 export function getDriverReadinessSummary(
   user: WaselUser | null | undefined,
 ): DriverReadinessSummary {
@@ -95,6 +108,7 @@ export function getDriverReadinessSummary(
       headline: 'Sign in to start',
       detail: 'Open your Wasel account to begin trust setup.',
       steps: buildSteps(null),
+      ...getProgress(buildSteps(null)),
       canOfferRide: false,
       canCarryPackages: false,
     };
@@ -110,6 +124,7 @@ export function getDriverReadinessSummary(
       headline: 'Turn on Driver mode',
       detail: 'Switch roles first so Wasel can review your account.',
       steps,
+      ...getProgress(steps),
       canOfferRide: false,
       canCarryPackages: false,
     };
@@ -121,6 +136,7 @@ export function getDriverReadinessSummary(
       headline: 'Confirm your contact info',
       detail: 'Verify phone and email. Wasel will move you forward automatically.',
       steps,
+      ...getProgress(steps),
       canOfferRide: false,
       canCarryPackages: false,
     };
@@ -132,6 +148,7 @@ export function getDriverReadinessSummary(
       headline: 'Submit your driver documents',
       detail: 'Add your driver license number in Trust Center to start the review.',
       steps,
+      ...getProgress(steps),
       canOfferRide: false,
       canCarryPackages: false,
     };
@@ -143,6 +160,7 @@ export function getDriverReadinessSummary(
       headline: 'Documents submitted — review in progress',
       detail: 'Your documents are under review. Plan your route now; publishing unlocks after approval.',
       steps,
+      ...getProgress(steps),
       canOfferRide: offerRideGate.allowed,
       canCarryPackages: false,
     };
@@ -153,6 +171,7 @@ export function getDriverReadinessSummary(
     headline: 'Ready to post',
     detail: 'You can post rides, carry approved packages, and receive payouts.',
     steps,
+    ...getProgress(steps),
     canOfferRide: offerRideGate.allowed,
     canCarryPackages: packageGate.allowed,
   };

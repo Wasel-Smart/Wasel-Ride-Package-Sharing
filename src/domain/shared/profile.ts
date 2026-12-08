@@ -72,7 +72,8 @@ export function deriveVerificationLevel(input: {
   role?: WaselUserRole;
   verified?: boolean;
 }): WaselVerificationLevel {
-  if (input.role === 'driver' || input.role === 'both') {return 'level_3';}
+  // Driver role is an account capability, not identity clearance.
+  // Level 3 is supplied by the trusted verification workflow only.
   if (input.verified) {return 'level_2';}
   if (input.phoneVerified) {return 'level_1';}
   return 'level_0';
@@ -150,7 +151,9 @@ export function mapBackendProfile(args: {
     name: resolveName(profile, metadata, authUser),
     email: authUser.email ?? '',
     role,
-    verified: verified || verificationLevel === 'level_2' || verificationLevel === 'level_3',
+    // Only the backend's explicit approval flag can mark an account verified.
+    // Verification levels are not a substitute for the driver approval record.
+    verified,
     rating,
     trips,
     balance: resolveBalance(profile),

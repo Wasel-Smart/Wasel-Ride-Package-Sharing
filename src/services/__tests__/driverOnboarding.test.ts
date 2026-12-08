@@ -21,6 +21,7 @@ function buildUser(overrides: Partial<WaselUser> = {}): WaselUser {
     twoFactorEnabled: false,
     trustScore: 80,
     driverStatus: 'pending_approval',
+    driverDocumentsSubmitted: true,
     backendMode: 'supabase',
     ...overrides,
   };
@@ -31,10 +32,26 @@ describe('driver ride readiness', () => {
     const readiness = getDriverReadinessSummary(buildUser());
 
     expect(readiness.status).toBe('pending_review');
+    expect(readiness.completedSteps).toBe(4);
+    expect(readiness.totalSteps).toBe(5);
+    expect(readiness.progressPercent).toBe(80);
     expect(readiness.canOfferRide).toBe(false);
     expect(readiness.detail).toContain('Plan your route now');
     expect(readiness.detail).toContain('publishing unlocks after approval');
     expect(readiness.steps.find(step => step.id === 'driver_clearance')?.complete).toBe(false);
+  });
+
+  it('does not count a placeholder driver row as a submitted license', () => {
+    const readiness = getDriverReadinessSummary(buildUser({
+      verificationLevel: 'level_3',
+      driverStatus: 'draft',
+      driverDocumentsSubmitted: false,
+    }));
+
+    expect(readiness.status).toBe('complete_verification');
+    expect(readiness.canOfferRide).toBe(false);
+    expect(readiness.steps.find(step => step.id === 'driver_documents')?.complete).toBe(false);
+    expect(readiness.progressPercent).toBe(60);
   });
 
   it('unlocks ride publishing after driver approval', () => {
@@ -46,5 +63,6 @@ describe('driver ride readiness', () => {
     expect(readiness.status).toBe('ready');
     expect(readiness.canOfferRide).toBe(true);
     expect(readiness.steps.every(step => step.complete)).toBe(true);
+    expect(readiness.progressPercent).toBe(100);
   });
 });

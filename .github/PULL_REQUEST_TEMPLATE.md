@@ -5,14 +5,20 @@
 
 ## Validation
 
-- [ ] `npm run type-check`
-- [ ] `npm run lint:strict`
-- [ ] `npm run test`
+- [ ] `npm run verify:ci`
 - [ ] `npm run build`
-- [ ] Relevant E2E or accessibility checks ran when UI/routes changed
-- [ ] Relevant migration verification ran when database code changed
+- [ ] `npm run test:e2e:smoke` (when browser flows or routes are affected)
+- [ ] For `mobile/` changes: `cd mobile && npm ci && npm run type-check && npm run lint && npm test -- --runInBand`
+- [ ] For `scripts/` changes: `cd scripts && npm ci && npm run build`
+- [ ] Relevant migration and contract verification ran when database or API contracts changed
 
-## Release Notes
+## Dependency updates
+
+- [ ] Dependency updates are grouped appropriately and lockfiles are included
+- [ ] Major upgrades have compatibility and migration notes
+- [ ] No unrelated dependency or generated-file changes are included
+
+## Release notes
 
 - [ ] No special rollout steps
 - [ ] Rollout steps documented below

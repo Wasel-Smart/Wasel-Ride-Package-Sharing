@@ -27,8 +27,11 @@ import {
 } from '@expo-google-fonts/cairo';
 
 import { biometricAuth } from './services/biometricAuth';
+import { initPerformanceMonitoring } from './services/performance';
 
 // Keep the native splash visible until the brand font is ready (no flash of system font).
+initPerformanceMonitoring();
+
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 enableScreens(true);

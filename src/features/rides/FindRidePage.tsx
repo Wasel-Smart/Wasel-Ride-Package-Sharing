@@ -2,11 +2,11 @@
  * FindRidePage — pure render shell.
  *
  * All state, effects and business logic live in useFindRideController.
- * Layout uses .wsl-* CSS utility classes; inline style={} is limited to one-off spacing.
+ * Static layout styles use .wsl-* classes; dynamic values remain inline where needed.
  */
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { Brain, CheckCircle2, Loader2, Network, Search, Sparkles, TrendingUp } from 'lucide-react';
+import { Brain, CheckCircle2, Network, Search, Sparkles, TrendingUp } from 'lucide-react';
 import { MapWrapper } from '../../components/MapWrapper';
 import { PageShell, Protected, SectionHead, midpoint } from '../../pages/waselServiceShared';
 import { WaselButton, WaselInput, WaselSelect } from '../../components/wasel-ui';
@@ -31,9 +31,8 @@ export function FindRidePage() {
     nearbyCorridors, recommendedRides, bookedRides,
     routeIntelligence, selectedSignal, featuredSignals,
     bookedRideIds, selectedBooking, bookingInFlightId,
-    searchError, bookingMessage, bookingMessageTone, bookingSuccess, waitlistMessage, retentionMessage,
+    searchError, bookingMessage, bookingSuccess, waitlistMessage, retentionMessage,
     setBookingSuccess,
-    recentSearches,
     savedReminders, recurringSuggestions, demandStats,
     getRouteReminderForCorridor, formatRouteReminderSchedule,
     marketplaceNodes, pkg, setPkg,
@@ -55,26 +54,27 @@ export function FindRidePage() {
 
         {/* Active bookings banner */}
         {bookedRideIds.size > 0 && (
-          <div className="wsl-banner-green">
+          <div className="wsl-banner-green" role="status" aria-live="polite" aria-atomic="true">
             <div className="wsl-row">
-              <CheckCircle2 size={16} color={DS.green} />
-              <span style={{ color: 'var(--foreground)', fontSize: '0.84rem', fontWeight: 700 }}>
-                {bookedRideIds.size} active booking{bookedRideIds.size > 1 ? 's' : ''} in progress
+              <CheckCircle2 size={16} color={DS.green} aria-hidden="true" />
+              <span className="wsl-findride-u-1">
+                {copy.activeBookings(bookedRideIds.size)}
               </span>
             </div>
             <WaselButton onClick={() => { void openMyTrips(); }} variant="outline" size="sm">
-              View in My Trips
+              {copy.viewMyTrips}
             </WaselButton>
           </div>
         )}
 
         {/* Tab switcher */}
-        <div className="wsl-grid-2" style={{ marginBottom: '1.5rem' }}>
+        <div className="wsl-grid-2 wsl-findride-u-2">
           {(['ride', 'package'] as const).map((key, i) => (
             <WaselButton
               key={key}
               onClick={() => { void setTab(key); }}
               variant={tab === key ? 'primary' : 'outline'}
+              aria-pressed={tab === key}
             >
               {[copy.tabRide, copy.tabPackage][i]}
             </WaselButton>
@@ -84,7 +84,7 @@ export function FindRidePage() {
         {tab === 'ride' && (
           <>
             {/* Search card */}
-            <div className="wsl-card" style={{ marginBottom: '1.375rem' }}>
+            <div className="wsl-card wsl-findride-u-3">
               <div className="wsl-search-grid">
                 {[
                   { label: t.from, value: from, setter: setFrom, key: 'from' as const },
@@ -115,20 +115,24 @@ export function FindRidePage() {
               </div>
 
               {searchError && (
-                <p role="alert" style={{ color: 'var(--destructive)', fontSize: '0.8rem', marginBottom: '0.5rem' }}>
+                <p role="alert" style={{ color: DS.gold, fontSize: '0.8rem', marginBottom: '0.5rem' }}>
                   {searchError}
                 </p>
               )}
 
-              <WaselButton data-testid="find-ride-search" onClick={handleSearch} fullWidth variant="primary">
+              <WaselButton onClick={handleSearch} fullWidth variant="primary">
                 {inventoryLoading ? (
                   <span
                     role="status"
                     aria-label={t.searching}
-                    style={{ display: 'inline-flex', alignItems: 'center' }}
-                  >
-                    <Loader2 size={18} className="animate-spin" />
-                  </span>
+                    style={{
+                      width: 20, height: 20,
+                      border: `2px solid ${'var(--border)'}`,
+                      borderTop: `2px solid ${'var(--foreground)'}`,
+                      borderRadius: '50%',
+                      display: 'inline-block',
+                    }}
+                  />
                 ) : (
                   <Search size={18} />
                 )}
@@ -150,13 +154,12 @@ export function FindRidePage() {
                 </div>
               )}
 
-              {/* Route preview + map — only show once a city pair is selected */}
-              {from && to && (
-              <div className="wsl-card2" style={{ marginTop: '0.875rem' }}>
-                <div className="wsl-row-between" style={{ marginBottom: '0.625rem' }}>
+              {/* Route preview + map */}
+              <div className="wsl-card2 wsl-findride-u-4">
+                <div className="wsl-row-between wsl-findride-u-5">
                   <div>
-                    <p className="wsl-caption" style={{ margin: '0 0 0.25rem' }}>{t.routePreview}</p>
-                    <p className="wsl-subtext" style={{ margin: 0 }}>
+                    <p className="wsl-caption wsl-findride-u-6">{t.routePreview}</p>
+                    <p className="wsl-subtext wsl-findride-u-7">
                       {selectedSignal
                         ? t.routeActivity(selectedSignal.liveSearches, selectedSignal.liveBookings, selectedSignal.activeDemandAlerts)
                         : t.selectRouteSignals}
@@ -178,12 +181,10 @@ export function FindRidePage() {
                   showRadars={false}
                 />
               </div>
-              )}
             </div>
 
             <BookingStatusBanners
               bookingMessage={bookingMessage}
-              bookingMessageTone={bookingMessageTone}
               bookingSuccess={bookingSuccess}
               retentionMessage={retentionMessage}
               onDismissSuccess={() => setBookingSuccess(null)}
@@ -192,9 +193,8 @@ export function FindRidePage() {
               keepBrowsingLabel={t.keepBrowsing}
             />
 
-            {/* Stat cards 2×2 — only shown once a search has been run */}
-            {searched && (
-            <div className="wsl-grid-2" style={{ marginTop: '0.875rem', marginBottom: '1.125rem' }}>
+            {/* Stat cards 2×2 */}
+            <div className="wsl-grid-2 wsl-findride-u-8">
               {statCards.map(card => (
                 <div key={card.label} className="wsl-card2">
                   <div className="wsl-caption">{card.label}</div>
@@ -203,11 +203,10 @@ export function FindRidePage() {
                 </div>
               ))}
             </div>
-            )}
 
             {/* Results header */}
-            <div className="wsl-row-between" style={{ marginBottom: '1rem' }}>
-              <h2 className="wsl-heading" style={{ fontSize: '0.95rem', margin: 0 }}>
+            <div className="wsl-row-between wsl-findride-u-9">
+              <h2 className="wsl-heading wsl-findride-u-10">
                 {searched
                   ? t.resultsTitle(from, to, results.length)
                   : t.popularRoutesTitle(results.length)}
@@ -217,12 +216,13 @@ export function FindRidePage() {
                   {t.bestPrice(selectedSignal.priceQuote.finalPriceJod)} · {t.nextDeparture(selectedSignal.nextWaveWindow)}
                 </div>
               )}
-              <div className="wsl-row" style={{ gap: '0.375rem' }}>
+              <div className="wsl-row wsl-findride-u-11">
                 {(['price', 'time', 'rating'] as const).map((key, i) => (
                   <WaselButton
                     key={key}
                     onClick={() => { void setSort(key); }}
                     variant={sort === key ? 'primary' : 'outline'}
+                    aria-pressed={sort === key}
                     size="sm"
                   >
                     {[t.cheapest, t.earliest, t.topRated][i]}
@@ -247,19 +247,19 @@ export function FindRidePage() {
                 ) : results.length === 0 ? (
                   <motion.div
                     initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-                    className="wsl-card"
-                    style={{ padding: '3.75rem 1.5rem', textAlign: 'center' }}
+                    className="wsl-card wsl-findride-u-12"
+
                   >
-                    <div style={{ fontSize: '3rem', marginBottom: '1rem' }} aria-hidden="true">
+                    <div className="wsl-findride-u-13" aria-hidden="true">
                       {copy.noResultsIcon}
                     </div>
-                    <h3 className="wsl-heading" style={{ marginBottom: '0.5rem' }}>
+                    <h3 className="wsl-heading wsl-findride-u-14">
                       {inventoryError ? copy.inventoryErrorTitle : t.noRidesFound}
                     </h3>
                     <p className="wsl-subtext">
                       {inventoryError ? copy.inventoryErrorDescription : t.noRideYet(selectedSignal?.nextWaveWindow)}
                     </p>
-                    <div className="wsl-grid-2" style={{ marginTop: '1.125rem' }}>
+                    <div className="wsl-grid-2 wsl-findride-u-15">
                       <WaselButton
                         onClick={() => { setDate(''); setSearched(true); }}
                         variant="outline"
@@ -281,13 +281,13 @@ export function FindRidePage() {
                       {copy.notifyMe}
                     </WaselButton>
                     {(waitlistMessage || demandStats.active > 0) && (
-                      <p className="wsl-subtext" style={{ marginTop: '0.75rem' }}>
+                      <p className="wsl-subtext wsl-findride-u-16">
                         {waitlistMessage ?? t.activeAlerts(demandStats.active)}
                       </p>
                     )}
                     {nearbyCorridors.length > 0 && (
-                      <div style={{ marginTop: '1.25rem', textAlign: 'left' }}>
-                        <div className="wsl-heading" style={{ marginBottom: '0.625rem' }}>
+                      <div className="wsl-findride-u-17">
+                        <div className="wsl-heading wsl-findride-u-18">
                           {t.nearbyCorridors}
                         </div>
                         <div className="wsl-grid-auto">
@@ -300,7 +300,7 @@ export function FindRidePage() {
                             >
                               <div className="wsl-row-between">
                                 <div>
-                                  <div style={{ color: 'var(--foreground)', fontWeight: 700, fontSize: '0.84rem' }}>
+                                  <div className="wsl-findride-u-19">
                                     {ride.from} to {ride.to}
                                   </div>
                                   <div className="wsl-micro">{ride.time} | {ride.driver.name}</div>
@@ -338,33 +338,11 @@ export function FindRidePage() {
               </AnimatePresence>
             </div>
 
-            {/* Secondary tools — progressive disclosure keeps search → results → book uncluttered */}
-            <details className="wsl-more-tools" style={{ marginTop: '1.5rem' }}>
-              <summary
-                style={{
-                  cursor: 'pointer',
-                  listStyle: 'none',
-                  padding: '0.875rem 1rem',
-                  marginBottom: '1rem',
-                  borderRadius: 14,
-                  border: '1px solid var(--border)',
-                  fontWeight: 700,
-                  fontSize: '0.9rem',
-                  color: 'var(--foreground)',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                }}
-              >
-                <span>{ar ? 'مزيد من الأدوات: المؤشرات والتذكيرات والسجل' : 'More tools: insights, reminders & history'}</span>
-                <span aria-hidden="true">+</span>
-              </summary>
-
             {/* Intelligence + Popular corridors + Marketplace nodes */}
             <div className="wsl-two-col">
               {/* Intelligence panel */}
               <div className="wsl-panel">
-                <div className="wsl-row" style={{ marginBottom: '0.75rem' }}>
+                <div className="wsl-row wsl-findride-u-20">
                   <div className="wsl-icon-wrap wsl-icon-wrap-cyan">
                     <Brain size={18} color={DS.cyan} />
                   </div>
@@ -375,12 +353,12 @@ export function FindRidePage() {
                 </div>
                 <div className="wsl-grid-auto">
                   {intelligenceLines.map(line => (
-                    <div key={line} className="wsl-card2" style={{ fontSize: '0.82rem', lineHeight: 1.65, color: 'var(--foreground)' }}>
+                    <div key={line} className="wsl-card2 wsl-findride-u-21">
                       {line}
                     </div>
                   ))}
                 </div>
-                <div className="wsl-row" style={{ marginTop: '0.75rem', flexWrap: 'wrap' }}>
+                <div className="wsl-row wsl-findride-u-22">
                   {(corridorPlan?.movementLayers ?? ['people', 'goods', 'services']).map(layer => (
                     <span key={layer} className="wsl-pill wsl-pill-green">
                       <Sparkles size={10} /> {layer}
@@ -392,7 +370,7 @@ export function FindRidePage() {
               <div className="wsl-col">
                 {/* Popular corridors */}
                 <div className="wsl-panel">
-                  <div className="wsl-row" style={{ marginBottom: '0.75rem' }}>
+                  <div className="wsl-row wsl-findride-u-23">
                     <div className="wsl-icon-wrap wsl-icon-wrap-gold">
                       <TrendingUp size={18} color={DS.gold} />
                     </div>
@@ -411,7 +389,7 @@ export function FindRidePage() {
                       >
                         <div className="wsl-row-between">
                           <div>
-                            <div style={{ color: 'var(--foreground)', fontWeight: 700, fontSize: '0.84rem' }}>{corridor.label}</div>
+                            <div className="wsl-findride-u-24">{corridor.label}</div>
                             <div className="wsl-micro">
                               {t.demandScore} {corridor.forecastDemandScore} | {t.formatCurrency(corridor.priceQuote.finalPriceJod)} | {corridor.routeOwnershipScore} {t.ownershipScore}
                             </div>
@@ -425,7 +403,7 @@ export function FindRidePage() {
 
                 {/* Marketplace nodes */}
                 <div className="wsl-panel">
-                  <div className="wsl-row" style={{ marginBottom: '0.75rem' }}>
+                  <div className="wsl-row wsl-findride-u-25">
                     <div className="wsl-icon-wrap wsl-icon-wrap-green">
                       <Network size={18} color={DS.green} />
                     </div>
@@ -437,8 +415,8 @@ export function FindRidePage() {
                   <div className="wsl-grid-auto">
                     {marketplaceNodes.map(node => (
                       <div key={node.id} className="wsl-card2">
-                        <div style={{ color: 'var(--foreground)', fontWeight: 700, fontSize: '0.82rem' }}>{node.title}</div>
-                        <div className="wsl-micro" style={{ lineHeight: 1.55 }}>{node.summary}</div>
+                        <div className="wsl-findride-u-26">{node.title}</div>
+                        <div className="wsl-micro wsl-findride-u-27">{node.summary}</div>
                       </div>
                     ))}
                   </div>
@@ -450,7 +428,7 @@ export function FindRidePage() {
             <div className="wsl-two-col">
               {/* Suggested reminders */}
               <div className="wsl-panel">
-                <div className="wsl-heading" style={{ marginBottom: '0.75rem' }}>{t.suggestedReminders}</div>
+                <div className="wsl-heading wsl-findride-u-28">{t.suggestedReminders}</div>
                 {recurringSuggestions.length > 0 ? (
                   <div className="wsl-grid-auto">
                     {recurringSuggestions.map(suggestion => {
@@ -459,15 +437,15 @@ export function FindRidePage() {
                         <div key={suggestion.corridorId} className="wsl-card2">
                           <div className="wsl-row-between">
                             <div>
-                              <div style={{ color: 'var(--foreground)', fontWeight: 700, fontSize: '0.84rem' }}>{suggestion.label}</div>
+                              <div className="wsl-findride-u-29">{suggestion.label}</div>
                               <div className="wsl-micro">
                                 {suggestion.confidenceScore}/100 | {t.formatCurrency(suggestion.priceQuote.finalPriceJod)} | {t.weeklySignals(suggestion.weeklyFrequency)}
                               </div>
                             </div>
                             <span className="wsl-pill wsl-pill-green">{suggestion.recommendedFrequency}</span>
                           </div>
-                          <p className="wsl-subtext" style={{ marginTop: '0.5rem' }}>{suggestion.reason}</p>
-                          <div className="wsl-row" style={{ marginTop: '0.625rem', flexWrap: 'wrap' }}>
+                          <p className="wsl-subtext wsl-findride-u-30">{suggestion.reason}</p>
+                          <div className="wsl-row wsl-findride-u-31">
                             <WaselButton
                               onClick={() => { setFrom(suggestion.from); setTo(suggestion.to); setSearched(true); }}
                               variant="outline" size="sm"
@@ -492,18 +470,18 @@ export function FindRidePage() {
 
               {/* Saved reminders */}
               <div className="wsl-panel">
-                <div className="wsl-heading" style={{ marginBottom: '0.75rem' }}>{t.savedReminders}</div>
+                <div className="wsl-heading wsl-findride-u-32">{t.savedReminders}</div>
                 {savedReminders.length > 0 ? (
                   <div className="wsl-grid-auto">
                     {savedReminders.slice(0, 4).map(reminder => (
                       <div key={reminder.id} className="wsl-card-sm">
-                        <div style={{ color: 'var(--foreground)', fontWeight: 700, fontSize: '0.8rem' }}>{reminder.label}</div>
+                        <div className="wsl-findride-u-33">{reminder.label}</div>
                         <div className="wsl-micro">{formatRouteReminderSchedule(reminder)}</div>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <p className="wsl-subtext" style={{ lineHeight: 1.55 }}>{t.saveRouteForReminders}</p>
+                  <p className="wsl-subtext wsl-findride-u-34">{t.saveRouteForReminders}</p>
                 )}
               </div>
             </div>
@@ -511,7 +489,7 @@ export function FindRidePage() {
             {/* Best matches + Recent searches + Booked trips */}
             <div className="wsl-two-col">
               <div className="wsl-panel">
-                <div className="wsl-heading" style={{ marginBottom: '0.75rem' }}>{t.bestRideMatches}</div>
+                <div className="wsl-heading wsl-findride-u-35">{t.bestRideMatches}</div>
                 <div className="wsl-grid-auto">
                   {recommendedRides.map(ride => {
                     const rideSignal     = resolveSignalForRoute(ride.from, ride.to);
@@ -530,7 +508,7 @@ export function FindRidePage() {
                       >
                         <div className="wsl-row-between">
                           <div>
-                            <div style={{ color: 'var(--foreground)', fontWeight: 700, fontSize: '0.84rem' }}>{ride.from} to {ride.to}</div>
+                            <div className="wsl-findride-u-36">{ride.from} to {ride.to}</div>
                             <div className="wsl-micro">
                               {ride.time} | {ride.driver.name} | {rideSignal ? `${rideSignal.routeOwnershipScore}/100 ${t.ownershipScore}` : ride.car}
                             </div>
@@ -549,10 +527,7 @@ export function FindRidePage() {
                 {[
                   {
                     title: t.recentSearches,
-                    items: recentSearches.map(label => ({
-                      key: `recent-${label}`,
-                      label,
-                    })),
+                    items: [],
                     empty: t.searchHelp,
                     clickable: true,
                   },
@@ -567,7 +542,7 @@ export function FindRidePage() {
                   },
                 ].map(card => (
                   <div key={card.title} className="wsl-panel">
-                    <div className="wsl-heading" style={{ marginBottom: '0.75rem' }}>{card.title}</div>
+                    <div className="wsl-heading wsl-findride-u-37">{card.title}</div>
                     {card.items.length > 0 ? (
                       <div className="wsl-grid-auto">
                         {card.items.map(item => (
@@ -596,9 +571,6 @@ export function FindRidePage() {
                 ))}
               </div>
             </div>
-
-            <ServiceFlowPlaybook focusService="find-ride" />
-            </details>
           </>
         )}
 
@@ -606,7 +578,7 @@ export function FindRidePage() {
           <FindRidePackagePanel ar={ar} copy={copy} t={t} pkg={pkg} setPkg={setPkg} />
         )}
 
-        {tab === 'package' && <ServiceFlowPlaybook focusService="send-package" />}
+        <ServiceFlowPlaybook focusService={tab === 'ride' ? 'find-ride' : 'send-package'} />
 
         {/* Detail modal */}
         {ctrl.selected && (

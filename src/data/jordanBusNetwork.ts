@@ -18,6 +18,22 @@ const LAST_VERIFIED_AT = '2026-03-30';
 export const BUS_SCHEDULE_IS_STALE =
   Date.now() - new Date(LAST_VERIFIED_AT).getTime() > 60 * 24 * 60 * 60 * 1000;
 
+/**
+ * A route is bookable only when its schedule has traceable, recent verification
+ * or comes from a trusted live operator adapter. Server/database results alone
+ * are not operator-live data.
+ */
+export function canBookBusRoute(
+  route: Pick<BusRoute, 'dataSource' | 'sourceUrl' | 'lastVerifiedAt'>,
+  now: number = Date.now(),
+): boolean {
+  if (route.dataSource === 'operator-live') {return true;}
+  if (route.dataSource !== 'official' || !route.sourceUrl || !route.lastVerifiedAt) {return false;}
+  const verifiedAt = Date.parse(route.lastVerifiedAt);
+  const maxAgeMs = 60 * 24 * 60 * 60 * 1000;
+  return Number.isFinite(verifiedAt) && verifiedAt <= now && now - verifiedAt <= maxAgeMs;
+}
+
 type Seed = Omit<BusRoute, 'dataSource' | 'sourceUrl' | 'lastVerifiedAt'>;
 
 function official(seed: Seed): BusRoute {

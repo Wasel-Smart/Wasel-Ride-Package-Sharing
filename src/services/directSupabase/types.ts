@@ -28,6 +28,7 @@ export type RawProfile = {
   avatar_url?: string | null;
   two_factor_enabled?: boolean | null;
   driver_status?: string | null;
+  driver_documents_submitted?: boolean | null;
   created_at?: string | null;
 };
 
@@ -53,8 +54,11 @@ export type DriverRow = {
   driver_id: string;
   user_id: string;
   driver_status?: string | null;
+  background_check_status?: string | null;
+  license_number?: string | null;
   verification_level?: string | null;
   created_at?: string | null;
+  updated_at?: string | null;
 };
 
 export type WalletRow = {

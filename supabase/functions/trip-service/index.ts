@@ -102,7 +102,7 @@ function mapTripRow ( row: Record<string, unknown>, driverProfile?: Record<strin
 async function fetchDriverProfiles ( admin: ReturnType<typeof getAdminClient>, driverIds: string[] ): Promise<Record<string, Record<string, unknown>>> {
   const uniqueIds = Array.from( new Set( driverIds.filter( Boolean ) ) );
   if ( uniqueIds.length === 0 ) {return {};}
-  const { data: drivers } = await admin.from( 'drivers' ).select( 'driver_id, user_id, rating, driver_status' ).in( 'driver_id', uniqueIds );
+  const { data: drivers } = await admin.from( 'drivers' ).select( 'driver_id, user_id, rating, driver_status, background_check_status, verification_level, license_number' ).in( 'driver_id', uniqueIds );
   const driverRows = Array.isArray( drivers ) ? drivers : [];
   const userIds = driverRows.map( ( d: Record<string, unknown> ) => String( d.user_id ?? '' ) );
   if ( userIds.length === 0 ) {return {};}
@@ -118,7 +118,12 @@ async function fetchDriverProfiles ( admin: ReturnType<typeof getAdminClient>, d
         full_name: user.full_name ?? null,
         email: user.email ?? null,
         rating: toNumber( driver.rating ?? user.rating, 0 ),
-        verified: String( driver.driver_status ?? '' ) === 'approved' || String( user.verification_level ?? '' ) === 'level_3',
+        verified:
+          typeof driver.license_number === 'string' &&
+          driver.license_number.trim().length >= 4 &&
+          String(driver.verification_level ?? user.verification_level ?? '') === 'level_3' &&
+          ['approved', 'online', 'offline', 'busy'].includes(String(driver.driver_status ?? '').toLowerCase()) &&
+          ['approved', 'verified'].includes(String(driver.background_check_status ?? '').toLowerCase()),
       };
     }
   }
@@ -133,15 +138,24 @@ function parseEntityRoute ( path: string, prefix: string ) {
 }
 
 async function ensureDriverForUser ( admin: ReturnType<typeof getAdminClient>, user: Record<string, unknown> ) {
-  const { data: existing } = await admin.from( 'drivers' ).select( '*' ).eq( 'user_id', String( user.id ) ).maybeSingle();
-  if ( existing ) {return existing;}
-  const { data, error } = await admin.from( 'drivers' ).insert( {
-    user_id: user.id,
-    driver_status: 'pending_approval',
-    verification_level: user.verification_level ?? 'level_0',
-  } ).select( '*' ).single();
+  const { data: existing, error } = await admin
+    .from( 'drivers' )
+    .select( '*' )
+    .eq( 'user_id', String( user.id ) )
+    .maybeSingle();
   if ( error ) {throw error;}
-  return data;
+  if ( existing ) {return existing;}
+
+  // drivers.license_number is NOT NULL. Never create an empty placeholder row;
+  // the real driver record is created atomically by document submission.
+  return {
+    driver_id: null,
+    user_id: user.id,
+    license_number: null,
+    driver_status: 'draft',
+    background_check_status: 'pending',
+    verification_level: user.verification_level ?? 'level_0',
+  } as Record<string, unknown>;
 }
 
 function isApprovedDriver (
@@ -151,15 +165,18 @@ function isApprovedDriver (
 ): boolean {
   const role = String( user.role ?? 'passenger' );
   const verificationLevel = String( driver.verification_level ?? user.verification_level ?? 'level_0' );
-  const driverStatus = String( driver.driver_status ?? 'pending_approval' );
+  const driverStatus = String( driver.driver_status ?? 'draft' );
   const backgroundStatus = String( driver.background_check_status ?? 'pending' );
+  const hasLicense =
+    typeof driver.license_number === 'string' && driver.license_number.trim().length >= 4;
 
   return (
     ( role === 'driver' || role === 'both' ) &&
     Boolean( user.phone_verified_at ) &&
     emailConfirmed &&
     verificationLevel === 'level_3' &&
-    driverStatus === 'approved' &&
+    [ 'approved', 'online', 'offline', 'busy' ].includes( driverStatus.toLowerCase() ) &&
+    hasLicense &&
     ( backgroundStatus === 'approved' || backgroundStatus === 'verified' )
   );
 }
@@ -172,7 +189,7 @@ async function authorizeTripOwner (
 
   const { data: driver, error } = await auth.admin
     .from( 'drivers' )
-    .select( 'driver_id, user_id, driver_status, background_check_status, verification_level' )
+    .select( 'driver_id, user_id, driver_status, background_check_status, verification_level, license_number' )
     .eq( 'user_id', auth.canonicalUser.id )
     .maybeSingle();
   if ( error ) {return { error: json( { error: 'Internal server error' }, 500 ) };}
@@ -238,6 +255,7 @@ async function handleTripRequest ( request: Request, path: string ) {
     const auth = await authenticateRequest( request );
     if ( 'error' in auth ) {return auth.error;}
     const driver = await ensureDriverForUser( auth.admin, auth.canonicalUser );
+    if ( !driver.driver_id ) {return json( [] );}
     const { data, error } = await auth.admin.from( 'trips' ).select( '*' ).eq( 'driver_id', driver.driver_id ).order( 'departure_time', { ascending: false } );
     if ( error ) {return json( { error: 'Internal server error' }, 500 );}
     return json( ( Array.isArray( data ) ? data : [] ).map( ( r: Record<string, unknown> ) => mapTripRow( r, null ) ) );

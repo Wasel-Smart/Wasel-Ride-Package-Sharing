@@ -3,6 +3,13 @@ const path = require('path');
 
 const appConfig = require('./app.json');
 
+// Sentry's native build plugin is required for native crash reporting and
+// source-map upload configuration. Keep it idempotent for dynamic app config.
+appConfig.expo.plugins = Array.isArray(appConfig.expo.plugins) ? appConfig.expo.plugins : [];
+if (!appConfig.expo.plugins.includes('@sentry/react-native')) {
+  appConfig.expo.plugins.push('@sentry/react-native');
+}
+
 const googleServicesPath = path.join(__dirname, 'google-services.json');
 
 if (fs.existsSync(googleServicesPath)) {

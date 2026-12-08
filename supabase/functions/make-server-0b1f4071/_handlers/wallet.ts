@@ -39,6 +39,8 @@ import {
   toNumber,
 } from '../_shared/pricing.ts';
 
+type WalletTransactionRow = Parameters<typeof toWalletTransaction>[0];
+
 
 export async function handleGetWallet ( request: Request, requestedUserId: string ) {
   const auth = await authenticateWalletRequest( request, requestedUserId );
@@ -74,7 +76,7 @@ export async function handleGetWalletTransactions ( request: Request, requestedU
       .range( start, start + limit - 1 );
     if ( error ) {throw new Error( error.message );}
     return json( {
-      transactions: ( Array.isArray( data ) ? data : [] ).map( toWalletTransaction ),
+      transactions: ( ( Array.isArray( data ) ? data : [] ) as unknown as WalletTransactionRow[] ).map( toWalletTransaction ),
       page,
       limit,
       total: count ?? 0,
@@ -101,7 +103,7 @@ export async function handleGetWalletInsights ( request: Request, requestedUserI
       .order( 'created_at', { ascending: false } )
       .limit( WALLET_INSIGHTS_MAX_ROWS );
     if ( error ) {throw new Error( error.message );}
-    return json( buildWalletInsights( ( Array.isArray( data ) ? data : [] ).map( toWalletTransaction ) ) );
+    return json( buildWalletInsights( ( ( Array.isArray( data ) ? data : [] ) as unknown as WalletTransactionRow[] ).map( toWalletTransaction ) ) );
   } catch ( error ) {
     return walletOperationFailed( 'get-insights', error );
   }
@@ -189,7 +191,6 @@ export async function enforceWalletPin (
   userId: string,
   wallet: { pin_hash?: string | null },
   rawPin: unknown,
-  amountJod = 0,
 ): Promise<Response | null> {
   if ( !wallet.pin_hash ) {
     return json(
@@ -252,7 +253,7 @@ export async function handleWalletWithdraw ( request: Request, requestedUserId: 
 
   try {
     const wallet = await ensureWalletForUser( auth.admin, auth.canonicalUser.id );
-    const pinDenied = await enforceWalletPin( auth.admin, auth.canonicalUser.id, wallet, body.pin, amountJod );
+    const pinDenied = await enforceWalletPin( auth.admin, auth.canonicalUser.id, wallet, body.pin );
     if ( pinDenied ) {return pinDenied;}
 
     // Check sufficient balance WITHOUT debiting — the wallet is only debited
@@ -325,7 +326,7 @@ export async function handleWalletSend ( request: Request, requestedUserId: stri
 
   try {
     const senderWallet = await ensureWalletForUser( auth.admin, auth.canonicalUser.id );
-    const pinDenied = await enforceWalletPin( auth.admin, auth.canonicalUser.id, senderWallet, body.pin, amountJod );
+    const pinDenied = await enforceWalletPin( auth.admin, auth.canonicalUser.id, senderWallet, body.pin );
     if ( pinDenied ) {return pinDenied;}
 
     const recipientUserId = await resolveWalletRecipient( auth.admin, recipientId );

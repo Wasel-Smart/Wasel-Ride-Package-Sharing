@@ -35,7 +35,6 @@ yarn.lock
 .env.staging.local
 .env*.local
 # catch-all for any env variant not listed above (templates stay committed)
-.env.*
 !.env.example
 !.env.production.template
 !.env.production.staging.template
@@ -58,9 +57,6 @@ supabase/.temp/
 coverage/
 test-results/
 playwright-report/
-
-# ---- Mobile build scratch (JDK, gradle caches, export checks) ----
-mobile/work/
 tests/e2e/screenshots/
 tests/e2e/visual-report/
 .playwright-mcp/
@@ -68,8 +64,6 @@ tests/e2e/visual-report/
 # Lighthouse CLI default output (<host>-<timestamp>.report.html/json) dropped in the repo root
 /*.report.html
 /*.report.json
-# Lighthouse run manifest sometimes dropped in the root (the real PWA manifest is public/manifest.webmanifest)
-/manifest.json
 .lighthouseci/
 
 # ---- Logs ----
@@ -335,10 +329,11 @@ vitest.config.mjs
 # the `!.env.example` / `!.env.*.template` negations above and would hide the committed
 # templates from git. `.vercel` is already ignored in the Vercel section.
 
-# (No trailing `.env*` / `.vercel` here by design; see the note above. The `.env.*` catch-all
-# sits before the template negations so templates stay committable.)
+.vercel
+.env*
 
 .vercel
 .env*
 
-.env.twilio.production
+.vercel
+.env*

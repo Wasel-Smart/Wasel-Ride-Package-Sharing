@@ -3,6 +3,7 @@ import { evaluateTrustCapability } from '../../src/services/trustRules';
 
 const baseUser = {
     role: 'driver' as const,
+    verified: true,
     verificationLevel: 'level_3',
     walletStatus: 'active' as const,
     trustScore: 90,
@@ -17,6 +18,20 @@ describe( 'ride publishing trust gate', () => {
 
         expect( result.allowed ).toBe( false );
         expect( result.reason ).toContain( 'Driver approval' );
+    } );
+
+    it( 'does not grant clearance from level_3 when driver status is pending or missing', () => {
+        const pending = evaluateTrustCapability(
+            { ...baseUser, verificationLevel: 'level_3', driverStatus: 'pending_approval', driverDocumentsSubmitted: true },
+            'offer_ride',
+        );
+        const missing = evaluateTrustCapability(
+            { ...baseUser, verificationLevel: 'level_3', driverStatus: 'not_started', driverDocumentsSubmitted: false },
+            'offer_ride',
+        );
+
+        expect(pending.allowed).toBe(false);
+        expect(missing.allowed).toBe(false);
     } );
 
     it( 'allows an approved level-three driver', () => {

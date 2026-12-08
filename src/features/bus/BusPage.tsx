@@ -32,6 +32,7 @@ import { ServiceFlowPlaybook } from '../shared/ServiceFlowPlaybook';
 import { SH  } from '../../utils/wasel-ds';
 import { tx } from '../../locales/tx';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { canBookBusRoute } from '../../data/jordanBusNetwork';
 import {
   BusBookingForm,
   BusMap,
@@ -158,9 +159,11 @@ export function BusPage() {
             nextRoutes.some(route => route.id === prev) ? prev : nextPrimaryRoute.id,
           );
           setRoutesInfo(
-            nextPrimaryRoute.dataSource === 'live'
-              ? 'Live departures loaded.'
-              : `Official schedule shown. Verified ${nextPrimaryRoute.lastVerifiedAt ?? today}.`,
+            nextPrimaryRoute.dataSource === 'operator-live'
+              ? 'Live operator departures loaded.'
+              : nextPrimaryRoute.dataSource === 'official'
+                ? `Official schedule shown. Last verified ${nextPrimaryRoute.lastVerifiedAt ?? 'unknown'}.`
+                : 'Server route results loaded; operator schedule not verified.',
           );
         } else {
           setBusRoutes(fallbackRoutes);
@@ -225,6 +228,17 @@ export function BusPage() {
 
   async function handleBusBooking() {
     if (bookingDisabled) {return;}
+    if (!canBookBusRoute(activeBus)) {
+      setBookingSource(null);
+      setBookingTicketCode(null);
+      setBookingComplete(false);
+      setRoutesInfo(
+        ar
+          ? 'المواعيد غير مؤكدة حالياً. يرجى التحقق من شركة النقل قبل الحجز.'
+          : 'This static schedule is not currently verified. Please confirm with the operator before booking.',
+      );
+      return;
+    }
     setBookingBusy(true);
     setBookingComplete(false);
     try {

@@ -209,6 +209,7 @@ vi.mock('@/contexts/LanguageContext', () => ({
 
 vi.mock('@/hooks/useIframeSafeNavigate', () => ({
   useIframeSafeNavigate: () => vi.fn(),
+  toAppHref: (path: string) => `/app${path}`,
 }));
 
 vi.mock('@/config/user-navigation', () => ({
@@ -224,7 +225,7 @@ describe('MobileBottomNav', () => {
     vi.resetModules();
   });
 
-  it('renders nav items with correct aria-labels', async () => {
+  it('renders real navigation links with correct aria-labels and hrefs', async () => {
     const { MobileBottomNav } = await import('@/components/MobileBottomNav');
     render(
       <MemoryRouter initialEntries={['/app/find-ride']}>
@@ -232,9 +233,9 @@ describe('MobileBottomNav', () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole('navigation')).toBeDefined();
-    expect(screen.getByLabelText('Find Ride')).toBeDefined();
-    expect(screen.getByLabelText('Offer')).toBeDefined();
-    expect(screen.getByLabelText('Packages')).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Find Ride' }).getAttribute('href')).toBe('/app/find-ride');
+    expect(screen.getByRole('link', { name: 'Offer' }).getAttribute('href')).toBe('/app/offer-ride');
+    expect(screen.getByRole('link', { name: 'Packages' }).getAttribute('href')).toBe('/app/packages');
   });
 
   it('marks the active route with aria-current="page"', async () => {
@@ -244,8 +245,8 @@ describe('MobileBottomNav', () => {
         <MobileBottomNav />
       </MemoryRouter>,
     );
-    const activeBtn = screen.getByLabelText('Find Ride');
-    expect(activeBtn.getAttribute('aria-current')).toBe('page');
+    const activeLink = screen.getByRole('link', { name: 'Find Ride' });
+    expect(activeLink.getAttribute('aria-current')).toBe('page');
   });
 
   it('does not mark inactive routes with aria-current', async () => {
@@ -255,14 +256,33 @@ describe('MobileBottomNav', () => {
         <MobileBottomNav />
       </MemoryRouter>,
     );
-    const inactiveBtn = screen.getByLabelText('Packages');
-    expect(inactiveBtn.getAttribute('aria-current')).toBeNull();
+    const inactiveLink = screen.getByRole('link', { name: 'Packages' });
+    expect(inactiveLink.getAttribute('aria-current')).toBeNull();
+  });
+
+  it('keeps parent navigation active for nested routes only', async () => {
+    const { MobileBottomNav } = await import('@/components/MobileBottomNav');
+    const firstRender = render(
+      <MemoryRouter initialEntries={['/app/packages/history']}>
+        <MobileBottomNav />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: 'Packages' }).getAttribute('aria-current')).toBe('page');
+    firstRender.unmount();
+
+    render(
+      <MemoryRouter initialEntries={['/app/packages-extra']}>
+        <MobileBottomNav />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: 'Packages' }).getAttribute('aria-current')).toBeNull();
   });
 
   it('calls navigate when a nav item is clicked', async () => {
     const mockNavigate = vi.fn();
     vi.doMock('@/hooks/useIframeSafeNavigate', () => ({
       useIframeSafeNavigate: () => mockNavigate,
+      toAppHref: (path: string) => `/app${path}`,
     }));
     const { MobileBottomNav } = await import('@/components/MobileBottomNav');
     render(
@@ -270,7 +290,7 @@ describe('MobileBottomNav', () => {
         <MobileBottomNav />
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getByLabelText('Find Ride'));
+    fireEvent.click(screen.getByRole('link', { name: 'Find Ride' }));
     expect(mockNavigate).toHaveBeenCalledWith('/find-ride');
   });
 
@@ -284,7 +304,7 @@ describe('MobileBottomNav', () => {
         <MobileBottomNav language="ar" />
       </MemoryRouter>,
     );
-    expect(screen.getByLabelText('ابحث')).toBeDefined();
+    expect(screen.getByRole('link', { name: 'ابحث' })).toBeDefined();
   });
 });
 

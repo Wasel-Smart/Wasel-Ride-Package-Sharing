@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+﻿import type { CSSProperties } from 'react';
 import { glass } from '../HomePageShared';
 
 interface HomeCardOptions {
@@ -83,7 +83,7 @@ export function homeBadgeBubble(color: string): CSSProperties {
     border: '1px solid var(--border)',
     color,
     fontSize: '0.68rem',
-    fontWeight: 800,
+    fontWeight: 900,
   };
 }
 
@@ -145,7 +145,7 @@ export const homeSurfaceStyles = {
   } satisfies CSSProperties,
   cardTitle: {
     marginTop: 14,
-    fontWeight: 800,
+    fontWeight: 900,
     fontSize: '0.9rem',
   } satisfies CSSProperties,
   mutedBody: {

@@ -11,7 +11,7 @@ import { ProtectedPagePreview } from '../../components/system/ProtectedPagePrevi
 import { useLocalAuth } from '../../contexts/LocalAuth';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { PAGE_DS } from '../../styles/wasel-page-theme';
-import { C, GRAD, GRAD_HERO, R, SH } from '../../utils/wasel-ds';
+import { C, GRAD, R, SH, GRAD_HERO } from '../../utils/wasel-ds';
 
 // Design-system shorthand
 export const DS = PAGE_DS;
@@ -303,7 +303,7 @@ export function SectionHead({
               border: 'none',
               background: GRAD,
               color: 'var(--background)',
-              fontWeight: 800,
+              fontWeight: 900,
               fontSize: '0.875rem',
               boxShadow: SH.blueL,
               cursor: 'pointer',

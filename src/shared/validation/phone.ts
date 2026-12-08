@@ -2,7 +2,6 @@
 // Source of truth for all phone validation across web, mobile, and server.
 
 const JORDAN_MOBILE_REGEX = /^(\+?962|0)(7[0-9]\d{7}|[0-9]\d{6})$/;
-// Landline: area code 6 (Amman) followed by a 7-digit subscriber number, e.g. 06 4001234.
 const JORDAN_LANDLINE_REGEX = /^(\+?962|0)(6\d{7})$/;
 const IRAQ_MOBILE_REGEX = /^(\+?964|0)(7[0-9]\d{8,9})$/;
 

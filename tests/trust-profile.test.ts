@@ -12,7 +12,9 @@ describe('trust profile derivation', () => {
     expect(deriveVerificationLevel({})).toBe('level_0');
     expect(deriveVerificationLevel({ phoneVerified: true })).toBe('level_1');
     expect(deriveVerificationLevel({ verified: true, role: 'passenger' })).toBe('level_2');
-    expect(deriveVerificationLevel({ verified: true, role: 'driver' })).toBe('level_3');
+    expect(deriveVerificationLevel({ verified: true, role: 'driver' })).toBe('level_2');
+    expect(deriveVerificationLevel({ role: 'driver' })).toBe('level_0');
+    expect(deriveVerificationLevel({ role: 'driver', phoneVerified: true })).toBe('level_1');
   });
 
   it('keeps trust score inside 0-99 bounds', () => {
@@ -32,7 +34,7 @@ describe('trust profile derivation', () => {
       verified: true,
     });
 
-    expect(profile.verificationLevel).toBe('level_3');
+    expect(profile.verificationLevel).toBe('level_2');
     expect(profile.backendMode).toBe('demo');
     expect(profile.walletStatus).toBe('active');
   });

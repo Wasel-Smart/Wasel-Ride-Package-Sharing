@@ -81,8 +81,8 @@ jobs:
       # sync:check step proves the vendored copies match their sources, the graph
       # step proves nothing escapes or dangles, and the type check proves every
       # named import resolves and every handler is wired.
-      - name: Bundles are self-contained and in sync
-        run: npm run edge:sync:check
+      - name: Generate and verify self-contained edge bundles
+        run: npm run edge:sync && npm run edge:sync:check
       - name: Module graph is closed
         run: npm run edge:graph
       - name: Type-check every edge function
@@ -151,6 +151,17 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: mobile/package-lock.json
+      # Reconcile the mobile lockfile with the declared SDK and peer dependencies.
+      # The generated package.json/lockfile artifact is reviewed and committed separately.
+      - run: npm install --legacy-peer-deps
+      - run: npx expo install --fix
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobile-sdk-alignment-${{ github.sha }}
+          path: |
+            mobile/package.json
+            mobile/package-lock.json
+          retention-days: 1
       - run: npm ci
       - run: npm run type-check
       - run: npm run lint
@@ -326,6 +337,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
+      - run: npm ci --legacy-peer-deps
       - name: Lint edge functions
         run: deno lint supabase/functions/
       # Runs every suite in supabase/functions/tests/, not just the webhook one.

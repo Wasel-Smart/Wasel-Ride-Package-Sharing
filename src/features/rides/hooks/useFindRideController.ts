@@ -42,7 +42,7 @@ import {
   updateRideBooking,
   type RideBookingRecord,
 } from '../../../services/rideLifecycle';
-import { bookingsAPI } from '../../../services/bookings';
+import { walletApi } from '../../../services/wallet/walletApi';
 import { getCorridorOpportunity, getMarketplaceNodes } from '../../../config/wasel-movement-network';
 import {
   CITIES,
@@ -133,7 +133,6 @@ export function useFindRideController() {
   const [recentSearches,   setRecentSearches]   = useState<string[]>(() => readStoredStringList(RIDE_SEARCHES_KEY));
   const [searchError,      setSearchError]      = useState<string | null>(null);
   const [bookingMessage,   setBookingMessage]   = useState<string | null>(null);
-  const [bookingMessageTone, setBookingMessageTone] = useState<'info' | 'error'>('info');
   const [bookingSuccess,   setBookingSuccess]   = useState<BookingSuccessState | null>(null);
   const [waitlistMessage,  setWaitlistMessage]  = useState<string | null>(null);
   const [retentionMessage, setRetentionMessage] = useState<string | null>(null);
@@ -154,7 +153,7 @@ export function useFindRideController() {
   const bookingByRideId = useMemo(() => {
     const next = new Map<string, RideBookingRecord>();
     for (const booking of rideBookings) {
-      if (booking.status !== 'pending_driver' && booking.status !== 'confirmed') {continue;}
+      if (booking.status !== 'pending_driver' && booking.status !== 'confirmed') { continue; }
       const current = next.get(booking.rideId);
       if (!current || new Date(current.updatedAt).getTime() < new Date(booking.updatedAt).getTime()) {
         next.set(booking.rideId, booking);
@@ -233,7 +232,7 @@ export function useFindRideController() {
   // ── Effects ────────────────────────────────────────────────────────────────
 
   useEffect(() => {
-    if (!user?.id) {return;}
+    if (!user?.id) { return; }
     const unsubscribe = subscribeToRideBookingRealtime({
       userId: user.id,
       rides: getConnectedRides(),
@@ -250,7 +249,7 @@ export function useFindRideController() {
     };
     refresh();
     void syncRouteReminders(user ?? undefined).then(delivered => {
-      if (delivered.length > 0) {refresh();}
+      if (delivered.length > 0) { refresh(); }
     });
   }, [routeIntelligence.updatedAt, user]);
 
@@ -308,8 +307,7 @@ export function useFindRideController() {
 
   const showExistingBooking = useCallback((ride: Ride) => {
     const existingBooking = bookingByRideId.get(ride.id);
-    if (!existingBooking) {return false;}
-    setBookingMessageTone('info');
+    if (!existingBooking) { return false; }
     setBookingMessage(
       existingBooking.status === 'pending_driver'
         ? `${ride.from} to ${ride.to} is already waiting for driver confirmation in My Trips.`
@@ -322,7 +320,6 @@ export function useFindRideController() {
   const verifyBookingEligibility = useCallback((ride: Ride) => {
     if (!user) { nav('/app/auth'); return null; }
     if (ride.seatsAvailable <= 0) {
-      setBookingMessageTone('info');
       setBookingMessage(t.rideFullMessage(ride.from, ride.to, t.openBusFallback));
       setSelected(null);
       return null;
@@ -331,10 +328,10 @@ export function useFindRideController() {
   }, [nav, t, user]);
 
   const handleBook = useCallback(async (ride: Ride) => {
-    if (bookingInFlightId) {return;}
-    if (showExistingBooking(ride)) {return;}
+    if (bookingInFlightId) { return; }
+    if (showExistingBooking(ride)) { return; }
     const bookingUser = verifyBookingEligibility(ride);
-    if (!bookingUser) {return;}
+    if (!bookingUser) { return; }
 
     const rideSignal     = resolveSignalForRoute(ride.from, ride.to);
     const ridePriceQuote = getMovementPriceQuote({
@@ -349,7 +346,6 @@ export function useFindRideController() {
     try {
       const booking = await createRideBooking({
         rideId: ride.id,
-        passengerId: bookingUser.id,
         from:   ride.from,
         to:     ride.to,
         seatsRequested:  1,
@@ -360,39 +356,30 @@ export function useFindRideController() {
         pricePerSeatJod: finalPrice,
         routeMode: 'network_inventory',
       });
-      // ── Canonical money path: settle the booking payment server-side. ──
-      // app_settle_booking_payment debits the passenger wallet, marks the
-      // booking paid, and flips pending_payment → confirmed atomically. The
-      // driver's later "complete" action can then trigger the payout RPC
-      // against a genuinely paid booking.
-      let effectiveStatus = booking.status;
-      if (booking.backendBookingId) {
+      setBookingSuccess({
+        status: booking.status as BookingSuccessState['status'],
+        routeLabel: t.routeLabel(ride.from, ride.to),
+        driverName: ride.driver.name,
+        priceJod: finalPrice,
+        ticketCode: booking.ticketCode,
+      });
+
+      if (booking.status === 'confirmed') {
         try {
-          const settlement = await bookingsAPI.settlePayment(booking.backendBookingId, {
-            paymentMethod: 'wallet_balance',
-            debitWallet: true,
+          await walletApi.pay(bookingUser.id, finalPrice, 'ride_booking', {
+            referenceId: booking.id,
+            metadata: { rideId: ride.id, from: ride.from, to: ride.to, seats: 1 },
           });
-          if (settlement.payment_status === 'paid') {
-            effectiveStatus = 'confirmed';
-            await updateRideBooking(
-              booking.id,
-              { status: 'confirmed', paymentStatus: 'captured' },
-              { sync: false },
-            );
-            setRideBookings(getRideBookings());
-          }
         } catch (paymentError) {
-          console.error('[Booking] wallet settlement failed, cancelling booking:', paymentError);
+          console.error('[Wallet] ride booking payment failed, cancelling booking:', paymentError);
           let cancelFailed = false;
           try { await updateRideBooking(booking.id, { status: 'cancelled' }); }
           catch (cancelError) {
             cancelFailed = true;
-            console.error('[Booking] cancellation after settlement failure also failed:', cancelError);
+            console.error('[Wallet] booking cancellation after payment failure also failed:', cancelError);
           }
           setRideBookings(getRideBookings());
-          setSelected(null);
           setBookingSuccess(null);
-          setBookingMessageTone('error');
           setBookingMessage(
             cancelFailed
               ? (ar
@@ -402,45 +389,35 @@ export function useFindRideController() {
           );
           return;
         }
+      } else {
+        walletApi.pay(bookingUser.id, finalPrice, 'ride_booking', {
+          referenceId: booking.id,
+          metadata: { rideId: ride.id, from: ride.from, to: ride.to, seats: 1 },
+        }).catch(err => { console.warn('[Wallet] deferred payment queued for driver-confirm flow:', err); });
       }
 
-      setBookingSuccess({
-        status: effectiveStatus as BookingSuccessState['status'],
-        routeLabel: t.routeLabel(ride.from, ride.to),
-        driverName: ride.driver.name,
-        priceJod: finalPrice,
-        ticketCode: booking.ticketCode,
-      });
-
       notificationsAPI.createNotification({
-        title: effectiveStatus === 'confirmed'
-          ? t.bookingStarted
-          : (ar ? 'تم إرسال طلب الرحلة' : 'Route request sent'),
-        message: effectiveStatus === 'confirmed'
-          ? t.seatConfirmedNotification(ride.from, ride.to, ride.time, t.formatCurrency(finalPrice))
-          : t.routeRequestNotification(ride.from, ride.to, t.formatCurrency(finalPrice)),
+        title: booking.status === 'pending_driver'
+          ? (ar ? 'تم إرسال طلب الرحلة' : 'Route request sent')
+          : t.bookingStarted,
+        message: booking.status === 'pending_driver'
+          ? t.routeRequestNotification(ride.from, ride.to, t.formatCurrency(finalPrice))
+          : t.seatConfirmedNotification(ride.from, ride.to, ride.time, t.formatCurrency(finalPrice)),
         type: 'booking',
         priority: 'high',
         action_url: '/app/my-trips?tab=rides',
       }).catch(() => {});
 
-      if (permission === 'default') {requestPermission().catch(() => {});}
+      if (permission === 'default') { requestPermission().catch(() => {}); }
       notifyTripConfirmed(ride.driver.name, t.routeLabel(ride.from, ride.to));
       void recordMovementActivity('ride_booked', corridorPlan?.id ?? null);
-      // Close the detail modal so the success banner (role="status") on the page is visible.
-      setSelected(null);
     } catch (error) {
       setSelected(null);
       setBookingSuccess(null);
-      // Never show raw technical errors to riders; they go to the console only.
-      const technicalMessage = error instanceof Error ? error.message : '';
-      const needsSignIn = /passengerId|unauthenticated|not permitted/i.test(technicalMessage);
-      setBookingMessageTone('error');
-      setBookingMessage(
-        needsSignIn
-          ? (ar ? 'سجّل الدخول لإتمام الحجز.' : 'Please sign in to complete your booking.')
-          : t.bookingFailed(ride.from, ride.to),
-      );
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      setBookingMessage(ar
+        ? t.bookingFailed(ride.from, ride.to)
+        : `${t.bookingFailed(ride.from, ride.to)} ${message}.`);
       console.error('[FindRide] Booking failed:', error);
     } finally {
       setBookingInFlightId(null);
@@ -477,7 +454,7 @@ export function useFindRideController() {
 
   const handleSaveReminder = useCallback((corridorId: string) => {
     const suggestion = recurringSuggestions.find(item => item.corridorId === corridorId);
-    if (!suggestion) {return;}
+    if (!suggestion) { return; }
     const reminder = createReminderFromSuggestion(suggestion);
     setSavedReminders(getRouteReminders());
     setRetentionMessage(`Reminder saved. ${formatRouteReminderSchedule(reminder)}.`);
@@ -560,10 +537,8 @@ export function useFindRideController() {
     rideBookings, bookedRideIds, bookingByRideId, selectedBooking,
     bookingInFlightId,
     // messages
-    searchError, bookingMessage, bookingMessageTone, bookingSuccess, waitlistMessage, retentionMessage,
+    searchError, bookingMessage, bookingSuccess, waitlistMessage, retentionMessage,
     setBookingSuccess,
-    // recent searches
-    recentSearches,
     // reminders
     savedReminders, recurringSuggestions, demandStats,
     getRouteReminderForCorridor, formatRouteReminderSchedule,

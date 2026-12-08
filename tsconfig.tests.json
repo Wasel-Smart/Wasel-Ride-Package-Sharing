@@ -1,8 +1,31 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "types": ["node", "vitest/globals", "@testing-library/jest-dom", "@testing-library/dom", "vite/client"],
-    "noEmit": true
+    "types": [
+      "node",
+      "vitest/globals",
+      "@testing-library/jest-dom",
+      "@testing-library/dom",
+      "vite/client"
+    ],
+    "noEmit": true,
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ],
+      "@wasel/rbac": [
+        "./packages/rbac/src/index.ts"
+      ],
+      "@wasel/rbac/*": [
+        "./packages/rbac/src/*"
+      ],
+      "lucide-react": [
+        "./node_modules/lucide-react/dist/lucide-react.d.ts"
+      ],
+      "$deno/*": [
+        "./supabase/functions/*"
+      ]
+    }
   },
   "include": [
     "src/**/*.d.ts",

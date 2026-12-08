@@ -1,12 +1,16 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
-import { BadgeDollarSign, Brain, Route, Sparkles, CheckCircle, Loader2 } from 'lucide-react';
+import { BadgeDollarSign, Brain, Route, Sparkles, CheckCircle } from 'lucide-react';
 import { useLocalAuth } from '../../contexts/LocalAuth';
 import { useIframeSafeNavigate } from '../../hooks/useIframeSafeNavigate';
 import { DS, PageShell, Protected, r, SectionHead } from '../../pages/waselServiceShared';
 import {
+  activateWaselPlus,
+  cancelCommuterPass,
+  getMovementMembershipSnapshot,
+  setWaselPlusActive,
+  startCommuterPass,
   type MovementMembershipSnapshot,
 } from '../../services/movementMembership';
-import { movementMembershipAPI } from '../../services/movementMembershipAPI';
 import {
   areRouteRemindersEqual,
   createReminderFromSuggestion,
@@ -19,7 +23,6 @@ import {
 import { useLiveRouteIntelligence } from '../../services/routeDemandIntelligence';
 import { getFeaturedCorridors, getHabitLoopPrograms } from '../../config/wasel-movement-network';
 import { tx } from '../../locales/tx';
-import { getMovementMembershipSnapshot, getMembershipCorridor } from '../../services/movementMembership';
 
 function tierLabel(tier: MovementMembershipSnapshot['loyaltyTier']) {
   if (tier === 'infrastructure') {return 'Infrastructure';}
@@ -35,25 +38,14 @@ export default function WaselPlusPage() {
   const { user } = useLocalAuth();
   const habitPrograms = useMemo(() => getHabitLoopPrograms(), []);
   const featuredCorridors = useMemo(() => getFeaturedCorridors(4), []);
-  const [membership, setMembership] = useState<MovementMembershipSnapshot | null>(null);
+  const [membership, setMembership] = useState(() => getMovementMembershipSnapshot());
   const [savedReminders, setSavedReminders] = useState(() => getRouteReminders());
   const [retentionMessage, setRetentionMessage] = useState<string | null>(null);
   const [membershipMessage, setMembershipMessage] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  // Compute corridor objects from IDs (API returns IDs, not full objects)
-  const dailyRoute = useMemo(
-    () => membership?.dailyRouteId ? getMembershipCorridor(membership.dailyRouteId) : null,
-    [membership?.dailyRouteId],
-  );
-  const commuterPassRoute = useMemo(
-    () => membership?.commuterPassRouteId ? getMembershipCorridor(membership.commuterPassRouteId) : null,
-    [membership?.commuterPassRouteId],
-  );
 
   const routeIntelligence = useLiveRouteIntelligence({
-    from: dailyRoute?.from,
-    to: dailyRoute?.to,
+    from: membership.dailyRoute?.from,
+    to: membership.dailyRoute?.to,
     userId: user?.id,
   });
 
@@ -63,28 +55,6 @@ export default function WaselPlusPage() {
   );
 
   const dailySignal = routeIntelligence.selectedSignal;
-
-  // Load membership from API on mount
-  useEffect(() => {
-    let mounted = true;
-    async function load() {
-      try {
-        const { membership: apiMembership } = await movementMembershipAPI.getMembership();
-        if (mounted) {
-          setMembership(apiMembership);
-        }
-      } catch (error) {
-        console.warn('[WaselPlusPage] Failed to load membership from API, using localStorage fallback:', error);
-        if (mounted) {
-          setMembership(getMovementMembershipSnapshot());
-        }
-      } finally {
-        if (mounted) {setLoading(false);}
-      }
-    }
-    load();
-    return () => { mounted = false; };
-  }, []);
 
   // Merged into one effect to prevent double-sync on updatedAt change
   useEffect(() => {
@@ -104,62 +74,27 @@ export default function WaselPlusPage() {
     return (dailySignal.priceQuote.discountJod * 22).toFixed(0);
   }, [dailySignal]);
 
-  const [plusPending, setPlusPending] = useState(false);
-
-  const handleActivatePlus = async () => {
-    setPlusPending(true);
-    try {
-      const { membership: updated } = await movementMembershipAPI.activatePlus();
-      setMembership(updated);
-      setMembershipMessage(tx('waselPlusPage.plus_activated'));
-    } catch (error) {
-      setMembershipMessage(tx('waselPlusPage.activation_failed'));
-      console.error('[WaselPlusPage] Activate Plus failed:', error);
-    } finally {
-      setPlusPending(false);
-    }
+  const handleActivatePlus = () => {
+    activateWaselPlus();
+    setMembership(getMovementMembershipSnapshot());
   };
 
-  const handleCancelPlus = async () => {
-    setPlusPending(true);
-    try {
-      const { membership: updated } = await movementMembershipAPI.cancelPlus();
-      setMembership(updated);
-      setMembershipMessage(tx('waselPlusPage.plus_cancelled'));
-    } catch (error) {
-      setMembershipMessage(tx('waselPlusPage.cancellation_failed'));
-      console.error('[WaselPlusPage] Cancel Plus failed:', error);
-    } finally {
-      setPlusPending(false);
-    }
+  const handleCancelPlus = () => {
+    setWaselPlusActive(false);
+    setMembership(getMovementMembershipSnapshot());
+    setMembershipMessage(tx('waselPlusPage.plus_cancelled'));
   };
 
-  const handleStartPass = async (routeId: string) => {
-    setPlusPending(true);
-    try {
-      const { membership: updated } = await movementMembershipAPI.startPass(routeId);
-      setMembership(updated);
-      setMembershipMessage(tx('waselPlusPage.pass_started'));
-    } catch (error) {
-      setMembershipMessage(tx('waselPlusPage.pass_start_failed'));
-      console.error('[WaselPlusPage] Start pass failed:', error);
-    } finally {
-      setPlusPending(false);
-    }
+  const handleStartPass = (routeId: string) => {
+    startCommuterPass(routeId);
+    setMembership(getMovementMembershipSnapshot());
+    setMembershipMessage(tx('waselPlusPage.pass_started'));
   };
 
-  const handleCancelPass = async () => {
-    setPlusPending(true);
-    try {
-      const { membership: updated } = await movementMembershipAPI.cancelPass();
-      setMembership(updated);
-      setMembershipMessage(tx('waselPlusPage.pass_cancelled'));
-    } catch (error) {
-      setMembershipMessage(tx('waselPlusPage.pass_cancel_failed'));
-      console.error('[WaselPlusPage] Cancel pass failed:', error);
-    } finally {
-      setPlusPending(false);
-    }
+  const handleCancelPass = () => {
+    cancelCommuterPass();
+    setMembership(getMovementMembershipSnapshot());
+    setMembershipMessage(tx('waselPlusPage.pass_cancelled'));
   };
 
   const handleSaveReminder = (corridorId: string) => {
@@ -170,18 +105,6 @@ export default function WaselPlusPage() {
     setRetentionMessage(`Reminder saved. ${formatRouteReminderSchedule(reminder)}.`);
   };
 
-  if (loading) {
-    return (
-      <Protected>
-        <PageShell>
-          <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}>
-            <Loader2 size={32} className="animate-spin" style={{ color: DS.gold }} />
-          </div>
-        </PageShell>
-      </Protected>
-    );
-  }
-
   return (
     <Protected>
       <PageShell>
@@ -190,8 +113,8 @@ export default function WaselPlusPage() {
           title={tx('waselPlusPage.wasel_plus')}
           titleAr="واصل بلس"
           sub={
-            monthlySavingsJOD && dailyRoute
-              ? `Est. ~${monthlySavingsJOD} JOD/month on ${dailyRoute.label} (based on 22 trips)`
+            monthlySavingsJOD && membership.dailyRoute
+              ? `Save ~${monthlySavingsJOD} JOD/month on ${membership.dailyRoute.label}`
               : 'Credits, passes, and reminders for repeat commuters.'
           }
           color={DS.gold}
@@ -211,28 +134,28 @@ export default function WaselPlusPage() {
           {[
             {
               label: 'Membership',
-              value: membership?.plusActive ? 'Active' : `${PLUS_PRICE_JOD} JOD/mo`,
-              detail: membership?.plusActive ? 'Benefits are on' : 'Tap below to activate',
+              value: membership.plusActive ? 'Active' : `${PLUS_PRICE_JOD} JOD/mo`,
+              detail: membership.plusActive ? 'Benefits are on' : 'Tap below to activate',
               color: DS.gold,
             },
             {
               label: 'Credits',
-              value: String(membership?.movementCredits ?? 0),
-              detail: (membership?.movementCredits ?? 0) > 0 ? 'Earned from trips' : 'Earn on every ride',
+              value: String(membership.movementCredits),
+              detail: membership.movementCredits > 0 ? 'Earned from trips' : 'Earn on every ride',
               color: DS.green,
             },
             {
               label: 'Streak',
-              value: `${membership?.streakDays ?? 0}d`,
+              value: `${membership.streakDays}d`,
               detail: 'Daily activity',
               color: DS.cyan,
             },
             {
               label: 'Tier',
-              value: tierLabel(membership?.loyaltyTier ?? 'starter'),
+              value: tierLabel(membership.loyaltyTier),
               detail: dailySignal
                 ? `${dailySignal.priceQuote.finalPriceJod} JOD daily route`
-                : (commuterPassRoute?.label ?? 'No pass selected'),
+                : (membership.commuterPassRoute?.label ?? 'No pass selected'),
               color: DS.blue,
             },
           ].map(item => (
@@ -247,7 +170,7 @@ export default function WaselPlusPage() {
               }}
             >
               <div
-                style={{ color: item.color, fontWeight: 800, fontSize: '1.18rem', marginBottom: 4 }}
+                style={{ color: item.color, fontWeight: 900, fontSize: '1.18rem', marginBottom: 4 }}
               >
                 {item.value}
               </div>
@@ -281,7 +204,7 @@ export default function WaselPlusPage() {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
               <BadgeDollarSign size={18} color={DS.gold} />
-              <div style={{ color: 'var(--foreground)', fontWeight: 800 }}>{tx('waselPlusPage.your_plan')}</div>
+              <div style={{ color: 'var(--foreground)', fontWeight: 900 }}>{tx('waselPlusPage.your_plan')}</div>
             </div>
             <div style={{ color: DS.sub, fontSize: '0.84rem', lineHeight: 1.65, marginBottom: 18 }}>
               {tx('waselPlusPage.built_for_cheaper_repeat_travel')}
@@ -304,14 +227,14 @@ export default function WaselPlusPage() {
             )}
             <div style={{ display: 'grid', gap: 10 }}>
               {[
-                membership?.plusActive
+                membership.plusActive
                   ? 'Wasel Plus is active.'
                   : `Activate Wasel Plus for ${PLUS_PRICE_JOD} JOD/month.`,
-                commuterPassRoute
-                  ? `Pass: ${commuterPassRoute.label} · ${commuterPassRoute.subscriptionPriceJod} JOD/mo`
+                membership.commuterPassRoute
+                  ? `Pass: ${membership.commuterPassRoute.label} · ${membership.commuterPassRoute.subscriptionPriceJod} JOD/mo`
                   : 'Choose a commuter route below.',
-                dailyRoute
-                  ? `Daily route: ${dailyRoute.label} at ${dailySignal?.priceQuote.finalPriceJod ?? dailyRoute.sharedPriceJod} JOD`
+                membership.dailyRoute
+                  ? `Daily route: ${membership.dailyRoute.label} at ${dailySignal?.priceQuote.finalPriceJod ?? membership.dailyRoute.sharedPriceJod} JOD`
                   : 'Your daily route will appear here.',
               ].map(line => (
                 <div
@@ -332,13 +255,12 @@ export default function WaselPlusPage() {
             </div>
             <button
               onClick={() => {
-                if (membership?.plusActive) {
+                if (membership.plusActive) {
                   handleCancelPlus();
                 } else {
                   handleActivatePlus();
                 }
               }}
-              disabled={plusPending}
               style={{
                 width: '100%',
                 height: 50,
@@ -349,8 +271,7 @@ export default function WaselPlusPage() {
                 color: 'var(--foreground)',
                 fontWeight: 800,
                 fontFamily: DS.F,
-                cursor: plusPending ? 'not-allowed' : 'pointer',
-                opacity: plusPending ? 0.7 : 1,
+                cursor: 'pointer',
                 boxShadow: `0 8px 24px ${DS.gold}35`,
                 display: 'flex',
                 alignItems: 'center',
@@ -358,12 +279,13 @@ export default function WaselPlusPage() {
                 gap: 8,
               }}
             >
-              {plusPending ? (
-                <Loader2 size={16} className="animate-spin" />
-              ) : membership?.plusActive ? (
-                <CheckCircle size={16} />
-              ) : null}
-              {membership?.plusActive ? tx('waselPlusPage.cancel_plan') : `Activate Wasel Plus · ${PLUS_PRICE_JOD} JOD/mo`}
+              {membership.plusActive ? (
+                <>
+                  <CheckCircle size={16} /> {tx('waselPlusPage.cancel_plan')}
+                </>
+              ) : (
+                `Activate Wasel Plus · ${PLUS_PRICE_JOD} JOD/mo`
+              )}
             </button>
           </div>
 
@@ -377,7 +299,7 @@ export default function WaselPlusPage() {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
               <Brain size={18} color={DS.cyan} />
-              <div style={{ color: 'var(--foreground)', fontWeight: 800 }}>{tx('waselPlusPage.benefits')}</div>
+              <div style={{ color: 'var(--foreground)', fontWeight: 900 }}>{tx('waselPlusPage.benefits')}</div>
             </div>
             <div style={{ display: 'grid', gap: 10 }}>
               {habitPrograms.map(program => (
@@ -421,7 +343,7 @@ export default function WaselPlusPage() {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
             <Route size={18} color={DS.green} />
-            <div style={{ color: 'var(--foreground)', fontWeight: 800 }}>
+            <div style={{ color: 'var(--foreground)', fontWeight: 900 }}>
               {tx('waselPlusPage.commuter_passes_on_strategic_corridors')}
             </div>
           </div>
@@ -430,7 +352,7 @@ export default function WaselPlusPage() {
             style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 14 }}
           >
             {featuredCorridors.map(corridor => {
-              const active = commuterPassRoute?.id === corridor.id;
+              const active = membership.commuterPassRoute?.id === corridor.id;
               const liveSignal =
                 routeIntelligence.allSignals.find(s => s.id === corridor.id) ?? null;
               const passPrice = corridor.subscriptionPriceJod;
@@ -485,7 +407,7 @@ export default function WaselPlusPage() {
                       },
                       { label: 'Monthly pass', value: `${passPrice} JOD` },
                       {
-                        label: 'Savings (est.)',
+                        label: 'Savings',
                         value: liveSignal
                           ? `${liveSignal.priceQuote.discountJod} JOD`
                           : `${corridor.savingsPercent}%`,
@@ -567,7 +489,7 @@ export default function WaselPlusPage() {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
               <Route size={18} color={DS.cyan} />
-              <div style={{ color: 'var(--foreground)', fontWeight: 800 }}>
+              <div style={{ color: 'var(--foreground)', fontWeight: 900 }}>
                 {tx('waselPlusPage.suggested_recurring_routes')}
               </div>
             </div>
@@ -684,7 +606,7 @@ export default function WaselPlusPage() {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
               <Sparkles size={18} color={DS.gold} />
-              <div style={{ color: 'var(--foreground)', fontWeight: 800 }}>
+              <div style={{ color: 'var(--foreground)', fontWeight: 900 }}>
                 {tx('waselPlusPage.saved_reminders')}
                 {savedReminders.length > 0 && `(${savedReminders.length})`}
               </div>

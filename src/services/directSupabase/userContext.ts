@@ -114,29 +114,16 @@ export async function getDriverByCanonicalUserId(userId: string): Promise<Driver
 
 export async function ensureDriverForUser(context: UserContext): Promise<DriverRow> {
   if (!context.driver) {
-    // Auto-provision a driver row so a newly-enabled driver can post rides
-    // without waiting for a manual DB insert.
-    const db = getDb();
-    const { data, error } = await db
-      .from('drivers')
-      .insert({
-        user_id: context.user.id,
-        driver_status: 'pending_approval',
-        verification_level: context.user.verification_level ?? 'level_0',
-      })
-      .select('*')
-      .single();
-    if (error) {
-      throw new Error(
-        'Driver profile is not provisioned. Complete driver onboarding and approval before offering rides.',
-      );
-    }
-    return data as DriverRow;
+    // license_number is NOT NULL. The driver row is created by the validated
+    // document-submission transaction, never by the trip-creation path.
+    throw new Error(
+      'Submit your driver license number in Trust Center before offering rides.',
+    );
   }
 
   // Keep pending profiles available to the UI so the driver can review setup
   // status. The trip INSERT RLS policy independently requires operator approval.
-  const allowedStatuses = ['approved', 'online', 'offline', 'busy', 'pending_approval'];
+  const allowedStatuses = ['draft', 'approved', 'online', 'offline', 'busy', 'pending_approval'];
   if (!allowedStatuses.includes(context.driver.driver_status ?? '')) {
     throw new Error(
       'Driver profile is pending approval. You can offer rides after driver verification is approved.',

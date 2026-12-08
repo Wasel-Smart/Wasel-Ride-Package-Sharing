@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { CheckCircle2, ExternalLink, AlertTriangle } from 'lucide-react';
 import type { BusRoute } from '../../../services/bus';
-import { BUS_SCHEDULE_IS_STALE } from '../../../data/jordanBusNetwork';
+import { canBookBusRoute } from '../../../data/jordanBusNetwork';
 import { C,  SH  } from '../../../utils/wasel-ds';
 import { DS, r } from '../../shared/pageShared';
 import { tx } from '../../../locales/tx';
@@ -67,6 +67,8 @@ export function BusBookingForm({
   openBusSupport: () => void;
   ar: boolean;
 }) {
+  const scheduleBookable = canBookBusRoute(activeBus);
+
   const seatOptions = useMemo(() => [
     { value: 'window', label: tx('busPage.window') },
     { value: 'aisle', label: tx('busPage.aisle') },
@@ -138,7 +140,7 @@ export function BusBookingForm({
         </div>
       </div>
       <div style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {BUS_SCHEDULE_IS_STALE && (
+        {!scheduleBookable && (
           <div
             role="alert"
             style={{
@@ -444,7 +446,7 @@ export function BusBookingForm({
         <button
           data-testid="bus-confirm-booking"
           onClick={() => { void handleBusBooking(); }}
-          disabled={bookingDisabled}
+          disabled={bookingDisabled || !scheduleBookable}
           type="button"
           style={{
             width: '100%',
@@ -465,9 +467,11 @@ export function BusBookingForm({
         >
           {bookingBusy
             ? tx('busPage.reserving_seat')
-            : activeBus.seats === 0
-              ? tx('busPage.try_another_departure')
-              : tx('busPage.reserve_seat')}
+            : !scheduleBookable
+              ? (ar ? 'المواعيد غير مؤكدة، الحجز غير متاح' : 'Schedule unverified — booking unavailable')
+              : activeBus.seats === 0
+                ? tx('busPage.try_another_departure')
+                : tx('busPage.reserve_seat')}
         </button>
         <div style={{ color: DS.sub, fontSize: '0.78rem', lineHeight: 1.55 }}>
           {activeBus.seats === 0
@@ -489,7 +493,7 @@ export function BusBookingForm({
             }}
           >
             <ExternalLink size={14} />
-            {tx('busPage.official_schedule_verified')}
+            {scheduleBookable ? tx('busPage.official_schedule_verified') : (ar ? 'المواعيد غير مؤكدة' : 'Schedule unverified')}
             {activeBus.lastVerifiedAt}
           </a>
         )}

@@ -42,6 +42,8 @@ describe('driver documents step (fallback status)', () => {
       role: 'driver',
       verificationLevel: 'level_3',
       driverStatus: 'approved',
+      verified: true,
+      driverDocumentsSubmitted: true,
     }).steps.driverDocuments;
     expect(step.state).toBe('completed');
   });

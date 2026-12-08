@@ -3,9 +3,7 @@ import { getAuthCallbackUrl, resolveAuthRedirectOrigin } from '../utils/env';
 import { supabase } from '../utils/supabase/client';
 import { requestEdgeJson, runBackendWorkflow } from './backendWorkflow';
 import {
-  confirmDirectTrustPhoneVerification,
   enableDirectTrustDriverMode,
-  startDirectTrustPhoneVerification,
   submitDirectTrustDriverDocuments,
 } from './directSupabase';
 import { buildFallbackTrustCenterStatus, type ReviewHistoryItem, type TrustCenterStatus } from './trustCenterModel';
@@ -49,8 +47,8 @@ export interface DriverDocumentsPayload {
 
 export async function getTrustCenterStatus ( user?: WaselUser | null ): Promise<TrustCenterStatus> {
   if ( !supabase ) {
-    if ( user ) { return buildFallbackTrustCenterStatus( user ); }
-    throw new Error( 'Supabase client is not initialised' );
+    if ( user?.backendMode === 'demo' ) { return buildFallbackTrustCenterStatus( user ); }
+    throw new Error( 'Live Trust Center is unavailable because Supabase is not initialised.' );
   }
 
   let session;
@@ -58,13 +56,13 @@ export async function getTrustCenterStatus ( user?: WaselUser | null ): Promise<
     const result = await supabase.auth.getSession();
     session = result.data?.session ?? null;
   } catch {
-    if ( user ) { return buildFallbackTrustCenterStatus( user ); }
-    throw new Error( 'Unable to verify your session. Please sign in again.' );
+    if ( user?.backendMode === 'demo' ) { return buildFallbackTrustCenterStatus( user ); }
+    throw new Error( 'Unable to verify your live session. Please sign in again.' );
   }
 
   if ( !session ) {
-    if ( user ) { return buildFallbackTrustCenterStatus( user ); }
-    throw new Error( 'Not authenticated' );
+    if ( user?.backendMode === 'demo' ) { return buildFallbackTrustCenterStatus( user ); }
+    throw new Error( 'Not authenticated. Live driver status cannot be verified.' );
   }
 
   try {
@@ -75,7 +73,9 @@ export async function getTrustCenterStatus ( user?: WaselUser | null ): Promise<
     } );
     return payload.status;
   } catch ( error ) {
-    if ( user ) {
+    // Never substitute cached client state for the live compliance decision.
+    // In production, an unavailable status endpoint must remain visibly unknown.
+    if ( user?.backendMode === 'demo' ) {
       return buildFallbackTrustCenterStatus( user );
     }
     throw new Error( toErrorMessage( error ), { cause: error } );
@@ -121,7 +121,9 @@ export async function startTrustPhoneVerification ( payload: StartPhoneVerificat
   }>( {
     operation: 'Phone verification start',
     authMode: 'required',
-    fallbackPolicy: 'authenticated-rpc',
+    // Phone codes must be sent by the trusted edge function. The direct DB
+    // fallback cannot deliver an SMS and must never create a fake OTP session.
+    fallbackPolicy: 'never',
     operationType: 'write',
     edge: context =>
       requestEdgeJson( {
@@ -132,10 +134,6 @@ export async function startTrustPhoneVerification ( payload: StartPhoneVerificat
         context,
         operation: 'Phone verification start',
       } ),
-    fallback: async context => {
-      const userId = context.userId ?? ( await getTrustUserId() );
-      return startDirectTrustPhoneVerification( userId, payload.phoneNumber );
-    },
   } );
 
   return response;
@@ -148,7 +146,8 @@ export async function confirmTrustPhoneVerification ( payload: ConfirmPhoneVerif
   }>( {
     operation: 'Phone verification confirmation',
     authMode: 'required',
-    fallbackPolicy: 'authenticated-rpc',
+    // Verification must be checked by the provider or trusted edge service.
+    fallbackPolicy: 'never',
     operationType: 'write',
     edge: context =>
       requestEdgeJson( {
@@ -159,10 +158,6 @@ export async function confirmTrustPhoneVerification ( payload: ConfirmPhoneVerif
         context,
         operation: 'Phone verification confirmation',
       } ),
-    fallback: async context => {
-      const userId = context.userId ?? ( await getTrustUserId() );
-      return confirmDirectTrustPhoneVerification( userId, payload.code );
-    },
   } );
 
   return response;
@@ -175,6 +170,9 @@ export async function enableTrustDriverMode () {
   }>( {
     operation: 'Driver mode enablement',
     authMode: 'required',
+    // This operation is a single authenticated, authorization-checked RPC.
+    // It is safe to fall back to the caller-bound database function even when
+    // general direct table-write fallback is disabled in production.
     fallbackPolicy: 'authenticated-rpc',
     operationType: 'write',
     edge: context =>
@@ -201,7 +199,7 @@ export async function submitTrustDriverDocuments ( payload: DriverDocumentsPaylo
   }>( {
     operation: 'Driver documents submission',
     authMode: 'required',
-    fallbackPolicy: 'authenticated-rpc',
+    fallbackPolicy: 'always',
     operationType: 'write',
     edge: context =>
       requestEdgeJson( {

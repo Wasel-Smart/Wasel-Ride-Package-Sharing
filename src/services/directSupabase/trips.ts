@@ -209,7 +209,9 @@ export async function getDirectTripById(tripId: string): Promise<TripSearchResul
 
 export async function getDirectDriverTrips(userId: string): Promise<TripSearchResult[]> {
   const context = await buildUserContext(userId);
-  const driver = await ensureDriverForUser(context);
+  // Users without a submitted driver record have no driver trips yet.
+  if (!context.driver) {return [];}
+  const driver = context.driver;
   const db = getDb();
   const { data, error } = await db
     .from('trips')
@@ -230,6 +232,18 @@ export async function createDirectTrip(
 ): Promise<TripSearchResult> {
   const context = await buildUserContext(userId);
   const driver = await ensureDriverForUser(context);
+  const driverStatus = String(driver.driver_status ?? '').toLowerCase();
+  const backgroundStatus = String(driver.background_check_status ?? '').toLowerCase();
+  const verificationLevel = String(driver.verification_level ?? context.user.verification_level ?? 'level_0');
+  const hasLicense = typeof driver.license_number === 'string' && driver.license_number.trim().length >= 4;
+  const approved =
+    hasLicense &&
+    verificationLevel === 'level_3' &&
+    ['approved', 'online', 'offline', 'busy'].includes(driverStatus) &&
+    ['approved', 'verified'].includes(backgroundStatus);
+  if (!approved) {
+    throw new Error('Driver approval is required before publishing rides. Check your document status in Trust Center.');
+  }
   const db = getDb();
   const vehicleParts = (tripData.carModel ?? '').trim().split(/\s+/).filter(Boolean);
   const [vehicleMake = null, ...vehicleRest] = vehicleParts;

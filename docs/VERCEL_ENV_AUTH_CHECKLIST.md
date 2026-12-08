@@ -21,12 +21,13 @@ Mark each as **Production** environment. Server-only vars must NOT have the `VIT
 
 ## Required for OAuth (Google / Facebook)
 
-| Variable | Value | Scope |
-|---|---|---|
-| `SUPABASE_AUTH_GOOGLE_CLIENT_ID` | `631682127784-k348s2idi8lklci5uiu0o9kc4gi7o6nj.apps.googleusercontent.com` | Server |
-| `SUPABASE_AUTH_GOOGLE_CLIENT_SECRET` | *(your Google OAuth secret)* | Server |
-| `SUPABASE_AUTH_FACEBOOK_CLIENT_ID` | `2154021471813673` | Server |
-| `SUPABASE_AUTH_FACEBOOK_CLIENT_SECRET` | *(your Facebook App secret)* | Server |
+Configure provider credentials in **Supabase Dashboard → Authentication → Sign In / Providers**. Do not put Google or Facebook client secrets in Vercel or any `VITE_*` variable.
+
+- Google: enable the provider and enter the Google OAuth Web Client ID and Client Secret.
+- Facebook: enable the provider and enter the Facebook App ID and App Secret.
+- The provider-facing callback URL for both providers is:
+  `https://abkppuprydocccriuitk.supabase.co/auth/v1/callback`
+- Register that exact callback URL in Google Cloud Console and Meta for Developers.
 
 ## Required in Supabase Dashboard (not Vercel)
 

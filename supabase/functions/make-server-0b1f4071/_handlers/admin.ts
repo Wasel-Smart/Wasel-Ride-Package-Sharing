@@ -95,7 +95,7 @@ export async function handleAdminListUsers ( request: Request ) {
     .order ( 'created_at', { ascending: false } )
     .range ( from, to );
 
-  if ( error ) {return json ( { error: 'Internal server error' }, 500 );}
+  if ( error ) {return json ( { error: error.message }, 500 );}
 
   return json ( { data: data ?? [], meta: { total: toCount ( count ), page, limit } } );
 }
@@ -132,7 +132,7 @@ export async function handleAdminSetUserStatus ( request: Request, userId: strin
     .select ( USER_LIST_COLUMNS )
     .maybeSingle ();
 
-  if ( error ) {return json ( { error: 'Internal server error' }, 500 );}
+  if ( error ) {return json ( { error: error.message }, 500 );}
   if ( !data ) {return json ( { error: 'User not found' }, 404 );}
 
   return json ( { data } );
@@ -159,7 +159,7 @@ export async function handleAdminListDisputes ( request: Request ) {
     .order ( 'created_at', { ascending: false } )
     .range ( from, to );
 
-  if ( error ) {return json ( { error: 'Internal server error' }, 500 );}
+  if ( error ) {return json ( { error: error.message }, 500 );}
 
   return json ( { data: data ?? [], meta: { total: toCount ( count ), page, limit } } );
 }
@@ -215,7 +215,7 @@ export async function handleAdminResolveDispute ( request: Request, disputeId: s
     .select ( DISPUTE_LIST_COLUMNS )
     .single ();
 
-  if ( error ) {return json ( { error: 'Internal server error' }, 500 );}
+  if ( error ) {return json ( { error: error.message }, 500 );}
 
   return json ( { data } );
 }
@@ -307,13 +307,18 @@ export async function handleAdminListPendingDrivers ( request: Request ) {
   const { data, error } = await admin
     .from ( 'drivers' )
     .select (
-      'driver_id, user_id, driver_status, verification_level, background_check_status, created_at, updated_at',
+      'driver_id, user_id, license_number, driver_status, verification_level, background_check_status, created_at, updated_at',
     )
     .eq ( 'driver_status', 'pending_approval' )
+    .not ( 'license_number', 'is', null )
+    .neq ( 'license_number', '' )
     .order ( 'created_at', { ascending: false } );
 
-  if ( error ) {return json ( { error: 'Internal server error' }, 500 );}
-  return json ( { drivers: data ?? [] } );
+  if ( error ) {return json ( { error: error.message }, 500 );}
+  const drivers = ( data ?? [] ).filter(
+    ( driver ) => typeof driver.license_number === 'string' && driver.license_number.trim().length >= 4,
+  );
+  return json ( { drivers } );
 }
 
 export async function handleAdminApproveDriver ( request: Request, driverId: string ) {
@@ -329,10 +334,24 @@ export async function handleAdminApproveDriver ( request: Request, driverId: str
   }
 
   const admin = getAdminClient ();
+  const { data: submittedDriver, error: lookupError } = await admin
+    .from ( 'drivers' )
+    .select ( 'driver_id, user_id, license_number, driver_status' )
+    .eq ( 'driver_id', driverId )
+    .maybeSingle ();
+
+  if ( lookupError ) {return json ( { error: lookupError.message }, 500 );}
+  if ( !submittedDriver ) {return json ( { error: 'Driver record not found' }, 404 );}
+  if ( typeof submittedDriver.license_number !== 'string' || submittedDriver.license_number.trim().length < 4 ) {
+    return json ( { error: 'A valid driver license number must be submitted before approval.' }, 409 );
+  }
+  if ( submittedDriver.driver_status !== 'pending_approval' ) {
+    return json ( { error: 'Only drivers awaiting document review can be approved.' }, 409 );
+  }
+
   const now = new Date ().toISOString ();
-  // Approval is the single operator decision that clears a driver: it marks the
-  // driver approved, records the document review as verified, and lifts the
-  // account to level_3 so every gate that reads the level agrees with the status.
+  // Approval is the single operator decision that clears a submitted driver:
+  // the driver record, background review, and verification level move together.
   const { data, error } = await admin
     .from ( 'drivers' )
     .update ( {
@@ -345,7 +364,7 @@ export async function handleAdminApproveDriver ( request: Request, driverId: str
     .select ( '*' )
     .single ();
 
-  if ( error ) {return json ( { error: 'Internal server error' }, 500 );}
+  if ( error ) {return json ( { error: error.message }, 500 );}
 
   if ( data?.user_id ) {
     const { error: userError } = await admin
@@ -358,6 +377,7 @@ export async function handleAdminApproveDriver ( request: Request, driverId: str
       .from ( 'verification_records' )
       .update ( { document_status: 'verified', verification_level: 'level_3', failure_reason: null, updated_at: now } )
       .eq ( 'user_id', data.user_id )
+      .eq ( 'provider_reference', 'driver_documents' )
       .eq ( 'document_status', 'pending' );
   }
 

@@ -57,9 +57,14 @@ export function mapProfileFromContext(
 ): RawProfile {
   // "Verified" means an approved driver: an operator has cleared the submitted
   // driver documents. There is no third-party identity provider in this flow.
+  const driverStatus = String(context.driver?.driver_status ?? '').toLowerCase();
+  const backgroundStatus = String(context.driver?.background_check_status ?? '').toLowerCase();
+  const driverVerificationLevel = String(context.driver?.verification_level ?? context.user.verification_level ?? 'level_0');
   const verifiedDriver =
-    context.driver?.driver_status === 'approved' ||
-    resolveVerificationLevel(context) === 'level_3';
+    Boolean(context.driver?.license_number?.trim()) &&
+    driverVerificationLevel === 'level_3' &&
+    ['approved', 'online', 'offline', 'busy'].includes(driverStatus) &&
+    ['approved', 'verified'].includes(backgroundStatus);
   const walletBalance = toNumber(context.wallet?.balance, 0);
   const tripCount = toNumber(stats?.tripCount, 0);
   const rating = toNumber(stats?.rating, 5);
@@ -87,6 +92,7 @@ export function mapProfileFromContext(
     avatar_url: context.user.avatar_url ?? null,
     two_factor_enabled: Boolean(context.user.two_factor_enabled),
     driver_status: context.driver?.driver_status ?? null,
+    driver_documents_submitted: Boolean(context.driver?.license_number?.trim()),
     created_at: context.user.created_at ?? null,
   };
 }
@@ -107,6 +113,12 @@ export function buildTrustLikeUser(profile: RawProfile) {
   return {
     role,
     verificationLevel,
+    driverStatus: profile.driver_status ?? undefined,
+    verified: Boolean(profile.verified),
+    driverDocumentsSubmitted:
+      typeof profile.driver_documents_submitted === 'boolean'
+        ? profile.driver_documents_submitted
+        : undefined,
     walletStatus:
       profile.wallet_status === 'frozen' ||
       profile.wallet_status === 'limited' ||

@@ -353,11 +353,10 @@ export async function handleSubmitDriverDocuments ( request: Request ) {
     return json( { error: driverLookupError.message }, 500 );
   }
 
-  // Submitting documents moves the account to level_2 ("under review"). Only an
-  // operator approval reaches level_3, and a resubmission never downgrades an
-  // account that is already level_3.
+  // A new submission or resubmission always returns the account to level_2.
+  // Keeping level_3 on a pending record would misrepresent the review outcome.
   const currentLevel = String( auth.canonicalUser.verification_level ?? 'level_0' );
-  const nextLevel = currentLevel === 'level_3' ? 'level_3' : 'level_2';
+  const nextLevel = 'level_2';
 
   const baseDriverPatch = {
     license_number: licenseNumber,
