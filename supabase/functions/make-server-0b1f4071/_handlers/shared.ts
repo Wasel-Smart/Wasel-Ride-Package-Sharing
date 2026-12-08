@@ -1023,15 +1023,10 @@ export async function ensureCanonicalUserForAuth (
   if ( error ) {throw error;}
 
   try {
+    const walletUserId = String( data.auth_user_id ?? data.id );
     await admin
       .from( 'wallets' )
-      .insert( {
-        user_id: data.id,
-        balance: 0,
-        pending_balance: 0,
-        wallet_status: 'active',
-        currency_code: 'JOD',
-      } );
+      .insert( { user_id: walletUserId } );
   } catch {
     // Wallet creation is best-effort; profile creation remains valid without it.
   }
