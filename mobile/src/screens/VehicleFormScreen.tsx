@@ -69,8 +69,8 @@ export default function VehicleFormScreen() {
       } else {
         await apiClient.post('vehicles', { driver_id: user.id, ...payload });
       }
-      // Notify parent screen (DriverScreen) to refresh steps
-      navigation.navigate('DriverScreen' as any);
+      // Return to the calling screen so it can refresh its driver checklist.
+      navigation.goBack();
     } catch (e) {
       Alert.alert('خطأ', 'فشل حفظ بيانات المركبة');
     }
