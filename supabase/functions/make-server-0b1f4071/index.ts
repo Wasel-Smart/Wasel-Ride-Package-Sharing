@@ -40,7 +40,7 @@ import {
 import { handleSubmitReview } from './_handlers/reviews.ts';
 import {
   handleStripeWebhook, handleCliqWebhook, handleResendWebhook, handleTwilioWebhook, handleSendSmsHook } from './_handlers/webhooks.ts';
-import { logEvent, logHttpRequest } from './_shared/observability.ts';
+import { logHttpRequest } from './_shared/observability.ts';
 
 import {
   handleEnableDriverMode,
