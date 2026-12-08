@@ -18,12 +18,12 @@ describe('getHttpStatus', () => {
 
 describe('isRetryableStatus', () => {
   it('does not retry client errors, except timeout and rate limit', () => {
-    for (const s of [400, 401, 403, 404, 409, 422]) expect(isRetryableStatus(s)).toBe(false);
+    for (const s of [400, 401, 403, 404, 409, 422]) { expect(isRetryableStatus(s)).toBe(false); }
     expect(isRetryableStatus(408)).toBe(true);
     expect(isRetryableStatus(429)).toBe(true);
   });
   it('retries server errors and unknown failures', () => {
-    for (const s of [500, 502, 503, 504, undefined]) expect(isRetryableStatus(s)).toBe(true);
+    for (const s of [500, 502, 503, 504, undefined]) { expect(isRetryableStatus(s)).toBe(true); }
   });
 });
 
