@@ -17,6 +17,8 @@ type PackageTrackPanelProps = {
   recentPackages: PackageRequest[];
   onSearch: () => void;
   onVerificationAction: (action: 'share_code' | 'confirm_pickup' | 'confirm_delivery') => void;
+  onCancelPackage?: (pkg: PackageRequest) => void | Promise<void>;
+  onDisputePackage?: (pkg: PackageRequest, reason: string) => void | Promise<void>;
   onOpenSupport: () => void;
   onOpenRecent: (item: PackageRequest) => void;
 };
@@ -51,6 +53,7 @@ function statusLabel(status: string, ar: boolean): string {
     in_transit: 'بالطريق',
     delivered: 'تم التسليم',
     cancelled: 'ملغي',
+    disputed: 'متنازع عليه',
   };
   return labels[status] ?? status.replace('_', ' ');
 }
@@ -75,6 +78,8 @@ export function PackageTrackPanel({
   recentPackages,
   onSearch,
   onVerificationAction,
+  onCancelPackage,
+  onDisputePackage,
   onOpenSupport,
   onOpenRecent,
 }: PackageTrackPanelProps) {
@@ -444,6 +449,49 @@ export function PackageTrackPanel({
             >
               {tx('packageTrackPanel.report_an_issue')}
             </button>
+            {onCancelPackage && (trackedPackage.status === 'searching' || trackedPackage.status === 'matched') && (
+              <button
+                type="button"
+                disabled={busyState === 'tracking'}
+                onClick={() => { void onCancelPackage(trackedPackage); }}
+                style={{
+                  padding: '10px 16px',
+                  borderRadius: '99px',
+                  border: `1px solid ${DS.red ?? '#ef4444'}55`,
+                  background: 'transparent',
+                  color: DS.red ?? '#ef4444',
+                  cursor: busyState === 'tracking' ? 'wait' : 'pointer',
+                  fontFamily: DS.F,
+                  fontWeight: 700,
+                }}
+              >
+                {ar ? 'إلغاء الطرد' : 'Cancel package'}
+              </button>
+            )}
+            {onDisputePackage && (trackedPackage.status === 'matched' || trackedPackage.status === 'in_transit') && (
+              <button
+                type="button"
+                disabled={busyState === 'tracking'}
+                onClick={() => {
+                  void onDisputePackage(
+                    trackedPackage,
+                    ar ? 'مشكلة في حالة الطرد أو التسليم' : 'Parcel or handoff issue reported by user',
+                  );
+                }}
+                style={{
+                  padding: '10px 16px',
+                  borderRadius: '99px',
+                  border: `1px solid ${DS.gold}55`,
+                  background: 'transparent',
+                  color: DS.gold,
+                  cursor: busyState === 'tracking' ? 'wait' : 'pointer',
+                  fontFamily: DS.F,
+                  fontWeight: 700,
+                }}
+              >
+                {ar ? 'فتح نزاع' : 'Open dispute'}
+              </button>
+            )}
           </div>
           {trackedPackage.timeline.map((step, index) => (
             <div key={index} style={{ display: 'flex', gap: 12, marginBottom: 12 }}>

@@ -1,7 +1,19 @@
+const path = require('path');
 const { getDefaultConfig } = require('expo/metro-config');
 const path = require('path');
 
-const config = getDefaultConfig(__dirname);
+const projectRoot = __dirname;
+const workspaceRoot = path.resolve(projectRoot, '..');
+const sharedPackageRoot = path.resolve(workspaceRoot, 'packages/shared');
+
+const config = getDefaultConfig(projectRoot);
+
+// Watch monorepo shared package so Metro resolves ../../packages/shared/* imports
+config.watchFolders = [sharedPackageRoot];
+config.resolver.nodeModulesPaths = [
+  path.resolve(projectRoot, 'node_modules'),
+  path.resolve(workspaceRoot, 'node_modules'),
+];
 
 // The mobile app imports shared design tokens from the repository workspace.
 // Metro only watches `mobile/` by default, so include the workspace root for

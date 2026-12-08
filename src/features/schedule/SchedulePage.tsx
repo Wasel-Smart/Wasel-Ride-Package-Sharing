@@ -631,8 +631,7 @@ export function SchedulePage() {
       ) : upcoming.length > 0 ? (
         <SectionCard title={t('scheduleExpanded.upcoming')} contentPadding="0">
           <div style={{ display: 'grid', gap: 0 }}>
-            {upcoming.map(item => {
-              return (
+            {upcoming.map(item => (
                 <ScheduleItemCard
                   key={item.id}
                   item={item}
@@ -643,8 +642,7 @@ export function SchedulePage() {
                   onDismissCancel={() => void setCancellingId(null)}
                   t={t}
                 />
-              );
-            })}
+              ))}
           </div>
         </SectionCard>
       ) : !loading ? (

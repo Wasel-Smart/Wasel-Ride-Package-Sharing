@@ -10,7 +10,7 @@ export function WaselRouteTransition({ children }: { children: ReactNode }) {
   const navigationType = useNavigationType();
 
   useEffect(() => {
-    if (navigationType === 'POP') return;
+    if (navigationType === 'POP') {return;}
     const doc = document as Document & { startViewTransition?: (cb: () => void) => void };
     if (typeof doc.startViewTransition === 'function') {
       doc.startViewTransition(() => {});

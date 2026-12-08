@@ -56,8 +56,7 @@ import {
   type TrustStepState,
 } from '../../services/trustCenterModel';
 import { evaluateTrustCapability } from '../../services/trustRules';
-import { getDriverReadinessSummary } from '../../services/driverOnboarding';
-import { C, F, R, SH, SPACE, TYPE, GRAD_AURORA } from '../../utils/wasel-ds';
+import { C, F, GRAD_AURORA, R, SH, SPACE, TYPE } from '../../utils/wasel-ds';
 
 function toErrorMessage ( error: unknown ): string {
   if ( error instanceof Error ) { return error.message; }
@@ -183,14 +182,13 @@ export default function TrustCenterPage () {
   const [ onboardingDismissed, setOnboardingDismissed ] = useState( false );
   const [ pendingSync, setPendingSync ] = useState( false );
   const [ driverActionError, setDriverActionError ] = useState<string | null>( null );
-  const [ statusLoadError, setStatusLoadError ] = useState<string | null>( null );
   const previousStatusRef = useRef<TrustCenterStatus | null>( null );
 
   const fallbackStatus = useMemo(
     () => ( user ? buildFallbackTrustCenterStatus( user ) : null ),
     [ user ],
   );
-  const effectiveStatus = trustStatus ?? ( user?.backendMode === 'demo' ? fallbackStatus : null );
+  const effectiveStatus = trustStatus ?? fallbackStatus;
 
   useEffect( () => {
     setPhoneInput( user?.phone ?? '' );
@@ -204,21 +202,6 @@ export default function TrustCenterPage () {
     if ( existingLicense && !licenseNumber ) { setLicenseNumber( existingLicense ); }
   }, [ effectiveStatus, licenseNumber ] );
 
-  useEffect( () => {
-    const refreshProfileOnReturn = () => {
-      if ( document.visibilityState === 'hidden' ) { return; }
-      void refreshProfile().catch( () => {
-        // Keep the server-side trust decision authoritative when offline.
-      } );
-    };
-    window.addEventListener( 'focus', refreshProfileOnReturn );
-    document.addEventListener( 'visibilitychange', refreshProfileOnReturn );
-    return () => {
-      window.removeEventListener( 'focus', refreshProfileOnReturn );
-      document.removeEventListener( 'visibilitychange', refreshProfileOnReturn );
-    };
-  }, [ refreshProfile ] );
-
   const reloadTrustStatus = useCallback( async ( silent = false ) => {
     if ( !user ) { return; }
     if ( !silent ) { setStatusLoading( true ); }
@@ -227,19 +210,12 @@ export default function TrustCenterPage () {
       const nextStatus = await getTrustCenterStatus( user );
       setTrustStatus( nextStatus );
       previousStatusRef.current = nextStatus;
-      setStatusLoadError( null );
     } catch ( error ) {
-      if ( user.backendMode === 'demo' ) {
-        const fallback = buildFallbackTrustCenterStatus( user );
-        setTrustStatus( fallback );
-        previousStatusRef.current = fallback;
-      } else {
-        setTrustStatus( null );
-        previousStatusRef.current = null;
-        setStatusLoadError( toErrorMessage( error ) );
-      }
+      const fallback = buildFallbackTrustCenterStatus( user );
+      setTrustStatus( fallback );
+      previousStatusRef.current = fallback;
       if ( !silent ) {
-        console.warn( '[Trust Center] Live status could not be loaded:', error );
+        console.warn( '[Trust Center] Using fallback status:', error );
       }
     } finally {
       if ( !silent ) { setStatusLoading( false ); }
@@ -314,7 +290,6 @@ export default function TrustCenterPage () {
   ];
   const unlockedCount = capabilityRows.filter( item => item.gate.allowed ).length;
   const lockedCapabilities = capabilityRows.filter( item => !item.gate.allowed );
-  const driverReadiness = getDriverReadinessSummary( user );
   const walletStep = effectiveStatus?.steps.walletStanding;
   const walletTone =
     walletStep?.meta.walletStatus === 'closed'
@@ -417,6 +392,9 @@ export default function TrustCenterPage () {
       }
       await refreshProfile();
       await reloadTrustStatus( true );
+      window.setTimeout( () => {
+        document.getElementById( 'phone-code' )?.focus();
+      }, 150 );
     }, ( current ) => applyOptimisticStepUpdate( current, 'phone', 'in_progress' ) );
   };
 
@@ -437,6 +415,12 @@ export default function TrustCenterPage () {
       await refreshProfile();
       await reloadTrustStatus( true );
       toast.success( t( 'trustCenterExpanded.confirmPhone' ) );
+      window.setTimeout( () => {
+        if ( driverStep?.state !== 'completed' ) {
+          documentsRef.current?.scrollIntoView( { behavior: 'smooth', block: 'center' } );
+          document.getElementById( 'driver-license' )?.focus();
+        }
+      }, 200 );
     }, ( current ) => applyOptimisticStepUpdate( current, 'phone', 'completed' ) );
   };
 
@@ -460,8 +444,13 @@ export default function TrustCenterPage () {
         await safeRefreshProfile();
         await reloadTrustStatus( true );
         window.setTimeout( () => {
-          documentsRef.current?.scrollIntoView( { behavior: 'smooth', block: 'center' } );
-          document.getElementById( 'driver-license' )?.focus();
+          if ( phoneStep?.state !== 'completed' ) {
+            contactRef.current?.scrollIntoView( { behavior: 'smooth', block: 'center' } );
+            document.getElementById( 'phone-number' )?.focus();
+          } else {
+            documentsRef.current?.scrollIntoView( { behavior: 'smooth', block: 'center' } );
+            document.getElementById( 'driver-license' )?.focus();
+          }
         }, 200 );
       },
       ( current ) => {
@@ -495,36 +484,26 @@ export default function TrustCenterPage () {
   };
 
   const handleSubmitDriverDocuments = async () => {
-    if ( licenseNumber.trim().length < 6 ) {
-      setValidationErrors( ( prev ) => ( { ...prev, licenseNumber: t( 'trustCenterExpanded.validationTooShort' ).replace( '{min}', '6' ) } ) );
+    if ( licenseNumber.trim().length < 4 ) {
+      setValidationErrors( ( prev ) => ( { ...prev, licenseNumber: t( 'trustCenterExpanded.validationTooShort' ).replace( '{min}', '4' ) } ) );
       return;
     }
     setValidationErrors( ( prev ) => ( { ...prev, licenseNumber: null } ) );
 
-    setConfirmState( {
-      open: true,
-      title: t( 'trustCenterExpanded.driverDocumentsTitle' ),
-      description:
-        t( 'trustCenterExpanded.submitDocuments' ) + '. ' + t( 'trustCenterExpanded.reviewFlowBelow' ),
-      onConfirm: async () => {
-        setConfirmState( prev => ( { ...prev, open: false } ) );
-        await runAction( 'driver-documents', async () => {
-          await submitTrustDriverDocuments( {
-            licenseNumber: licenseNumber.trim(),
-            documentReference: driverDocumentReference.trim() || undefined,
-          } );
-          updateUser( {
-            verificationLevel: 'level_2',
-            driverStatus: 'pending_approval',
-            driverDocumentsSubmitted: true,
-          } );
-          await safeRefreshProfile();
-          await reloadTrustStatus( true );
-          await loadReviewHistory();
-          toast.success( t( 'trustCenterExpanded.submitDocuments' ) );
-        }, ( current ) => applyOptimisticStepUpdate( current, 'driver_documents', 'in_progress' ) );
-      },
-    } );
+    await runAction( 'driver-documents', async () => {
+      await submitTrustDriverDocuments( {
+        licenseNumber: licenseNumber.trim(),
+        documentReference: driverDocumentReference.trim() || undefined,
+      } );
+      updateUser( { verificationLevel: 'level_2', driverStatus: 'pending_approval' } );
+      await reloadTrustStatus( true );
+      await safeRefreshProfile();
+      await loadReviewHistory();
+      toast.success( t( 'trustCenterExpanded.submitDocuments' ) );
+      window.setTimeout( () => {
+        workflowRef.current?.scrollIntoView( { behavior: 'smooth', block: 'start' } );
+      }, 200 );
+    }, ( current ) => applyOptimisticStepUpdate( current, 'driver_documents', 'in_progress' ) );
   };
 
   const emailStep = effectiveStatus?.steps.email;
@@ -585,7 +564,15 @@ export default function TrustCenterPage () {
               accent={ heroAccent }
               actions={
                 <>
-                  <WaselButton onClick={ () => { void handleNextAction(); } } variant="primary">
+                  { !effectiveStatus?.nextStepId && effectiveStatus && (
+                    <WaselButton onClick={ () => { nav( '/offer-ride' ); } } variant="primary">
+                      { t( 'trustCenterExpanded.postRides' ) }
+                    </WaselButton>
+                  ) }
+                  <WaselButton
+                    onClick={ () => { void handleNextAction(); } }
+                    variant={ !effectiveStatus?.nextStepId && effectiveStatus ? 'outline' : 'primary' }
+                  >
                     { effectiveStatus?.nextStepId
                       ? t( 'trustCenterExpanded.openNextStep' )
                       : t( 'trustCenterExpanded.reviewSteps' ) }
@@ -594,10 +581,7 @@ export default function TrustCenterPage () {
                     variant="outline"
                     loading={ statusLoading }
                     onClick={ () => {
-                      void ( async () => {
-                        await safeRefreshProfile();
-                        await reloadTrustStatus();
-                      } )();
+                      void reloadTrustStatus();
                     } }
                   >
                     { t( 'trustCenterExpanded.refreshStatus' ) }
@@ -684,103 +668,11 @@ export default function TrustCenterPage () {
               </div>
             ) }
 
-            { statusLoadError && user.backendMode !== 'demo' ? (
-              <div
-                role="alert"
-                style={ {
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: SPACE[ 3 ],
-                  padding: SPACE[ 4 ],
-                  marginBottom: SPACE[ 4 ],
-                  borderRadius: R.lg,
-                  border: '1px solid var(--destructive)',
-                  color: 'var(--foreground)',
-                  background: 'var(--destructive)12',
-                  fontSize: TYPE.size.sm,
-                } }
-              >
-                <span>
-                  { ar
-                    ? 'تعذر التحقق من حالة الثقة المباشرة. لم نعرض حالة قديمة أو نفترض الموافقة.'
-                    : 'Live Trust Center status could not be verified. No cached status or assumed approval is being shown.' }
-                </span>
-                <WaselButton
-                  variant="outline"
-                  onClick={ () => { void reloadTrustStatus(); } }
-                  loading={ statusLoading }
-                  disabled={ statusLoading }
-                >
-                  { ar ? 'إعادة المحاولة' : 'Retry status' }
-                </WaselButton>
-              </div>
-            ) : null }
-
-            { effectiveStatus && ( user.role === 'driver' || user.role === 'both' ) ? (
-              <section
-                aria-label={ ar ? 'تقدم تفعيل السائق' : 'Driver activation progress' }
-                style={ {
-                  display: 'grid',
-                  gap: SPACE[ 2 ],
-                  padding: SPACE[ 4 ],
-                  marginBottom: SPACE[ 4 ],
-                  borderRadius: R.lg,
-                  border: '1px solid var(--border)',
-                  background: 'var(--card)',
-                } }
-              >
-                <div style={ { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: SPACE[ 3 ] } }>
-                  <div style={ { display: 'grid', gap: 4 } }>
-                    <strong style={ { color: 'var(--foreground)', fontFamily: F, fontSize: TYPE.size.sm } }>
-                      { ar ? 'تقدم تفعيل السائق' : 'Driver activation progress' }
-                    </strong>
-                    <span style={ { color: 'var(--muted-foreground)', fontFamily: F, fontSize: TYPE.size.xs } }>
-                      { driverReadiness.completedSteps } / { driverReadiness.totalSteps } { ar ? 'فحوصات مكتملة' : 'checks completed' }
-                    </span>
-                  </div>
-                  <strong style={ { color: C.green, fontVariantNumeric: 'tabular-nums', fontSize: TYPE.size.lg } }>
-                    { driverReadiness.progressPercent }%
-                  </strong>
-                </div>
-                <div
-                  role="progressbar"
-                  aria-valuemin={ 0 }
-                  aria-valuemax={ 100 }
-                  aria-valuenow={ driverReadiness.progressPercent }
-                  aria-valuetext={
-                    ar
-                      ? `${ driverReadiness.completedSteps } من ${ driverReadiness.totalSteps } فحوصات تفعيل مكتملة`
-                      : `${ driverReadiness.completedSteps } of ${ driverReadiness.totalSteps } activation checks completed`
-                  }
-                  style={ { height: 8, borderRadius: 99, overflow: 'hidden', background: 'var(--secondary)' } }
-                >
-                  <div
-                    style={ {
-                      width: `${ driverReadiness.progressPercent }%`,
-                      height: '100%',
-                      borderRadius: 99,
-                      background: C.green,
-                      transition: 'width 220ms ease',
-                    } }
-                  />
-                </div>
-                <span style={ { color: 'var(--muted-foreground)', fontFamily: F, fontSize: TYPE.size.xs, lineHeight: 1.5 } }>
-                  { ar
-                    ? 'هذه النسبة تقيس اكتمال خطوات تفعيل السائق فقط. درجة الثقة منفصلة، ولا تمنح الموافقة على المستندات.'
-                    : 'This percentage measures completed driver-activation checks only. Your trust score is separate and does not grant document approval.' }
-                </span>
-              </section>
-            ) : null }
-
-            { effectiveStatus ? (
-              <VerificationSteps
-                steps={ effectiveStatus.steps as Record<string, { state: string; detail?: string }> }
-                t={ t }
-                dir={ ar ? 'rtl' : 'ltr' }
-              />
-            ) : null }
+            <VerificationSteps
+              steps={ ( effectiveStatus?.steps ?? {} ) as Record<string, { state: string; detail?: string }> }
+              t={ t }
+              dir={ ar ? 'rtl' : 'ltr' }
+            />
 
             <div
               className="trust-metrics-grid"

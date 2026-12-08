@@ -10,7 +10,7 @@ import {
 
 import { hasPermission, resolveAccessRole } from '../_shared/rbac.ts';
 import { toNumber } from '../_shared/pricing.ts';
-import { calculatePackageDeliveryFee } from '../_shared/package-pricing.ts';
+import { calculatePackageCommission, calculatePackageDeliveryFee } from '../_shared/package-pricing.ts';
 
 
 /** Single-use 6-digit hand-off code. Rejection sampling avoids modulo bias. */
@@ -71,7 +71,16 @@ export async function handlePackageRequest ( request: Request, path: string ) {
 
     const body = await request.json().catch( () => ( {} ) );
     const resolvedWeight = body.weight ?? body.weightKg;
-    const packageFee = calculatePackageDeliveryFee( resolvedWeight );
+    const originName = String( body.origin_name ?? body.from ?? '' ).trim();
+    const destName = String( body.destination_name ?? body.to ?? '' ).trim();
+    const packageFee = calculatePackageDeliveryFee( resolvedWeight, {
+      originName,
+      destinationName: destName,
+      size: String( body.size ?? 'medium' ).trim(),
+      fragile: Boolean( body.fragile ),
+      declaredValue: toNumber( body.declared_value, 0 ),
+    } );
+    const { platformFee, driverEarning } = calculatePackageCommission( packageFee );
     const trackingNumber = `WSL-PKG-${ crypto.randomUUID().split( '-' )[ 0 ].slice( 0, 8 ).toUpperCase() }`;
     const pickupCode = randomVerificationCode();
     const deliveryCode = randomVerificationCode();
@@ -113,6 +122,8 @@ export async function handlePackageRequest ( request: Request, path: string ) {
         fragile: Boolean( body.fragile ),
         delivery_fee: packageFee,
         fee_amount: packageFee,
+        platform_fee: platformFee,
+        driver_earning: driverEarning,
         status: 'posted',
         pickup_verification_code: pickupHash,
         delivery_verification_code: deliveryHash,
@@ -123,8 +134,6 @@ export async function handlePackageRequest ( request: Request, path: string ) {
     if ( error ) {return packageServerError( 'create-package', error );}
 
     const packageId = String( data.package_id ?? data.id ?? '' );
-    const originName = String( body.origin_name ?? body.from ?? '' ).trim();
-    const destName = String( body.destination_name ?? body.to ?? '' ).trim();
 
     // Route-matched carrier search. Priority: exact origin+destination, then
     // destination-only, then any open trip that accepts packages. Each attempt is
@@ -159,12 +168,6 @@ export async function handlePackageRequest ( request: Request, path: string ) {
         .limit( 1 )
         .maybeSingle();
       candidate = ( dest as CarrierCandidate | null ) ?? null;
-    }
-    if ( !candidate ) {
-      const { data: anyTrip } = await findOpenTrips()
-        .limit( 1 )
-        .maybeSingle();
-      candidate = ( anyTrip as CarrierCandidate | null ) ?? null;
     }
 
     if ( candidate ) {
@@ -447,7 +450,10 @@ export async function handlePackageRequest ( request: Request, path: string ) {
     if ( pkgErr ) {return packageServerError( 'verify-pickup-lookup', pkgErr );}
     if ( !pkg ) {return json( { error: 'Package not found' }, 404 );}
     // The assigned carrier (driver) or staff confirm collection from the sender.
-    const isCarrier = pkg.carrier_id === auth.canonicalUser.id;
+    const driver = await getDriverForUser( auth.admin, auth.canonicalUser.id );
+    const isCarrier =
+      pkg.carrier_id === auth.canonicalUser.id ||
+      ( Boolean( driver?.driver_id ) && pkg.carrier_id === driver.driver_id );
     const isStaff = hasPermission( resolveAccessRole( auth.canonicalUser.role ), 'packages:write' );
     if ( !isCarrier && !isStaff ) {
       return json( { error: 'Not authorized to verify pickup for this package.' }, 403 );

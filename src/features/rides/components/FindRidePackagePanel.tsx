@@ -7,6 +7,9 @@ import { DS, midpoint, pill, r, resolveCityCoord } from '../../../pages/waselSer
 import { FIND_RIDE_PACKAGE_WEIGHTS, type FindRideStaticCopy } from '../findRideContent';
 import { createConnectedPackage, type PackageRequest } from '../../../services/journeyLogistics';
 import { notificationsAPI } from '../../../services/notifications.js';
+import { useLocalAuth } from '../../../contexts/LocalAuth';
+import { walletApi } from '../../../services/wallet/walletApi';
+import { calculatePackageQuote } from '../../../shared/pricing/priceCalculator';
 
 type PackageState = {
   from: string;
@@ -51,6 +54,7 @@ function localizePackageError(message: string, ar: boolean): string {
 const PHONE_PATTERN = /^\+?\d{7,15}$/;
 
 export function FindRidePackagePanel({ ar, copy, t, pkg, setPkg }: FindRidePackagePanelProps) {
+  const { user } = useLocalAuth();
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<PackageRequest | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -67,7 +71,11 @@ export function FindRidePackagePanel({ ar, copy, t, pkg, setPkg }: FindRidePacka
 
     const trimmedName = recipientName.trim();
     const trimmedPhone = recipientPhone.replace(/[\s-]/g, '');
-    if (trimmedPhone && !PHONE_PATTERN.test(trimmedPhone)) {
+    if (trimmedName.length < 2) {
+      setCreateError(ar ? 'أدخل اسم المستلم (حرفان على الأقل).' : 'Enter the receiver name (at least 2 characters).');
+      return;
+    }
+    if (!PHONE_PATTERN.test(trimmedPhone)) {
       setCreateError(ar ? 'رقم هاتف المستلم غير صالح.' : 'Enter a valid receiver phone number.');
       return;
     }
@@ -76,14 +84,35 @@ export function FindRidePackagePanel({ ar, copy, t, pkg, setPkg }: FindRidePacka
     setCreateError(null);
 
     try {
+      const weightKg = parseFloat(pkg.weight.match(/\d+(?:\.\d+)?/)?.[0] || '0.5');
+      const priceResult = calculatePackageQuote({
+        originName: pkg.from,
+        destinationName: pkg.to,
+        weightKg,
+      });
       const packageRequest = await createConnectedPackage({
         from: pkg.from,
         to: pkg.to,
         weight: pkg.weight,
         note: pkg.note,
-        ...(trimmedName ? { recipientName: trimmedName } : {}),
-        ...(trimmedPhone ? { recipientPhone: trimmedPhone } : {}),
+        recipientName: trimmedName,
+        recipientPhone: trimmedPhone,
       });
+
+      if (user?.id) {
+        try {
+          await walletApi.pay(user.id, priceResult.price, 'package_delivery', {
+            referenceId: packageRequest.id,
+            metadata: { trackingId: packageRequest.trackingId, from: pkg.from, to: pkg.to, weight: pkg.weight },
+          });
+        } catch {
+          setCreateError(
+            ar
+              ? 'تم إنشاء طلب الطرد لكن الدفع لم يكتمل. أكمل الدفع من المحفظة قبل تسليم الطرد.'
+              : 'Package created, but wallet payment did not complete. Complete payment before handing over the parcel.',
+          );
+        }
+      }
 
       setCreated(packageRequest);
       setPkg(previous => ({ ...previous, sent: true }));
@@ -390,7 +419,7 @@ export function FindRidePackagePanel({ ar, copy, t, pkg, setPkg }: FindRidePacka
             {[
               {
                 id: 'package-recipient-name',
-                label: ar ? 'اسم المستلم (اختياري)' : 'Receiver name (optional)',
+                label: ar ? 'اسم المستلم' : 'Receiver name',
                 value: recipientName,
                 onChange: setRecipientName,
                 type: 'text',
@@ -398,7 +427,7 @@ export function FindRidePackagePanel({ ar, copy, t, pkg, setPkg }: FindRidePacka
               },
               {
                 id: 'package-recipient-phone',
-                label: ar ? 'هاتف المستلم (اختياري)' : 'Receiver phone (optional)',
+                label: ar ? 'هاتف المستلم' : 'Receiver phone',
                 value: recipientPhone,
                 onChange: setRecipientPhone,
                 type: 'tel',

@@ -130,6 +130,9 @@ export interface PackageComposer {
   from: string;
   to: string;
   weight: string;
+  size?: 'small' | 'medium' | 'large' | 'xlarge';
+  fragile?: boolean;
+  declaredValue?: number;
   recipientName: string;
   recipientPhone: string;
   note: string;
@@ -386,6 +389,9 @@ export function createPackageComposer(): PackageComposer {
     from: 'Amman',
     to: 'Aqaba',
     weight: '<1 kg',
+    size: 'medium',
+    fragile: false,
+    declaredValue: 0,
     recipientName: '',
     recipientPhone: '',
     note: '',

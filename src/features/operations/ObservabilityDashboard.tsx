@@ -15,10 +15,9 @@ export function ObservabilityDashboard() {
   const { user } = useLocalAuth();
   const [metrics, setMetrics] = useState<SystemMetrics | null>(null);
   const isLive = Boolean(metrics);
-  const isAdmin = Boolean(user && user.role === 'admin');
 
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!user || user.role !== 'admin') { return; }
     const fetchMetrics = async () => {
       try {
         const response = await fetch('/api/metrics/summary');
@@ -35,9 +34,9 @@ export function ObservabilityDashboard() {
     }, 5000); // Refresh every 5s
 
     return () => clearInterval(interval);
-  }, [isAdmin]);
+  }, [user]);
 
-  if (!isAdmin) {
+  if (!user || user.role !== 'admin') {
     return (
       <div className="flex min-h-screen items-center justify-center p-8 text-center">
         <div>

@@ -572,11 +572,11 @@ export async function registerPushSubscription(
   }
 
   const permission = await Notification.requestPermission();
-  if (permission !== 'granted') return null;
+  if (permission !== 'granted') {return null;}
 
   const registration = await navigator.serviceWorker.ready;
   const existing = await registration.pushManager.getSubscription();
-  if (existing) return existing;
+  if (existing) {return existing;}
 
   const padding = '='.repeat((4 - (vapidPublicKey.length % 4)) % 4);
   const base64 = (vapidPublicKey + padding).replace(/-/g, '+').replace(/_/g, '/');

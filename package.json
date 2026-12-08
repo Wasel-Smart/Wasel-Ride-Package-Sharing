@@ -19,11 +19,11 @@
     "undici": "^7.29.0",
     "ws": "^8.20.1",
     "protobufjs": "^8.8.0",
-    "postcss": "$postcss",
-    "brace-expansion": "^5.0.12",
+    "postcss": "^8.4.38",
+    "brace-expansion": "^5.1.0",
     "ip-address": "^10.7.0"
   },
-  "version": "1.0.1",
+  "version": "1.0.0",
   "type": "module",
   "engines": {
     "node": "22.x"
@@ -39,7 +39,7 @@
   "scripts": {
     "full-check": "npm run lint && npm run type-check && npm run test:unit && npm run test:e2e && npm run test:accessibility",
     "predev": "node scripts/generate-locale-assets.mjs",
-    "dev": "vite",
+    "dev": "vite --bypass-lock",
     "prebuild": "node scripts/verify-supabase-key.mjs && node scripts/generate-locale-assets.mjs",
     "verify:supabase-key": "node scripts/verify-supabase-key.mjs",
     "build": "tsc && vite build && node scripts/generate-pwa-manifest.mjs && node scripts/version-sw.mjs",
@@ -77,14 +77,14 @@
     "audit:rbac": "node scripts/audit-rbac.mjs",
     "sweep:i18n": "node scripts/sweep-i18n.mjs",
     "cleanup:root": "node scripts/cleanup-root.mjs",
-    "brand:check": "node scripts/brand-check.mjs",
-    "brand:check:strict": "node scripts/brand-check.mjs --strict",
+    "brand:check": "node scripts/brand-validate.js",
+    "brand:check:strict": "node scripts/brand-validate.js --strict",
     "lighthouse": "npx @lhci/cli autorun --config=lighthouserc.cjs",
     "brand:sync": "node scripts/sync-brand-assets.mjs",
     "secrets:check": "node scripts/validate-no-secrets.mjs",
     "credentials:inventory": "node scripts/audit-credential-names.mjs",
     "env:check": "node scripts/check-env-exposure.mjs",
-    "edge:check": "npm run edge:sync && npm run edge:sync:check && npm run edge:graph && npm run edge:types",
+    "edge:check": "npm run edge:sync:check && npm run edge:graph && npm run edge:types",
     "verify:wiring": "node scripts/verify-frontend-backend-wiring.mjs",
     "check:observability": "node scripts/check-observability-config.mjs",
     "check:observability:warn": "node scripts/check-observability-config.mjs --warn-only",
@@ -102,8 +102,7 @@
     "edge:sync:check": "node scripts/prepare-edge-bundles.mjs --check",
     "edge:graph": "node scripts/check-edge-module-graph.mjs",
     "edge:types": "node scripts/check-edge-types.mjs",
-    "edge:deploy": "npm run edge:sync && npm run edge:graph && npm run edge:types && supabase functions deploy $EDGE_FUNCTION_NAME --project-ref $SUPABASE_PROJECT_REF",
-    "build:rbac": "tsc -p packages/rbac/tsconfig.json"
+    "edge:deploy": "npm run edge:sync && npm run edge:graph && npm run edge:types && supabase functions deploy --project-ref abkppuprydocccriuitk"
   },
   "dependencies": {
     "@google/genai": "^2.19.0",
@@ -156,6 +155,7 @@
     "input-otp": "^1.4.2",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.54.0",
+    "Playwright": "npm:playwright@^1.65.2",
     "react": "19.2.8",
     "react-day-picker": "^8.10.1",
     "react-dom": "19.2.8",
@@ -168,6 +168,7 @@
     "three": "^0.187.0",
     "tslib": "^2.1.0",
     "tw-animate-css": "^1.3.8",
+    "twilio": "^6.4.0",
     "vaul": "^1.1.2",
     "web-vitals": "^5.2.0",
     "zod": "^4.6.7"

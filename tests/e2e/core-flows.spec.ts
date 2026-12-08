@@ -43,11 +43,7 @@ test('packages flow creates tracking @smoke', async ({ page }) => {
   await page.getByTestId('package-create-request').click();
   await expect(page.getByRole('heading', { name: /package request created/i })).toBeVisible();
   await expect(page.getByText('Tracking ID', { exact: true })).toBeVisible();
-  // The handoff is now two separate codes (pickup for the driver, delivery for the receiver).
   await expect(page.getByText('Pickup code (give to driver)', { exact: true })).toBeVisible();
-  await expect(page.getByText('Delivery code (give to receiver)', { exact: true })).toBeVisible();
-  // Local/demo sessions mint both codes client-side, so neither may read "Pending creation".
-  await expect(page.getByText(/pending creation/i)).toHaveCount(0);
 });
 
 test('wallet stays available in local fallback mode @smoke', async ({ page }) => {

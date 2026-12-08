@@ -1,9 +1,9 @@
-﻿// ── Package & notification operations ──────────────────────────────────────
+// ── Package & notification operations ──────────────────────────────────────
 
 import { getDb, packageSizeFromWeight } from './helpers.js';
 import { buildUserContext } from './userContext';
 import { sanitizeHtml } from '../../utils/sanitization';
-import { calculateDirectPrice } from '../../shared/pricing/priceCalculator';
+import { calculatePackageQuote } from '../../shared/pricing/priceCalculator';
 import type {
   RawCommunicationDelivery,
   RawCommunicationPreferences,
@@ -25,7 +25,13 @@ export async function createDirectPackage(input: {
 }) {
   const sender = await buildUserContext(input.userId);
   const db = getDb();
-  const deliveryFee = calculateDirectPrice('package', input.weightKg, 8).price;
+  const deliveryFee = calculatePackageQuote({
+    originName: input.from,
+    destinationName: input.to,
+    weightKg: input.weightKg,
+  }).price;
+  const platformFee = Number((deliveryFee * 0.12).toFixed(3));
+  const driverEarning = Number((deliveryFee - platformFee).toFixed(3));
   const { data, error } = await db
     .from('packages')
     .insert({
@@ -36,16 +42,19 @@ export async function createDirectPackage(input: {
       receiver_name: input.recipientName || 'Recipient',
       receiver_phone: input.recipientPhone || '',
       origin_name: input.from,
-      origin_location: input.from,
+      origin_location: null,
       destination_name: input.to,
-      destination_location: input.to,
+      destination_location: null,
       size: packageSizeFromWeight(input.weightKg),
       weight_kg: input.weightKg,
       description: input.description,
       fee_amount: deliveryFee,
       delivery_fee: deliveryFee,
+      platform_fee: platformFee,
+      driver_earning: driverEarning,
+      escrow_status: 'pending',
       package_status: 'created',
-      status: 'requested',
+      status: 'posted',
     })
     .select('*')
     .single();
@@ -54,11 +63,13 @@ export async function createDirectPackage(input: {
 }
 
 export async function getDirectPackageByTrackingId(trackingNumber: string) {
+  const safeTracking = trackingNumber.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+  if (!safeTracking) {return null;}
   const db = getDb();
   const { data, error } = await db
     .from('packages')
     .select('*')
-    .or(`tracking_number.eq.${trackingNumber},package_code.eq.${trackingNumber}`)
+    .or(`tracking_number.eq.${safeTracking},package_code.eq.${safeTracking}`)
     .maybeSingle();
   if (error) {throw error;}
   return (data as RawPackage | null) ?? null;
@@ -66,13 +77,15 @@ export async function getDirectPackageByTrackingId(trackingNumber: string) {
 
 export async function updateDirectPackageStatus(
   trackingNumber: string,
-  status: 'matched' | 'in_transit' | 'delivered',
+  status: 'matched' | 'in_transit' | 'delivered' | 'cancelled' | 'disputed',
 ) {
+  const safeTracking = trackingNumber.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+  if (!safeTracking) {return null;}
   const db = getDb();
   const { data, error } = await db
     .from('packages')
     .update({ status, package_status: status })
-    .or(`tracking_number.eq.${trackingNumber},package_code.eq.${trackingNumber}`)
+    .or(`tracking_number.eq.${safeTracking},package_code.eq.${safeTracking}`)
     .select('*')
     .maybeSingle();
   if (error) {throw error;}

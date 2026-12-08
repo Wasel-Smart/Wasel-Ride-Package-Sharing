@@ -17,7 +17,7 @@ export default function SafetyPage() {
   const [sosMessage, setSosMessage] = useState<string | null>(null);
 
   const handleSosDispatch = async () => {
-    if (sosState === 'sending') return;
+    if (sosState === 'sending') {return;}
     setSosState('sending');
     setSosMessage(null);
     try {

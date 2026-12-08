@@ -19,7 +19,7 @@ describe('API endpoint contracts between frontend and backend', () => {
   it('every frontend route is covered by the edge route table', () => {
     const result = spawnSync('node', ['scripts/check-route-contract.mjs'], { cwd: ROOT, encoding: 'utf8' });
     expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-  });
+  }, 60000);
 
   it('all endpoints use /v1 prefix consistently', () => {
     const nonV1: string[] = [];

@@ -197,6 +197,6 @@ export async function handleCancelDeletion ( request: Request ) {
     .eq( 'user_id', userId )
     .eq( 'status', 'pending' );
 
-  if ( error ) {return json( { error: 'Internal server error' } ), 500 );}
+  if ( error ) {return json( { error: 'Internal server error' }, 500 );}
   return json( { ok: true } );
 }

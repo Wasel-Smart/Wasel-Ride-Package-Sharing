@@ -8,6 +8,7 @@ import Constants from 'expo-constants';
 import { Platform, Alert, Linking } from 'react-native';
 import { apiClient } from '../lib/api';
 import { mobileAuth } from '../services/auth';
+import { colors } from '../theme';
 import { sanitizeLogValue } from '../utils/sanitize';
 
 Notifications.setNotificationHandler({
@@ -106,7 +107,7 @@ class PushNotificationsService {
         name: 'Wasel Ride Updates',
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#72C70D',
+        lightColor: colors.green,
         sound: 'default',
       });
     }

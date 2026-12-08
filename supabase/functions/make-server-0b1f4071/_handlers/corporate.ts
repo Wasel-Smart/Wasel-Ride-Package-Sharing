@@ -37,7 +37,7 @@ export async function handleCreateOrganization ( request: Request ) {
     .single();
 
   if ( error ) {
-    return json( { error: 'Internal server error' } ), 400 );
+    return json( { error: 'Internal server error' }, 400 );
   }
 
   await supabase
@@ -98,7 +98,7 @@ export async function handleListOrganizations ( request: Request ) {
     .in( 'id', orgIds );
 
   if ( error ) {
-    return json( { error: 'Internal server error' } ), 400 );
+    return json( { error: 'Internal server error' }, 400 );
   }
 
   return json( { data: orgs } );
@@ -136,7 +136,7 @@ export async function handleAddMember ( request: Request, path: string ) {
     .single();
 
   if ( error ) {
-    return json( { error: 'Internal server error' } ), 400 );
+    return json( { error: 'Internal server error' }, 400 );
   }
 
   return json( { data: member } );
@@ -176,7 +176,7 @@ export async function handleAddCredits ( request: Request, path: string ) {
     .single();
 
   if ( error ) {
-    return json( { error: 'Internal server error' } ), 400 );
+    return json( { error: 'Internal server error' }, 400 );
   }
 
   return json( { data: credit } );
@@ -230,7 +230,7 @@ export async function handleGenerateInvoice ( request: Request ) {
     .single();
 
   if ( error ) {
-    return json( { error: 'Internal server error' } ), 400 );
+    return json( { error: 'Internal server error' }, 400 );
   }
 
   return json( { data: invoice } );
@@ -255,7 +255,7 @@ export async function handleGetInvoices ( request: Request, path: string ) {
     .order( 'created_at', { ascending: false } );
 
   if ( error ) {
-    return json( { error: 'Internal server error' } ), 400 );
+    return json( { error: 'Internal server error' }, 400 );
   }
 
   return json( { data: invoices } );

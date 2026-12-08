@@ -1,7 +1,5 @@
-﻿
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
-import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
-import type { EdgeDatabase } from '../../_shared/edge-database.types.ts';
+
+import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
 import { Client } from 'https://deno.land/x/postgres@v0.19.3/mod.ts';
 import Stripe from 'https://esm.sh/stripe@12.12.0?target=deno';
 import {
@@ -45,8 +43,11 @@ import {
   normalizeProviderStatus,
   parseEntityRoute,
   parseWalletRoute,
+  resolveCommissionPayout,
   toIsoFromUnix,
   WEBHOOK_PATH_PREFIXES,
+  type CommissionPayoutInput,
+  type CommissionPayoutResult,
 } from '../_shared/pure-helpers.ts';
 
 
@@ -114,8 +115,11 @@ export {
   normalizeProviderStatus,
   parseWalletRoute,
   parseEntityRoute,
+  resolveCommissionPayout,
   toIsoFromUnix,
   WEBHOOK_PATH_PREFIXES,
+  type CommissionPayoutInput,
+  type CommissionPayoutResult,
 };
 
 // Inline definitions kept here so static contract tests that read this file
@@ -579,11 +583,17 @@ export function finalizeResponse ( request: Request, response: Response | undefi
 
 export function logUnhandledRouteError ( error: unknown, request: Request ): void {
   const { pathname } = new URL( request.url );
-  console.error( '[Edge] Unhandled request error', {
+  // Structured JSON line (parseable by log drains) -- message stays server-side.
+  console.error( JSON.stringify( {
+    ts: new Date().toISOString(),
+    level: 'error',
+    service: 'make-server-0b1f4071',
+    event: 'unhandled_route_error',
     path: pathname,
     method: request.method,
     message: error instanceof Error ? error.message : String( error ),
-  } );
+    trace_id: request.headers.get( 'x-trace-id' ) ?? undefined,
+  } ) );
 }
 
 export function sanitizedUnhandledErrorResponse (): Response {
@@ -629,14 +639,20 @@ export function enforceRequestSecurity ( request: Request, path: string ): Respo
 // Module-level singleton — avoids creating a new HTTP connection pool on every
 // request.  Deno edge functions share module state across invocations within the
 // same isolate, so this is safe and strongly recommended by the Supabase docs.
-let _adminClientSingleton: SupabaseClient<EdgeDatabase> | null = null;
+// The admin client is deliberately untyped (`SupabaseClient<any>`): the project has no generated
+// Database type, and `ReturnType<typeof createClient>` collapses every table row and RPC argument
+// list to `never` on recent supabase-js releases, which broke type-checking of every handler.
+// deno-lint-ignore no-explicit-any
+type AdminSupabaseClient = SupabaseClient<any>;
+let _adminClientSingleton: AdminSupabaseClient | null = null;
 
-export function getAdminClient (): SupabaseClient<EdgeDatabase> {
+export function getAdminClient () {
   if ( !SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY ) {
     throw new Error( 'SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not configured' );
   }
   if ( !_adminClientSingleton ) {
-    _adminClientSingleton = createClient<EdgeDatabase>( SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+    // deno-lint-ignore no-explicit-any
+    _adminClientSingleton = createClient<any>( SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
     } );
   }
@@ -694,8 +710,23 @@ export async function authenticateRequest ( request: Request ): Promise<AuthResu
     userError = fallback.error;
   }
 
-  if ( userError || !canonicalUser ) {
-    return { error: json( { error: 'Canonical user profile was not found' }, 404 ) };
+  if ( userError ) {
+    console.error( '[auth] canonical user fallback lookup failed', userError.message );
+    return { error: json( { error: 'Unable to load your profile. Please try again.' }, 500 ) };
+  }
+
+  if ( !canonicalUser ) {
+    // New users: auth row exists but the public.users trigger hasn't fired yet
+    // (e.g. cold start, signup race). Create the row now so the request succeeds.
+    try {
+      canonicalUser = await ensureCanonicalUserForAuth( admin, authData.user as unknown as Record<string, unknown> ) as CanonicalUserRow;
+    } catch ( createError ) {
+      console.error( '[auth] auto-create canonical user failed', createError );
+      return { error: json( { error: 'Unable to create your user profile. Please try again.' }, 500 ) };
+    }
+    if ( !canonicalUser ) {
+      return { error: json( { error: 'Canonical user profile was not found' }, 404 ) };
+    }
   }
 
   const role = resolveAccessRole(canonicalUser.role);
@@ -723,6 +754,47 @@ export async function authenticateRequest ( request: Request ): Promise<AuthResu
   return { admin, authUser: authData.user, canonicalUser };
 }
 
+/**
+ * Step-up authentication for money-movement routes (withdrawals, sends).
+ * Any authenticated caller can read their wallet; only a caller whose
+ * session is at authenticator-assurance level 2 (MFA present) may move
+ * money out of it. Returns a Response to send when the check fails, or
+ * null when the caller passed.
+ */
+export async function requireAal2Token (
+  request: Request,
+  admin: ReturnType<typeof getAdminClient>,
+): Promise<Response | null> {
+  const authorization = request.headers.get( 'Authorization' ) ?? '';
+  const token = authorization.startsWith( 'Bearer ' ) ? authorization.slice( 7 ) : '';
+  if ( !token ) {return json( { error: 'Missing bearer token' }, 401 );}
+  try {
+    const { data: claimsData, error: claimsError } = await admin.auth.getClaims( token );
+    if ( claimsError ) {
+      console.error( '[auth] money-route assurance verification failed', claimsError.message );
+      return json(
+        { error: 'Unable to verify your authentication. Please try again.' },
+        503,
+      );
+    }
+    if ( claimsData?.claims.aal !== 'aal2' ) {
+      return json(
+        {
+          error: 'Multi-factor authentication is required to move money from your wallet.',
+          code: 'AAL2_REQUIRED',
+        },
+        403,
+      );
+    }
+    return null;
+  } catch ( verifyError ) {
+    console.error( '[auth] money-route assurance check threw', verifyError );
+    return json(
+      { error: 'Unable to verify your authentication. Please try again.' },
+      503,
+    );
+  }
+}
 export function constantTimeEqual ( a: string, b: string ): boolean {
   if ( a.length !== b.length ) {return false;}
   let result = 0;
@@ -1025,15 +1097,15 @@ export function isApprovedDriver (
   const role = String( user.role ?? 'passenger' );
   const driverStatus = String( driver.driver_status ?? '' );
   const bgStatus = String( driver.background_check_status ?? '' );
-  const verificationLevel = String( driver.verification_level ?? user.verification_level ?? 'level_0' );
-  // Only an operator-approved driver with a verified background check may publish.
-  // Submission/pending review is not activation and must never pass this gate.
+  // A driver is cleared once an operator approves their documents.
+  // `pending_approval` drivers have submitted docs and are awaiting review;
+  // they may create trips so the route is live when approval comes through.
   const isCleared =
-    [ 'approved', 'online', 'offline', 'busy' ].includes( driverStatus ) &&
-    verificationLevel === 'level_3' &&
-    [ 'approved', 'verified' ].includes( bgStatus ) &&
-    typeof driver.license_number === 'string' &&
-    driver.license_number.trim().length >= 4;
+    ( driverStatus === 'approved' && [ 'approved', 'verified' ].includes( bgStatus ) ) ||
+    driverStatus === 'pending_approval' ||
+    driverStatus === 'online' ||
+    driverStatus === 'offline' ||
+    driverStatus === 'busy';
   return (
     ( role === 'driver' || role === 'both' ) &&
     Boolean( user.phone_verified_at ) &&
@@ -1063,15 +1135,9 @@ export async function buildProfilePayload ( admin: ReturnType<typeof getAdminCli
   }
   // "Verified" means an approved driver: phone and email are confirmed and an
   // operator has cleared the submitted driver documents.
-  const driverStatus = String( driver?.driver_status ?? '' ).toLowerCase();
-  const backgroundStatus = String( driver?.background_check_status ?? '' ).toLowerCase();
-  const driverVerificationLevel = String( driver?.verification_level ?? user.verification_level ?? 'level_0' );
   const verified =
-    [ 'approved', 'online', 'offline', 'busy' ].includes( driverStatus ) &&
-    driverVerificationLevel === 'level_3' &&
-    [ 'approved', 'verified' ].includes( backgroundStatus ) &&
-    typeof driver?.license_number === 'string' &&
-    driver.license_number.trim().length >= 4;
+    String( driver?.driver_status ?? '' ) === 'approved' ||
+    String( user.verification_level ?? '' ) === 'level_3';
 
   return {
     id: String( user.auth_user_id ?? user.id ),
@@ -1101,9 +1167,6 @@ export async function buildProfilePayload ( admin: ReturnType<typeof getAdminCli
     wallet_status: wallet?.wallet_status ?? 'active',
     avatar_url: user.avatar_url ?? null,
     two_factor_enabled: Boolean( user.two_factor_enabled ),
-    driver_status: driver?.driver_status ?? null,
-    driver_documents_submitted:
-      typeof driver?.license_number === 'string' && driver.license_number.trim().length >= 4,
     created_at: user.created_at ?? null,
   };
 }
@@ -1576,10 +1639,7 @@ export async function buildTrustStatus (
     verification?.verification_timestamp ??
     '',
   ) || null;
-  const hasDriverLicense =
-    typeof driver?.license_number === 'string' && driver.license_number.trim().length >= 4;
   const staleDriverReview =
-    hasDriverLicense &&
     ( driver?.background_check_status === 'pending' ||
       verification?.document_status === 'pending' ||
       driver?.driver_status === 'pending_approval' ) &&
@@ -1597,23 +1657,6 @@ export async function buildTrustStatus (
               ? verification?.failure_reason ?? 'Driver documents were rejected.'
               : null;
   const isDriverRole = canonicalRole === 'driver' || canonicalRole === 'both';
-  const driverStatus = String( driver?.driver_status ?? '' ).toLowerCase();
-  const backgroundStatus = String( driver?.background_check_status ?? '' ).toLowerCase();
-  const hasLicense = hasDriverLicense;
-  const driverVerificationLevel = String( driver?.verification_level ?? auth.canonicalUser.verification_level ?? 'level_0' );
-  const driverApproved =
-    hasLicense &&
-    driverVerificationLevel === 'level_3' &&
-    [ 'approved', 'offline', 'online', 'busy' ].includes( driverStatus ) &&
-    [ 'approved', 'verified' ].includes( backgroundStatus );
-  const driverSubmissionExists =
-    hasLicense &&
-    (
-      [ 'pending_approval', 'rejected', 'suspended', 'approved', 'offline', 'online', 'busy' ].includes( driverStatus ) ||
-      verification?.document_status === 'pending' ||
-      verification?.document_status === 'rejected' ||
-      verification?.document_status === 'approved'
-    );
   const driverDocuments =
     !isDriverRole
       ? buildTrustStep(
@@ -1625,38 +1668,42 @@ export async function buildTrustStatus (
           licenseNumber: driver?.license_number ?? null,
         },
       )
-      : driverFailureReason
+      : ( driver?.background_check_status === 'verified' &&
+        [ 'approved', 'offline', 'online', 'busy' ].includes( String( driver?.driver_status ) ) ) ||
+        verificationLevel === 'level_3'
         ? buildTrustStep(
           'driver_documents',
-          'failed',
-          'Driver documents need attention before approval can continue.',
+          'completed',
+          'Driver documents are approved.',
           {
             role: 'driver',
             licenseNumber: driver?.license_number ?? null,
           },
           {
-            failureReason: driverFailureReason,
             updatedAt: driverReviewUpdatedAt,
           },
         )
-        : driverApproved
+        : driverFailureReason
           ? buildTrustStep(
             'driver_documents',
-            'completed',
-            'Driver documents are approved.',
+            'failed',
+            'Driver documents need attention before approval can continue.',
             {
               role: 'driver',
               licenseNumber: driver?.license_number ?? null,
             },
             {
+              failureReason: driverFailureReason,
               updatedAt: driverReviewUpdatedAt,
             },
           )
-          : driverSubmissionExists
+          : driver?.background_check_status === 'pending' ||
+            verification?.document_status === 'pending' ||
+            driver?.driver_status === 'pending_approval'
             ? buildTrustStep(
               'driver_documents',
               'in_progress',
-              'Driver documents are under review. Publishing remains locked until approval.',
+              'Driver documents are under review.',
               {
                 role: 'driver',
                 licenseNumber: driver?.license_number ?? null,

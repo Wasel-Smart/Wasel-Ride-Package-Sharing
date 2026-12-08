@@ -2123,6 +2123,11 @@
         "title": "Track in Real-Time",
         "description": "Follow your driver live on the map with real-time ETA updates."
       },
+      "complete": {
+        "title": "You're All Set!",
+        "description": "Start exploring Wasel's services and enjoy the ride.",
+        "action": "Get Started"
+      },
       "back": "Back"
     },
     "cliq": {

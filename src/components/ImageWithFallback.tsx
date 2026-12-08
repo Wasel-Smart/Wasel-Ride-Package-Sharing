@@ -1,4 +1,4 @@
-import { useState, type ImgHTMLAttributes } from 'react';
+import { type ImgHTMLAttributes, useState } from 'react';
 import { tx } from '../locales/tx';
 
 const ERROR_IMG_SRC =

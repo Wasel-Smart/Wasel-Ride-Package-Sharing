@@ -185,6 +185,22 @@ export class PackageTrackingService {
     insurance: boolean;
     description?: string;
   }): Promise<PackageTracking> {
+    const senderId = params.senderId?.trim();
+    const from = params.from?.trim();
+    const to = params.to?.trim();
+    if (!senderId) {
+      throw new Error('Sender ID is required to create a package booking.');
+    }
+    if (!from || !to) {
+      throw new Error('Origin and destination are required to create a package booking.');
+    }
+    if (!['small', 'medium', 'large'].includes(params.size)) {
+      throw new Error('Package size must be small, medium, or large.');
+    }
+    if (!Number.isFinite(params.value) || params.value < 0) {
+      throw new Error('Package value must be a non-negative number.');
+    }
+
     const packageId = generateId('pkg');
     const trackingCode = generateTrackingCode();
     const basePrice = calculateBasePrice(params.size);
@@ -562,16 +578,30 @@ export class PackageTrackingService {
           event: '*',
           schema: 'public',
           table: 'packages',
-          filter: `id=eq.${packageId}`,
+          filter: `package_id=eq.${packageId}`,
         },
-        () => {
+        (payload: { new?: Record<string, unknown> }) => {
           if (!active) {
             return;
           }
-          const updatedPkg = this.packages.get(packageId);
-          if (updatedPkg) {
-            // Refresh from local state, or could fetch from Supabase
-            onUpdate(updatedPkg);
+          const existing = this.packages.get(packageId);
+          if (existing && payload?.new) {
+            const nextStatus = typeof payload.new.status === 'string'
+              ? mapLegacyPackageStatusToLifecycle(payload.new.status as PackageStatus)
+              : existing.lifecycleStatus;
+            const merged: PackageTracking = {
+              ...existing,
+              lifecycleStatus: nextStatus,
+              pickupVerified: Boolean(payload.new.pickup_verified ?? existing.pickupVerified),
+              deliveryVerified: Boolean(payload.new.delivery_verified ?? existing.deliveryVerified),
+              lastUpdated: new Date(),
+            };
+            this.packages.set(packageId, merged);
+            onUpdate(merged);
+            return;
+          }
+          if (existing) {
+            onUpdate(existing);
           }
         },
       )

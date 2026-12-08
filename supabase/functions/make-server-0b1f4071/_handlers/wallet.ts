@@ -1102,6 +1102,14 @@ export async function handleWalletPay ( request: Request, requestedUserId: strin
       return walletOperationFailed( 'pay', error );
     }
 
+    if ( referenceType === 'package_delivery' ) {
+      await auth.admin
+        .from( 'packages' )
+        .update( { escrow_status: 'escrowed' } )
+        .eq( 'package_id', referenceId )
+        .eq( 'sender_id', auth.canonicalUser.id );
+    }
+
     const updatedWallet = await loadWalletPayload( auth.admin, auth.canonicalUser.id );
     return json( { success: true, wallet: updatedWallet, transactionType, referenceId } );
   } catch ( error ) {

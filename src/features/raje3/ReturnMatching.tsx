@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { AlertCircle, Check, CheckCircle2, QrCode, RefreshCw, Search, Star } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useIframeSafeNavigate } from '../../hooks/useIframeSafeNavigate';
-import { C, F, FM, R, SH, GRAD_HERO } from '../../utils/wasel-ds';
+import { C, F, FM, GRAD_HERO, R, SH } from '../../utils/wasel-ds';
 import {
   createConnectedPackage,
   getConnectedRides,
@@ -30,19 +30,19 @@ const D = {
 } as const;
 
 const RETAILERS = [
-  { id: 'noon', name: 'Noon', logo: 'N', color: '#FFEE00' },
-  { id: 'amazon', name: 'Amazon.jo', logo: 'A', color: '#FF9900' },
-  { id: 'namshi', name: 'Namshi', logo: 'N', color: '#E91E8C' },
-  { id: 'markavip', name: 'MarkaVIP', logo: 'M', color: '#8B5CF6' },
-  { id: 'other', name: 'Other', logo: '+', color: D.gold },
+  { id: 'noon',     name: 'Noon',       nameAr: 'نون',       logo: 'N', color: '#FFEE00' },
+  { id: 'amazon',   name: 'Amazon.jo',  nameAr: 'أمازون',    logo: 'A', color: '#FF9900' },
+  { id: 'namshi',   name: 'Namshi',     nameAr: 'نمشي',      logo: 'N', color: '#E91E8C' },
+  { id: 'markavip', name: 'MarkaVIP',   nameAr: 'ماركة VIP', logo: 'M', color: '#8B5CF6' },
+  { id: 'other',    name: 'Other',      nameAr: 'أخرى',      logo: '+', color: D.gold },
 ];
 
 const RETURN_REASONS = [
-  { id: 'wrong_size', label: 'Wrong size' },
-  { id: 'damaged', label: 'Item damaged' },
-  { id: 'not_match', label: 'Not as shown' },
-  { id: 'changed_mind', label: 'Changed mind' },
-  { id: 'late_delivery', label: 'Late delivery' },
+  { id: 'wrong_size',    label: 'Wrong size',      labelAr: 'مقاس خاطئ' },
+  { id: 'damaged',       label: 'Item damaged',    labelAr: 'المنتج تالف' },
+  { id: 'not_match',     label: 'Not as shown',    labelAr: 'لا يطابق الصورة' },
+  { id: 'changed_mind',  label: 'Changed mind',    labelAr: 'بدّلت رأيي' },
+  { id: 'late_delivery', label: 'Late delivery',   labelAr: 'التوصيل تأخر' },
 ];
 
 function inferWeight(size: 'small' | 'medium' | 'large') {
@@ -156,7 +156,7 @@ export function ReturnMatching() {
     !selectedTrip ||
     createdReturn?.matchedRideId === undefined ||
     createdReturn.matchedRideId === selectedTrip.id;
-  const requestedRideNotHonoured = !attachedToRequestedRide;
+  const requestedRideNotHonoured = !attachedToRequestedRide;;
 
   const stageLabels = ['Retailer', 'Details', 'Match', 'Track'];
   const liveLane = selectedTrip
@@ -216,7 +216,7 @@ export function ReturnMatching() {
               <h1
                 style={{
                   fontSize: '2rem',
-                  fontWeight: 900,
+                  fontWeight: 800,
                   letterSpacing: '-0.03em',
                   margin: '8px 0 6px',
                 }}
@@ -241,7 +241,7 @@ export function ReturnMatching() {
               <div style={{ color: D.gold, fontSize: '0.72rem', fontWeight: 800 }}>
                 {t('returnMatching.live_lane')}
               </div>
-              <div style={{ color: D.text, fontSize: '1rem', fontWeight: 900, marginTop: 6 }}>
+              <div style={{ color: D.text, fontSize: '1rem', fontWeight: 800, marginTop: 6 }}>
                 {liveLane}
               </div>
               <div style={{ color: D.muted, fontSize: '0.74rem', marginTop: 6 }}>
@@ -293,7 +293,7 @@ export function ReturnMatching() {
                       style={{
                         color: complete ? D.green : active ? D.gold : D.muted,
                         fontSize: '0.7rem',
-                        fontWeight: 900,
+                        fontWeight: 800,
                         letterSpacing: '0.08em',
                         textTransform: 'uppercase',
                       }}
@@ -318,7 +318,7 @@ export function ReturnMatching() {
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: -16 }}
                 >
-                  <h2 style={{ fontSize: '1.12rem', fontWeight: 900, margin: '0 0 18px' }}>
+                  <h2 style={{ fontSize: '1.12rem', fontWeight: 800, margin: '0 0 18px' }}>
                     {t('returnMatching.select_retailer')}
                   </h2>
                   <div
@@ -354,14 +354,14 @@ export function ReturnMatching() {
                             background: 'var(--secondary)',
                             display: 'grid',
                             placeItems: 'center',
-                            fontWeight: 900,
+                            fontWeight: 800,
                             marginBottom: 10,
                           }}
                         >
                           {retailerItem.logo}
                         </div>
                         <div style={{ fontSize: '0.84rem', fontWeight: 800 }}>
-                          {retailerItem.name}
+                          {isRTL ? (retailerItem.nameAr ?? retailerItem.name) : retailerItem.name}
                         </div>
                       </motion.button>
                     ))}
@@ -408,7 +408,7 @@ export function ReturnMatching() {
                         ? `linear-gradient(135deg,${D.gold},${C.orange})`
                         : 'var(--secondary)',
                       color: retailer ? 'var(--background)' : D.muted,
-                      fontWeight: 900,
+                      fontWeight: 800,
                       fontSize: '0.92rem',
                       fontFamily: D.F,
                       cursor: retailer ? 'pointer' : 'not-allowed',
@@ -426,7 +426,7 @@ export function ReturnMatching() {
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: -16 }}
                 >
-                  <h2 style={{ fontSize: '1.12rem', fontWeight: 900, margin: '0 0 18px' }}>
+                  <h2 style={{ fontSize: '1.12rem', fontWeight: 800, margin: '0 0 18px' }}>
                     {t('returnMatching.return_details')}
                   </h2>
                   <div style={{ display: 'grid', gap: 14, marginBottom: 20 }}>
@@ -536,7 +536,7 @@ export function ReturnMatching() {
                             ) : (
                               <div style={{ width: 15 }} />
                             )}
-                            {reasonItem.label}
+                            {isRTL ? (reasonItem.labelAr ?? reasonItem.label) : reasonItem.label}
                           </button>
                         ))}
                       </div>
@@ -572,7 +572,7 @@ export function ReturnMatching() {
                             ? `linear-gradient(135deg,${D.gold},${C.orange})`
                             : 'var(--secondary)',
                         color: item && reason ? 'var(--background)' : D.muted,
-                        fontWeight: 900,
+                        fontWeight: 800,
                         cursor: item && reason ? 'pointer' : 'not-allowed',
                         display: 'flex',
                         alignItems: 'center',
@@ -603,7 +603,7 @@ export function ReturnMatching() {
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: -16 }}
                 >
-                  <h2 style={{ fontSize: '1.12rem', fontWeight: 900, margin: '0 0 8px' }}>
+                  <h2 style={{ fontSize: '1.12rem', fontWeight: 800, margin: '0 0 8px' }}>
                     {t('returnMatching.match_a_return_ride')}
                   </h2>
                   <p style={{ fontSize: '0.78rem', color: D.muted, margin: '0 0 18px' }}>
@@ -659,7 +659,7 @@ export function ReturnMatching() {
                                 {match.fromCity} → {match.toCity} · {match.departureTime}
                               </div>
                             </div>
-                            <div style={{ color: D.gold, fontFamily: D.MONO, fontWeight: 900 }}>
+                            <div style={{ color: D.gold, fontFamily: D.MONO, fontWeight: 800 }}>
                               JOD {match.priceJOD.toFixed(1)}
                             </div>
                           </div>
@@ -718,7 +718,7 @@ export function ReturnMatching() {
                             : 'var(--secondary)',
                         color:
                           !creating && (matches.length === 0 || selectedMatch) ? 'var(--background)' : D.muted,
-                        fontWeight: 900,
+                        fontWeight: 800,
                         cursor:
                           !creating && (matches.length === 0 || selectedMatch)
                             ? 'pointer'
@@ -756,7 +756,7 @@ export function ReturnMatching() {
                     >
                       <CheckCircle2 size={34} color={D.green} />
                     </div>
-                    <h2 style={{ fontSize: '1.36rem', fontWeight: 900, color: D.green, margin: 0 }}>
+                    <h2 style={{ fontSize: '1.36rem', fontWeight: 800, color: D.green, margin: 0 }}>
                       {t('returnMatching.return_is_live')}
                     </h2>
                     <p
@@ -845,7 +845,7 @@ export function ReturnMatching() {
                           border: 'none',
                           background: `linear-gradient(135deg,${D.gold},${C.orange})`,
                           color: 'var(--background)',
-                          fontWeight: 900,
+                          fontWeight: 800,
                           cursor: 'pointer',
                         }}
                       >
@@ -879,7 +879,7 @@ export function ReturnMatching() {
                 {t('returnMatching.return_state')}
               </div>
               <h2
-                style={{ color: D.text, fontSize: '1.4rem', fontWeight: 900, margin: '8px 0 10px' }}
+                style={{ color: D.text, fontSize: '1.4rem', fontWeight: 800, margin: '8px 0 10px' }}
               >
                 {createdReturn ? 'Tracking live' : step >= 2 ? 'Matching now' : 'Building return'}
               </h2>
@@ -954,7 +954,7 @@ export function ReturnMatching() {
                 padding: '18px',
               }}
             >
-              <div style={{ color: D.text, fontWeight: 900, marginBottom: 12 }}>
+              <div style={{ color: D.text, fontWeight: 800, marginBottom: 12 }}>
                 {t('returnMatching.network_pulse')}
               </div>
               <div style={{ display: 'grid', gap: 10 }}>
@@ -993,7 +993,7 @@ export function ReturnMatching() {
                 padding: '18px',
               }}
             >
-              <div style={{ color: D.text, fontWeight: 900, marginBottom: 12 }}>
+              <div style={{ color: D.text, fontWeight: 800, marginBottom: 12 }}>
                 {t('returnMatching.actions')}
               </div>
               <div style={{ display: 'grid', gap: 10 }}>
@@ -1005,7 +1005,7 @@ export function ReturnMatching() {
                     border: 'none',
                     background: `linear-gradient(135deg,${D.gold},${C.orange})`,
                     color: 'var(--background)',
-                    fontWeight: 900,
+                    fontWeight: 800,
                     cursor: 'pointer',
                   }}
                 >

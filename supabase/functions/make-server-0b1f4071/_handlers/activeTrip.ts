@@ -77,7 +77,7 @@ export async function handleGetActiveTrip ( request: Request ) {
     .eq( 'user_id', auth.canonicalUser.id )
     .maybeSingle();
 
-  if ( error ) {return json( { error: 'Internal server error' } ), 500 );}
+  if ( error ) {return json( { error: 'Internal server error' }, 500 );}
 
   return json( { activeTrip: data ? mapActiveTripRow( data ) : null } );
 }
@@ -150,7 +150,7 @@ export async function handleSetActiveTrip ( request: Request ) {
     .select( '*' )
     .single();
 
-  if ( error ) {return json( { error: 'Internal server error' } ), 500 );}
+  if ( error ) {return json( { error: 'Internal server error' }, 500 );}
 
   return json( { activeTrip: mapActiveTripRow( data ) }, 200 );
 }
@@ -206,7 +206,7 @@ export async function handlePatchActiveTrip ( request: Request ) {
     .select( '*' )
     .single();
 
-  if ( error ) {return json( { error: 'Internal server error' } ), 500 );}
+  if ( error ) {return json( { error: 'Internal server error' }, 500 );}
 
   return json( { activeTrip: mapActiveTripRow( data ) } );
 }
@@ -220,7 +220,7 @@ export async function handleClearActiveTrip ( request: Request ) {
     .delete()
     .eq( 'user_id', auth.canonicalUser.id );
 
-  if ( error ) {return json( { error: 'Internal server error' } ), 500 );}
+  if ( error ) {return json( { error: 'Internal server error' }, 500 );}
 
   return json( { ok: true, activeTrip: null } );
 }

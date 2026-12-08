@@ -5,6 +5,7 @@ import { CITIES } from '../../../pages/waselCoreRideData';
 import { DS, pill, r } from '../../../pages/waselServiceShared';
 import { C,  SH  } from '../../../utils/wasel-ds';
 import type { PackageRequest } from '../../../services/journeyLogistics';
+import { calculatePackageQuote } from '../../../shared/pricing/priceCalculator';
 import {
   PACKAGE_EXCELLENCE_POINTS_AR,
   PACKAGE_EXCELLENCE_POINTS,
@@ -18,6 +19,9 @@ type ComposerState = {
   from: string;
   to: string;
   weight: string;
+  size?: 'small' | 'medium' | 'large' | 'xlarge';
+  fragile?: boolean;
+  declaredValue?: number;
   note: string;
   sent: boolean;
   trackingId: string;
@@ -78,6 +82,15 @@ export function PackageSendPanel({
   const ar = language === 'ar';
   const sendSteps = ar ? PACKAGE_SEND_STEPS_AR : PACKAGE_SEND_STEPS;
   const excellencePoints = ar ? PACKAGE_EXCELLENCE_POINTS_AR : PACKAGE_EXCELLENCE_POINTS;
+  const weightKg = parseFloat(pkg.weight.match(/\d+(?:\.\d+)?/)?.[0] || '0.5');
+  const estimatedQuote = calculatePackageQuote({
+    originName: pkg.from,
+    destinationName: pkg.to,
+    weightKg,
+    size: pkg.size ?? 'medium',
+    fragile: Boolean(pkg.fragile),
+    declaredValue: pkg.declaredValue ?? 0,
+  });
 
   const errorDisplay = createError ? (
     <div
@@ -435,6 +448,100 @@ export function PackageSendPanel({
               boxSizing: 'border-box',
             }}
           />
+        </div>
+        <div>
+          <label
+            htmlFor="package-size"
+            style={{
+              display: 'block',
+              color: DS.muted,
+              fontSize: '0.7rem',
+              fontWeight: 700,
+              letterSpacing: 0,
+              textTransform: 'uppercase',
+              marginBottom: 6,
+            }}
+          >
+            {ar ? 'حجم الطرد' : 'Parcel size'}
+          </label>
+          <select
+            id="package-size"
+            value={pkg.size ?? 'medium'}
+            onChange={event =>
+              setPkg(previous => ({
+                ...previous,
+                size: event.target.value as 'small' | 'medium' | 'large' | 'xlarge',
+              }))
+            }
+            style={{
+              width: '100%',
+              padding: '12px 14px',
+              borderRadius: r(10),
+              border: `1px solid ${DS.border}`,
+              background: DS.card2,
+              color: 'var(--foreground)',
+              fontFamily: DS.F,
+              fontSize: '0.9rem',
+              outline: 'none',
+              cursor: 'pointer',
+            }}
+          >
+            <option value="small">{ar ? 'صغير' : 'Small'}</option>
+            <option value="medium">{ar ? 'متوسط' : 'Medium'}</option>
+            <option value="large">{ar ? 'كبير' : 'Large'}</option>
+            <option value="xlarge">{ar ? 'كبير جداً' : 'Extra large'}</option>
+          </select>
+        </div>
+        <div>
+          <label
+            htmlFor="package-declared-value"
+            style={{
+              display: 'block',
+              color: DS.muted,
+              fontSize: '0.7rem',
+              fontWeight: 700,
+              letterSpacing: 0,
+              textTransform: 'uppercase',
+              marginBottom: 6,
+            }}
+          >
+            {ar ? 'القيمة المصرح بها (د.أ)' : 'Declared value (JOD)'}
+          </label>
+          <input
+            id="package-declared-value"
+            type="number"
+            min={0}
+            max={10000}
+            value={pkg.declaredValue ?? 0}
+            onChange={event =>
+              setPkg(previous => ({ ...previous, declaredValue: Math.max(0, Number(event.target.value) || 0) }))
+            }
+            style={{
+              width: '100%',
+              padding: '12px 14px',
+              borderRadius: r(10),
+              border: `1px solid ${DS.border}`,
+              background: DS.card2,
+              color: 'var(--foreground)',
+              fontFamily: DS.F,
+              fontSize: '0.9rem',
+              outline: 'none',
+              boxSizing: 'border-box',
+            }}
+          />
+        </div>
+        <div style={{ gridColumn: '1/-1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: 'var(--foreground)', fontSize: '0.84rem', cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={Boolean(pkg.fragile)}
+              onChange={event => setPkg(previous => ({ ...previous, fragile: event.target.checked }))}
+            />
+            {ar ? 'طرد قابل للكسر (+1.00 د.أ)' : 'Fragile handling (+1.00 JOD)'}
+          </label>
+          <span style={{ color: DS.cyan, fontWeight: 800, fontSize: '0.88rem' }}>
+            {ar ? `التكلفة التقديرية: ${estimatedQuote.price.toFixed(2)} د.أ` : `Estimated fee: ${estimatedQuote.price.toFixed(2)} JOD`}
+          </span>
         </div>
         <div
           style={{

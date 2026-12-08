@@ -24,6 +24,7 @@ import {
   StatusPill,
 } from '../components/MobilePrimitives';
 import { useAuth } from '../providers/AuthProvider';
+import { useLanguage } from '../contexts/LanguageContext';
 import { apiClient } from '../lib/api';
 import type { RootStackParamList } from '../navigation/types';
 import { colors, radii, spacing } from '../theme';
@@ -64,6 +65,7 @@ interface TripBookingRecord {
 const DriverScreen = React.memo(function DriverScreen() {
   const { user } = useAuth();
   const navigation = useNavigation<NavProp>();
+  const { t } = useLanguage();
 
   const [loading, setLoading] = useState(true);
   const [trustCompleted, setTrustCompleted] = useState(0);
@@ -130,11 +132,11 @@ const DriverScreen = React.memo(function DriverScreen() {
     const seatsNum = Number(seats);
     const priceNum = Number(price);
     if (!fromCity.trim() || !toCity.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(tripDate)) {
-      Alert.alert('بيانات ناقصة', 'أدخل المدن وتاريخاً بصيغة YYYY-MM-DD.');
+      Alert.alert(t('driver.missingTitle'), t('driver.missingBody'));
       return;
     }
     if (!Number.isInteger(seatsNum) || seatsNum < 1 || seatsNum > 8 || !Number.isFinite(priceNum) || priceNum < 0) {
-      Alert.alert('قيم غير صالحة', 'أدخل عدد مقاعد (1-8) وسعراً صحيحاً.');
+      Alert.alert(t('driver.invalidTitle'), t('driver.invalidBody'));
       return;
     }
 
@@ -152,22 +154,22 @@ const DriverScreen = React.memo(function DriverScreen() {
         seats: seatsNum,
         price: priceNum,
         acceptsPackages,
-        packageCapacity: acceptsPackages ? 'medium' : 'none',
+        packageCapacity: 'medium',
         carModel: primaryCar,
         note: tripNote.trim() || undefined,
       });
       if (res.error) throw new Error(res.error);
       setShowPublishModal(false);
       await loadDriverWorkspace();
-      Alert.alert('تم النشر', 'تم نشر رحلتك بنجاح وهي متاحة للركاب.');
+      Alert.alert(t('driver.publishedTitle'), t('driver.publishedBody'));
     } catch (err) {
-      Alert.alert('تعذر النشر', err instanceof Error ? err.message : 'تحقق من توثيق حساب السائق.');
+      Alert.alert(t('driver.publishFailedTitle'), err instanceof Error ? err.message : t('driver.publishFailedBody'));
     } finally {
       setPublishing(false);
     }
-  }, [acceptsPackages, fromCity, loadDriverWorkspace, price, seats, toCity, tripDate, tripNote, tripTime, vehicles]);
+  }, [acceptsPackages, fromCity, loadDriverWorkspace, price, seats, t, toCity, tripDate, tripNote, tripTime, vehicles]);
 
-  const handleTripLifecycle = useCallback(async (tripId: string, action: 'start' | 'complete' | 'cancel') => {
+  const runTripLifecycle = useCallback(async (tripId: string, action: 'start' | 'complete' | 'cancel') => {
     setBusyAction(tripId);
     try {
       const res = action === 'cancel'
@@ -175,13 +177,33 @@ const DriverScreen = React.memo(function DriverScreen() {
         : await apiClient.post(`trips/${encodeURIComponent(tripId)}/${action}`, {});
       if (res.error) throw new Error(res.error);
       await loadDriverWorkspace();
-      Alert.alert('تم التحديث', `تم ${action === 'start' ? 'بدء' : action === 'complete' ? 'إكمال' : 'إلغاء'} الرحلة.`);
+      Alert.alert(
+        t('driver.updatedTitle'),
+        t(action === 'start' ? 'driver.tripStarted' : action === 'complete' ? 'driver.tripCompleted' : 'driver.tripCancelled'),
+      );
     } catch (err) {
-      Alert.alert('خطأ', err instanceof Error ? err.message : 'تعذر تحديث الرحلة.');
+      Alert.alert(t('driver.errorTitle'), err instanceof Error ? err.message : t('driver.tripUpdateFailed'));
     } finally {
       setBusyAction(null);
     }
-  }, [loadDriverWorkspace]);
+  }, [loadDriverWorkspace, t]);
+
+  // Start, finish and cancel change money and passenger state, so each one asks first.
+  const handleTripLifecycle = useCallback((tripId: string, action: 'start' | 'complete' | 'cancel') => {
+    const copy = {
+      start: { title: t('driver.confirmStartTitle'), body: t('driver.confirmStartBody'), label: t('driver.start') },
+      complete: { title: t('driver.confirmCompleteTitle'), body: t('driver.confirmCompleteBody'), label: t('driver.finish') },
+      cancel: { title: t('driver.confirmCancelTitle'), body: t('driver.confirmCancelBody'), label: t('driver.cancel') },
+    }[action];
+    Alert.alert(copy.title, copy.body, [
+      { text: t('driver.keep'), style: 'cancel' },
+      {
+        text: copy.label,
+        style: action === 'cancel' ? 'destructive' : 'default',
+        onPress: () => void runTripLifecycle(tripId, action),
+      },
+    ]);
+  }, [runTripLifecycle, t]);
 
   const openTripBookings = useCallback(async (tripId: string) => {
     setBusyAction(tripId);
@@ -192,11 +214,11 @@ const DriverScreen = React.memo(function DriverScreen() {
         items: Array.isArray(res.data) ? res.data : [],
       });
     } catch {
-      Alert.alert('خطأ', 'تعذر جلب حجوزات هذه الرحلة.');
+      Alert.alert(t('driver.errorTitle'), t('driver.loadBookingsFailed'));
     } finally {
       setBusyAction(null);
     }
-  }, []);
+  }, [t]);
 
   const handleBookingDecision = useCallback(async (bookingId: string, decision: 'confirmed' | 'cancelled') => {
     setBusyAction(bookingId);
@@ -211,11 +233,11 @@ const DriverScreen = React.memo(function DriverScreen() {
       }
       await loadDriverWorkspace();
     } catch (err) {
-      Alert.alert('خطأ', err instanceof Error ? err.message : 'تعذر تحديث الحجز.');
+      Alert.alert(t('driver.errorTitle'), err instanceof Error ? err.message : t('driver.bookingUpdateFailed'));
     } finally {
       setBusyAction(null);
     }
-  }, [loadDriverWorkspace, openTripBookings, selectedTripBookings]);
+  }, [loadDriverWorkspace, openTripBookings, selectedTripBookings, t]);
 
   const readinessPercent = Math.round((trustCompleted / Math.max(trustTotal, 1)) * 100);
   const statusTone = driverApproved ? colors.green : readinessPercent >= 50 ? colors.amber : colors.red;
@@ -225,34 +247,34 @@ const DriverScreen = React.memo(function DriverScreen() {
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.statusRow}>
           <StatusPill
-            label={driverApproved ? 'سائق معتمد' : `جاهزية ${readinessPercent}%`}
+            label={driverApproved ? t('driver.approved') : t('driver.readiness', { percent: readinessPercent })}
             tone={statusTone}
             icon="shield-checkmark"
           />
-          <StatusPill label={`${vehicles.length} مركبة`} tone={colors.teal} icon="car" />
+          <StatusPill label={t('driver.vehiclesCount', { count: vehicles.length })} tone={colors.teal} icon="car" />
         </View>
 
         <SectionHeader
-          eyebrow="مركز السائق"
-          title="إدارة المركبات والرحلات"
-          body="سجّل مركباتك، انشر رحلات بين المحافظات، وأدر طلبات الركاب والطرود."
+          eyebrow={t('driver.eyebrow')}
+          title={t('driver.title')}
+          body={t('driver.body')}
         />
 
         <View style={styles.metricRow}>
-          <MetricTile label="خطوات الثقة" value={`${trustCompleted}/${trustTotal}`} tone={statusTone} />
-          <MetricTile label="رحلاتي" value={String(trips.length)} tone={colors.blue} />
+          <MetricTile label={t('driver.trustSteps')} value={`${trustCompleted}/${trustTotal}`} tone={statusTone} />
+          <MetricTile label={t('driver.myTrips')} value={String(trips.length)} tone={colors.blue} />
         </View>
 
         <View style={styles.actionStack}>
           <PrimaryButton
-            label="نشر رحلة جديدة"
+            label={t('driver.publishTrip')}
             icon="add-circle"
             tone={colors.teal}
             onPress={() => setShowPublishModal(true)}
             testID="driver-publish-ride-button"
           />
           <PrimaryButton
-            label="مركز الثقة وتوثيق الرخصة"
+            label={t('driver.trustCta')}
             icon="shield"
             variant="outline"
             tone={colors.blue}
@@ -262,9 +284,9 @@ const DriverScreen = React.memo(function DriverScreen() {
 
         <PremiumPanel>
           <View style={styles.sectionHeaderRow}>
-            <Text style={styles.panelTitle}>مركباتي</Text>
+            <Text style={styles.panelTitle}>{t('driver.myVehicles')}</Text>
             <PrimaryButton
-              label="+ إضافة مركبة"
+              label={t('driver.addVehicle')}
               variant="outline"
               tone={colors.teal}
               onPress={() => navigation.navigate('VehicleForm', {})}
@@ -276,8 +298,8 @@ const DriverScreen = React.memo(function DriverScreen() {
           ) : vehicles.length === 0 ? (
             <InfoCard
               icon="car-sport"
-              title="لم تُضف مركبة بعد"
-              body="أضف تفاصيل مركبتك ورقم اللوحة لتتمكن من قبول الركاب."
+              title={t('driver.noVehicleTitle')}
+              body={t('driver.noVehicleBody')}
               tone={colors.amber}
             />
           ) : (
@@ -291,7 +313,7 @@ const DriverScreen = React.memo(function DriverScreen() {
                   <Text style={styles.itemTitle}>
                     {[v.make, v.model].filter(Boolean).join(' ') || v.vehicle_type}
                   </Text>
-                  <Text style={styles.itemSub}>لوحة {v.plate_number} • {v.capacity} مقاعد</Text>
+                  <Text style={styles.itemSub}>{t('driver.plateLine', { plate: v.plate_number, capacity: v.capacity })}</Text>
                 </View>
                 <StatusBadge
                   label={v.registration_status}
@@ -303,29 +325,29 @@ const DriverScreen = React.memo(function DriverScreen() {
         </PremiumPanel>
 
         <PremiumPanel>
-          <Text style={styles.panelTitle}>رحلاتي المنشورة ({trips.length})</Text>
+          <Text style={styles.panelTitle}>{t('driver.publishedTrips', { count: trips.length })}</Text>
           {trips.length === 0 ? (
             <InfoCard
               icon="navigate"
-              title="لا توجد رحلات حالياً"
-              body="اضغط على نشر رحلة جديدة لعرض خط سيرك أمام المسافرين."
+              title={t('driver.noTripsTitle')}
+              body={t('driver.noTripsBody')}
               tone={colors.muted}
             />
           ) : (
-            trips.map(t => (
-              <View key={t.id} style={styles.tripCard}>
+            trips.map(trip => (
+              <View key={trip.id} style={styles.tripCard}>
                 <View style={styles.itemRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.itemTitle}>{t.from} ← {t.to}</Text>
-                    <Text style={styles.itemSub}>{t.date} • {t.time} • {t.seats} مقاعد • {t.price} JOD</Text>
+                    <Text style={styles.itemTitle}>{trip.from} ← {trip.to}</Text>
+                    <Text style={styles.itemSub}>{t('driver.tripLine', { date: trip.date, time: trip.time, seats: trip.seats, price: trip.price })}</Text>
                   </View>
-                  <StatusBadge label={t.trip_status ?? 'open'} tone={colors.teal} />
+                  <StatusBadge label={trip.trip_status ?? 'open'} tone={colors.teal} />
                 </View>
                 <View style={styles.tripActions}>
-                  <PrimaryButton label="الطلبات" variant="outline" tone={colors.blue} loading={busyAction === t.id} onPress={() => void openTripBookings(t.id)} />
-                  <PrimaryButton label="بدء" variant="outline" tone={colors.teal} loading={busyAction === t.id} onPress={() => void handleTripLifecycle(t.id, 'start')} />
-                  <PrimaryButton label="إنهاء" variant="outline" tone={colors.green} loading={busyAction === t.id} onPress={() => void handleTripLifecycle(t.id, 'complete')} />
-                  <PrimaryButton label="إلغاء" variant="outline" tone={colors.red} loading={busyAction === t.id} onPress={() => void handleTripLifecycle(t.id, 'cancel')} />
+                  <PrimaryButton label={t('driver.requests')} variant="outline" tone={colors.blue} loading={busyAction === trip.id} onPress={() => void openTripBookings(trip.id)} />
+                  <PrimaryButton label={t('driver.start')} variant="outline" tone={colors.teal} loading={busyAction === trip.id} onPress={() => handleTripLifecycle(trip.id, 'start')} />
+                  <PrimaryButton label={t('driver.finish')} variant="outline" tone={colors.green} loading={busyAction === trip.id} onPress={() => handleTripLifecycle(trip.id, 'complete')} />
+                  <PrimaryButton label={t('driver.cancel')} variant="outline" tone={colors.red} loading={busyAction === trip.id} onPress={() => handleTripLifecycle(trip.id, 'cancel')} />
                 </View>
               </View>
             ))
@@ -337,25 +359,25 @@ const DriverScreen = React.memo(function DriverScreen() {
         <View style={styles.modalBackdrop}>
           <ScrollView contentContainerStyle={styles.modalScroll}>
             <View style={styles.modalCard}>
-              <Text style={styles.panelTitle}>نشر رحلة جديدة</Text>
-              <TextInput style={styles.input} placeholder="من (مثال: Amman)" placeholderTextColor={colors.muted} value={fromCity} onChangeText={setFromCity} />
-              <TextInput style={styles.input} placeholder="إلى (مثال: Aqaba)" placeholderTextColor={colors.muted} value={toCity} onChangeText={setToCity} />
+              <Text style={styles.panelTitle}>{t('driver.publishModalTitle')}</Text>
+              <TextInput style={styles.input} placeholder={t('driver.fromPlaceholder')} placeholderTextColor={colors.muted} value={fromCity} onChangeText={setFromCity} />
+              <TextInput style={styles.input} placeholder={t('driver.toPlaceholder')} placeholderTextColor={colors.muted} value={toCity} onChangeText={setToCity} />
               <View style={styles.rowFields}>
                 <TextInput style={[styles.input, styles.half]} placeholder="YYYY-MM-DD" placeholderTextColor={colors.muted} value={tripDate} onChangeText={setTripDate} />
                 <TextInput style={[styles.input, styles.half]} placeholder="09:00" placeholderTextColor={colors.muted} value={tripTime} onChangeText={setTripTime} />
               </View>
               <View style={styles.rowFields}>
-                <TextInput style={[styles.input, styles.half]} placeholder="المقاعد (3)" placeholderTextColor={colors.muted} keyboardType="number-pad" value={seats} onChangeText={setSeats} />
-                <TextInput style={[styles.input, styles.half]} placeholder="السعر للمقعد (JOD)" placeholderTextColor={colors.muted} keyboardType="decimal-pad" value={price} onChangeText={setPrice} />
+                <TextInput style={[styles.input, styles.half]} placeholder={t('driver.seatsPlaceholder')} placeholderTextColor={colors.muted} keyboardType="number-pad" value={seats} onChangeText={setSeats} />
+                <TextInput style={[styles.input, styles.half]} placeholder={t('driver.pricePlaceholder')} placeholderTextColor={colors.muted} keyboardType="decimal-pad" value={price} onChangeText={setPrice} />
               </View>
               <View style={styles.switchRow}>
-                <Text style={styles.itemTitle}>قبول الطرود مع الرحلة</Text>
+                <Text style={styles.itemTitle}>{t('driver.acceptPackages')}</Text>
                 <Switch value={acceptsPackages} onValueChange={setAcceptsPackages} />
               </View>
-              <TextInput style={styles.input} placeholder="ملاحظات للركاب (اختياري)" placeholderTextColor={colors.muted} value={tripNote} onChangeText={setTripNote} />
+              <TextInput style={styles.input} placeholder={t('driver.notePlaceholder')} placeholderTextColor={colors.muted} value={tripNote} onChangeText={setTripNote} />
               <View style={styles.tripActions}>
-                <PrimaryButton label="إلغاء" variant="outline" onPress={() => setShowPublishModal(false)} />
-                <PrimaryButton label="نشر الآن" tone={colors.teal} loading={publishing} onPress={() => void handlePublishTrip()} />
+                <PrimaryButton label={t('driver.cancel')} variant="outline" onPress={() => setShowPublishModal(false)} />
+                <PrimaryButton label={t('driver.publishNow')} tone={colors.teal} loading={publishing} onPress={() => void handlePublishTrip()} />
               </View>
             </View>
           </ScrollView>
@@ -365,24 +387,24 @@ const DriverScreen = React.memo(function DriverScreen() {
       <Modal visible={selectedTripBookings !== null} transparent animationType="fade" onRequestClose={() => setSelectedTripBookings(null)}>
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.panelTitle}>طلبات الركاب للرحلة</Text>
+            <Text style={styles.panelTitle}>{t('driver.passengerRequests')}</Text>
             {selectedTripBookings?.items.length ? (
               selectedTripBookings.items.map(b => (
                 <View key={b.booking_id} style={styles.tripCard}>
-                  <Text style={styles.itemTitle}>{b.passenger_name ?? 'راكب'} ({b.seats_requested} مقعد • {b.amount} JOD)</Text>
-                  <Text style={styles.itemSub}>الحالة: {b.booking_status}</Text>
+                  <Text style={styles.itemTitle}>{t('driver.bookingLine', { name: b.passenger_name ?? t('driver.passengerFallback'), seats: b.seats_requested, amount: b.amount })}</Text>
+                  <Text style={styles.itemSub}>{t('driver.statusLine', { status: b.booking_status })}</Text>
                   {b.booking_status === 'pending_driver' && (
                     <View style={styles.tripActions}>
-                      <PrimaryButton label="قبول" tone={colors.green} loading={busyAction === b.booking_id} onPress={() => void handleBookingDecision(b.booking_id, 'confirmed')} />
-                      <PrimaryButton label="رفض" tone={colors.red} loading={busyAction === b.booking_id} onPress={() => void handleBookingDecision(b.booking_id, 'cancelled')} />
+                      <PrimaryButton label={t('driver.accept')} tone={colors.green} loading={busyAction === b.booking_id} onPress={() => void handleBookingDecision(b.booking_id, 'confirmed')} />
+                      <PrimaryButton label={t('driver.reject')} tone={colors.red} loading={busyAction === b.booking_id} onPress={() => void handleBookingDecision(b.booking_id, 'cancelled')} />
                     </View>
                   )}
                 </View>
               ))
             ) : (
-              <Text style={styles.itemSub}>لا توجد حجوزات حتى الآن.</Text>
+              <Text style={styles.itemSub}>{t('driver.noBookings')}</Text>
             )}
-            <PrimaryButton label="إغلاق" variant="outline" onPress={() => setSelectedTripBookings(null)} />
+            <PrimaryButton label={t('driver.close')} variant="outline" onPress={() => setSelectedTripBookings(null)} />
           </View>
         </View>
       </Modal>
