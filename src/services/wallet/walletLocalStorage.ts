@@ -263,12 +263,15 @@ export function describeTransaction(row: TransactionRow): string {
         : '';
   if (rawLabel) {return sanitizeHtml(rawLabel);}
   switch (row.transaction_type) {
+    case 'deposit':
     case 'add_funds': return 'Wallet top-up';
     case 'transfer_funds': return row.direction === 'credit' ? 'Wallet transfer received' : 'Wallet transfer sent';
     case 'withdrawal': return 'Wallet withdrawal';
     case 'driver_earning': return 'Driver earnings';
     case 'ride_payment': return 'Ride payment';
     case 'package_payment': return 'Package payment';
+    case 'package_earning': return 'Package delivery payout';
+    case 'refund': return 'Wallet refund';
     default: return 'Wallet transaction';
   }
 }

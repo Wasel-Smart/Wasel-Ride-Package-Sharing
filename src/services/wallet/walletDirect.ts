@@ -52,7 +52,7 @@ function buildWalletPayload(
     .filter(r => r.direction === 'debit')
     .reduce((s, r) => s + toNumber(r.amount, 0), 0);
   const totalDeposited = transactions
-    .filter(r => r.transaction_type === 'add_funds' && r.direction === 'credit')
+    .filter(r => (r.transaction_type === 'add_funds' || r.transaction_type === 'deposit') && r.direction === 'credit')
     .reduce((s, r) => s + toNumber(r.amount, 0), 0);
 
   return {
@@ -98,46 +98,60 @@ async function findWalletByUserId(userId: string): Promise<WalletRow | null> {
   const db = getDb();
   const { data, error } = await db
     .from('wallets')
-    .select('wallet_id, user_id, balance, pending_balance, wallet_status, currency_code, created_at, updated_at, auto_top_up_enabled, auto_top_up_amount, auto_top_up_threshold, pin_set')
+    .select('id, user_id, balance, currency, is_active, created_at, updated_at')
     .eq('user_id', userId)
     .maybeSingle();
   if (error) {throw error;}
-  return (data as WalletRow | null) ?? null;
+  if (!data) {return null;}
+  return {
+    ...(data as WalletRow),
+    wallet_id: String(data.id),
+    currency_code: String(data.currency ?? 'JOD'),
+    wallet_status: data.is_active === false ? 'frozen' : 'active',
+    pending_balance: 0,
+  };
+}
+
+async function resolveWalletProfileId(userId: string): Promise<string> {
+  const canonicalUserId = await resolveCanonicalUserId(userId);
+  const db = getDb();
+  const { data, error } = await db.from('users').select('auth_user_id').eq('id', canonicalUserId).maybeSingle();
+  if (error) {throw error;}
+  return String(data?.auth_user_id ?? canonicalUserId);
 }
 
 export async function fetchWalletDirect(userId: string): Promise<WalletData> {
   const db = getDb();
-  let wallet = await findWalletByUserId(userId);
-  let walletUserId = userId;
-
-  if (!wallet?.wallet_id) {
-    const canonicalUserId = await resolveCanonicalUserId(userId);
-    if (canonicalUserId !== userId) {
-      wallet = await findWalletByUserId(canonicalUserId);
-      walletUserId = canonicalUserId;
-    }
-  }
+  const walletUserId = await resolveWalletProfileId(userId);
+  const wallet = await findWalletByUserId(walletUserId);
 
   if (!wallet?.wallet_id) {throw new Error('Wallet not found');}
 
   const { data: transactions, error: txError } = await db
-    .from('transactions')
-    .select('transaction_id, wallet_id, user_id, transaction_type, transaction_status, direction, amount, reference_type, reference_id, metadata, created_at')
-    .eq('wallet_id', wallet.wallet_id)
+    .from('wallet_transactions')
+    .select('id, user_id, amount, type, description, created_at, external_transaction_id')
+    .eq('user_id', walletUserId)
     .order('created_at', { ascending: false });
   if (txError) {throw txError;}
 
-  const { data: paymentMethods } = await db
-    .from('payment_methods')
-    .select('id, payment_method_id, method_type, provider, last_four, is_default, status, created_at, updated_at')
-    .eq('user_id', walletUserId)
-    .order('is_default', { ascending: false })
-    .order('created_at', { ascending: false });
+  const normalizedRows: TransactionRow[] = (Array.isArray(transactions) ? transactions : []).map((row) => {
+    const amount = Number(row.amount ?? 0);
+    return {
+      transaction_id: String(row.id),
+      amount: Math.abs(amount),
+      direction: amount < 0 ? 'debit' : 'credit',
+      transaction_type: String(row.type ?? 'wallet'),
+      transaction_status: 'completed',
+      description: row.description ? String(row.description) : null,
+      created_at: row.created_at ? String(row.created_at) : null,
+      metadata: row.external_transaction_id ? { reference: String(row.external_transaction_id) } : null,
+    };
+  });
 
   return buildWalletPayload(
     wallet as WalletRow,
-    (Array.isArray(transactions) ? transactions.slice(0, 50) : []) as TransactionRow[],
-    (Array.isArray(paymentMethods) ? paymentMethods : []) as PaymentMethodRow[],
+    normalizedRows.slice(0, 50),
+    [],
   );
 }
 
@@ -204,7 +218,10 @@ export async function getTrustScoreDirect(userId: string) {
   const canonicalUserId = await resolveCanonicalUserId(userId);
   const [{ error: userError }, { data: wallet }, { data: driver }] = await Promise.all([
     db.from('users').select('id, verification_level').eq('id', canonicalUserId).maybeSingle(),
-    db.from('wallets').select('balance').eq('user_id', canonicalUserId).maybeSingle(),
+    (async () => {
+      const profileId = await resolveWalletProfileId(userId);
+      return db.from('wallets').select('balance').eq('user_id', profileId).maybeSingle();
+    })(),
     db.from('drivers').select('driver_id').eq('user_id', canonicalUserId).maybeSingle(),
   ]);
   if (userError) {throw userError;}

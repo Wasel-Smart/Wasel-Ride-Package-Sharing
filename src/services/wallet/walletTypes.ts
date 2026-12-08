@@ -1,10 +1,13 @@
 export type WalletRow = {
   wallet_id?: string;
+  id?: string;
   user_id?: string;
   balance?: number | string | null;
   pending_balance?: number | string | null;
   wallet_status?: string | null;
   currency_code?: string | null;
+  currency?: string | null;
+  is_active?: boolean | null;
   auto_top_up_enabled?: boolean | null;
   auto_top_up_amount?: number | string | null;
   auto_top_up_threshold?: number | string | null;
@@ -16,10 +19,14 @@ export type WalletRow = {
 
 export type TransactionRow = {
   transaction_id?: string;
+  id?: string;
   amount?: number | string | null;
   direction?: string | null;
   transaction_type?: string | null;
+  type?: string | null;
   transaction_status?: string | null;
+  description?: string | null;
+  currency?: string | null;
   created_at?: string | null;
   metadata?: Record<string, unknown> | null;
 };

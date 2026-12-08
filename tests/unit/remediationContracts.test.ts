@@ -15,6 +15,7 @@ describe('Remediation contract guarantees across Backend, Web, and Mobile', () =
   const walletHandler = read('supabase/functions/make-server-0b1f4071/_handlers/wallet.ts');
   const packageWalletMigration = read('supabase/migrations/20261208113305_package_wallet_escrow_functions.sql');
   const walletSchemaMigration = read('supabase/migrations/20261208115325_reconcile_wallet_topups_and_package_ledger.sql');
+  const walletReadMigration = read('supabase/migrations/20261208120126_allow_authenticated_wallet_reads.sql');
   const walletShared = read('supabase/functions/make-server-0b1f4071/_handlers/shared.ts');
 
   it('registers all newly added canonical routes in the edge router', () => {
@@ -71,6 +72,10 @@ describe('Remediation contract guarantees across Backend, Web, and Mobile', () =
     expect(walletSchemaMigration).toContain("'amount_unverified'");
     expect(walletSchemaMigration).toContain('record_package_wallet_ledger');
     expect(walletSchemaMigration).toContain("'package_payment', 'package_earning'");
+    expect(walletReadMigration).toContain('wallets_owner_read');
+    expect(walletReadMigration).toContain('to authenticated');
+    expect(walletReadMigration).toContain('using (user_id = (select auth.uid()))');
+    expect(walletReadMigration).not.toContain('grant insert');
     expect(walletShared).toContain(".from( 'payments' )");
     expect(walletShared).toContain(".from( 'wallet_transactions' )");
   });

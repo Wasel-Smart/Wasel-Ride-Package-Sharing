@@ -65,9 +65,12 @@ export type DriverRow = {
 };
 
 export type WalletRow = {
+  id?: string;
   wallet_id?: string;
   user_id?: string;
   balance?: number | string | null;
+  currency?: string | null;
+  is_active?: boolean | null;
   pending_balance?: number | string | null;
   wallet_status?: string | null;
   currency_code?: string | null;

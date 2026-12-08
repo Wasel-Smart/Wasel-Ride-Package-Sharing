@@ -255,31 +255,43 @@ export interface Database {
       }>;
 
       transactions: RowSet<{
-        transaction_id: string;
-        wallet_id: string;
+        id: string;
+        user_id: string;
+        booking_id: string | null;
+        trip_id: string | null;
         amount: number;
-        transaction_type:
-          | 'add_funds'
-          | 'withdraw_funds'
-          | 'transfer_funds'
-          | 'ride_payment'
-          | 'package_payment'
-          | 'driver_earning'
-          | 'refund'
-          | 'adjustment'
-          | 'hold'
-          | 'release'
-          | string;
-        payment_method:
-          'wallet_balance' | 'card_payment' | 'local_gateway' | 'government_api' | string;
-        transaction_status:
-          'pending' | 'authorized' | 'posted' | 'failed' | 'reversed' | 'refunded' | string;
-        direction: 'debit' | 'credit';
-        reference_type: string | null;
-        reference_id: string | null;
-        metadata: Json;
-        created_at: string;
-        updated_at: string;
+        type: string;
+        currency: string;
+        payment_method: string | null;
+        payment_provider: string | null;
+        payment_intent_id: string | null;
+        external_transaction_id: string | null;
+        status: string | null;
+        description: string | null;
+        metadata: Json | null;
+        stripe_charge_id: string | null;
+        created_at: string | null;
+        completed_at: string | null;
+      }>;
+
+      payments: RowSet<{
+        id: string;
+        trip_id: string | null;
+        booking_id: string | null;
+        user_id: string;
+        amount: number;
+        currency: string | null;
+        method: string | null;
+        status: string | null;
+        stripe_payment_intent_id: string | null;
+        stripe_payment_id: string | null;
+        stripe_customer_id: string | null;
+        description: string | null;
+        metadata: Json | null;
+        created_at: string | null;
+        updated_at: string | null;
+        completed_at: string | null;
+        refunded_at: string | null;
       }>;
 
       trip_presence: RowSet<{
@@ -387,18 +399,13 @@ export interface Database {
       }>;
 
       wallets: RowSet<{
-        wallet_id: string;
+        id: string;
         user_id: string;
-        balance: number;
-        pending_balance: number;
-        wallet_status: 'active' | 'limited' | 'frozen' | 'closed';
-        currency_code: string;
-        auto_top_up_enabled: boolean | null;
-        auto_top_up_amount: number | null;
-        auto_top_up_threshold: number | null;
-        pin_hash: string | null;
-        created_at: string;
-        updated_at: string;
+        balance: number | null;
+        currency: string | null;
+        is_active: boolean | null;
+        created_at: string | null;
+        updated_at: string | null;
       }>;
 
       referrals: RowSet<{
@@ -494,12 +501,16 @@ export interface Database {
         id: string;
         user_id: string;
         amount: number;
-        transaction_type: string | null;
-        status: string | null;
-        reference_id: string | null;
-        deleted_at: string | null;
-        created_at: string;
-        updated_at: string | null;
+        balance_before: number;
+        balance_after: number;
+        currency: string | null;
+        type: string;
+        description: string | null;
+        related_booking_id: string | null;
+        related_trip_id: string | null;
+        related_subscription_id: string | null;
+        external_transaction_id: string | null;
+        created_at: string | null;
       }>;
 
       ride_bookings: RowSet<{

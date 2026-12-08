@@ -27,7 +27,7 @@ const { makeQueryBuilder, mockFrom } = vi.hoisted( () => {
       ...rest,
     };
   };
-  return { makeQueryBuilder: createQueryBuilder, mockFrom: vi.fn( () => createQueryBuilder() ) };
+  return { makeQueryBuilder: createQueryBuilder, mockFrom: vi.fn( (_table?: string) => createQueryBuilder() ) };
 } );
 
 vi.mock('../core', () => ({
@@ -61,6 +61,45 @@ import {
 function queueFromCalls(builders: ReturnType<typeof makeQueryBuilder>[]) {
   let call = 0;
   (mockFrom as unknown as MockInstance).mockImplementation(() => builders[call++] ?? makeQueryBuilder());
+}
+
+function liveWalletReadBuilders(transactions: Record<string, unknown>[] = [], wallet: Record<string, unknown> | null = {
+  id: 'w1', user_id: 'profile-1', balance: 150, currency: 'JOD', is_active: true,
+  created_at: '2026-01-01', updated_at: '2026-01-01',
+}) {
+  return [
+    makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }) }),
+    makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: { id: 'user-1' }, error: null }) }),
+    makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: { auth_user_id: 'profile-1' }, error: null }) }),
+    makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: wallet, error: null }) }),
+    makeQueryBuilder({ order: vi.fn().mockResolvedValue({ data: transactions, error: null }) }),
+  ];
+}
+
+function setupTrustScoreMocks(balance: number, driver: Record<string, unknown> | null, tripCount = 42) {
+  mockFrom.mockImplementation((table = '') => {
+    const builder = makeQueryBuilder();
+    let selected = '';
+    builder.select = vi.fn((columns?: string) => { selected = String(columns ?? ''); return builder; });
+    builder.maybeSingle = vi.fn().mockImplementation(async () => {
+      if (table === 'users' && selected === 'id, verification_level') {
+        return { data: { id: 'user-1', verification_level: 'level_1' }, error: null };
+      }
+      if (table === 'users' && selected === 'auth_user_id') {
+        return { data: { auth_user_id: 'profile-1' }, error: null };
+      }
+      if (table === 'drivers') { return { data: driver, error: null }; }
+      return { data: { id: 'user-1' }, error: null };
+    });
+    if (table === 'trips') {
+      builder.then = (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
+        Promise.resolve({ count: tripCount, error: null }).then(resolve, reject);
+    }
+    if (table === 'wallets') {
+      builder.maybeSingle = vi.fn().mockResolvedValue({ data: { balance }, error: null });
+    }
+    return builder;
+  });
 }
 
 describe('walletDirect — direct Supabase tier', () => {
@@ -105,72 +144,37 @@ describe('walletDirect — direct Supabase tier', () => {
   describe('fetchWalletDirect', () => {
     it('builds complete wallet payload with transactions and payment methods', async () => {
       queueFromCalls([
-        // findWalletByUserId
-        makeQueryBuilder({
-          maybeSingle: vi.fn().mockResolvedValue({
-            data: { wallet_id: 'w1', user_id: 'user-1', balance: 150, currency_code: 'JOD', wallet_status: 'active', created_at: '2026-01-01', auto_top_up_enabled: true, auto_top_up_amount: 25, auto_top_up_threshold: 10, pin_set: true },
-            error: null,
-          }),
-        }),
-        // transactions
-        makeQueryBuilder({
-          order: vi.fn().mockResolvedValue({
-            data: [
-              { transaction_id: 'tx1', amount: 50, direction: 'credit', transaction_type: 'add_funds', transaction_status: 'posted', created_at: '2026-01-02', metadata: { description: 'Top-up' } },
-              { transaction_id: 'tx2', amount: 20, direction: 'debit', transaction_type: 'ride_payment', transaction_status: 'posted', created_at: '2026-01-03', metadata: { description: 'Ride' } },
-            ],
-            error: null,
-          }),
-        }),
-        // payment methods
-        makeQueryBuilder({
-          order: vi.fn().mockResolvedValue({
-            data: [{ id: 'pm1', payment_method_id: 'pm_1', method_type: 'card', provider: 'stripe', last_four: '4242', is_default: true, status: 'active', created_at: '2026-01-01' }],
-            error: null,
-          }),
-        }),
+        ...liveWalletReadBuilders([
+          { id: 'tx1', amount: 50, type: 'deposit', description: 'Top-up', created_at: '2026-01-02' },
+          { id: 'tx2', amount: -20, type: 'ride_payment', description: 'Ride', created_at: '2026-01-03' },
+        ]),
       ]);
 
       const result = await fetchWalletDirect('user-1');
       expect(result.wallet.id).toBe('w1');
       expect(result.balance).toBe(150);
       expect(result.currency).toBe('JOD');
-      expect(result.wallet.autoTopUp).toBe(true);
-      expect((result as { pinSet?: boolean }).pinSet).toBe(true);
-      expect(result.wallet.paymentMethods).toHaveLength(1);
+      expect(result.wallet.autoTopUp).toBe(false);
+      expect((result as { pinSet?: boolean }).pinSet).toBe(false);
+      expect(result.wallet.paymentMethods).toHaveLength(0);
     });
 
     it('throws when wallet not found after canonical resolution', async () => {
-      queueFromCalls([
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }) }), // findWalletByUserId
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }) }), // resolveCanonicalUserId auth_user_id
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }) }), // resolveCanonicalUserId id
-      ]);
+      queueFromCalls(liveWalletReadBuilders([], null));
       await expect(fetchWalletDirect('user-404')).rejects.toThrow('Wallet not found');
     });
 
     it('limits transactions to 50 most recent', async () => {
       const manyTx = Array.from({ length: 60 }, (_, i) => ({
-        transaction_id: `tx${i}`, amount: 10, direction: 'credit',
-        transaction_type: 'add_funds', transaction_status: 'posted',
-        created_at: `2026-01-${String(i + 1).padStart(2, '0')}`,
-        metadata: { description: `Top-up ${i}` },
+        id: `tx${i}`, amount: 10, type: 'deposit', created_at: `2026-01-${String(i + 1).padStart(2, '0')}`,
       }));
-      queueFromCalls([
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: { wallet_id: 'w1', user_id: 'user-1', balance: 600, currency_code: 'JOD' }, error: null }) }),
-        makeQueryBuilder({ order: vi.fn().mockResolvedValue({ data: manyTx, error: null }) }),
-        makeQueryBuilder({ order: vi.fn().mockResolvedValue({ data: [], error: null }) }),
-      ]);
+      queueFromCalls(liveWalletReadBuilders(manyTx, { id: 'w1', user_id: 'profile-1', balance: 600, currency: 'JOD' }));
       const result = await fetchWalletDirect('user-1');
       expect(result.transactions).toHaveLength(50);
     });
 
     it('defaults currency to JOD when wallet has no currency_code', async () => {
-      queueFromCalls([
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: { wallet_id: 'w1', user_id: 'user-1', balance: 100, currency_code: null }, error: null }) }),
-        makeQueryBuilder({ order: vi.fn().mockResolvedValue({ data: [], error: null }) }),
-        makeQueryBuilder({ order: vi.fn().mockResolvedValue({ data: [], error: null }) }),
-      ]);
+      queueFromCalls(liveWalletReadBuilders([], { id: 'w1', user_id: 'profile-1', balance: 100, currency: null }));
       const result = await fetchWalletDirect('user-1');
       expect(result.currency).toBe('JOD');
     });
@@ -178,19 +182,10 @@ describe('walletDirect — direct Supabase tier', () => {
 
   describe('getWalletTransactionRows', () => {
     it('converts wallet transactions to TransactionRow format', async () => {
-      queueFromCalls([
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: { wallet_id: 'w1', user_id: 'user-1', balance: 100, currency_code: 'JOD' }, error: null }) }),
-        makeQueryBuilder({
-          order: vi.fn().mockResolvedValue({
-            data: [
-              { transaction_id: 'tx1', amount: 20, direction: 'debit', transaction_type: 'ride_payment', transaction_status: 'posted', created_at: '2026-01-01', metadata: { description: 'Ride' } },
-              { transaction_id: 'tx2', amount: 50, direction: 'credit', transaction_type: 'add_funds', transaction_status: 'posted', created_at: '2026-01-02', metadata: { description: 'Top-up' } },
-            ],
-            error: null,
-          }),
-        }),
-        makeQueryBuilder({ order: vi.fn().mockResolvedValue({ data: [], error: null }) }),
-      ]);
+      queueFromCalls(liveWalletReadBuilders([
+        { id: 'tx1', amount: -20, type: 'ride_payment', created_at: '2026-01-01' },
+        { id: 'tx2', amount: 50, type: 'deposit', created_at: '2026-01-02' },
+      ], { id: 'w1', user_id: 'profile-1', balance: 100, currency: 'JOD' }));
 
       const result = await getWalletTransactionRows('user-1');
       expect(result).toHaveLength(2);
@@ -202,30 +197,13 @@ describe('walletDirect — direct Supabase tier', () => {
 
   describe('getPaymentMethodsDirect', () => {
     it('returns payment methods from wallet', async () => {
-      queueFromCalls([
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: { wallet_id: 'w1', user_id: 'user-1', balance: 0, currency_code: 'JOD' }, error: null }) }),
-        makeQueryBuilder({ order: vi.fn().mockResolvedValue({ data: [], error: null }) }),
-        makeQueryBuilder({
-          order: vi.fn().mockResolvedValue({
-            data: [
-              { id: 'pm1', method_type: 'card', provider: 'stripe', last_four: '4242', is_default: true },
-              { id: 'pm2', method_type: 'bank_transfer', provider: 'cliq', last_four: null, is_default: false },
-            ],
-            error: null,
-          }),
-        }),
-      ]);
+      queueFromCalls(liveWalletReadBuilders([], { id: 'w1', user_id: 'profile-1', balance: 0, currency: 'JOD' }));
       const result = await getPaymentMethodsDirect('user-1');
-      expect(result.methods).toHaveLength(2);
-      expect(result.methods[0]!.is_default).toBe(true);
+      expect(result.methods).toEqual([]);
     });
 
     it('returns empty array when no payment methods', async () => {
-      queueFromCalls([
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: { wallet_id: 'w1', user_id: 'user-1', balance: 0, currency_code: 'JOD' }, error: null }) }),
-        makeQueryBuilder({ order: vi.fn().mockResolvedValue({ data: [], error: null }) }),
-        makeQueryBuilder({ order: vi.fn().mockResolvedValue({ data: [], error: null }) }),
-      ]);
+      queueFromCalls(liveWalletReadBuilders([], { id: 'w1', user_id: 'profile-1', balance: 0, currency: 'JOD' }));
       const result = await getPaymentMethodsDirect('user-1');
       expect(result.methods).toEqual([]);
     });
@@ -288,18 +266,7 @@ describe('walletDirect — direct Supabase tier', () => {
 
   describe('getTrustScoreDirect', () => {
     it('returns trip count from driver record', async () => {
-      queueFromCalls([
-        // resolveCanonicalUserId - auth_user_id
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: { id: 'user-1' }, error: null }) }),
-        // users
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: { id: 'user-1', verification_level: 'level_1' }, error: null }) }),
-        // wallets
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: { balance: 250 }, error: null }) }),
-        // drivers
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: { driver_id: 'drv-1' }, error: null }) }),
-        // trips count
-        makeQueryBuilder({ select: vi.fn().mockResolvedValue({ count: 42, error: null }) }),
-      ]);
+      setupTrustScoreMocks(250, { driver_id: 'drv-1' });
 
       const result = await getTrustScoreDirect('user-1');
       expect(result.deposit).toBe(250);
@@ -308,12 +275,7 @@ describe('walletDirect — direct Supabase tier', () => {
     });
 
     it('returns zero trips when no driver record', async () => {
-      queueFromCalls([
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: { id: 'user-1' }, error: null }) }),
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: { id: 'user-1' }, error: null }) }),
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: { balance: 100 }, error: null }) }),
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }) }),
-      ]);
+      setupTrustScoreMocks(100, null, 0);
       const result = await getTrustScoreDirect('user-1');
       expect(result.totalTrips).toBe(0);
       expect(result.deposit).toBe(100);

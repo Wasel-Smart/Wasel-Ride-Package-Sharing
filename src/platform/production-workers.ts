@@ -156,9 +156,9 @@ const paymentWorker = createWorker<PaymentAuthorization>(
     // entity reference; mark it posted (released from hold).
     const { error } = await client
       .from('transactions')
-      .update({ transaction_status: 'posted' })
-      .eq('reference_id', payload.entityId)
-      .eq('transaction_status', 'authorized');
+      .update({ status: 'completed', completed_at: new Date().toISOString() })
+      .eq('id', payload.entityId)
+      .eq('status', 'pending');
 
     if (error) {
       throw new Error(`payment capture failed: ${error.message}`);

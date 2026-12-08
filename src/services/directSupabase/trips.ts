@@ -55,14 +55,29 @@ async function fetchProfilesByDriverIds(driverIds: string[]): Promise<Record<str
   const userByAuthId = new Map<string, UserRow>(
     (Array.isArray(users) ? users : []).map((u: UserRow) => [String(u.auth_user_id ?? ''), u]),
   );
-  const userIds = Array.from(userByAuthId.values()).map(user => user.id);
-  const { data: wallets } = await db.from('wallets').select('*').in('user_id', userIds);
+  const canonicalByProfileId = new Map<string, string>(
+    Array.from(userByAuthId.values()).map(user => [String(user.auth_user_id ?? user.id), user.id]),
+  );
+  const profileIds = Array.from(canonicalByProfileId.keys());
+  const { data: wallets } = await db
+    .from('wallets')
+    .select('id, user_id, balance, currency, is_active')
+    .in('user_id', profileIds);
 
   const userMap = new Map<string, UserRow>(
     Array.from(userByAuthId.values()).map((u: UserRow) => [u.id, u]),
   );
   const walletMap = new Map<string, WalletRow>(
-    (Array.isArray(wallets) ? wallets : []).map((w: WalletRow) => [String(w.user_id), w]),
+    (Array.isArray(wallets) ? wallets : []).map((w: WalletRow) => [
+      canonicalByProfileId.get(String(w.user_id)) ?? String(w.user_id),
+      {
+        ...w,
+        wallet_id: String(w.id ?? ''),
+        wallet_status: w.is_active === false ? 'frozen' : 'active',
+        currency_code: String(w.currency ?? 'JOD'),
+        pending_balance: 0,
+      },
+    ]),
   );
 
   const resultEntries = await Promise.all(

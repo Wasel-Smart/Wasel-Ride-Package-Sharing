@@ -251,38 +251,31 @@ export async function getWalletByCanonicalUserId(
   canonicalUserId: string,
 ): Promise<WalletRow | null> {
   const db = getDb();
+  const { data: user, error: userError } = await db
+    .from('users')
+    .select('auth_user_id')
+    .eq('id', canonicalUserId)
+    .maybeSingle();
+  if (userError) {throw userError;}
+  const profileId = String(user?.auth_user_id ?? canonicalUserId);
   const { data, error } = await db
     .from('wallets')
-    .select('*')
-    .eq('user_id', canonicalUserId)
+    .select('id, user_id, balance, currency, is_active, created_at, updated_at')
+    .eq('user_id', profileId)
     .maybeSingle();
   if (error) {throw error;}
-  return (data as WalletRow | null) ?? null;
+  if (!data) {return null;}
+  return {
+    ...(data as WalletRow),
+    wallet_id: String(data.id),
+    currency_code: String(data.currency ?? 'JOD'),
+    wallet_status: data.is_active === false ? 'frozen' : 'active',
+    pending_balance: 0,
+  };
 }
 
 export async function creditWalletBalance(canonicalUserId: string, amountJod: number) {
-  const db = getDb();
-  const wallet = await getWalletByCanonicalUserId(canonicalUserId);
-  if (wallet?.wallet_id) {
-    const nextBalance = toNumber(wallet.balance, 0) + amountJod;
-    const nextPending = Math.max(0, toNumber(wallet.pending_balance, 0));
-    const { error } = await db
-      .from('wallets')
-      .update({
-        balance: nextBalance,
-        pending_balance: nextPending,
-        wallet_status: wallet.wallet_status ?? 'active',
-      })
-      .eq('wallet_id', wallet.wallet_id);
-    if (error) {throw error;}
-    return;
-  }
-  const { error } = await db.from('wallets').insert({
-    user_id: canonicalUserId,
-    balance: amountJod,
-    pending_balance: 0,
-    wallet_status: 'active',
-    currency_code: 'JOD',
-  });
-  if (error) {throw error;}
+  void canonicalUserId;
+  void amountJod;
+  throw new Error('Direct wallet credits are disabled; use a server-side ledger operation.');
 }

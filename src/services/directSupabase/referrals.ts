@@ -21,17 +21,10 @@ export async function processReferralConversionForPassenger(passengerCanonicalUs
   const row = data as RawReferral;
   const reward = toNumber(row.referrer_reward_jod, 2);
   if (!row.id) {throw new Error('Referral record is missing an id.');}
-  await db
-    .from('referrals')
-    .update({
-      referee_completed_first_trip: true,
-      referrer_rewarded: true,
-      completed_at: new Date().toISOString(),
-      rewarded_at: new Date().toISOString(),
-    })
-    .eq('id', row.id);
-
   if (row.referrer_id) {
+    // Do not mark the reward issued until the wallet ledger confirms it. The
+    // direct client credit path is fail-closed until a server-side reward RPC
+    // is available, so this referral remains retryable rather than appearing paid.
     await creditWalletBalance(String(row.referrer_id), reward);
     await recordDirectGrowthEvent({
       userId: String(row.referrer_id),
@@ -42,6 +35,16 @@ export async function processReferralConversionForPassenger(passengerCanonicalUs
       metadata: { refereeId: passengerCanonicalUserId, referralId: row.id },
     }).catch(() => {});
   }
+
+  await db
+    .from('referrals')
+    .update({
+      referee_completed_first_trip: true,
+      referrer_rewarded: Boolean(row.referrer_id),
+      completed_at: new Date().toISOString(),
+      rewarded_at: row.referrer_id ? new Date().toISOString() : null,
+    })
+    .eq('id', row.id);
   return row;
 }
 
