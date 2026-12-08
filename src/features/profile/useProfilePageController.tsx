@@ -2,6 +2,7 @@ import { useState, type ChangeEvent, type ReactNode, type RefObject } from 'reac
 import { Bell, Car, CreditCard, Settings } from 'lucide-react';
 import { useLocalAuth, type WaselUser } from '../../contexts/LocalAuth';
 import { createSupportTicket } from '../../services/supportInbox';
+import { startTrustPhoneVerification } from '../../services/trustCenter';
 import { sanitizeText } from '../../utils/sanitize';
 import { C,  F  } from '../../utils/wasel-ds';
 import { buildProfileExportPayload, normalizeProfilePhone } from './profileUtils';
@@ -43,6 +44,7 @@ interface UseProfilePageControllerArgs {
   ar: boolean;
   nav: (path: string) => void;
   updateProfile: (updates: Record<string, unknown>) => Promise<{ error: unknown }>;
+  refreshProfile: () => Promise<void>;
   updateUser: (updates: Partial<WaselUser>) => void;
   notificationSupport: NotificationSupport;
   showToast: (message: string) => void;
@@ -64,6 +66,14 @@ async function readAvatarFile(file: File): Promise<string> {
     reader.onerror = () => reject(new Error('invalid-image'));
     reader.readAsDataURL(file);
   });
+}
+
+async function refreshProfileSafely(refreshProfile: () => Promise<void>): Promise<void> {
+  try {
+    await refreshProfile();
+  } catch (error) {
+    console.warn('[Profile] profile refresh failed after phone update:', error);
+  }
 }
 
 function getWalletStatus(user: WaselUser, ar: boolean): ProfileStatusChip {
@@ -168,6 +178,7 @@ export function useProfilePageController({
   ar,
   nav,
   updateProfile,
+  refreshProfile,
   notificationSupport,
   showToast,
   signOut,
@@ -214,16 +225,30 @@ export function useProfilePageController({
     }
 
     setSavingField('phone');
-    const { error } = await updateProfile({ phone_number: normalized });
-    setSavingField(null);
-    if (error) {
-      showToast(ar ? 'تعذر حفظ رقم الهاتف حالياً' : 'Unable to save your phone right now');
-      return;
-    }
+    try {
+      if (!normalized) {
+        const { error } = await updateProfile({ phone_number: null, phone_verified: false });
+        if (error) { throw error; }
+        await refreshProfileSafely(refreshProfile);
+        setEditingField(null);
+        showToast(ar ? 'تم حذف رقم الهاتف' : 'Phone number removed');
+        return;
+      }
 
-    updateLocalUser({ phone: normalized ?? undefined, phoneVerified: false });
-    setEditingField(null);
-    showToast(ar ? 'تم حفظ رقم الهاتف' : 'Phone number saved');
+      const result = await startTrustPhoneVerification({ phoneNumber: normalized });
+      await refreshProfileSafely(refreshProfile);
+      setEditingField(null);
+      showToast(
+        result.devCode
+          ? (ar ? `رمز التحقق: ${result.devCode}` : `[DEV] Verification code: ${result.devCode}`)
+          : (ar ? 'أرسلنا رمز التحقق. أكمل التأكيد من مركز الثقة.' : 'Verification code sent. Finish confirmation in Trust Center.'),
+      );
+      if (!result.devCode) { nav('/app/trust'); }
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : (ar ? 'تعذر بدء التحقق من الهاتف' : 'Unable to start phone verification'));
+    } finally {
+      setSavingField(null);
+    }
   };
 
   const handleExportData = () => {
