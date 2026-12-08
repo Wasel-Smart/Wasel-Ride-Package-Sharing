@@ -39,6 +39,8 @@ const defaultFunctionsBaseUrl = publicSupabaseUrl
     : '';
 const resolvedFunctionsBaseUrl = configuredFunctionsBaseUrl || defaultFunctionsBaseUrl;
 const resolvedFunctionName = configuredFunctionName || getEdgeFunctionName();
+const useDevelopmentApiProxy =
+  import.meta.env.DEV && import.meta.env.VITE_DEV_API_PROXY === 'true';
 
 function isFunctionsBaseUrl(url: string): boolean {
   try {
@@ -51,6 +53,10 @@ function isFunctionsBaseUrl(url: string): boolean {
 }
 
 const resolvedApiUrl = (() => {
+  if (useDevelopmentApiProxy && typeof window !== 'undefined') {
+    return `${window.location.origin}/__wasel_dev_backend`;
+  }
+
   const trimmed = (configuredApiUrl || '').replace(/\/$/, '');
 
   if (trimmed && !isFunctionsBaseUrl(trimmed)) {
