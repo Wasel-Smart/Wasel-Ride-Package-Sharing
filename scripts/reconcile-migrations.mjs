@@ -30,8 +30,16 @@ function warn(msg) { warnings.push(`  ⚠ ${msg}`); }
 function pass(msg) { passed.push(`  ✓ ${msg}`); }
 
 // ─── 1. Enumerate local migrations ─────────────────────────────────────────────
-const migrationFiles = readdirSync(MIGRATIONS_DIR)
-  .filter(f => f.endsWith('.sql') && !f.endsWith('_rollback.sql') && /^\d{14}_/.test(f))
+const sqlFiles = readdirSync(MIGRATIONS_DIR)
+  .filter(f => f.endsWith('.sql') && !f.endsWith('_rollback.sql'));
+
+const invalidMigrationFiles = sqlFiles.filter(f => !/^\d{14}_.+\.sql$/.test(f));
+for (const file of invalidMigrationFiles) {
+  fail(`Invalid migration filename ${file} — Supabase CLI requires a 14-digit timestamp prefix`);
+}
+
+const migrationFiles = sqlFiles
+  .filter(f => /^\d{14}_.+\.sql$/.test(f))
   .sort();
 
 const migrationVersions = new Set(migrationFiles.map(f => f.slice(0, 14)));
