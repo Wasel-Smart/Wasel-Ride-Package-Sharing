@@ -1,4 +1,4 @@
-﻿import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import {
   isExpired,
   daysUntilExpiry,
@@ -8,8 +8,6 @@ import {
   evaluateVehicleRegistration,
 } from '@/domain/verification/eligibility';
 
-const PAST = new Date('2020-01-01');
-const FUTURE = new Date('2099-01-01');
 const NOW = new Date('2026-06-01');
 
 describe('isExpired', () => {
