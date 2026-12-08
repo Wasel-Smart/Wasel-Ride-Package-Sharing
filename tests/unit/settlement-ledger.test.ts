@@ -76,9 +76,9 @@ describe('SettlementLedger — cash ride', () => {
 
   it('commission posting debits COURIER_CASH_HOLDING', () => {
     const postings = SettlementLedger.recordCashRideCompletion(baseParams);
-    expect(postings[0].debitAccount).toBe('COURIER_CASH_HOLDING');
-    expect(postings[0].creditAccount).toBe('PLATFORM_COMMISSION');
-    expect(postings[0].amountJod).toBe(4);
+    expect(postings[0]?.debitAccount).toBe('COURIER_CASH_HOLDING');
+    expect(postings[0]?.creditAccount).toBe('PLATFORM_COMMISSION');
+    expect(postings[0]?.amountJod).toBe(4);
   });
 
   it('throws when commission exceeds fare', () => {
