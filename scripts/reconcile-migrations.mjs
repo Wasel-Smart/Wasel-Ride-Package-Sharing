@@ -31,7 +31,7 @@ function pass(msg) { passed.push(`  ✓ ${msg}`); }
 
 // ─── 1. Enumerate local migrations ─────────────────────────────────────────────
 const migrationFiles = readdirSync(MIGRATIONS_DIR)
-  .filter(f => f.endsWith('.sql') && /^\d{14}_/.test(f))
+  .filter(f => f.endsWith('.sql') && !f.endsWith('_rollback.sql') && /^\d{14}_/.test(f))
   .sort();
 
 const migrationVersions = new Set(migrationFiles.map(f => f.slice(0, 14)));
