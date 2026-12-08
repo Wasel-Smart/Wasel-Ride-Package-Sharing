@@ -366,12 +366,12 @@ export default function WaselPlusPage() {
                 <CheckCircle size={16} />
               ) : null}
               {membership?.plusActive ? tx('waselPlusPage.cancel_plan') : `Activate Wasel Plus · ${PLUS_PRICE_JOD} JOD/mo`}
-            </button
+            </button>
             {!membership?.plusActive && (
               <p role="note" style={{ color: DS.muted, fontSize: '0.75rem', lineHeight: 1.5 }}>
                 Activation is paused until a verified payment checkout is available.
               </p>
-            )}>
+            )}
           </div>
 
           <div
