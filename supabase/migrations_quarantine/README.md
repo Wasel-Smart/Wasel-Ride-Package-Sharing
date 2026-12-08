@@ -21,3 +21,6 @@ Quarantined on 2026-12-08. This legacy schema migration conflicts with the conso
 
 ## spatial_ref_sys RLS hardening
 A read-only RLS migration was prepared but not applied. Supabase reports `public.spatial_ref_sys` is owned by `supabase_admin`; the connected SQL executor is `postgres` and is not a member of the owner role. The attempted migration failed before changing privileges or RLS. Keep the SQL quarantined until a table-owner-authorized path is available; do not change extension ownership as a workaround.
+
+## 20261017000000_rls_price_and_view_hardening.sql (re-quarantined)
+This file was reintroduced into the active migration directory despite the earlier quarantine record. It creates `guard_booking_pricing()` against the legacy `trips.id` column and legacy booking fields. The canonical schema uses `trips.trip_id`; the trigger would fail every booking insert. Its `CREATE OR REPLACE VIEW ... SELECT b.*` also fails when it would remove/reorder existing view columns. The later `20261102000000_schema_hygiene_completeness.sql` safely drops and recreates the invoker views, and current booking payment integrity is handled by the canonical booking RPC migrations. Keep this migration quarantined unless it is rewritten and validated against the canonical schema.
