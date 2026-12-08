@@ -101,7 +101,10 @@ jobs:
           sudo install /tmp/gitleaks /usr/local/bin/gitleaks
           gitleaks version
 
-      - name: Scan checked-out source with Gitleaks
+      - name: Scan full Git history with Gitleaks
         shell: bash
         run: |
-          gitleaks detect --source . --no-git --config .gitleaks.toml --redact --exit-code 2
+          # Do not use --no-git here: that scans only the working tree and misses
+          # credentials committed in earlier revisions. checkout fetch-depth: 0
+          # above ensures the complete reachable history is available.
+          gitleaks detect --source . --config .gitleaks.toml --redact --exit-code 2
