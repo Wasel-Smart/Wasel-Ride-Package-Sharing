@@ -107,10 +107,6 @@ export function AuthCaptcha({ onTokenChange, resetSignal }: AuthCaptchaProps) {
           'error-callback': () => onTokenChange(null),
         };
 
-        if (authCaptchaProvider === 'hcaptcha' && window.hcaptcha) {
-          widgetIdRef.current = window.hcaptcha.render(container, callbacks);
-        }
-
         if (authCaptchaProvider === 'turnstile' && window.turnstile) {
           widgetIdRef.current = window.turnstile.render(container, callbacks);
         }
@@ -123,9 +119,6 @@ export function AuthCaptcha({ onTokenChange, resetSignal }: AuthCaptchaProps) {
       cancelled = true;
       const widgetId = widgetIdRef.current;
       widgetIdRef.current = null;
-      if (authCaptchaProvider === 'hcaptcha') {
-        window.hcaptcha?.remove?.(widgetId ?? undefined);
-      }
       if (authCaptchaProvider === 'turnstile') {
         window.turnstile?.remove(widgetId ?? undefined);
       }
@@ -135,7 +128,6 @@ export function AuthCaptcha({ onTokenChange, resetSignal }: AuthCaptchaProps) {
 
   useEffect(() => {
     const widgetId = widgetIdRef.current ?? undefined;
-    if (authCaptchaProvider === 'hcaptcha') {window.hcaptcha?.reset(widgetId);}
     if (authCaptchaProvider === 'turnstile') {window.turnstile?.reset(widgetId);}
     onTokenChange(null);
   }, [onTokenChange, resetSignal]);
