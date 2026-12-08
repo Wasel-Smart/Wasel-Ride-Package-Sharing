@@ -34,7 +34,7 @@ const require = createRequire(import.meta.url);
 let Stripe: StripeConstructor | null = null;
 
 beforeAll(() => {
-  if (!HAS_STRIPE) return;
+  if (!HAS_STRIPE) { return; }
   try {
     const loaded = require('stripe') as StripeConstructor | { default?: StripeConstructor };
     Stripe = typeof loaded === 'function' ? loaded : loaded.default ?? null;
@@ -46,7 +46,7 @@ beforeAll(() => {
 
 describe.skipIf(!HAS_STRIPE)('Stripe — payment intents (test mode)', () => {
   it('creates a payment intent in JOD', async () => {
-    if (!Stripe) return;
+    if (!Stripe) { return; }
     const stripe = new Stripe(STRIPE_KEY, { apiVersion: '2024-11-20.acacia' });
 
     const intent = await stripe.paymentIntents.create({
@@ -62,7 +62,7 @@ describe.skipIf(!HAS_STRIPE)('Stripe — payment intents (test mode)', () => {
   });
 
   it('confirms a payment intent with a test card', async () => {
-    if (!Stripe) return;
+    if (!Stripe) { return; }
     const stripe = new Stripe(STRIPE_KEY, { apiVersion: '2024-11-20.acacia' });
 
     const intent = await stripe.paymentIntents.create({
@@ -77,7 +77,7 @@ describe.skipIf(!HAS_STRIPE)('Stripe — payment intents (test mode)', () => {
   });
 
   it('creates and retrieves a refund', async () => {
-    if (!Stripe) return;
+    if (!Stripe) { return; }
     const stripe = new Stripe(STRIPE_KEY, { apiVersion: '2024-11-20.acacia' });
 
     // Create a succeeded payment first
@@ -100,7 +100,7 @@ describe.skipIf(!HAS_STRIPE)('Stripe — payment intents (test mode)', () => {
   });
 
   it('retrieves a payment intent by ID', async () => {
-    if (!Stripe) return;
+    if (!Stripe) { return; }
     const stripe = new Stripe(STRIPE_KEY, { apiVersion: '2024-11-20.acacia' });
 
     const created = await stripe.paymentIntents.create({
@@ -114,7 +114,7 @@ describe.skipIf(!HAS_STRIPE)('Stripe — payment intents (test mode)', () => {
   });
 
   it('cancels a payment intent that has not been confirmed', async () => {
-    if (!Stripe) return;
+    if (!Stripe) { return; }
     const stripe = new Stripe(STRIPE_KEY, { apiVersion: '2024-11-20.acacia' });
 
     const intent = await stripe.paymentIntents.create({
