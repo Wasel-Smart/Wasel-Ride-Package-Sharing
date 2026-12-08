@@ -38,7 +38,7 @@ beforeAll(() => {
   try {
     const loaded = require('stripe') as StripeConstructor | { default?: StripeConstructor };
     Stripe = typeof loaded === 'function' ? loaded : loaded.default ?? null;
-    if (!Stripe) throw new Error('Stripe SDK did not export a constructor');
+    if (!Stripe) { throw new Error('Stripe SDK did not export a constructor'); }
   } catch (error) {
     throw new Error('STRIPE_SECRET_KEY is set but the Stripe SDK is unavailable.', { cause: error });
   }
