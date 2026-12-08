@@ -30,11 +30,7 @@ const DEFAULT_SNAPSHOT: MovementMembershipSnapshot = {
 };
 
 const POINTS = {
-    ride_booked: 24,
-    route_published: 34,
-    package_created: 18,
     pass_started: 45,
-    referral_unlocked: 30,
 } as const;
 
 function resolveTier(credits: number): 'starter' | 'dense' | 'network' | 'infrastructure' {
@@ -224,35 +220,6 @@ export async function handleMovementMembershipRequest(request: Request, path: st
         return json({ membership: updated, passCancelled: true }, 200);
     }
 
-    // POST /movement-membership/record-activity
-    if (request.method === 'POST' && route === '/record-activity') {
-        const limited = await consumeRateLimit(auth.admin, `movement-activity:${userId}`, 20, { windowSeconds: 3600, failClosed: true });
-        if (limited) {return limited;}
-
-        const body = await request.json().catch(() => ({})) as Record<string, unknown>;
-        const activity = String(body.activity ?? '');
-        const routeId = body.routeId ? sanitizePlainText(body.routeId, 100) : null;
-        const points = typeof body.points === 'number' ? Math.max(0, body.points) : null;
-
-        if (!activity) {
-            return json({ error: 'activity is required' }, 400);
-        }
-
-        const snapshot = await getMembership(auth.admin, userId);
-        const streak = updateStreak(snapshot.lastActivityDate);
-        const earnedPoints = points ?? POINTS[activity as keyof typeof POINTS] ?? 0;
-        const credits = snapshot.movementCredits + earnedPoints;
-
-        const updated = await upsertMembership(auth.admin, userId, {
-            movementCredits: credits,
-            dailyRouteId: routeId ?? snapshot.dailyRouteId ?? 'amman-zarqa-corridor',
-            streakDays: streak.streakDays === 'increment' ? snapshot.streakDays + 1 : (streak.streakDays ?? snapshot.streakDays),
-            loyaltyTier: resolveTier(credits),
-            lastActivityDate: streak.lastActivityDate,
-        });
-
-        return json({ membership: updated, activityRecorded: true, pointsEarned: earnedPoints }, 200);
-    }
 
     return undefined;
 }
