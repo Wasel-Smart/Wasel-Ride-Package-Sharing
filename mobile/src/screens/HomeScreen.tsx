@@ -89,6 +89,8 @@ const HomeHeader = React.memo(({
     setAvatarLoadFailed(false);
   }, [avatarUrl]);
 
+  const hasTrustScore = typeof trustScore === 'number' && Number.isFinite(trustScore);
+
   return (
     <View style={styles.homeHeader}>
       {avatarUrl && !avatarLoadFailed ? (
@@ -118,14 +120,14 @@ const HomeHeader = React.memo(({
             accessible
             accessibilityRole="button"
             accessibilityLabel={
-              trustScore !== null
+              hasTrustScore
                 ? `مركز الثقة - موثوق ${trustScore}%`
                 : 'مركز الثقة'
             }
           >
             <Ionicons name="shield-checkmark" size={12} color={colors.teal} />
             <Text style={styles.trustBadgeText}>
-              {trustScore !== null ? `موثوق ${trustScore}%` : 'موثوق'}
+              {hasTrustScore ? `موثوق ${trustScore}%` : 'موثوق'}
             </Text>
           </Pressable>
         </View>
