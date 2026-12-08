@@ -18,3 +18,6 @@ Moved out of `supabase/migrations/` on 2026-12-08. It targets the retired local 
 
 ## 20260320000000_w_mobility_platform_complete.sql
 Quarantined on 2026-12-08. This legacy schema migration conflicts with the consolidated baseline (`trips` is created twice and the enum definitions disagree) and its old `users`/`driver_profiles`/`trip_bookings` model is superseded by `20260327090000_production_operating_model.sql`. Its legacy `referrals` table is not part of the canonical user model; referral redemption needs a separately designed migration and must not be restored from this file as-is.
+
+## spatial_ref_sys RLS hardening
+A read-only RLS migration was prepared but not applied. Supabase reports `public.spatial_ref_sys` is owned by `supabase_admin`; the connected SQL executor is `postgres` and is not a member of the owner role. The attempted migration failed before changing privileges or RLS. Keep the SQL quarantined until a table-owner-authorized path is available; do not change extension ownership as a workaround.
