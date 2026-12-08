@@ -91,7 +91,7 @@ export class OfflineService {
 
   private async initNetworkMonitoring(): Promise<void> {
     const state = await NetInfo.fetch();
-    this.isOnline = this.readOnlineState(state);
+    if (state) this.isOnline = this.readOnlineState(state);
 
     this.unsubscribeNetInfo = NetInfo.addEventListener(s => {
       const wasOnline = this.isOnline;
@@ -102,7 +102,10 @@ export class OfflineService {
     });
   }
 
-  private readOnlineState(s: { isConnected: boolean | null; isInternetReachable?: boolean | null }): boolean {
+  private readOnlineState(
+    s: { isConnected: boolean | null; isInternetReachable?: boolean | null } | null | undefined,
+  ): boolean {
+    if (!s) return true;
     return (s.isConnected ?? true) && (s.isInternetReachable ?? true);
   }
 
