@@ -22,6 +22,26 @@ alter table public.ratings
   add column if not exists review text,
   add column if not exists updated_at timestamptz not null default timezone('utc', now());
 
+-- The legacy ratings.booking_id FK follows the old bookings table when
+-- that table is preserved as legacy_catalog_bookings. Repoint new reviews to
+-- the canonical booking/trip/user/driver contract. NOT VALID preserves any
+-- historical legacy rows while enforcing all new writes.
+alter table public.ratings
+  drop constraint if exists ratings_booking_id_fkey,
+  drop constraint if exists ratings_trip_id_fkey,
+  drop constraint if exists ratings_rider_id_fkey,
+  drop constraint if exists ratings_driver_id_fkey;
+
+alter table public.ratings
+  add constraint ratings_booking_id_fkey
+    foreign key (booking_id) references public.bookings(booking_id) on delete cascade not valid,
+  add constraint ratings_trip_id_fkey
+    foreign key (trip_id) references public.trips(trip_id) on delete cascade not valid,
+  add constraint ratings_rider_id_fkey
+    foreign key (rider_id) references public.users(id) on delete cascade not valid,
+  add constraint ratings_driver_id_fkey
+    foreign key (driver_id) references public.drivers(driver_id) on delete set null not valid;
+
 create unique index if not exists idx_ratings_booking_rider
   on public.ratings (booking_id, rider_id)
   where rider_id is not null;
