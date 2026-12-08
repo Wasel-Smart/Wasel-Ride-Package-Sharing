@@ -19,8 +19,8 @@ export interface MovementMembershipSnapshot {
 const DEFAULT_SNAPSHOT: MovementMembershipSnapshot = {
     plusActive: false,
     commuterPassRouteId: null,
-    movementCredits: 120,
-    streakDays: 3,
+    movementCredits: 0,
+    streakDays: 0,
     dailyRouteId: 'amman-zarqa-corridor',
     loyaltyTier: 'starter',
     lastActivityDate: null,
