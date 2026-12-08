@@ -44,12 +44,12 @@ These are application/backend contract gaps, not merely generated-type issues.
 
 Supabase currently reports:
 
-- Critical: RLS disabled on `public.spatial_ref_sys`.
+- Critical: RLS disabled on `public.spatial_ref_sys`; anon and authenticated currently have SELECT, INSERT, UPDATE, and DELETE privileges, with no RLS policies.
 - Additional PostGIS privilege/exposure warnings.
 - Auth leaked-password protection disabled.
 - GraphQL exposure warnings.
 
-No production security changes were applied during this audit.
+A read-only RLS hardening migration was prepared but could not be applied: the table is owned by `supabase_admin`, while the connected SQL executor is `postgres` and is not a member of the owner role. The attempted DDL failed before changing the table. The migration remains quarantined; extension ownership was not changed.
 
 ## CI findings
 
