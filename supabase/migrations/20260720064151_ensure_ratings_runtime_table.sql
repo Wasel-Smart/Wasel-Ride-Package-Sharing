@@ -33,22 +33,18 @@ create index if not exists idx_ratings_trip
 create index if not exists idx_ratings_rider
   on public.ratings (rider_id, created_at desc);
 alter table public.ratings enable row level security;
+drop policy if exists "Users can view ratings about them" on public.ratings;
+drop policy if exists "Users can create ratings for completed bookings" on public.ratings;
 drop policy if exists ratings_select_authenticated on public.ratings;
+drop policy if exists ratings_insert_own_completed_booking on public.ratings;
+drop policy if exists ratings_update_own_recent on public.ratings;
+
+-- Ratings are read-only to clients. The trusted review Edge Function uses the
+-- service role after validating the booking, trip, and driver relationship.
 create policy ratings_select_authenticated
   on public.ratings for select
   to authenticated
   using (true);
-drop policy if exists ratings_insert_own_completed_booking on public.ratings;
-create policy ratings_insert_own_completed_booking
-  on public.ratings for insert
-  to authenticated
-  with check (rider_id = auth.uid());
-drop policy if exists ratings_update_own_recent on public.ratings;
-create policy ratings_update_own_recent
-  on public.ratings for update
-  to authenticated
-  using (rider_id = auth.uid())
-  with check (rider_id = auth.uid());
 create or replace function public.set_ratings_updated_at()
 returns trigger
 language plpgsql
@@ -113,8 +109,8 @@ drop trigger if exists update_driver_rating_summary on public.ratings;
 create trigger update_driver_rating_summary
   after insert or update or delete on public.ratings
   for each row execute function public.update_driver_rating_summary();
-revoke all on table public.ratings from public, anon;
-grant select, insert, update, delete on table public.ratings to authenticated;
+revoke all privileges on table public.ratings from public, anon, authenticated;
+grant select on table public.ratings to authenticated;
 grant select, insert, update, delete on table public.ratings to service_role;
 grant execute on function public.set_ratings_updated_at() to service_role;
 grant execute on function public.update_driver_rating_summary() to service_role;
