@@ -18,6 +18,7 @@ create table if not exists public.ratings (
 alter table public.ratings
   add column if not exists rider_id uuid,
   add column if not exists driver_id uuid,
+  add column if not exists trip_id uuid,
   add column if not exists review text,
   add column if not exists updated_at timestamptz not null default timezone('utc', now());
 
