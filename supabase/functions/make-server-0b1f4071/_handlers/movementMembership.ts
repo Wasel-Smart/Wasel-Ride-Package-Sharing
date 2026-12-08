@@ -4,7 +4,6 @@ import {
     consumeRateLimit,
     sanitizePlainText,
 } from './shared.ts';
-import { resolveAccessRole, hasPermission } from '../_shared/rbac.ts';
 
 export interface MovementMembershipSnapshot {
     plusActive: boolean;
