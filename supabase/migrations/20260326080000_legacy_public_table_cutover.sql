@@ -176,8 +176,8 @@ begin
   end if;
 
 end $;
-do $
-begin
+DO $wasel_cutover$
+BEGIN
   if exists (
     select 1 from information_schema.tables
     where table_schema = 'public'
@@ -223,4 +223,5 @@ begin
   if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'legacy_transactions') then
     comment on table public.legacy_transactions is 'Legacy transactions table preserved during canonical Wasel contract cutover.';
   end if;
-end $$;
+END;
+$wasel_comments$;
