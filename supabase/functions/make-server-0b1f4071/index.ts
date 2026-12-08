@@ -340,12 +340,6 @@ const ROUTES: RouteDescriptor[] = [
     test: ( path ) => path === '/movement-membership/cancel-pass',
     handle: ( request ) => handleMovementMembershipRequest( request, '/movement-membership/cancel-pass' ),
   },
-  {
-    id: 'movement-membership-record-activity',
-    methods: [ 'POST' ],
-    test: ( path ) => path === '/movement-membership/record-activity',
-    handle: ( request ) => handleMovementMembershipRequest( request, '/movement-membership/record-activity' ),
-  },
   // ── Ride-in-progress state ────────────────────────────────────────────────
   // One record per user, shared by the Dashboard banner and LiveTripTracking so
   // a reload restores the ride. Mutating verbs require the x-csrf-token header
