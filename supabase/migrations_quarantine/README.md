@@ -15,3 +15,6 @@ fresh timestamp. Rollback companion: `supabase/migrations/rollback/20261017_rls_
 
 ## 20260310_security_performance_fixes.sql
 Moved out of `supabase/migrations/` on 2026-12-08. It targets the retired local schema (`kv_store_0b1f4071`, legacy `trips.id`, and `profiles`) and fails on the current migration chain because the KV table is not present. The consolidated `20260210000000_baseline_schema.sql` already carries the relevant policy, trigger, and function definitions adapted to the current schema; only two legacy profile indexes are intentionally absent. Do not restore this file as-is.
+
+## 20260320000000_w_mobility_platform_complete.sql
+Quarantined on 2026-12-08. This legacy schema migration conflicts with the consolidated baseline (`trips` is created twice and the enum definitions disagree) and its old `users`/`driver_profiles`/`trip_bookings` model is superseded by `20260327090000_production_operating_model.sql`. Its legacy `referrals` table is not part of the canonical user model; referral redemption needs a separately designed migration and must not be restored from this file as-is.
