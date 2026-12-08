@@ -116,4 +116,21 @@ describe('package-service pricing, commission, and OpenAPI contract', () => {
     expect(rateLimitMigration).toContain('security definer');
     expect(rateLimitMigration).toContain('grant execute on function public.check_rate_limit');
   });
+
+  it('performs package auto-assignment writes only once per created package', () => {
+    const source = readFileSync(
+      resolve(process.cwd(), 'supabase/functions/make-server-0b1f4071/_handlers/packages.ts'),
+      'utf8',
+    );
+    const createRoute = source
+      .split("if ( request.method === 'POST' && path === '/packages' ) {")[1]
+      ?.split("if ( request.method === 'GET' && path.startsWith( '/packages/carrier/' ) )")[0];
+
+    expect(createRoute).toBeDefined();
+    expect(createRoute?.match(/\.from\( 'packages' \)\s*\.update/g) ?? []).toHaveLength(1);
+    expect(createRoute?.match(/\.from\( 'package_events' \)\.insert/g) ?? []).toHaveLength(1);
+    expect(createRoute).toContain('package request remains created');
+    expect(createRoute).not.toContain("return packageServerError( 'create-package-assignment'");
+    expect(createRoute).toContain('responsePackage = assignedPackage');
+  });
 });

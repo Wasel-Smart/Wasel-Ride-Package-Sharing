@@ -135,6 +135,7 @@ export async function handlePackageRequest ( request: Request, path: string ) {
     if ( error ) {return packageServerError( 'create-package', error );}
 
     const packageId = String( data.package_id ?? data.id ?? '' );
+    let responsePackage = data;
 
     // Route-matched carrier search. Priority: exact origin+destination, then
     // destination-only, then any open trip that accepts packages. Each attempt is
@@ -177,45 +178,42 @@ export async function handlePackageRequest ( request: Request, path: string ) {
         .maybeSingle();
 
       if ( claimed && !claimError ) {
-        await auth.admin
+        const { data: assignedPackage, error: assignmentError } = await auth.admin
           .from( 'packages' )
           .update( {
             trip_id: claimed.id,
             carrier_id: claimed.driver_id,
             status: 'assigned',
           } )
-          .eq( 'package_id', packageId );
-
-        await auth.admin.from( 'package_events' ).insert( {
-          package_id: packageId,
-          event_type: 'assignment',
-          event_status: 'assigned',
-          notes: JSON.stringify( { trip_id: claimed.id, driver_id: claimed.driver_id } ),
-        } );
-      }
-      if ( claimed && !claimError ) {
-        const { error: assignmentError } = await auth.admin
-          .from( 'packages' )
-          .update( {
-            trip_id: claimed.id,
-            carrier_id: claimed.driver_id,
-            status: 'assigned',
-          } )
-          .eq( 'package_id', packageId );
+          .eq( 'package_id', packageId )
+          .select( '*' )
+          .maybeSingle();
         if ( assignmentError ) {
-          await auth.admin
+          const { error: restoreError } = await auth.admin
             .from( 'trips' )
             .update( { package_slots_remaining: remaining } )
             .eq( 'id', claimed.id )
             .eq( 'package_slots_remaining', remaining - 1 );
-          return packageServerError( 'create-package-assignment', assignmentError );
+          console.error( '[packages] automatic assignment failed; package request remains created', {
+            packageId,
+            assignmentError: assignmentError.message,
+            restoreError: restoreError?.message ?? null,
+          } );
+        } else if ( assignedPackage ) {
+          responsePackage = assignedPackage;
         }
-        await auth.admin.from( 'package_events' ).insert( {
+        const { error: eventError } = await auth.admin.from( 'package_events' ).insert( {
           package_id: packageId,
           event_type: 'assignment',
           event_status: 'assigned',
           notes: JSON.stringify( { trip_id: claimed.id, driver_id: claimed.driver_id } ),
         } );
+        if ( eventError ) {
+          console.error( '[packages] assignment event could not be recorded', {
+            packageId,
+            eventError: eventError.message,
+          } );
+        }
       }
       // A lost optimistic-lock race leaves the request posted for a later match.
     }
@@ -225,7 +223,7 @@ export async function handlePackageRequest ( request: Request, path: string ) {
     // again — list/get responses strip them (see mapPackageRow) so the carrier
     // cannot read the delivery code and fake a hand-off.
     return json( {
-      package: mapPackageRow( data ),
+      package: mapPackageRow( responsePackage ),
       pickup_verification_code: pickupCode,
       delivery_verification_code: deliveryCode,
     } );
