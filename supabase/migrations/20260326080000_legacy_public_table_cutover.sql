@@ -6,8 +6,8 @@
 
 create extension if not exists "pgcrypto";
 create extension if not exists "uuid-ossp";
-do $$
-begin
+DO $wasel_cutover$
+BEGIN
   if exists (
     select 1
     from information_schema.tables
@@ -175,8 +175,9 @@ begin
     alter table public.transactions rename to legacy_transactions;
   end if;
 
-end $;
-DO $wasel_cutover$
+END;
+$wasel_cutover$;
+DO $wasel_comments$
 BEGIN
   if exists (
     select 1 from information_schema.tables
