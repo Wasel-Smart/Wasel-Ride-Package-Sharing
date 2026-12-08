@@ -5,7 +5,7 @@
 begin;
 
 create table if not exists public.movement_membership (
-  user_id               text primary key references public.users(id) on delete cascade,
+  user_id               uuid primary key references public.users(id) on delete cascade,
   plus_active           boolean not null default false,
   commuter_pass_route_id text,
   movement_credits      integer not null default 0,
@@ -21,16 +21,18 @@ create table if not exists public.movement_membership (
 alter table public.movement_membership enable row level security;
 
 drop policy if exists "movement_membership_owner" on public.movement_membership;
-create policy "movement_membership_owner"
+drop policy if exists "movement_membership_select_owner" on public.movement_membership;
+create policy "movement_membership_select_owner"
   on public.movement_membership
-  using (auth.uid()::text = user_id or exists (
-    select 1 from public.users u
-    where u.id = user_id and u.auth_user_id = auth.uid()
-  ))
-  with check (auth.uid()::text = user_id or exists (
-    select 1 from public.users u
-    where u.id = user_id and u.auth_user_id = auth.uid()
-  ));
+  for select
+  to authenticated
+  using (
+    exists (
+      select 1 from public.users u
+      where u.id = movement_membership.user_id
+        and u.auth_user_id = auth.uid()
+    )
+  );
 
 -- Auto-update timestamp
 create or replace function public.set_movement_membership_updated_at()
