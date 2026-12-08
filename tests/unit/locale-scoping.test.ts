@@ -51,8 +51,8 @@ describe('locale chunk scoping', () => {
 
     for (const [name, chunk] of Object.entries(chunks)) {
       if (!isChunkPair(chunk)) {continue;}
-      const own = chunk[language];
-      const other = chunk[language === 'en' ? 'ar' : 'en'];
+      const own = chunk[language] as Record<string, unknown>;
+      const other = chunk[language === 'en' ? 'ar' : 'en'] as Record<string, unknown>;
 
       for (const [key, value] of Object.entries(own)) {
         // Dotted keys and nested nodes take the legacy path; only plain strings that exist in
