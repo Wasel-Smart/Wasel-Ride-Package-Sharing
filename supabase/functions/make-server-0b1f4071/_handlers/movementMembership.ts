@@ -145,6 +145,7 @@ export async function handleMovementMembershipRequest(request: Request, path: st
 
     // POST /movement-membership/activate-plus
     if (request.method === 'POST' && route === '/activate-plus') {
+        return json({ error: 'Verified payment confirmation is required before activating Wasel Plus.' }, 402);
         const limited = await consumeRateLimit(auth.admin, `movement-plus-activate:${userId}`, 5, { windowSeconds: 3600, failClosed: true });
         if (limited) {return limited;}
 
@@ -182,6 +183,7 @@ export async function handleMovementMembershipRequest(request: Request, path: st
 
     // POST /movement-membership/start-pass
     if (request.method === 'POST' && route === '/start-pass') {
+        return json({ error: 'Verified payment confirmation is required before starting a commuter pass.' }, 402);
         const limited = await consumeRateLimit(auth.admin, `movement-pass-start:${userId}`, 5, { windowSeconds: 3600, failClosed: true });
         if (limited) {return limited;}
 
