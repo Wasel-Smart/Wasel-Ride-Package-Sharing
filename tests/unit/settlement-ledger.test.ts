@@ -1,5 +1,5 @@
-﻿import { describe, it, expect } from 'vitest';
-import { SettlementLedger } from '@/domain/payments/settlement';
+import { describe, it, expect } from 'vitest';
+import { SettlementLedger, type LedgerPosting } from '@/domain/payments/settlement';
 
 describe('SettlementLedger — package COD', () => {
   const baseParams = {
@@ -106,7 +106,7 @@ describe('SettlementLedger — verifyZeroSum', () => {
 
   it('verifyEscrowSettled returns false when escrow is overdrawn', () => {
     // escrow credited 100, then debited 100 + 50 extra => net escrow = +50 (not settled)
-    const overdraw: import('@/domain/payments/settlement').LedgerPosting[] = [
+    const overdraw: LedgerPosting[] = [
       { id: 'T1', orderOrTripId: 'o', entityType: 'package',
         debitAccount: 'COURIER_CASH_HOLDING', creditAccount: 'PLATFORM_ESCROW',
         amountJod: 100, description: 'in', timestamp: new Date().toISOString() },
