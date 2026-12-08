@@ -222,11 +222,8 @@ create policy mobility_corridors_authenticated_select
   using (true);
 
 drop policy if exists event_outbox_authenticated_select on public.event_outbox;
-create policy event_outbox_authenticated_select
-  on public.event_outbox
-  for select
-  to authenticated
-  using (true);
+revoke all on table public.event_outbox from public, anon, authenticated;
+grant select, insert, update, delete on table public.event_outbox to service_role;
 
 drop policy if exists mobility_bookings_owner_select on public.mobility_bookings;
 create policy mobility_bookings_owner_select
@@ -237,7 +234,7 @@ create policy mobility_bookings_owner_select
     user_id in (
       select id
       from public.users
-      where auth_user_id::text = auth.uid()::text
+      where auth_user_id::text = (select auth.uid())::text
     )
   );
 
@@ -295,11 +292,8 @@ create index if not exists idx_event_outbox_unpublished
 alter table public.event_outbox enable row level security;
 
 drop policy if exists event_outbox_authenticated_select on public.event_outbox;
-create policy event_outbox_authenticated_select
-  on public.event_outbox
-  for select
-  to authenticated
-  using (true);
+revoke all on table public.event_outbox from public, anon, authenticated;
+grant select, insert, update, delete on table public.event_outbox to service_role;
 
 do $$
 begin

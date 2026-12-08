@@ -320,8 +320,8 @@ function DriverCard({
   onClick: () => void;
 }) {
   const statusColor = {
-    available: 'bg-[#72C70D]/15 text-[#72C70D]',
-    on_trip: 'bg-[#00E5FF]/15 text-[#00E5FF]',
+    available: 'bg-[var(--wasel-brand-lime)]/15 text-[var(--wasel-brand-lime)]',
+    on_trip: 'bg-[var(--wasel-brand-cyan)]/15 text-[var(--wasel-brand-cyan)]',
     offline: 'bg-[#050B12] text-[#95b2c9]',
   };
 

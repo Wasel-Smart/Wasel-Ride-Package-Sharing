@@ -81,7 +81,7 @@ interface WaselGradientTextProps {
 
 export function WaselGradientText ({
   children,
-  accent = '#00E5FF',
+  accent = 'var(--wasel-brand-cyan)',
 }: WaselGradientTextProps) {
   return (
     <span

@@ -155,11 +155,22 @@ const PackagesScreen = React.memo(function PackagesScreen() {
 
       const pkg = res.data.package;
       if (user?.id && pkg.fee_amount > 0) {
-        await apiClient.post(`wallet/${encodeURIComponent(user.id)}/pay`, {
+        const payment = await apiClient.post<{ success?: boolean; error?: string }>(`wallet/${encodeURIComponent(user.id)}/pay`, {
           amount: pkg.fee_amount,
           referenceType: 'package_delivery',
           referenceId: pkg.package_id || pkg.id,
-        }).catch(() => undefined);
+        }).catch((error: unknown) => ({
+          data: null,
+          error: error instanceof Error ? error.message : 'Wallet payment could not be completed.',
+        }));
+
+        if (payment.error || payment.data?.success !== true) {
+          const paymentMessage = 'تم إنشاء طلب الطرد لكن الدفع لم يكتمل. لا تسلّم الطرد قبل تأكيد الدفع.';
+          setResult(paymentMessage);
+          Alert.alert('الدفع غير مكتمل', paymentMessage);
+          await refreshLists();
+          return;
+        }
       }
 
       const summary = `التتبع: ${pkg.tracking_number} • كود الاستلام: ${res.data.pickup_verification_code ?? '—'} • كود التسليم: ${res.data.delivery_verification_code ?? '—'}`;

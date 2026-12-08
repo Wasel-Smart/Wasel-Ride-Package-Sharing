@@ -513,35 +513,6 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /packages/{id}/dispute:
-    post:
-      summary: Open a dispute on a package
-      operationId: disputePackage
-      tags: [Packages]
-      parameters:
-        - $ref: '#/components/parameters/PackageIdParam'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/DisputePackageRequest'
-      responses:
-        '200':
-          description: Dispute opened
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '500':
-          $ref: '#/components/responses/InternalError'
-
   /packages/{id}/cancel:
     post:
       summary: Cancel a package before pickup

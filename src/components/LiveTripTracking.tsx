@@ -174,8 +174,8 @@ function ETACard({
           {price.toFixed(3)} JOD
         </div>
         <div className="flex items-center gap-1 mt-1">
-          <Leaf className="w-3 h-3 text-[#72C70D]" />
-          <span className="text-[10px] text-[#72C70D]">
+          <Leaf className="w-3 h-3 text-[var(--wasel-brand-lime)]" />
+          <span className="text-[10px] text-[var(--wasel-brand-lime)]">
             {telemetryFresh ? 'Live telemetry active' : 'Waiting for fresh telemetry'}
           </span>
         </div>
@@ -186,7 +186,7 @@ function ETACard({
 
 function LiveMapLoader() {
   return (
-    <div className="flex h-full min-h-[320px] items-center justify-center bg-[#081D39] text-sm text-[#95b2c9]">
+    <div className="flex h-full min-h-[320px] items-center justify-center bg-[var(--wasel-brand-ink)] text-sm text-[var(--muted-foreground)]">
       {tx('liveTripTracking.loading_map')}
     </div>
   );
@@ -405,7 +405,7 @@ function TripRatingSheet({
                   {tx('liveTripTracking.with')}
                   <span className="text-primary font-semibold">{driverName}</span>
                   <span className="text-[#7a9ab5] mx-1.5">·</span>
-                  <span className="text-[#72C70D] font-semibold">{fare} JOD</span>
+                  <span className="text-[var(--wasel-brand-lime)] font-semibold">{fare} JOD</span>
                 </p>
               </div>
             </div>
@@ -430,7 +430,7 @@ function TripRatingSheet({
                   {[1, 2, 3, 4, 5].indexOf(s) >= 0 && (
                     <Star
                       className={`w-4 h-4 transition-colors ${
-                        s <= active ? 'fill-[#FFBE5C] text-[#FFBE5C]' : 'text-border'
+                        s <= active ? 'fill-[var(--wasel-gold)] text-[var(--wasel-gold)]' : 'text-border'
                       }`}
                     />
                   )}
@@ -498,7 +498,7 @@ function TripRatingSheet({
             {/* Loyalty nudge */}
             <p className="text-center text-[11px] text-[#7a9ab5]">
               {tx('liveTripTracking.ratings_earn_you')}{' '}
-              <span className="text-[#FFBE5C] font-semibold">
+              <span className="text-[var(--wasel-gold)] font-semibold">
                 {tx('liveTripTracking.10_wasel_points')}
               </span>{' '}
               {tx('liveTripTracking.toward_gold_tier')}
@@ -832,7 +832,7 @@ export function LiveTripTracking() {
         {/* Live badge overlay */}
         <div className="absolute top-4 left-4 z-10 flex flex-wrap items-center gap-2">
           <WaselBadge variant="live" label={tx('liveTripTracking.live_tracking')} />
-          <div className="rounded-full border border-[#00E5FF]/20 bg-[#050B12]/70 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md">
+          <div className="rounded-full border border-[var(--wasel-brand-cyan)]/20 bg-[#050B12]/70 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-md">
             {trip.from} {tx('liveTripTracking.to')}
             {trip.to}
           </div>
@@ -841,7 +841,7 @@ export function LiveTripTracking() {
             {waypoints[Math.min(currentLegIndex + 1, waypoints.length - 1)]?.label ?? trip.to}
           </div>
           {liveTrip && !liveTrip.telemetryFresh ? (
-            <div className="rounded-full border border-[#FFBE5C]/20 bg-[#050B12]/70 px-3 py-1.5 text-[11px] font-semibold text-amber-300 backdrop-blur-md">
+            <div className="rounded-full border border-[var(--wasel-gold)]/20 bg-[#050B12]/70 px-3 py-1.5 text-[11px] font-semibold text-amber-300 backdrop-blur-md">
               {tx('liveTripTracking.waiting_for_fresh_gps_heartbeat')}
             </div>
           ) : null}
@@ -953,8 +953,8 @@ export function LiveTripTracking() {
                   {trip.vehicle.model} · {trip.vehicle.plate}
                 </p>
                 <div className="flex items-center gap-1 mt-0.5">
-                  <Star className="w-3 h-3 text-[#FFBE5C] fill-current" />
-                  <span className="text-xs text-[#FFBE5C] font-semibold">{trip.driver.rating}</span>
+                  <Star className="w-3 h-3 text-[var(--wasel-gold)] fill-current" />
+                  <span className="text-xs text-[var(--wasel-gold)] font-semibold">{trip.driver.rating}</span>
                   <span className="text-xs text-[#7a9ab5]">
                     · {trip.driver.trips.toLocaleString()} {tx('liveTripTracking.trips')}
                   </span>

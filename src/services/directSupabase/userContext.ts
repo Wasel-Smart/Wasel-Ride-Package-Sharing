@@ -107,31 +107,38 @@ export async function ensureCanonicalUser(userKey: string, seed?: UserSeed): Pro
 
 export async function getDriverByCanonicalUserId(userId: string): Promise<DriverRow | null> {
   const db = getDb();
-  const { data, error } = await db.from('drivers').select('*').eq('user_id', userId).maybeSingle();
+  const { data: user, error: userError } = await db
+    .from('users')
+    .select('auth_user_id')
+    .eq('id', userId)
+    .maybeSingle();
+  if (userError) {throw userError;}
+  if (!user?.auth_user_id) {return null;}
+  const { data, error } = await db.from('drivers').select('*').eq('id', user.auth_user_id).maybeSingle();
   if (error) {throw error;}
-  return (data as DriverRow | null) ?? null;
+  if (!data) {return null;}
+  const driver = data as DriverRow;
+  return {
+    ...driver,
+    id: driver.id ?? driver.driver_id ?? user.auth_user_id,
+    driver_id: driver.id ?? driver.driver_id ?? user.auth_user_id,
+    user_id: userId,
+    driver_status:
+      driver.verification_status === 'approved'
+        ? 'approved'
+        : driver.verification_status === 'rejected'
+          ? 'rejected'
+          : driver.verification_status === 'pending'
+            ? 'pending_approval'
+            : driver.status ?? 'offline',
+  };
 }
 
 export async function ensureDriverForUser(context: UserContext): Promise<DriverRow> {
   if (!context.driver) {
-    // Auto-provision a driver row so a newly-enabled driver can post rides
-    // without waiting for a manual DB insert.
-    const db = getDb();
-    const { data, error } = await db
-      .from('drivers')
-      .insert({
-        user_id: context.user.id,
-        driver_status: 'pending_approval',
-        verification_level: context.user.verification_level ?? 'level_0',
-      })
-      .select('*')
-      .single();
-    if (error) {
-      throw new Error(
-        'Driver profile is not provisioned. Complete driver onboarding and approval before offering rides.',
-      );
-    }
-    return data as DriverRow;
+    throw new Error(
+      'Driver profile is not provisioned. Submit your license and vehicle documents before offering rides.',
+    );
   }
 
   // Keep pending profiles available to the UI so the driver can review setup

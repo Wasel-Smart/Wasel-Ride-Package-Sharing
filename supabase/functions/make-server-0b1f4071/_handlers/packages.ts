@@ -109,8 +109,8 @@ export async function handlePackageRequest ( request: Request, path: string ) {
         tracking_number: trackingNumber,
         qr_code: trackingNumber,
         sender_id: auth.canonicalUser.id,
-        receiver_name: String( body.receiver_name ?? '' ).trim().slice( 0, 200 ),
-        receiver_phone: String( body.receiver_phone ?? '' ).trim().slice( 0, 30 ),
+        receiver_name: String( body.receiver_name ?? '' ).trim().slice( 0, 200 ) || 'Recipient',
+        receiver_phone: String( body.receiver_phone ?? '' ).trim().slice( 0, 30 ) || 'Not provided',
         origin_name: String( body.origin_name ?? body.from ?? '' ).trim().slice( 0, 200 ),
         origin_location: toSafeGeo( body.origin_coords ),
         destination_name: String( body.destination_name ?? body.to ?? '' ).trim().slice( 0, 200 ),
@@ -120,6 +120,7 @@ export async function handlePackageRequest ( request: Request, path: string ) {
         description: String( body.description ?? body.note ?? '' ).trim().slice( 0, 500 ),
         declared_value: toNumber( body.declared_value, 0 ),
         fragile: Boolean( body.fragile ),
+        package_type: body.package_type === 'return' ? 'return' : 'delivery',
         delivery_fee: packageFee,
         fee_amount: packageFee,
         platform_fee: platformFee,
@@ -143,33 +144,25 @@ export async function handlePackageRequest ( request: Request, path: string ) {
     const findOpenTrips = () =>
       auth.admin
         .from( 'trips' )
-        .select( 'trip_id, driver_id, package_slots_remaining, trip_status, origin_city, destination_city' )
+        .select( 'id, driver_id, package_slots_remaining' )
         .eq( 'allow_packages', true )
-        .eq( 'trip_status', 'open' )
+        .eq( 'status', 'published' )
         .gt( 'package_slots_remaining', 0 );
 
     // Escape ILIKE metacharacters so user-supplied city names are matched as
     // literals and cannot be used as wildcard patterns.
     const escapeLike = ( s: string ) => s.replace( /[%_\\]/g, '\\$&' );
 
-    type CarrierCandidate = { trip_id: string; driver_id: string; package_slots_remaining: number };
+    type CarrierCandidate = { id: string; driver_id: string; package_slots_remaining: number };
     let candidate: CarrierCandidate | null = null;
     if ( originName && destName ) {
       const { data: exact } = await findOpenTrips()
-        .ilike( 'origin_city', `%${ escapeLike( originName ) }%` )
-        .ilike( 'destination_city', `%${ escapeLike( destName ) }%` )
+        .ilike( 'origin', `%${ escapeLike( originName ) }%` )
+        .ilike( 'destination', `%${ escapeLike( destName ) }%` )
         .limit( 1 )
         .maybeSingle();
       candidate = ( exact as CarrierCandidate | null ) ?? null;
     }
-    if ( !candidate && destName ) {
-      const { data: dest } = await findOpenTrips()
-        .ilike( 'destination_city', `%${ escapeLike( destName ) }%` )
-        .limit( 1 )
-        .maybeSingle();
-      candidate = ( dest as CarrierCandidate | null ) ?? null;
-    }
-
     if ( candidate ) {
       // Optimistic-lock the slot: only decrement if no concurrent request changed
       // it between read and write. Two concurrent requests can never both claim
@@ -178,16 +171,16 @@ export async function handlePackageRequest ( request: Request, path: string ) {
       const { data: claimed, error: claimError } = await auth.admin
         .from( 'trips' )
         .update( { package_slots_remaining: Math.max( 0, remaining - 1 ) } )
-        .eq( 'trip_id', candidate.trip_id )
+        .eq( 'id', candidate.id )
         .eq( 'package_slots_remaining', remaining )
-        .select( 'trip_id, driver_id' )
+        .select( 'id, driver_id' )
         .maybeSingle();
 
       if ( claimed && !claimError ) {
         await auth.admin
           .from( 'packages' )
           .update( {
-            trip_id: claimed.trip_id,
+            trip_id: claimed.id,
             carrier_id: claimed.driver_id,
             status: 'assigned',
           } )
@@ -197,12 +190,34 @@ export async function handlePackageRequest ( request: Request, path: string ) {
           package_id: packageId,
           event_type: 'assignment',
           event_status: 'assigned',
-          notes: JSON.stringify( { trip_id: claimed.trip_id, driver_id: claimed.driver_id } ),
+          notes: JSON.stringify( { trip_id: claimed.id, driver_id: claimed.driver_id } ),
         } );
       }
-      // If `claimed` is null the slot was taken by a concurrent request; the
-      // package stays 'posted' and the matching worker retries — never assigned
-      // to a trip with no free slot.
+      if ( claimed && !claimError ) {
+        const { error: assignmentError } = await auth.admin
+          .from( 'packages' )
+          .update( {
+            trip_id: claimed.id,
+            carrier_id: claimed.driver_id,
+            status: 'assigned',
+          } )
+          .eq( 'package_id', packageId );
+        if ( assignmentError ) {
+          await auth.admin
+            .from( 'trips' )
+            .update( { package_slots_remaining: remaining } )
+            .eq( 'id', claimed.id )
+            .eq( 'package_slots_remaining', remaining - 1 );
+          return packageServerError( 'create-package-assignment', assignmentError );
+        }
+        await auth.admin.from( 'package_events' ).insert( {
+          package_id: packageId,
+          event_type: 'assignment',
+          event_status: 'assigned',
+          notes: JSON.stringify( { trip_id: claimed.id, driver_id: claimed.driver_id } ),
+        } );
+      }
+      // A lost optimistic-lock race leaves the request posted for a later match.
     }
 
     // Return the single-use hand-off codes once, at creation, so the sender can
@@ -387,13 +402,13 @@ export async function handlePackageRequest ( request: Request, path: string ) {
     if ( !tripId ) {return json( { error: 'tripId is required' }, 400 );}
     const { data: trip, error: tripErr } = await auth.admin
       .from( 'trips' )
-      .select( 'trip_id, driver_id, available_seats, package_slots_remaining, trip_status, allow_packages' )
-      .eq( 'trip_id', tripId )
+      .select( 'id, driver_id, package_slots_remaining, status, allow_packages' )
+      .eq( 'id', tripId )
       .maybeSingle();
     if ( tripErr ) {return json( { error: tripErr.message }, 500 );}
     if ( !trip ) {return json( { error: 'Trip not found' }, 404 );}
     if ( !trip.allow_packages ) {return json( { error: 'Trip does not accept packages' }, 400 );}
-    if ( trip.trip_status !== 'open' ) {return json( { error: 'Trip is not open for packages' }, 400 );}
+    if ( trip.status !== 'published' ) {return json( { error: 'Trip is not open for packages' }, 400 );}
     if ( toNumber( trip.package_slots_remaining, 0 ) <= 0 ) {return json( { error: 'No package slots remaining on this trip' }, 400 );}
 
     // Atomically claim the slot with optimistic locking: only decrement if the
@@ -405,9 +420,9 @@ export async function handlePackageRequest ( request: Request, path: string ) {
     const { data: claimed, error: claimError } = await auth.admin
       .from( 'trips' )
       .update( { package_slots_remaining: Math.max( 0, remaining - 1 ) } )
-      .eq( 'trip_id', tripId )
+      .eq( 'id', tripId )
       .eq( 'package_slots_remaining', remaining )
-      .select( 'trip_id, driver_id' )
+      .select( 'id, driver_id' )
       .maybeSingle();
     if ( claimError ) {return packageServerError( 'assign-to-trip-claim', claimError );}
     if ( !claimed ) {return json( { error: 'No package slots remaining on this trip.' }, 409 );}
@@ -415,7 +430,7 @@ export async function handlePackageRequest ( request: Request, path: string ) {
     const { data, error } = await auth.admin
       .from( 'packages' )
       .update( {
-        trip_id: claimed.trip_id,
+        trip_id: claimed.id,
         carrier_id: claimed.driver_id,
         status: 'assigned',
       } )
@@ -428,7 +443,7 @@ export async function handlePackageRequest ( request: Request, path: string ) {
       await auth.admin
         .from( 'trips' )
         .update( { package_slots_remaining: remaining } )
-        .eq( 'trip_id', tripId )
+        .eq( 'id', tripId )
         .eq( 'package_slots_remaining', Math.max( 0, remaining - 1 ) );
       return packageServerError( 'assign-to-trip-package-update', error );
     }
@@ -436,7 +451,7 @@ export async function handlePackageRequest ( request: Request, path: string ) {
       package_id: packageRoute.id,
       event_type: 'assignment',
       event_status: 'assigned',
-      notes: JSON.stringify( { trip_id: claimed.trip_id, driver_id: claimed.driver_id } ),
+      notes: JSON.stringify( { trip_id: claimed.id, driver_id: claimed.driver_id } ),
     } );
     return json( mapPackageRow( data ) );
   }

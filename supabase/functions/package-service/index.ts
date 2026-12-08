@@ -79,12 +79,18 @@ function isServiceRoleRequest(request: Request): boolean {
 type AdminClient = ReturnType<typeof getAdminClient>;
 
 async function resolveDriverIdForUser(admin: AdminClient, userId: string): Promise<string | null> {
+  const { data: user } = await admin
+    .from('users')
+    .select('auth_user_id')
+    .eq('id', userId)
+    .maybeSingle();
+  const authUserId = user?.auth_user_id ? String(user.auth_user_id) : userId;
   const { data } = await admin
     .from('drivers')
-    .select('driver_id')
-    .eq('user_id', userId)
+    .select('id')
+    .eq('id', authUserId)
     .maybeSingle();
-  return data?.driver_id ? String(data.driver_id) : null;
+  return data?.id ? String(data.id) : null;
 }
 
 async function isCarrierForPackage(
@@ -102,7 +108,7 @@ async function isCarrierForPackage(
 }
 
 type TripCandidate = {
-  trip_id: string;
+  id: string;
   driver_id: string;
   package_slots_remaining: number;
 };
@@ -120,13 +126,13 @@ async function findRouteMatchedTrip(
   const baseQuery = () =>
     admin
       .from('trips')
-      .select('trip_id, driver_id, package_slots_remaining')
+      .select('id, driver_id, package_slots_remaining')
       .eq('allow_packages', true)
-      .eq('trip_status', 'open')
+      .eq('status', 'published')
       .gt('package_slots_remaining', 0);
 
   if (explicitTripId) {
-    const { data: explicitTrip } = await baseQuery().eq('trip_id', explicitTripId).maybeSingle();
+    const { data: explicitTrip } = await baseQuery().eq('id', explicitTripId).maybeSingle();
     if (explicitTrip) {
       return explicitTrip as TripCandidate;
     }
@@ -137,19 +143,11 @@ async function findRouteMatchedTrip(
 
   if (cleanOrigin && cleanDest) {
     const { data: exact } = await baseQuery()
-      .ilike('origin_city', `%${escapeLike(cleanOrigin)}%`)
-      .ilike('destination_city', `%${escapeLike(cleanDest)}%`)
+      .ilike('origin', `%${escapeLike(cleanOrigin)}%`)
+      .ilike('destination', `%${escapeLike(cleanDest)}%`)
       .limit(1)
       .maybeSingle();
     if (exact) {return exact as TripCandidate;}
-  }
-
-  if (cleanDest) {
-    const { data: destOnly } = await baseQuery()
-      .ilike('destination_city', `%${escapeLike(cleanDest)}%`)
-      .limit(1)
-      .maybeSingle();
-    if (destOnly) {return destOnly as TripCandidate;}
   }
 
   return null;
@@ -173,10 +171,10 @@ async function claimTripSlotAndAssign(
   const { data: claimed, error: claimError } = await admin
     .from('trips')
     .update({ package_slots_remaining: remaining - 1 })
-    .eq('trip_id', trip.trip_id)
+    .eq('id', trip.id)
     .eq('package_slots_remaining', remaining)
     .gt('package_slots_remaining', 0)
-    .select('trip_id, driver_id')
+    .select('id, driver_id')
     .maybeSingle();
   if (claimError) {throw new Error(claimError.message);}
   if (!claimed) {
@@ -185,14 +183,14 @@ async function claimTripSlotAndAssign(
 
   const { error: assignError } = await admin
     .from('packages')
-    .update({ trip_id: claimed.trip_id, carrier_id: claimed.driver_id, status: 'assigned' })
+    .update({ trip_id: claimed.id, carrier_id: claimed.driver_id, status: 'assigned' })
     .eq('package_id', packageId);
   if (assignError) {
     // Restore the slot if updating the package failed so capacity does not leak.
     await admin
       .from('trips')
       .update({ package_slots_remaining: remaining })
-      .eq('trip_id', claimed.trip_id)
+      .eq('id', claimed.id)
       .eq('package_slots_remaining', remaining - 1);
     throw new Error(assignError.message);
   }
@@ -201,10 +199,10 @@ async function claimTripSlotAndAssign(
     package_id: packageId,
     event_type: 'assignment',
     event_status: 'assigned',
-    notes: JSON.stringify({ trip_id: claimed.trip_id, driver_id: claimed.driver_id, source }),
+    notes: JSON.stringify({ trip_id: claimed.id, driver_id: claimed.driver_id, source }),
   });
 
-  return { assigned: true, tripId: String(claimed.trip_id) };
+  return { assigned: true, tripId: String(claimed.id) };
 }
 
 /**
@@ -357,8 +355,8 @@ const coordsSchema = z.object({
 }).strip();
 
 const createPackageSchema = z.object({
-  receiver_name: z.string().trim().min(2).max(120),
-  receiver_phone: z.string().trim().min(7).max(20),
+  receiver_name: z.string().trim().min(2).max(120).default('Recipient'),
+  receiver_phone: z.string().trim().min(7).max(20).default('Not provided'),
   origin_name: z.string().trim().min(2).max(160).optional(),
   from: z.string().trim().min(2).max(160).optional(),
   destination_name: z.string().trim().min(2).max(160).optional(),
@@ -406,7 +404,7 @@ async function confirmDeliveryWithCode(
     SUPABASE_URL,
     SUPABASE_SERVICE_ROLE_KEY,
     canonicalUserId,
-    `package-verify-delivery:${packageId}`,
+    'package-verify-delivery',
     { maxAttempts: 10, windowMinutes: 10 },
   );
   if (!rl.allowed) {return json({ error: 'Too many verification attempts. Please wait before retrying.' }, 429);}
@@ -526,6 +524,7 @@ async function handlePackageRequest(request: Request, path: string) {
       description: body.description,
       declared_value: toNumber(body.declared_value, 0),
       fragile: Boolean(body.fragile),
+      package_type: body.package_type,
       delivery_fee: packageFee,
       fee_amount: packageFee,
       platform_fee: platformFee,
@@ -636,12 +635,12 @@ async function handlePackageRequest(request: Request, path: string) {
 
     const { data: trip, error: tripErr } = await auth.admin
       .from('trips')
-      .select('trip_id, driver_id, package_slots_remaining, trip_status, allow_packages')
-      .eq('trip_id', parsedBody.data.tripId)
+      .select('id, driver_id, package_slots_remaining, status, allow_packages')
+      .eq('id', parsedBody.data.tripId)
       .maybeSingle();
     if (tripErr) {return json({ error: 'Internal server error' }, 500);}
     if (!trip) {return json({ error: 'Trip not found' }, 404);}
-    if (!trip.allow_packages || trip.trip_status !== 'open' || toNumber(trip.package_slots_remaining, 0) <= 0) {
+    if (!trip.allow_packages || trip.status !== 'published' || toNumber(trip.package_slots_remaining, 0) <= 0) {
       return json({ error: 'Trip is not available for package assignment.' }, 409);
     }
 
@@ -670,14 +669,14 @@ async function handlePackageRequest(request: Request, path: string) {
       const { data: trip } = await auth.admin
         .from('trips')
         .select('package_slots_remaining')
-        .eq('trip_id', pkg.trip_id)
+        .eq('id', pkg.trip_id)
         .maybeSingle();
       if (trip) {
         const remaining = toNumber(trip.package_slots_remaining, 0);
         await auth.admin
           .from('trips')
           .update({ package_slots_remaining: remaining + 1 })
-          .eq('trip_id', pkg.trip_id)
+          .eq('id', pkg.trip_id)
           .eq('package_slots_remaining', remaining);
       }
     }
@@ -758,7 +757,7 @@ async function handlePackageRequest(request: Request, path: string) {
       SUPABASE_URL,
       SUPABASE_SERVICE_ROLE_KEY,
       auth.canonicalUser.id,
-      `package-verify-pickup:${packageRoute.id}`,
+      'package-verify-pickup',
       { maxAttempts: 10, windowMinutes: 10 },
     );
     if (!rl.allowed) {return json({ error: 'Too many verification attempts. Please wait before retrying.' }, 429);}

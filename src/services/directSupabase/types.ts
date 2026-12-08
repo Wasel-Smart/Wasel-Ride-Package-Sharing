@@ -28,6 +28,9 @@ export type RawProfile = {
   avatar_url?: string | null;
   two_factor_enabled?: boolean | null;
   driver_status?: string | null;
+  verification_status?: string | null;
+  background_check_status?: string | null;
+  status?: string | null;
   created_at?: string | null;
 };
 
@@ -50,9 +53,13 @@ export type UserRow = {
 };
 
 export type DriverRow = {
-  driver_id: string;
-  user_id: string;
+  id?: string;
+  driver_id?: string;
+  user_id?: string;
   driver_status?: string | null;
+  verification_status?: string | null;
+  background_check_status?: string | null;
+  status?: string | null;
   verification_level?: string | null;
   created_at?: string | null;
 };
@@ -68,8 +75,16 @@ export type WalletRow = {
 };
 
 export type TripRow = {
+  id?: string;
   trip_id?: string;
   driver_id?: string;
+  origin?: string | null;
+  destination?: string | null;
+  from_location?: string | null;
+  to_location?: string | null;
+  departure_date?: string | null;
+  status?: string | null;
+  package_slots_remaining?: number | string | null;
   origin_city?: string | null;
   destination_city?: string | null;
   departure_time?: string | null;

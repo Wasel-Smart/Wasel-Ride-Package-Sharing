@@ -3,6 +3,21 @@ const path = require('path');
 
 const appConfig = require('./app.json');
 
+const requiredPlugins = [
+  '@react-native-community/datetimepicker',
+  '@stripe/stripe-react-native',
+  'expo-splash-screen',
+  'expo-status-bar',
+  'expo-web-browser',
+];
+
+appConfig.expo.plugins = [...(appConfig.expo.plugins || [])];
+for (const plugin of requiredPlugins) {
+  if (!appConfig.expo.plugins.some((entry) => (Array.isArray(entry) ? entry[0] : entry) === plugin)) {
+    appConfig.expo.plugins.push(plugin);
+  }
+}
+
 const googleServicesPath = path.join(__dirname, 'google-services.json');
 
 if (fs.existsSync(googleServicesPath)) {

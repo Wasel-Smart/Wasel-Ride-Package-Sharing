@@ -82,12 +82,12 @@ function makeQueryChain ( table: string, spies: Spies, userId: string ) {
     then: ( resolve: ( v: unknown ) => void ) => resolve( { data: null, error: null } ),
     maybeSingle: async () => {
       if ( table === 'users' ) {return { data: canonicalUser, error: null };}
-      if ( table === 'wallets' ) {return { data: { wallet_id: 'w-1', user_id: userId, currency_code: 'JOD' }, error: null };}
+      if ( table === 'wallets' ) {return { data: { id: 'w-1', user_id: userId, currency: 'JOD', is_active: true }, error: null };}
       return { data: null, error: null };
     },
     single: async () => {
-      if ( table === 'transactions' ) {spies.pendingTxCreated = true;}
-      return { data: { transaction_id: 'tx-1', metadata: {} }, error: null };
+      if ( table === 'payments' ) {spies.pendingTxCreated = true;}
+      return { data: { id: 'tx-1', metadata: {} }, error: null };
     },
   };
 
@@ -133,6 +133,13 @@ function makeAuthSuccess ( admin: ReturnType<typeof makeAdminStub>, userId: stri
 function makeProviderDeps ( spies: Spies, admin: ReturnType<typeof makeAdminStub>, userId: string ): TopUpProviderDeps {
   return {
     authenticate: async () => makeAuthSuccess( admin, userId ),
+    ensureWallet: async () => ({
+      wallet_id: 'w-1',
+      user_id: userId,
+      balance: 0,
+      currency_code: 'JOD',
+      wallet_status: 'active',
+    } as never),
     createStripe: async () => {
       spies.stripeCallCount += 1;
       return { id: 'cs_test', url: 'https://checkout.stripe.com/test', sessionId: 'cs_test', checkoutUrl: 'https://checkout.stripe.com/test' } satisfies CheckoutSession;

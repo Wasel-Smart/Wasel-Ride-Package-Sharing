@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { BRAND } from '../../packages/shared/src/tokens';
 
 export type ThemePreference = 'dark' | 'light' | 'system';
 export type ResolvedTheme = 'dark' | 'light';
@@ -42,7 +43,7 @@ function applyTheme( resolved: ResolvedTheme ) {
   // Keep the PWA status bar / browser chrome in sync with the active theme.
   document.querySelectorAll<HTMLMetaElement>( 'meta[name="theme-color"]' ).forEach( meta => {
     if ( !meta.media ) {
-      meta.setAttribute( 'content', resolved === 'light' ? '#F4F8FC' : '#081D39' );
+      meta.setAttribute( 'content', resolved === 'light' ? '#F4F8FC' : BRAND.ink );
     }
   } );
 }

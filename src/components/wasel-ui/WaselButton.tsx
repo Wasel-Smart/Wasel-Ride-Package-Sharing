@@ -13,7 +13,7 @@ const BTN_CSS = `
   .wbtn { position: relative; overflow: hidden; transition: transform 150ms cubic-bezier(0.4,0,0.2,1), box-shadow 150ms cubic-bezier(0.4,0,0.2,1), border-color 150ms cubic-bezier(0.4,0,0.2,1), background 150ms cubic-bezier(0.4,0,0.2,1), opacity 150ms cubic-bezier(0.4,0,0.2,1); }
   .wbtn:not(:disabled):hover { transform: translateY(-1px); }
   .wbtn:not(:disabled):active { transform: scale(0.98) !important; }
-  .wbtn:focus-visible { outline: 2px solid var(--wasel-focus, #00E5FF); outline-offset: 3px; }
+  .wbtn:focus-visible { outline: 2px solid var(--wasel-focus, var(--wasel-brand-cyan)); outline-offset: 3px; }
   /* Brand rule: soft navy/colour shadows, colour shifts for emphasis, no glow spreads. */
   .wbtn[data-variant='primary']:not(:disabled):hover { box-shadow: 0 8px 22px rgba(0,229,255,0.2); filter: brightness(1.05); }
   .wbtn[data-variant='outline']:not(:disabled):hover { background: rgba(var(--wbtn-outline-hover-rgb, 0,229,255),0.1) !important; border-color: rgba(var(--wbtn-outline-hover-rgb, 0,229,255),0.5) !important; }
@@ -62,7 +62,7 @@ const variantStyles: Record<
   },
   outline: {
     background: 'transparent',
-    color: 'var(--primary, #00E5FF)',
+    color: 'var(--primary, var(--wasel-brand-cyan))',
     border: '1px solid var(--border)',
     boxShadow: 'none',
     hoverShadow: SH.blue,

@@ -64,4 +64,56 @@ describe('package-service pricing, commission, and OpenAPI contract', () => {
       expect(spec).toContain(p);
     }
   });
+
+  it('keeps package persistence private and aligned with the live trip schema', () => {
+    const migration = readFileSync(
+      resolve(process.cwd(), 'supabase/migrations/20261208093548_wasel_package_service_schema_v1.sql'),
+      'utf8',
+    );
+    const packageHandler = readFileSync(
+      resolve(process.cwd(), 'supabase/functions/package-service/index.ts'),
+      'utf8',
+    );
+    const serverHandler = readFileSync(
+      resolve(process.cwd(), 'supabase/functions/make-server-0b1f4071/_handlers/packages.ts'),
+      'utf8',
+    );
+    const tripHandler = readFileSync(
+      resolve(process.cwd(), 'supabase/functions/make-server-0b1f4071/_handlers/trips.ts'),
+      'utf8',
+    );
+    const directTripService = readFileSync(
+      resolve(process.cwd(), 'src/services/directSupabase/trips.ts'),
+      'utf8',
+    );
+    const rateLimitMigration = readFileSync(
+      resolve(process.cwd(), 'supabase/migrations/20261208094315_package_rate_limit_rpc.sql'),
+      'utf8',
+    );
+
+    expect(migration).toContain('create table public.packages');
+    expect(migration).toContain('create table public.package_events');
+    expect(migration).toContain('alter table public.packages enable row level security');
+    expect(migration).toContain('alter table public.package_events enable row level security');
+    expect(migration).toContain('from public, anon, authenticated');
+    expect(migration).toContain('allow_packages boolean not null default false');
+
+    for (const source of [packageHandler, serverHandler]) {
+      expect(source).toMatch(/\.eq\(\s*['"]status['"],\s*['"]published['"]\s*\)/);
+      expect(source).toMatch(/\.eq\(\s*['"]id['"],/);
+      expect(source).not.toContain('trip_status');
+      expect(source).not.toContain('origin_city');
+      expect(source).not.toContain('destination_city');
+    }
+
+    expect(tripHandler).toContain("status: 'published'");
+    expect(tripHandler).toContain('package_slots_remaining:');
+    expect(directTripService).toContain(".eq('id', tripId)");
+    expect(directTripService).toContain(".in('status', ['published', 'in-progress'])");
+    expect(directTripService).not.toContain('origin_city');
+    expect(directTripService).not.toContain('trip_status');
+    expect(rateLimitMigration).toContain('create function public.check_rate_limit');
+    expect(rateLimitMigration).toContain('security definer');
+    expect(rateLimitMigration).toContain('grant execute on function public.check_rate_limit');
+  });
 });

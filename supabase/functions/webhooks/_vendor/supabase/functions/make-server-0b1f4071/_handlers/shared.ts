@@ -1066,13 +1066,19 @@ export async function getVerificationForUser ( admin: ReturnType<typeof getAdmin
 }
 
 export async function getDriverForUser ( admin: ReturnType<typeof getAdminClient>, userId: string ) {
+  const { data: user } = await admin
+    .from( 'users' )
+    .select( 'auth_user_id' )
+    .eq( 'id', userId )
+    .maybeSingle();
+  const profileId = user?.auth_user_id ? String( user.auth_user_id ) : userId;
   const { data, error } = await admin
     .from( 'drivers' )
     .select( '*' )
-    .eq( 'user_id', userId )
+    .eq( 'id', profileId )
     .maybeSingle();
   if ( error ) {return null;}
-  return data;
+  return data ? { ...data, driver_id: data.id, user_id: userId } : null;
 }
 
 export async function ensureDriverForUser ( admin: ReturnType<typeof getAdminClient>, user: Record<string, unknown> ) {
@@ -1178,10 +1184,10 @@ export async function buildProfilePayload ( admin: ReturnType<typeof getAdminCli
 export function mapTripRow ( row: Record<string, unknown>, driverProfile?: Record<string, unknown> | null ) {
   const createdAt = String( row.created_at ?? new Date().toISOString() );
   return {
-    id: String( row.trip_id ?? '' ),
-    from: String( row.origin_city ?? '' ),
-    to: String( row.destination_city ?? '' ),
-    date: formatDate( row.departure_time, createdAt.slice( 0, 10 ) ),
+    id: String( row.id ?? row.trip_id ?? '' ),
+    from: String( row.origin ?? row.from_location ?? row.origin_city ?? '' ),
+    to: String( row.destination ?? row.to_location ?? row.destination_city ?? '' ),
+    date: formatDate( row.departure_date ?? row.departure_time, createdAt.slice( 0, 10 ) ),
     time: formatTime( row.departure_time ),
     seats: toNumber( row.available_seats, 0 ),
     price: toNumber( row.price_per_seat, 0 ),
@@ -1201,24 +1207,28 @@ export async function fetchDriverProfiles (
   const uniqueIds = Array.from( new Set( driverIds.filter( Boolean ) ) );
   if ( uniqueIds.length === 0 ) {return {};}
 
-  const { data: drivers } = await admin.from( 'drivers' ).select( '*' ).in( 'driver_id', uniqueIds );
+    const { data: drivers } = await admin.from( 'drivers' ).select( 'id, verification_status' ).in( 'id', uniqueIds );
   const driverRows = Array.isArray( drivers ) ? drivers : [];
-  const usersById = new Map<string, Record<string, unknown>>();
-
-  const userIds = driverRows.map( ( driver: Record<string, unknown> ) => String( driver.user_id ?? '' ) );
-  if ( userIds.length > 0 ) {
-    const { data: users } = await admin.from( 'users' ).select( 'id, full_name, email, phone_number, role' ).in( 'id', userIds );
-    ( Array.isArray( users ) ? users : [] ).forEach( ( user: Record<string, unknown> ) => {
-      usersById.set( String( user.id ), user );
+    const { data: profiles } = await admin
+      .from( 'profiles' )
+      .select( 'id, full_name, email, rating_as_driver, driver_license_verified' )
+      .in( 'id', uniqueIds );
+    const profilesById = new Map<string, Record<string, unknown>>();
+    ( Array.isArray( profiles ) ? profiles : [] ).forEach( ( profile: Record<string, unknown> ) => {
+      profilesById.set( String( profile.id ), profile );
     } );
-  }
-
+    const verifiedById = new Map<string, boolean>();
+    driverRows.forEach( ( driver: Record<string, unknown> ) => {
+      verifiedById.set( String( driver.id ), driver.verification_status === 'approved' );
+    } );
   const result: Record<string, Record<string, unknown>> = {};
-  for ( const driver of driverRows as Array<Record<string, unknown>> ) {
-    const user = usersById.get( String( driver.user_id ?? '' ) );
-    if ( user ) {
-      result[ String( driver.driver_id ) ] = await buildProfilePayload( admin, user );
-    }
+    for ( const profile of ( Array.isArray( profiles ) ? profiles : [] ) as Array<Record<string, unknown>> ) {
+      const id = String( profile.id ?? '' );
+      result[id] = {
+        ...profile,
+        rating: profile.rating_as_driver,
+        verified: Boolean( profile.driver_license_verified || verifiedById.get( id ) ),
+      };
   }
   return result;
 }

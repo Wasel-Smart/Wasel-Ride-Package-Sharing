@@ -134,7 +134,7 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
           minHeight: '100vh',
           display: 'grid',
           placeItems: 'center',
-          background: '#081D39',
+          background: 'var(--wasel-brand-ink)',
           color: '#F4F8FF',
           fontFamily: 'Cairo, sans-serif',
           textAlign: 'center',

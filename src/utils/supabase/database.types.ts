@@ -117,6 +117,7 @@ export interface Database {
       }>;
 
       drivers: RowSet<{
+        id: string;
         driver_id: string;
         user_id: string;
         license_number: string;
@@ -130,6 +131,8 @@ export interface Database {
           | 'offline'
           | 'online'
           | 'busy';
+        verification_status: string | null;
+        status: string | null;
         verification_level: 'level_0' | 'level_1' | 'level_2' | 'level_3';
         background_check_status: 'unverified' | 'pending' | 'verified' | 'rejected' | 'expired';
         created_at: string;
@@ -305,6 +308,8 @@ export interface Database {
         destination_location: string | null;
         origin_city: string | null;
         destination_city: string | null;
+        origin: string | null;
+        destination: string | null;
         from_location: string | null;
         to_location: string | null;
         departure_time: string | null;

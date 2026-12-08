@@ -24,6 +24,7 @@ import {
     loadWalletDetails,
     loadWalletPayload,
     mapReferenceTypeToTransactionType,
+    normalizeLiveWalletTransaction,
     mapSubscriptionPlan,
     markTopUpTransactionFailed,
     normalizeWalletPaymentMethod,
@@ -65,16 +66,17 @@ export async function handleGetWalletTransactions ( request: Request, requestedU
     // Paginate in the database. This used to slice the newest 50 rows in memory, so
     // page 2+ came back empty and anything older than the 50th transaction was unreachable.
     let query = auth.admin
-      .from( 'transactions' )
+      .from( 'wallet_transactions' )
       .select( '*', { count: 'exact' } )
-      .eq( 'wallet_id', wallet.wallet_id );
-    if ( type ) {query = query.eq( 'transaction_type', type );}
+      .eq( 'user_id', wallet.user_id );
+    if ( type ) {query = query.eq( 'type', type );}
     const { data, error, count } = await query
       .order( 'created_at', { ascending: false } )
       .range( start, start + limit - 1 );
     if ( error ) {throw new Error( error.message );}
     return json( {
-      transactions: ( Array.isArray( data ) ? data : [] ).map( toWalletTransaction ),
+      transactions: ( Array.isArray( data ) ? data : [] )
+        .map( row => toWalletTransaction( normalizeLiveWalletTransaction( row as Record<string, unknown> ) ) ),
       page,
       limit,
       total: count ?? 0,
@@ -94,12 +96,13 @@ export async function handleGetWalletInsights ( request: Request, requestedUserI
     // loadWalletDetails() hard-limits to 50 rows, so users with more history got
     // incorrect monthly totals. Fetch all rows here without a limit.
     const { data, error } = await auth.admin
-      .from( 'transactions' )
+      .from( 'wallet_transactions' )
       .select( '*' )
-      .eq( 'wallet_id', wallet.wallet_id )
+      .eq( 'user_id', wallet.user_id )
       .order( 'created_at', { ascending: false } );
     if ( error ) {throw new Error( error.message );}
-    return json( buildWalletInsights( ( Array.isArray( data ) ? data : [] ).map( toWalletTransaction ) ) );
+    return json( buildWalletInsights( ( Array.isArray( data ) ? data : [] )
+      .map( row => toWalletTransaction( normalizeLiveWalletTransaction( row as Record<string, unknown> ) ) ) ) );
   } catch ( error ) {
     return walletOperationFailed( 'get-insights', error );
   }
@@ -701,6 +704,7 @@ export interface TopUpProviderDeps {
   authenticate: typeof authenticateRequest;
   createStripe: typeof createStripeCheckoutSession;
   createCliq: typeof createCliqCheckoutSession;
+  ensureWallet?: typeof ensureWalletForUser;
 }
 
 const defaultTopUpDeps: TopUpProviderDeps = {
@@ -743,23 +747,20 @@ export async function handleWalletTopUp ( request: Request, requestedUserId: str
   const throttled = await consumeRateLimit( auth.admin, `wallet-topup:${ auth.canonicalUser.id }`, 10, { windowSeconds: 3600, failClosed: true } );
   if ( throttled ) {return throttled;}
 
-  const { data: wallet, error: walletError } = await auth.admin
-    .from( 'wallets' )
-    .select( 'wallet_id, user_id, currency_code' )
-    .eq( 'user_id', auth.canonicalUser.id )
-    .maybeSingle();
-
-  if ( walletError ) {
-    console.error( '[wallet] top-up wallet lookup failed', walletError.message );
-    return json( { error: 'Wallet lookup failed. Please try again.' }, 500 );
+  let wallet: Awaited<ReturnType<typeof ensureWalletForUser>>;
+  try {
+    wallet = await ( _deps.ensureWallet ?? ensureWalletForUser )( auth.admin, auth.canonicalUser.id );
+  } catch ( error ) {
+    console.error( '[wallet] top-up wallet lookup failed', error instanceof Error ? error.message : String( error ) );
+    return json( { error: 'Wallet is not available for this account.' }, 409 );
   }
-  if ( !wallet?.wallet_id ) {
-    return json( { error: 'Wallet not found.' }, 404 );
+  if ( wallet.wallet_status !== 'active' ) {
+    return json( { error: 'This wallet is not active for top-ups.' }, 409 );
   }
 
   const pending = await createPendingTopUpTransaction(
     auth.admin,
-    String( wallet.wallet_id ),
+    wallet.user_id,
     amountJod,
     paymentMethod,
   );
@@ -1061,6 +1062,12 @@ export async function handleWalletPay ( request: Request, requestedUserId: strin
     return json( { error: `Invalid reference type. Must be one of: ${ allowedReferenceTypes.join( ', ' ) }` }, 400 );
   }
 
+  // The atomic database wallet procedure is deliberately scoped to package
+  // escrow. Other payment types need their own verified settlement routines.
+  if ( referenceType !== 'package_delivery' ) {
+    return json( { error: 'Wallet payment is not enabled for this payment type.' }, 501 );
+  }
+
   try {
     // The fare is always re-derived from the referenced record. A client-supplied
     // amount is never trusted: the browser computes the quote, so accepting it
@@ -1073,13 +1080,8 @@ export async function handleWalletPay ( request: Request, requestedUserId: strin
       return json( { error: 'Amount must be greater than zero.' }, 400 );
     }
 
-    const wallet = await ensureWalletForUser( auth.admin, auth.canonicalUser.id );
-    if ( toNumber( wallet.balance, 0 ) < amountJod ) {
-      return json( { error: 'Insufficient wallet balance.' }, 400 );
-    }
-
     const transactionType = mapReferenceTypeToTransactionType( referenceType );
-    const { error } = await auth.admin.rpc( 'app_pay_with_wallet', {
+    const { data: transactionId, error } = await auth.admin.rpc( 'app_pay_with_wallet', {
       p_user_id: auth.canonicalUser.id,
       p_amount: amountJod,
       p_transaction_type: transactionType,
@@ -1090,19 +1092,45 @@ export async function handleWalletPay ( request: Request, requestedUserId: strin
     } );
 
     if ( error ) {
+      const errorCode = typeof error === 'object' && error !== null && 'code' in error
+        ? String( ( error as { code?: unknown } ).code ?? '' )
+        : '';
+      if ( errorCode === '22003' ) {
+        return json( { error: 'Insufficient wallet balance.' }, 409 );
+      }
+      if ( errorCode === 'P0002' ) {
+        return json( { error: 'Wallet is not available for this account.' }, 409 );
+      }
+      if ( errorCode === '55000' ) {
+        return json( { error: 'This package is not payable in its current state.' }, 409 );
+      }
       return walletOperationFailed( 'pay', error );
     }
 
-    if ( referenceType === 'package_delivery' ) {
-      await auth.admin
-        .from( 'packages' )
-        .update( { escrow_status: 'escrowed' } )
-        .eq( 'package_id', referenceId )
-        .eq( 'sender_id', auth.canonicalUser.id );
-    }
+    // Read the post-commit balance using the live schema. Do not call the
+    // legacy wallet payload loader here: it queries removed wallet_id columns.
+    const { data: profile, error: profileError } = await auth.admin
+      .from( 'users' )
+      .select( 'auth_user_id' )
+      .eq( 'id', auth.canonicalUser.id )
+      .maybeSingle();
+    if ( profileError ) {throw new Error( profileError.message );}
+    if ( !profile?.auth_user_id ) {throw new Error( 'Sender profile is unavailable after package payment.' );}
 
-    const updatedWallet = await loadWalletPayload( auth.admin, auth.canonicalUser.id );
-    return json( { success: true, wallet: updatedWallet, transactionType, referenceId } );
+    const { data: wallet, error: walletError } = await auth.admin
+      .from( 'wallets' )
+      .select( 'balance, currency, is_active' )
+      .eq( 'user_id', profile.auth_user_id )
+      .maybeSingle();
+    if ( walletError ) {throw new Error( walletError.message );}
+
+    return json( {
+      success: true,
+      transactionId,
+      wallet: wallet ? { balance: wallet.balance, currency: wallet.currency, isActive: wallet.is_active } : null,
+      transactionType,
+      referenceId,
+    } );
   } catch ( error ) {
     return walletOperationFailed( 'pay', error );
   }

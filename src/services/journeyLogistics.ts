@@ -1,11 +1,6 @@
 import { API_URL, createEdgeHeaders, fetchWithRetry, getAuthDetails } from './core';
 import { supabase } from '../utils/supabase/client';
 import { isLocalOnlySession } from '../utils/localSession';
-import {
-  createDirectPackage,
-  getDirectPackageByTrackingId,
-  updateDirectPackageStatus,
-} from './directSupabase';
 import { trackGrowthEvent } from './growthEngine';
 import { tripsAPI } from './trips';
 
@@ -614,8 +609,8 @@ function buildServerPackagePayload (
   return {
     origin_name: pkg.from,
     destination_name: pkg.to,
-    receiver_name: pkg.recipientName ?? '',
-    receiver_phone: pkg.recipientPhone ?? '',
+    receiver_name: pkg.recipientName?.trim() || 'Recipient',
+    receiver_phone: pkg.recipientPhone?.trim() || 'Not provided',
     weight: parseWeight( pkg.weight ),
     description: pkg.note,
     ...( options?.size ? { size: options.size } : {} ),
@@ -800,40 +795,10 @@ export async function createConnectedPackage ( input: {
         throw new PackageServerError( serverMessage, response.status );
       }
     } else {
-      const createdDirect = await createDirectPackage( {
-        userId,
-        trackingNumber: pkg.trackingId,
-        from: pkg.from,
-        to: pkg.to,
-        weightKg: parseWeight( pkg.weight ),
-        description: pkg.note,
-        recipientName: pkg.recipientName,
-        recipientPhone: pkg.recipientPhone,
-      } );
-
-      const created = applyRequestedRide(
-        normalizeServerPackage( createdDirect as Record<string, unknown>, {
-          ...pkg,
-          from: String( createdDirect.origin_name ?? pkg.from ),
-          to: String( createdDirect.destination_name ?? pkg.to ),
-          weight: sanitizeWeight( String( createdDirect.weight_kg ?? pkg.weight ) ),
-        } ),
+      throw new PackageServerError(
+        'Package service is not configured. Please contact support.',
+        503,
       );
-      savePackages( [ created ], getConnectedPackages() );
-      void trackGrowthEvent( {
-        userId,
-        eventName: 'package_request_created',
-        funnelStage: created.matchedRideId ? 'selected' : 'searched',
-        serviceType: 'package',
-        from: created.from,
-        to: created.to,
-        valueJod: 5,
-        metadata: {
-          trackingId: created.trackingId,
-          packageType: created.packageType,
-        },
-      } );
-      return created;
     }
   } catch (error) {
     if ( import.meta.env.DEV ) {
@@ -869,19 +834,7 @@ async function fetchRemotePackageRecord (
     return ( await response.json() ) as Record<string, unknown>;
   }
 
-  const direct = await getDirectPackageByTrackingId( normalizedTrackingId );
-  if ( !direct ) { return null; }
-  return {
-    ...direct,
-    id: direct.id,
-    tracking_code: direct.tracking_number,
-    from: direct.origin_name ?? direct.origin_location,
-    to: direct.destination_name ?? direct.destination_location,
-    weight: direct.weight_kg,
-    description: direct.description,
-    recipient_name: direct.receiver_name,
-    recipient_phone: direct.receiver_phone,
-  };
+  return null;
 }
 
 function buildFallbackPackage (
@@ -993,11 +946,6 @@ export function updatePackageVerification (
   };
 
   savePackages( packages.map( item => ( item.trackingId === normalizedTrackingId ? updated : item ) ) );
-
-  void updateDirectPackageStatus(
-    normalizedTrackingId,
-    status === 'searching' ? 'matched' : status,
-  ).catch( () => { } );
 
   void trackGrowthEvent( {
     eventName: 'package_verification_updated',

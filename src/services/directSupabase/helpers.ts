@@ -154,11 +154,11 @@ function mapTripDriver(driverProfile?: RawProfile | null): TripSearchResult['dri
 
 export function mapTripRow(row: TripRow, driverProfile?: RawProfile | null): TripSearchResult {
   const createdAt = String(row.created_at ?? new Date().toISOString());
-  const date = formatDate(row.departure_time, createdAt.slice(0, 10));
+  const date = formatDate(row.departure_date ?? row.departure_time, createdAt.slice(0, 10));
   return {
-    id: String(row.trip_id ?? ''),
-    from: String(row.origin_city ?? ''),
-    to: String(row.destination_city ?? ''),
+    id: String(row.id ?? row.trip_id ?? ''),
+    from: String(row.origin ?? row.from_location ?? row.origin_city ?? ''),
+    to: String(row.destination ?? row.to_location ?? row.destination_city ?? ''),
     date,
     time: formatTime(row.departure_time),
     seats: toNumber(row.available_seats, 0),

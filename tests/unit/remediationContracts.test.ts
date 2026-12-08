@@ -13,6 +13,7 @@ describe('Remediation contract guarantees across Backend, Web, and Mobile', () =
   const tripsHandler = read('supabase/functions/make-server-0b1f4071/_handlers/trips.ts');
   const packagesHandler = read('supabase/functions/make-server-0b1f4071/_handlers/packages.ts');
   const walletHandler = read('supabase/functions/make-server-0b1f4071/_handlers/wallet.ts');
+  const packageWalletMigration = read('supabase/migrations/20261208113305_package_wallet_escrow_functions.sql');
 
   it('registers all newly added canonical routes in the edge router', () => {
     for (const id of [
@@ -35,11 +36,35 @@ describe('Remediation contract guarantees across Backend, Web, and Mobile', () =
   });
 
   it('uses canonical trips/bookings/packages columns without legacy drift', () => {
-    expect(tripsHandler).toContain(".select( 'trip_id, driver_id, trip_status' )");
+    expect(tripsHandler).toContain(".select( 'id, driver_id, origin, destination, departure_date");
+    expect(tripsHandler).toContain(".eq( 'id', tripRoute.id )");
+    expect(tripsHandler).not.toContain(".select( 'trip_id, driver_id, trip_status' )");
     expect(tripsHandler).toContain(".eq( 'passenger_id', auth.canonicalUser.id )");
     expect(packagesHandler).toContain('body.weight ?? body.weightKg');
     expect(packagesHandler).toContain("'/packages/carrier/'");
     expect(walletHandler).toContain(".eq( 'package_id', referenceId )");
+  });
+
+  it('keeps package wallet debit, refund, and payout atomic and server-only', () => {
+    for (const functionName of [
+      'app_pay_with_wallet',
+      'app_refund_package_escrow',
+      'app_confirm_package_delivery',
+    ]) {
+      expect(packageWalletMigration).toContain(`security definer`);
+      expect(packageWalletMigration).toContain(`revoke all on function public.${functionName}`);
+      expect(packageWalletMigration).toContain(`to service_role`);
+    }
+    expect(packageWalletMigration).toContain("set search_path = pg_catalog, public");
+    expect(packageWalletMigration).toContain("'idempotency_key'");
+    expect(packageWalletMigration).toContain("'Insufficient wallet balance'");
+    expect(packageWalletMigration).toContain("unique (package_id, reference_type)");
+    expect(walletHandler).toContain("referenceType !== 'package_delivery'");
+    expect(walletHandler).toContain(".select( 'balance, currency, is_active' )");
+    expect(walletHandler).not.toContain(".update( { escrow_status: 'escrowed' } )");
+    const mobilePackages = read('mobile/src/screens/PackagesScreen.tsx');
+    expect(mobilePackages).toContain("payment.data?.success !== true");
+    expect(mobilePackages).toContain('لا تسلّم الطرد قبل تأكيد الدفع');
   });
 
   it('normalizes Web and Mobile wallet top-ups strictly to stripe or cliq', () => {

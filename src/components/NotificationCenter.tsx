@@ -302,7 +302,7 @@ export function NotificationCenter() {
 
       {/* ── Error banner ── */}
       {errorMessage && (
-        <Card className="border-[#FFBE5C]/25 bg-[#FFBE5C]/10">
+        <Card className="border-[var(--wasel-gold)]/25 bg-[var(--wasel-gold)]/10">
           <CardContent className="flex flex-col gap-3 pt-6 text-sm text-[#FFF8EC] md:flex-row md:items-center md:justify-between">
             <div className="flex items-start gap-3">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
@@ -315,7 +315,7 @@ export function NotificationCenter() {
               variant="outline"
               size="sm"
               onClick={() => void refresh()}
-              className="border-[#FFBE5C]/30 bg-transparent text-[#FFF8EC] hover:bg-[#FFBE5C]/10"
+              className="border-[var(--wasel-gold)]/30 bg-transparent text-[#FFF8EC] hover:bg-[var(--wasel-gold)]/10"
             >
               <RefreshCw className="size-4" />
               {labels.refresh}

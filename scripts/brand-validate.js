@@ -228,6 +228,13 @@ function validateNoHardcodedColors() {
   ];
 
   let totalViolations = 0;
+  const tokenSourceFiles = new Set([
+    path.resolve(__dirname, '../packages/shared/src/tokens.ts'),
+    path.resolve(__dirname, '../packages/shared/src/design-tokens.ts'),
+    path.resolve(__dirname, '../src/tokens/wasel-tokens.ts'),
+    path.resolve(__dirname, '../src/utils/wasel-ds.ts'),
+    path.resolve(__dirname, '../src/utils/wasel-email-templates.ts'),
+  ]);
 
   function scanDir(dir) {
     if (!fs.existsSync(dir)) return;
@@ -241,12 +248,16 @@ function validateNoHardcodedColors() {
         }
       } else if (file.name.match(/\.(ts|tsx|js|jsx|css|scss)$/)) {
         const content = fs.readFileSync(fullPath, 'utf-8');
-        for (const { pattern, name } of forbiddenPatterns) {
-          const matches = content.match(pattern);
-          if (matches) {
-            // Allow in design-tokens.ts and brand-manifest.json
-            if (!fullPath.includes('design-tokens.ts') && !fullPath.includes('brand-manifest.json')) {
-              logError(`Hardcoded ${name} color (${matches[0]}) found in ${path.relative(process.cwd(), fullPath)}`);
+        if (tokenSourceFiles.has(fullPath)) continue;
+        for (const [lineIndex, sourceLine] of content.split(/\r?\n/).entries()) {
+          const line = sourceLine.replace(/\/\/.*$/, '').replace(/\/\*.*?\*\//g, '').trim();
+          if (!line || /^\*|^\//.test(line) || /^--wasel-brand-(?:ink|cyan|lime|green|ember|orange|blue):/.test(line)) {
+            continue;
+          }
+          for (const { pattern, name } of forbiddenPatterns) {
+            const matches = line.match(pattern);
+            if (matches) {
+              logError(`Hardcoded ${name} color (${matches[0]}) found in ${path.relative(process.cwd(), fullPath)}:${lineIndex + 1}`);
               totalViolations++;
             }
           }

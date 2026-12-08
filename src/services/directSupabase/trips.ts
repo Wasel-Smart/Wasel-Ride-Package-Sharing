@@ -22,12 +22,22 @@ import type {
 } from './types';
 import type { TripCreatePayload, TripSearchResult, TripUpdatePayload } from '../trips';
 
+const TRIP_COLUMNS = 'id, driver_id, origin, destination, departure_date, departure_time, available_seats, price_per_seat, status, allow_packages, package_slots_remaining, vehicle_make, vehicle_model, notes, created_at';
+
+function getDriverId(driver: DriverRow | null | undefined): string {
+  return String(driver?.id ?? driver?.driver_id ?? '');
+}
+
+function toDatabaseTripStatus(status: string): string {
+  return status === 'open' || status === 'active' ? 'published' : status;
+}
+
 async function getTripCountForDriver(driverId?: string | null): Promise<number> {
   if (!driverId) {return 0;}
   const db = getDb();
   const { count, error } = await db
     .from('trips')
-    .select('trip_id', { count: 'exact', head: true })
+    .select('id', { count: 'exact', head: true })
     .eq('driver_id', driverId);
   if (error) {return 0;}
   return toNumber(count, 0);
@@ -38,18 +48,18 @@ async function fetchProfilesByDriverIds(driverIds: string[]): Promise<Record<str
   if (uniqueIds.length === 0) {return {};}
 
   const db = getDb();
-  const { data: driverRows, error } = await db
-    .from('drivers')
-    .select('*')
-    .in('driver_id', uniqueIds);
+  const { data: driverRows, error } = await db.from('drivers').select('*').in('id', uniqueIds);
   if (error || !Array.isArray(driverRows) || driverRows.length === 0) {return {};}
 
-  const userIds = driverRows.map((d: DriverRow) => d.user_id).filter(Boolean);
-  const { data: users } = await db.from('users').select('*').in('id', userIds);
+  const { data: users } = await db.from('users').select('*').in('auth_user_id', uniqueIds);
+  const userByAuthId = new Map<string, UserRow>(
+    (Array.isArray(users) ? users : []).map((u: UserRow) => [String(u.auth_user_id ?? ''), u]),
+  );
+  const userIds = Array.from(userByAuthId.values()).map(user => user.id);
   const { data: wallets } = await db.from('wallets').select('*').in('user_id', userIds);
 
   const userMap = new Map<string, UserRow>(
-    (Array.isArray(users) ? users : []).map((u: UserRow) => [u.id, u]),
+    Array.from(userByAuthId.values()).map((u: UserRow) => [u.id, u]),
   );
   const walletMap = new Map<string, WalletRow>(
     (Array.isArray(wallets) ? wallets : []).map((w: WalletRow) => [String(w.user_id), w]),
@@ -57,18 +67,19 @@ async function fetchProfilesByDriverIds(driverIds: string[]): Promise<Record<str
 
   const resultEntries = await Promise.all(
     (driverRows as DriverRow[]).map(async driver => {
-      const user = userMap.get(driver.user_id);
+      const driverId = String(driver.id ?? driver.driver_id ?? '');
+      const user = userByAuthId.get(driverId) ?? (driver.user_id ? userMap.get(driver.user_id) : undefined);
       if (!user) {return null;}
-      const verification = await getLatestVerificationRecord(driver.user_id).catch(() => null);
-      const tripCount = await getTripCountForDriver(driver.driver_id).catch(() => 0);
+      const verification = await getLatestVerificationRecord(user.id).catch(() => null);
+      const tripCount = await getTripCountForDriver(driverId).catch(() => 0);
       const context: UserContext = {
         user,
-        wallet: walletMap.get(driver.user_id) ?? null,
+        wallet: walletMap.get(user.id) ?? null,
         verification,
         driver,
-        authUserId: user.auth_user_id ?? user.id,
+        authUserId: user.auth_user_id ?? driverId,
       };
-      return [driver.driver_id, mapProfileFromContext(context, { tripCount })] as const;
+      return [driverId, mapProfileFromContext(context, { tripCount })] as const;
     }),
   );
 
@@ -82,7 +93,7 @@ async function fetchProfilesByDriverIds(driverIds: string[]): Promise<Record<str
 
 export async function getDirectProfile(userId: string): Promise<RawProfile | null> {
   const context = await buildUserContext(userId);
-  const tripCount = await getTripCountForDriver(context.driver?.driver_id).catch(() => 0);
+  const tripCount = await getTripCountForDriver(getDriverId(context.driver)).catch(() => 0);
   const rating = toNumber(context.user.rating_as_driver ?? context.user.rating, 5);
   return mapProfileFromContext(context, { tripCount, rating });
 }
@@ -169,18 +180,16 @@ export async function searchDirectTrips(
   let query = db
     .from('trips')
     .select(
-      'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at',
+      TRIP_COLUMNS,
     )
     .is('deleted_at', null);
 
-  if (from) {query = query.ilike('origin_city', `%${from}%`);}
-  if (to) {query = query.ilike('destination_city', `%${to}%`);}
+  if (from) {query = query.ilike('origin', `%${from}%`);}
+  if (to) {query = query.ilike('destination', `%${to}%`);}
   if (date)
-    {query = query
-      .gte('departure_time', `${date}T00:00:00`)
-      .lt('departure_time', `${date}T23:59:59.999`);}
+    {query = query.eq('departure_date', date);}
   if (seats) {query = query.gte('available_seats', seats);}
-  query = query.in('trip_status', ['open', 'booked', 'in_progress']).order('departure_time');
+  query = query.in('status', ['published', 'in-progress']).order('departure_date');
   if (signal) {query = query.abortSignal(signal);}
 
   const { data, error } = await query;
@@ -197,9 +206,9 @@ export async function getDirectTripById(tripId: string): Promise<TripSearchResul
   const { data, error } = await db
     .from('trips')
     .select(
-      'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at',
+      TRIP_COLUMNS,
     )
-    .eq('trip_id', tripId)
+    .eq('id', tripId)
     .maybeSingle();
   if (error) {throw error;}
   if (!data) {return null;}
@@ -210,14 +219,15 @@ export async function getDirectTripById(tripId: string): Promise<TripSearchResul
 export async function getDirectDriverTrips(userId: string): Promise<TripSearchResult[]> {
   const context = await buildUserContext(userId);
   const driver = await ensureDriverForUser(context);
+  const driverId = getDriverId(driver);
   const db = getDb();
   const { data, error } = await db
     .from('trips')
     .select(
-      'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at',
+      TRIP_COLUMNS,
     )
-    .eq('driver_id', driver.driver_id)
-    .order('departure_time', { ascending: false });
+    .eq('driver_id', driverId)
+    .order('departure_date', { ascending: false });
   if (error) {throw error;}
   const rows = (Array.isArray(data) ? data : []) as TripRow[];
   const profile = mapProfileFromContext(context, { tripCount: rows.length });
@@ -233,27 +243,31 @@ export async function createDirectTrip(
   const db = getDb();
   const vehicleParts = (tripData.carModel ?? '').trim().split(/\s+/).filter(Boolean);
   const [vehicleMake = null, ...vehicleRest] = vehicleParts;
-  const departureTime = new Date(`${tripData.date}T${tripData.time}:00`).toISOString();
+  const departureTime = `${tripData.time}:00`;
 
   const { data, error } = await db
     .from('trips')
     .insert({
-      driver_id: driver.driver_id,
-      origin_city: tripData.from,
-      destination_city: tripData.to,
+      driver_id: getDriverId(driver),
+      user_id: context.authUserId,
+      from_location: tripData.from,
+      to_location: tripData.to,
+      origin: tripData.from,
+      destination: tripData.to,
+      departure_date: tripData.date,
       departure_time: departureTime,
+      total_seats: tripData.seats,
       available_seats: tripData.seats,
       price_per_seat: tripData.price,
-      trip_status: 'open',
+      status: 'published',
       allow_packages: Boolean(tripData.acceptsPackages),
-      package_capacity: normalizePackageCapacity(tripData.packageCapacity),
-      package_slots_remaining: normalizePackageCapacity(tripData.packageCapacity),
+      package_slots_remaining: tripData.acceptsPackages ? normalizePackageCapacity(tripData.packageCapacity) : 0,
       vehicle_make: vehicleMake,
       vehicle_model: vehicleRest.length > 0 ? vehicleRest.join(' ') : (tripData.carModel ?? null),
       notes: buildTripNotes(tripData),
     })
     .select(
-      'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at',
+      TRIP_COLUMNS,
     )
     .single();
   if (error) {throw error;}
@@ -267,13 +281,14 @@ export async function updateDirectTrip(
   const db = getDb();
   const payload: Record<string, unknown> = {};
 
-  if (updates.from) {payload.origin_city = updates.from;}
-  if (updates.to) {payload.destination_city = updates.to;}
+  if (updates.from) {payload.origin = updates.from; payload.from_location = updates.from;}
+  if (updates.to) {payload.destination = updates.to; payload.to_location = updates.to;}
   if (updates.date || updates.time) {
     const current = await getDirectTripById(tripId);
     const date = updates.date ?? current?.date ?? new Date().toISOString().slice(0, 10);
     const time = updates.time ?? current?.time ?? '08:00';
-    payload.departure_time = new Date(`${date}T${time}:00`).toISOString();
+    payload.departure_date = date;
+    payload.departure_time = `${time}:00`;
   }
   if (typeof updates.seats === 'number') {payload.available_seats = updates.seats;}
   if (typeof updates.price === 'number') {payload.price_per_seat = updates.price;}
@@ -287,15 +302,13 @@ export async function updateDirectTrip(
     payload.vehicle_model = rest.length > 0 ? rest.join(' ') : (updates.carModel ?? null);
   }
   if (updates.note !== undefined) {payload.notes = updates.note;}
-  if (updates.status) {payload.trip_status = normalizeTripStatus(updates.status);}
+  if (updates.status) {payload.status = toDatabaseTripStatus(normalizeTripStatus(updates.status));}
 
   const { data, error } = await db
     .from('trips')
     .update(payload)
-    .eq('trip_id', tripId)
-    .select(
-      'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at',
-    )
+    .eq('id', tripId)
+    .select(TRIP_COLUMNS)
     .single();
   if (error) {throw error;}
 
@@ -307,8 +320,8 @@ export async function deleteDirectTrip(tripId: string): Promise<{ success: boole
   const db = getDb();
   const { error } = await db
     .from('trips')
-    .update({ trip_status: 'cancelled', deleted_at: new Date().toISOString() })
-    .eq('trip_id', tripId);
+    .update({ status: 'cancelled', deleted_at: new Date().toISOString() })
+    .eq('id', tripId);
   if (error) {throw error;}
   return { success: true };
 }
@@ -364,13 +377,13 @@ export async function getDirectDriverBookings(userId: string) {
 
   const { data: trips, error: tripsError } = await db
     .from('trips')
-    .select('trip_id, origin_city, destination_city, departure_time')
-    .eq('driver_id', driver.driver_id);
+    .select('id, origin, destination, departure_date, departure_time')
+    .eq('driver_id', getDriverId(driver));
   if (tripsError) {throw tripsError;}
 
   const tripRows = Array.isArray(trips) ? (trips as TripRow[]) : [];
-  const tripMap = new Map(tripRows.map(t => [String(t.trip_id ?? ''), t]));
-  const tripIds = tripRows.map(t => String(t.trip_id ?? '')).filter(Boolean);
+  const tripMap = new Map(tripRows.map(t => [String(t.id ?? ''), t]));
+  const tripIds = tripRows.map(t => String(t.id ?? '')).filter(Boolean);
   if (tripIds.length === 0) {return [];}
 
   const { data: bookings, error } = await db
@@ -385,8 +398,8 @@ export async function getDirectDriverBookings(userId: string) {
         const trip = tripMap.get(String(booking.trip_id ?? ''));
         return mapBookingRow({
           ...booking,
-          pickup_location: booking.pickup_location ?? trip?.origin_city ?? null,
-          dropoff_location: booking.dropoff_location ?? trip?.destination_city ?? null,
+          pickup_location: booking.pickup_location ?? trip?.origin ?? trip?.from_location ?? null,
+          dropoff_location: booking.dropoff_location ?? trip?.destination ?? trip?.to_location ?? null,
         });
       })
     : [];

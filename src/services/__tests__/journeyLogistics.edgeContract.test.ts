@@ -56,6 +56,21 @@ describe('createConnectedPackage edge contract', () => {
     );
   });
 
+  it('sends valid receiver defaults when optional recipient details are omitted', async () => {
+    fetchWithRetryMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ package: { id: 'pkg-default-recipient', tracking_number: 'WSL-PKG-CCCC3333' } }),
+    });
+
+    await createConnectedPackage(input);
+
+    const request = fetchWithRetryMock.mock.calls[0]![1] as RequestInit;
+    const payload = JSON.parse(String(request.body)) as Record<string, unknown>;
+    expect(payload.receiver_name).toBe('Recipient');
+    expect(payload.receiver_phone).toBe('Not provided');
+  });
+
   it('reports a rate limit distinctly from a network failure', async () => {
     fetchWithRetryMock.mockResolvedValue({
       ok: false,
