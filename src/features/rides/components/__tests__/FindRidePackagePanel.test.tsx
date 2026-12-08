@@ -37,6 +37,8 @@ function Harness() {
     sent: false,
   });
   const copy = {
+    activeBookings: (count: number) => `${count} active ${count === 1 ? 'booking' : 'bookings'} in progress`,
+    viewMyTrips: 'View in My Trips',
     tabRide: 'Ride',
     tabPackage: 'Package',
     pageSub: '',

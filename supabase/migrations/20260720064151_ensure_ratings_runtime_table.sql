@@ -11,6 +11,41 @@ create table if not exists public.ratings (
   updated_at timestamptz not null default timezone('utc', now()),
   unique (booking_id, rider_id)
 );
+
+-- The legacy baseline created ratings with rater_id/rated_id and omitted the
+-- canonical rider_id/driver_id columns. CREATE TABLE IF NOT EXISTS does not
+-- reconcile an existing table, so normalize it before building indexes/policies.
+alter table public.ratings
+  add column if not exists rider_id uuid,
+  add column if not exists driver_id uuid,
+  add column if not exists trip_id uuid,
+  add column if not exists review text,
+  add column if not exists updated_at timestamptz not null default timezone('utc', now());
+
+-- The legacy ratings.booking_id FK follows the old bookings table when
+-- that table is preserved as legacy_catalog_bookings. Repoint new reviews to
+-- the canonical booking/trip/user/driver contract. NOT VALID preserves any
+-- historical legacy rows while enforcing all new writes.
+alter table public.ratings
+  drop constraint if exists ratings_booking_id_fkey,
+  drop constraint if exists ratings_trip_id_fkey,
+  drop constraint if exists ratings_rider_id_fkey,
+  drop constraint if exists ratings_driver_id_fkey;
+
+alter table public.ratings
+  add constraint ratings_booking_id_fkey
+    foreign key (booking_id) references public.bookings(booking_id) on delete cascade not valid,
+  add constraint ratings_trip_id_fkey
+    foreign key (trip_id) references public.trips(trip_id) on delete cascade not valid,
+  add constraint ratings_rider_id_fkey
+    foreign key (rider_id) references public.users(id) on delete cascade not valid,
+  add constraint ratings_driver_id_fkey
+    foreign key (driver_id) references public.drivers(driver_id) on delete set null not valid;
+
+create unique index if not exists idx_ratings_booking_rider
+  on public.ratings (booking_id, rider_id)
+  where rider_id is not null;
+
 create index if not exists idx_ratings_driver_created
   on public.ratings (driver_id, created_at desc);
 create index if not exists idx_ratings_trip
@@ -18,22 +53,18 @@ create index if not exists idx_ratings_trip
 create index if not exists idx_ratings_rider
   on public.ratings (rider_id, created_at desc);
 alter table public.ratings enable row level security;
+drop policy if exists "Users can view ratings about them" on public.ratings;
+drop policy if exists "Users can create ratings for completed bookings" on public.ratings;
 drop policy if exists ratings_select_authenticated on public.ratings;
+drop policy if exists ratings_insert_own_completed_booking on public.ratings;
+drop policy if exists ratings_update_own_recent on public.ratings;
+
+-- Ratings are read-only to clients. The trusted review Edge Function uses the
+-- service role after validating the booking, trip, and driver relationship.
 create policy ratings_select_authenticated
   on public.ratings for select
   to authenticated
   using (true);
-drop policy if exists ratings_insert_own_completed_booking on public.ratings;
-create policy ratings_insert_own_completed_booking
-  on public.ratings for insert
-  to authenticated
-  with check (rider_id = auth.uid());
-drop policy if exists ratings_update_own_recent on public.ratings;
-create policy ratings_update_own_recent
-  on public.ratings for update
-  to authenticated
-  using (rider_id = auth.uid())
-  with check (rider_id = auth.uid());
 create or replace function public.set_ratings_updated_at()
 returns trigger
 language plpgsql
@@ -98,8 +129,8 @@ drop trigger if exists update_driver_rating_summary on public.ratings;
 create trigger update_driver_rating_summary
   after insert or update or delete on public.ratings
   for each row execute function public.update_driver_rating_summary();
-revoke all on table public.ratings from public, anon;
-grant select, insert, update, delete on table public.ratings to authenticated;
+revoke all privileges on table public.ratings from public, anon, authenticated;
+grant select on table public.ratings to authenticated;
 grant select, insert, update, delete on table public.ratings to service_role;
 grant execute on function public.set_ratings_updated_at() to service_role;
 grant execute on function public.update_driver_rating_summary() to service_role;

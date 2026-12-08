@@ -27,6 +27,8 @@ alter table public.notifications
   add column if not exists metadata jsonb not null default '{}'::jsonb,
   add column if not exists is_read boolean not null default false,
   add column if not exists action_url text,
+  add column if not exists related_booking_id uuid,
+  add column if not exists related_trip_id uuid,
   add column if not exists updated_at timestamptz not null default timezone('utc', now());
 do $$
 begin

@@ -17,27 +17,30 @@ create table if not exists public.movement_membership (
 );
 
 -- Enable RLS
+alter table public.movement_membership
+    add column if not exists plus_activated_at timestamptz,
+    add column if not exists plus_cancelled_at timestamptz;
+
 alter table public.movement_membership enable row level security;
 
--- Users can read their own membership
-create policy "Users can read own movement membership"
+drop policy if exists "movement_membership_owner" on public.movement_membership;
+drop policy if exists "Users can read own movement membership" on public.movement_membership;
+drop policy if exists "Users can update own movement membership" on public.movement_membership;
+drop policy if exists "Users can insert own movement membership" on public.movement_membership;
+drop policy if exists "movement_membership_select_owner" on public.movement_membership;
+
+-- Clients may read their own row. All writes must pass through trusted server code.
+create policy "movement_membership_select_owner"
     on public.movement_membership
     for select
-    using (auth.uid() = user_id);
-
--- Users can update their own membership (via edge function with service role)
--- The edge function uses service role so it bypasses RLS, but we still define policies for direct access
-create policy "Users can update own movement membership"
-    on public.movement_membership
-    for update
-    using (auth.uid() = user_id)
-    with check (auth.uid() = user_id);
-
--- Users can insert their own membership (on first activation)
-create policy "Users can insert own movement membership"
-    on public.movement_membership
-    for insert
-    with check (auth.uid() = user_id);
+    to authenticated
+    using (
+      exists (
+        select 1 from public.users u
+        where u.id = movement_membership.user_id
+          and u.auth_user_id = auth.uid()
+      )
+    );
 
 -- Index for loyalty tier queries
 create index if not exists idx_movement_membership_loyalty_tier

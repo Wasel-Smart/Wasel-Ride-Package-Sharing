@@ -119,7 +119,7 @@ describe('bus service -- normalizeBusRoute', () => {
     expect(route.amenities).toContain('AC');
     expect(route.amenities).toContain('WiFi');
     expect(route.via).toContain('Qatrana');
-    expect(route.dataSource).toBe('live');
+    expect(route.dataSource).toBe('unverified');
   });
 
   it('applies safe defaults when fields are missing', async () => {
@@ -278,7 +278,7 @@ describe('bus service -- createBusBooking validation', () => {
     ).rejects.toThrow(/1 and 8/i);
   });
 
-  it('fails closed when server rejects and user is NOT a local session', async () => {
+  it('fails closed and sanitizes server errors for real users', async () => {
     const { bookingsAPI } = await import('@/services/bookings') as unknown as { bookingsAPI: { createBooking: ReturnType<typeof vi.fn> } };
     bookingsAPI.createBooking.mockRejectedValueOnce(new Error('server reject'));
 
@@ -286,7 +286,7 @@ describe('bus service -- createBusBooking validation', () => {
     isLocalOnlySession.mockReturnValueOnce(false);
 
     const { createBusBooking } = await import('@/services/bus');
-    await expect(createBusBooking(validPayload)).rejects.toThrow(/server reject/i);
+    await expect(createBusBooking(validPayload)).rejects.toThrow(/could not be confirmed/i);
   });
 
   it('allows local fallback for local-only sessions on recoverable error', async () => {

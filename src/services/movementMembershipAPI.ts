@@ -57,7 +57,5 @@ export const movementMembershipAPI = {
     return callMovementMembership('/cancel-pass', { method: 'POST' });
   },
 
-  async recordActivity(activity: string, routeId?: string, points?: number): Promise<{ membership: MovementMembershipSnapshot; activityRecorded: boolean; pointsEarned: number }> {
-    return callMovementMembership('/record-activity', { method: 'POST', body: { activity, routeId, points } });
-  },
+
 };

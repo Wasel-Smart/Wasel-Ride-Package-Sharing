@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Stripe Integration Tests
  *
  * These tests run against Stripe TEST mode.
@@ -10,27 +10,43 @@
  * They are skipped when STRIPE_SECRET_KEY is absent (CI without credentials).
  */
 
+import { createRequire } from 'node:module';
 import { describe, it, expect, beforeAll } from 'vitest';
 
 const STRIPE_KEY = process.env.STRIPE_SECRET_KEY ?? '';
 const HAS_STRIPE = STRIPE_KEY.startsWith('sk_test_');
 
-// Lazily import Stripe so the file loads cleanly even without the package
-let Stripe: typeof import('stripe').default | null = null;
+type StripeClient = {
+  paymentIntents: {
+    create(params: Record<string, unknown>): Promise<{ id: string; amount: number; currency: string; status: string }>;
+    retrieve(id: string): Promise<{ id: string; amount: number }>;
+    cancel(id: string): Promise<{ status: string }>;
+  };
+  refunds: {
+    create(params: { payment_intent: string; amount: number }): Promise<{ status: string; amount: number; payment_intent: string }>;
+  };
+};
+type StripeConstructor = new (key: string, options: { apiVersion: string }) => StripeClient;
 
-beforeAll(async () => {
-  if (!HAS_STRIPE) return;
+// Resolve the optional SDK at runtime so CI can run the non-credentialed suite
+// without installing a package that is only needed for live Stripe test mode.
+const require = createRequire(import.meta.url);
+let Stripe: StripeConstructor | null = null;
+
+beforeAll(() => {
+  if (!HAS_STRIPE) { return; }
   try {
-    const mod = await import('stripe');
-    Stripe = mod.default;
-  } catch {
-    // stripe package not installed — tests will skip
+    const loaded = require('stripe') as StripeConstructor | { default?: StripeConstructor };
+    Stripe = typeof loaded === 'function' ? loaded : loaded.default ?? null;
+    if (!Stripe) { throw new Error('Stripe SDK did not export a constructor'); }
+  } catch (error) {
+    throw new Error('STRIPE_SECRET_KEY is set but the Stripe SDK is unavailable.', { cause: error });
   }
 });
 
 describe.skipIf(!HAS_STRIPE)('Stripe — payment intents (test mode)', () => {
   it('creates a payment intent in JOD', async () => {
-    if (!Stripe) return;
+    if (!Stripe) { return; }
     const stripe = new Stripe(STRIPE_KEY, { apiVersion: '2024-11-20.acacia' });
 
     const intent = await stripe.paymentIntents.create({
@@ -46,7 +62,7 @@ describe.skipIf(!HAS_STRIPE)('Stripe — payment intents (test mode)', () => {
   });
 
   it('confirms a payment intent with a test card', async () => {
-    if (!Stripe) return;
+    if (!Stripe) { return; }
     const stripe = new Stripe(STRIPE_KEY, { apiVersion: '2024-11-20.acacia' });
 
     const intent = await stripe.paymentIntents.create({
@@ -61,7 +77,7 @@ describe.skipIf(!HAS_STRIPE)('Stripe — payment intents (test mode)', () => {
   });
 
   it('creates and retrieves a refund', async () => {
-    if (!Stripe) return;
+    if (!Stripe) { return; }
     const stripe = new Stripe(STRIPE_KEY, { apiVersion: '2024-11-20.acacia' });
 
     // Create a succeeded payment first
@@ -84,7 +100,7 @@ describe.skipIf(!HAS_STRIPE)('Stripe — payment intents (test mode)', () => {
   });
 
   it('retrieves a payment intent by ID', async () => {
-    if (!Stripe) return;
+    if (!Stripe) { return; }
     const stripe = new Stripe(STRIPE_KEY, { apiVersion: '2024-11-20.acacia' });
 
     const created = await stripe.paymentIntents.create({
@@ -98,7 +114,7 @@ describe.skipIf(!HAS_STRIPE)('Stripe — payment intents (test mode)', () => {
   });
 
   it('cancels a payment intent that has not been confirmed', async () => {
-    if (!Stripe) return;
+    if (!Stripe) { return; }
     const stripe = new Stripe(STRIPE_KEY, { apiVersion: '2024-11-20.acacia' });
 
     const intent = await stripe.paymentIntents.create({

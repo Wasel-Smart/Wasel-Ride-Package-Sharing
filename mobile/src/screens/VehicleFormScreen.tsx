@@ -27,7 +27,6 @@ export default function VehicleFormScreen() {
   const [year, setYear] = useState('');
   const [color, setColor] = useState('');
   const [plate, setPlate] = useState('');
-  const [registrationStatus, setRegistrationStatus] = useState('pending');
 
   // Load existing vehicle data when editing
   useEffect(() => {
@@ -36,13 +35,12 @@ export default function VehicleFormScreen() {
       apiClient
         .get(`vehicles/${vehicleId}`)
         .then(res => {
-          const v = res.data as { make?: unknown; model?: unknown; year?: unknown; color?: unknown; plate?: unknown; registration_status?: unknown };
+          const v = res.data as { make?: unknown; model?: unknown; year?: unknown; color?: unknown; plate?: unknown };
           setMake(typeof v.make === 'string' ? v.make : '');
           setModel(typeof v.model === 'string' ? v.model : '');
           setYear(v.year !== null && v.year !== undefined ? String(v.year) : '');
           setColor(typeof v.color === 'string' ? v.color : '');
           setPlate(typeof v.plate === 'string' ? v.plate : '');
-          setRegistrationStatus(typeof v.registration_status === 'string' ? v.registration_status : 'pending');
         })
         .catch(() => {
           Alert.alert('خطأ', 'تعذر جلب معلومات المركبة');
@@ -61,7 +59,6 @@ export default function VehicleFormScreen() {
       year: Number(year),
       color,
       plate,
-      registration_status: registrationStatus,
     };
     try {
       if (isEdit) {
@@ -69,8 +66,8 @@ export default function VehicleFormScreen() {
       } else {
         await apiClient.post('vehicles', { driver_id: user.id, ...payload });
       }
-      // Notify parent screen (DriverScreen) to refresh steps
-      navigation.navigate('DriverScreen' as any);
+      // Return to the calling screen so it can refresh its driver checklist.
+      navigation.goBack();
     } catch (e) {
       Alert.alert('خطأ', 'فشل حفظ بيانات المركبة');
     }
@@ -98,10 +95,6 @@ export default function VehicleFormScreen() {
       <View style={styles.field}>
         <Text style={styles.label}>رقم اللوحة</Text>
         <TextInput style={styles.input} value={plate} onChangeText={setPlate} placeholder="AB‑1234" />
-      </View>
-      <View style={styles.field}>
-        <Text style={styles.label}>حالة التسجيل</Text>
-        <TextInput style={styles.input} value={registrationStatus} onChangeText={setRegistrationStatus} placeholder="pending|approved|rejected" />
       </View>
       <Text style={styles.saveButton} onPress={submit}>حفظ</Text>
     </ScrollView>

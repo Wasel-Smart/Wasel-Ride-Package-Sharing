@@ -625,6 +625,33 @@ export interface Database {
         sample_count: number | null;
         updated_at: string | null;
       }>;
+      corridor_metrics: RowSet<{
+        route_id: string;
+        stage: string;
+        weekly_rides: number;
+        weekly_ride_goal: number;
+        repeat_ride_rate: number;
+        repeat_ride_goal: number;
+        supply_reliability: number;
+        savings_percent: number;
+        updated_at: string;
+      }>;
+
+      movement_membership: RowSet<{
+        user_id: string;
+        plus_active: boolean;
+        plus_activated_at: string | null;
+        plus_cancelled_at: string | null;
+        commuter_pass_route_id: string | null;
+        movement_credits: number;
+        streak_days: number;
+        daily_route_id: string | null;
+        loyalty_tier: 'starter' | 'dense' | 'network' | 'infrastructure';
+        last_activity_date: string | null;
+        created_at: string;
+        updated_at: string;
+      }>;
+
     };
 
     Views: {

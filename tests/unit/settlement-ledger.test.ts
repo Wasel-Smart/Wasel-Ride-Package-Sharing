@@ -1,5 +1,5 @@
-﻿import { describe, it, expect } from 'vitest';
-import { SettlementLedger } from '@/domain/payments/settlement';
+import { describe, it, expect } from 'vitest';
+import { SettlementLedger, type LedgerPosting } from '@/domain/payments/settlement';
 
 describe('SettlementLedger — package COD', () => {
   const baseParams = {
@@ -76,9 +76,9 @@ describe('SettlementLedger — cash ride', () => {
 
   it('commission posting debits COURIER_CASH_HOLDING', () => {
     const postings = SettlementLedger.recordCashRideCompletion(baseParams);
-    expect(postings[0].debitAccount).toBe('COURIER_CASH_HOLDING');
-    expect(postings[0].creditAccount).toBe('PLATFORM_COMMISSION');
-    expect(postings[0].amountJod).toBe(4);
+    expect(postings[0]?.debitAccount).toBe('COURIER_CASH_HOLDING');
+    expect(postings[0]?.creditAccount).toBe('PLATFORM_COMMISSION');
+    expect(postings[0]?.amountJod).toBe(4);
   });
 
   it('throws when commission exceeds fare', () => {
@@ -106,7 +106,7 @@ describe('SettlementLedger — verifyZeroSum', () => {
 
   it('verifyEscrowSettled returns false when escrow is overdrawn', () => {
     // escrow credited 100, then debited 100 + 50 extra => net escrow = +50 (not settled)
-    const overdraw: import('@/domain/payments/settlement').LedgerPosting[] = [
+    const overdraw: LedgerPosting[] = [
       { id: 'T1', orderOrTripId: 'o', entityType: 'package',
         debitAccount: 'COURIER_CASH_HOLDING', creditAccount: 'PLATFORM_ESCROW',
         amountJod: 100, description: 'in', timestamp: new Date().toISOString() },

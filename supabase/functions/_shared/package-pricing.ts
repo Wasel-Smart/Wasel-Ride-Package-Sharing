@@ -57,6 +57,7 @@ export function resolveCorridorDistanceKm(
   // Partial match for strings like "Amman - 7th Circle"
   for (const [pair, km] of Object.entries(CITY_DISTANCES_KM)) {
     const [a, b] = pair.split(':');
+    if (!a || !b) {continue;}
     if ((from.includes(a) && to.includes(b)) || (from.includes(b) && to.includes(a))) {
       return km;
     }

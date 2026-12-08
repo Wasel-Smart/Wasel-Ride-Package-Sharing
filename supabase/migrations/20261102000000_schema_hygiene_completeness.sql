@@ -81,7 +81,7 @@ CREATE VIEW public.v_user_bookings
 AS
   SELECT b.*
   FROM public.bookings b
-  WHERE b.passenger_id = auth.uid();
+  WHERE b.passenger_id = public.current_user_id();
 
 DROP VIEW IF EXISTS public.v_user_stats;
 CREATE VIEW public.v_user_stats

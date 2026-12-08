@@ -339,7 +339,8 @@ export default function WaselPlusPage() {
                   handleActivatePlus();
                 }
               }}
-              disabled={plusPending}
+              disabled={plusPending || !membership?.plusActive}
+              title={!membership?.plusActive ? 'Payment activation is unavailable until verified checkout is configured.' : undefined}
               style={{
                 width: '100%',
                 height: 50,
@@ -350,8 +351,8 @@ export default function WaselPlusPage() {
                 color: 'var(--foreground)',
                 fontWeight: 800,
                 fontFamily: DS.F,
-                cursor: plusPending ? 'not-allowed' : 'pointer',
-                opacity: plusPending ? 0.7 : 1,
+                cursor: plusPending || !membership?.plusActive ? 'not-allowed' : 'pointer',
+                opacity: plusPending || !membership?.plusActive ? 0.55 : 1,
                 boxShadow: `0 8px 24px ${DS.gold}35`,
                 display: 'flex',
                 alignItems: 'center',
@@ -366,6 +367,11 @@ export default function WaselPlusPage() {
               ) : null}
               {membership?.plusActive ? tx('waselPlusPage.cancel_plan') : `Activate Wasel Plus · ${PLUS_PRICE_JOD} JOD/mo`}
             </button>
+            {!membership?.plusActive && (
+              <p role="note" style={{ color: DS.muted, fontSize: '0.75rem', lineHeight: 1.5 }}>
+                Activation is paused until a verified payment checkout is available.
+              </p>
+            )}
           </div>
 
           <div
@@ -524,6 +530,8 @@ export default function WaselPlusPage() {
                     ))}
                   </div>
                   <button
+                    disabled={!active || plusPending}
+                    title={!active ? 'Payment activation is unavailable until verified checkout is configured.' : undefined}
                     onClick={() => {
                       if (active) {
                         handleCancelPass();
@@ -540,7 +548,8 @@ export default function WaselPlusPage() {
                       background: active ? 'var(--secondary)' : DS.gradC,
                       color: 'var(--foreground)',
                       fontWeight: 800,
-                      cursor: 'pointer',
+                      cursor: active ? 'pointer' : 'not-allowed',
+                      opacity: active ? 1 : 0.55,
                     }}
                   >
                     {active

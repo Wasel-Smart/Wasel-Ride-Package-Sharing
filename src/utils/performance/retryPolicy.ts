@@ -8,21 +8,21 @@
 
 /** Best-effort HTTP status from the error shapes used across the app (fetch wrappers, axios-like, Supabase). */
 export function getHttpStatus(error: unknown): number | undefined {
-  if (!error || typeof error !== 'object') return undefined;
+  if (!error || typeof error !== 'object') { return undefined; }
   const candidate = error as {
     status?: unknown;
     statusCode?: unknown;
     response?: { status?: unknown };
   };
   for (const value of [candidate.status, candidate.statusCode, candidate.response?.status]) {
-    if (typeof value === 'number' && Number.isInteger(value) && value >= 100 && value <= 599) return value;
+    if (typeof value === 'number' && Number.isInteger(value) && value >= 100 && value <= 599) { return value; }
   }
   return undefined;
 }
 
 export function isRetryableStatus(status: number | undefined): boolean {
-  if (status === undefined) return true;
-  if (status >= 400 && status < 500) return status === 408 || status === 429;
+  if (status === undefined) { return true; }
+  if (status >= 400 && status < 500) { return status === 408 || status === 429; }
   return true;
 }
 

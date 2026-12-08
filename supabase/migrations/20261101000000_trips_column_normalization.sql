@@ -141,7 +141,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.emergency_contacts TO authenticat
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.fcm_tokens         TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.push_tokens        TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.devices            TO authenticated;
-GRANT SELECT, INSERT                 ON public.ratings            TO authenticated;
+GRANT SELECT                         ON public.ratings            TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_regional_preferences TO authenticated;
 
 -- Reporting / moderation: insert-only for authenticated; reads via service_role.
