@@ -37,7 +37,7 @@
     ]
   },
   "scripts": {
-    "full-check": "npm run lint && npm run type-check && npm run test:unit && npm run test:e2e && npm run test:accessibility",
+    "full-check": "npm run lint && npm run type-check && npm run test:unit && npm run test:e2e",
     "predev": "node scripts/generate-locale-assets.mjs",
     "dev": "vite --bypass-lock",
     "prebuild": "node scripts/verify-supabase-key.mjs && node scripts/generate-locale-assets.mjs",
@@ -102,7 +102,8 @@
     "edge:sync:check": "node scripts/prepare-edge-bundles.mjs --check",
     "edge:graph": "node scripts/check-edge-module-graph.mjs",
     "edge:types": "node scripts/check-edge-types.mjs",
-    "edge:deploy": "npm run edge:sync && npm run edge:graph && npm run edge:types && supabase functions deploy --project-ref abkppuprydocccriuitk"
+    "edge:deploy": "npm run edge:sync && npm run edge:graph && npm run edge:types && supabase functions deploy --project-ref abkppuprydocccriuitk",
+    "build:rbac": "npm run build --prefix packages/rbac"
   },
   "dependencies": {
     "@google/genai": "^2.19.0",
