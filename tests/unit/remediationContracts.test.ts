@@ -14,6 +14,8 @@ describe('Remediation contract guarantees across Backend, Web, and Mobile', () =
   const packagesHandler = read('supabase/functions/make-server-0b1f4071/_handlers/packages.ts');
   const walletHandler = read('supabase/functions/make-server-0b1f4071/_handlers/wallet.ts');
   const packageWalletMigration = read('supabase/migrations/20261208113305_package_wallet_escrow_functions.sql');
+  const walletSchemaMigration = read('supabase/migrations/20261208115325_reconcile_wallet_topups_and_package_ledger.sql');
+  const walletShared = read('supabase/functions/make-server-0b1f4071/_handlers/shared.ts');
 
   it('registers all newly added canonical routes in the edge router', () => {
     for (const id of [
@@ -65,6 +67,12 @@ describe('Remediation contract guarantees across Backend, Web, and Mobile', () =
     const mobilePackages = read('mobile/src/screens/PackagesScreen.tsx');
     expect(mobilePackages).toContain("payment.data?.success !== true");
     expect(mobilePackages).toContain('لا تسلّم الطرد قبل تأكيد الدفع');
+    expect(walletSchemaMigration).toContain('app_finalize_wallet_top_up');
+    expect(walletSchemaMigration).toContain("'amount_unverified'");
+    expect(walletSchemaMigration).toContain('record_package_wallet_ledger');
+    expect(walletSchemaMigration).toContain("'package_payment', 'package_earning'");
+    expect(walletShared).toContain(".from( 'payments' )");
+    expect(walletShared).toContain(".from( 'wallet_transactions' )");
   });
 
   it('normalizes Web and Mobile wallet top-ups strictly to stripe or cliq', () => {

@@ -1027,15 +1027,10 @@ export async function ensureCanonicalUserForAuth (
   if ( error ) {throw error;}
 
   try {
+    const walletUserId = String( data.auth_user_id ?? data.id );
     await admin
       .from( 'wallets' )
-      .insert( {
-        user_id: data.id,
-        balance: 0,
-        pending_balance: 0,
-        wallet_status: 'active',
-        currency_code: 'JOD',
-      } );
+      .insert( { user_id: walletUserId } );
   } catch {
     // Wallet creation is best-effort; profile creation remains valid without it.
   }
@@ -1253,12 +1248,13 @@ export function mapWalletPaymentMethod ( paymentMethod: string ): string {
     case 'card':
     case 'apple_pay':
     case 'google_pay':
-      return 'card_payment';
+    case 'stripe':
+      return 'stripe';
     case 'cliq':
     case 'bank_transfer':
-      return 'local_gateway';
+      return 'bank_transfer';
     default:
-      return 'card_payment';
+      return 'stripe';
   }
 }
 
@@ -1952,6 +1948,7 @@ export function describeWalletTransaction ( row: WalletTransactionRow ): string 
   if ( metadataDescription ) {return String( metadataDescription );}
 
   switch ( row.transaction_type ) {
+    case 'deposit':
     case 'add_funds':
       return 'Wallet top-up';
     case 'transfer_funds':
@@ -1965,6 +1962,8 @@ export function describeWalletTransaction ( row: WalletTransactionRow ): string 
       return 'Ride payment';
     case 'package_payment':
       return 'Package payment';
+    case 'package_earning':
+      return 'Package delivery payout';
     case 'refund':
       return 'Wallet refund';
     default:
@@ -1983,6 +1982,40 @@ export function toWalletTransaction ( row: WalletTransactionRow ) {
     amount: signedAmount,
     createdAt: String( row.created_at ?? new Date().toISOString() ),
     status: row.transaction_status ? String( row.transaction_status ) : undefined,
+  };
+}
+
+function normalizeLiveWalletRow ( row: Record<string, unknown>, userId: string ): WalletRow {
+  const active = row.is_active !== false && row.wallet_status !== 'frozen' && row.wallet_status !== 'closed';
+  return {
+    ...row,
+    wallet_id: String( row.id ?? row.wallet_id ?? '' ),
+    user_id: String( row.user_id ?? userId ),
+    balance: row.balance as number | string | null,
+    currency_code: String( row.currency ?? row.currency_code ?? 'JOD' ),
+    wallet_status: String( row.wallet_status ?? ( active ? 'active' : 'frozen' ) ),
+    pending_balance: ( row.pending_balance ?? 0 ) as number | string,
+    pin_hash: ( row.pin_hash ?? null ) as string | null,
+    auto_top_up_enabled: Boolean( row.auto_top_up_enabled ?? false ),
+    auto_top_up_amount: ( row.auto_top_up_amount ?? 20 ) as number | string,
+    auto_top_up_threshold: ( row.auto_top_up_threshold ?? 5 ) as number | string,
+  } as WalletRow;
+}
+
+export function normalizeLiveWalletTransaction ( row: Record<string, unknown> ): WalletTransactionRow {
+  const rawAmount = Number( row.amount ?? 0 );
+  return {
+    transaction_id: String( row.id ?? row.transaction_id ?? '' ),
+    wallet_id: null,
+    user_id: row.user_id ? String( row.user_id ) : null,
+    transaction_type: String( row.type ?? row.transaction_type ?? 'wallet' ),
+    transaction_status: 'completed',
+    direction: rawAmount < 0 ? 'debit' : 'credit',
+    amount: Math.abs( rawAmount ),
+    reference_type: 'wallet_transaction',
+    reference_id: row.external_transaction_id ? String( row.external_transaction_id ) : null,
+    metadata: null,
+    created_at: row.created_at ? String( row.created_at ) : null,
   };
 }
 
@@ -2108,57 +2141,77 @@ export function buildWalletPayload (
 }
 
 export async function ensureWalletForUser ( admin: ReturnType<typeof getAdminClient>, userId: string ): Promise<WalletRow> {
+  const { data: user, error: userError } = await admin
+    .from( 'users' )
+    .select( 'id, auth_user_id' )
+    .eq( 'id', userId )
+    .maybeSingle();
+  if ( userError ) {throw new Error( userError.message );}
+  const profileId = String( user?.auth_user_id ?? user?.id ?? userId );
+  const { data: profile, error: profileError } = await admin
+    .from( 'profiles' )
+    .select( 'id' )
+    .eq( 'id', profileId )
+    .maybeSingle();
+  if ( profileError ) {throw new Error( profileError.message );}
+  if ( !profile ) {throw new Error( 'Wallet profile is unavailable for this account.' );}
+
   const { data: existing, error: existingError } = await admin
     .from( 'wallets' )
     .select( '*' )
-    .eq( 'user_id', userId )
+    .eq( 'user_id', profileId )
     .maybeSingle();
 
   if ( existingError ) {
     throw new Error( existingError.message );
   }
-  if ( existing?.wallet_id ) {
-    return existing as WalletRow;
+  if ( existing?.id || existing?.wallet_id ) {
+    return normalizeLiveWalletRow( existing as Record<string, unknown>, profileId );
   }
 
   const { data: created, error: createError } = await admin
     .from( 'wallets' )
-    .insert( { user_id: userId } )
+    .insert( { user_id: profileId } )
     .select( '*' )
     .single();
 
   if ( createError ) {
+    // A concurrent first request may have created the unique user wallet.
+    if ( createError.code === '23505' ) {
+      const { data: raced, error: racedError } = await admin
+        .from( 'wallets' )
+        .select( '*' )
+        .eq( 'user_id', profileId )
+        .maybeSingle();
+      if ( racedError ) {throw new Error( racedError.message );}
+      if ( raced ) {return normalizeLiveWalletRow( raced as Record<string, unknown>, profileId );}
+    }
     throw new Error( createError.message );
   }
 
-  return created as WalletRow;
+  return normalizeLiveWalletRow( created as Record<string, unknown>, profileId );
 }
 
 export async function loadWalletDetails ( admin: ReturnType<typeof getAdminClient>, userId: string ) {
   const wallet = await ensureWalletForUser( admin, userId );
-  const [ { data: transactions, error: transactionsError }, { data: paymentMethods, error: paymentMethodsError }, subscription ] = await Promise.all( [
+  const [ { data: transactions, error: transactionsError }, subscription ] = await Promise.all( [
     admin
-      .from( 'transactions' )
+      .from( 'wallet_transactions' )
       .select( '*' )
-      .eq( 'wallet_id', wallet.wallet_id )
+      .eq( 'user_id', wallet.user_id )
       .order( 'created_at', { ascending: false } )
       .limit( 50 ),
-    admin
-      .from( 'payment_methods' )
-      .select( '*' )
-      .eq( 'user_id', userId )
-      .order( 'is_default', { ascending: false } )
-      .order( 'created_at', { ascending: false } ),
     getWalletSubscription( admin, userId ),
   ] );
 
   if ( transactionsError ) {throw new Error( transactionsError.message );}
-  if ( paymentMethodsError ) {throw new Error( paymentMethodsError.message );}
 
   return {
     wallet,
-    transactions: ( Array.isArray( transactions ) ? transactions : [] ) as WalletTransactionRow[],
-    paymentMethods: ( Array.isArray( paymentMethods ) ? paymentMethods : [] ) as PaymentMethodRow[],
+    transactions: ( Array.isArray( transactions ) ? transactions : [] )
+      .map( row => normalizeLiveWalletTransaction( row as Record<string, unknown> ) ),
+    // This project uses hosted checkout and has no stored payment-method table.
+    paymentMethods: [] as PaymentMethodRow[],
     subscription,
   };
 }
@@ -2312,26 +2365,25 @@ export async function resolveWalletRecipient ( admin: ReturnType<typeof getAdmin
 
 export async function createPendingTopUpTransaction (
   admin: ReturnType<typeof getAdminClient>,
-  walletId: string,
+  userId: string,
   amountJod: number,
   paymentMethod: string,
 ) {
   const { data, error } = await admin
-    .from( 'transactions' )
+    .from( 'payments' )
     .insert( {
-      wallet_id: walletId,
+      user_id: userId,
       amount: amountJod,
-      transaction_type: 'add_funds',
-      payment_method: mapWalletPaymentMethod( paymentMethod ),
-      transaction_status: 'pending',
-      direction: 'credit',
-      reference_type: 'payment_session',
+      currency: 'JOD',
+      method: mapWalletPaymentMethod( paymentMethod ),
+      status: 'pending',
+      description: 'Hosted wallet top-up',
       metadata: {
         top_up_flow: 'hosted_checkout',
         requested_method: paymentMethod,
       },
     } )
-    .select( 'transaction_id, metadata' )
+    .select( 'id, metadata' )
     .single();
 
   if ( error ) {
@@ -2339,7 +2391,7 @@ export async function createPendingTopUpTransaction (
   }
 
   return {
-    transactionId: String( data.transaction_id ),
+    transactionId: String( data.id ),
     metadata: data.metadata ?? {},
   };
 }
@@ -2350,9 +2402,9 @@ export async function updateTopUpTransactionMetadata (
   metadataPatch: Record<string, unknown>,
 ) {
   const { data: existing } = await admin
-    .from( 'transactions' )
+    .from( 'payments' )
     .select( 'metadata' )
-    .eq( 'transaction_id', transactionId )
+    .eq( 'id', transactionId )
     .maybeSingle();
 
   const mergedMetadata = {
@@ -2361,12 +2413,12 @@ export async function updateTopUpTransactionMetadata (
   };
 
   const { error } = await admin
-    .from( 'transactions' )
+    .from( 'payments' )
     .update( {
       metadata: mergedMetadata,
       updated_at: new Date().toISOString(),
     } )
-    .eq( 'transaction_id', transactionId );
+    .eq( 'id', transactionId );
 
   if ( error ) {
     throw new Error( error.message );
@@ -2384,12 +2436,12 @@ export async function markTopUpTransactionFailed (
 ) {
   const now = new Date().toISOString();
   const { data: existing } = await admin
-    .from( 'transactions' )
-    .select( 'metadata, transaction_status' )
-    .eq( 'transaction_id', transactionId )
+    .from( 'payments' )
+    .select( 'metadata, status' )
+    .eq( 'id', transactionId )
     .maybeSingle();
 
-  if ( !existing || existing.transaction_status === 'posted' ) {
+  if ( !existing || existing.status === 'completed' ) {
     return;
   }
 
@@ -2401,15 +2453,14 @@ export async function markTopUpTransactionFailed (
   };
 
   const { error } = await admin
-    .from( 'transactions' )
+    .from( 'payments' )
     .update( {
-      transaction_status: 'failed',
-      reference_id: externalReference,
+      status: 'failed',
       metadata,
       updated_at: now,
     } )
-    .eq( 'transaction_id', transactionId )
-    .neq( 'transaction_status', 'posted' );
+    .eq( 'id', transactionId )
+    .neq( 'status', 'completed' );
 
   if ( error ) {
     throw new Error( error.message );
