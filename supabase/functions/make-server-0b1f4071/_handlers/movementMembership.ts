@@ -29,31 +29,11 @@ const DEFAULT_SNAPSHOT: MovementMembershipSnapshot = {
     plusCancelledAt: null,
 };
 
-const POINTS = {
-    pass_started: 45,
-} as const;
-
 function resolveTier(credits: number): 'starter' | 'dense' | 'network' | 'infrastructure' {
     if (credits >= 900) {return 'infrastructure';}
     if (credits >= 600) {return 'network';}
     if (credits >= 300) {return 'dense';}
     return 'starter';
-}
-
-function updateStreak(previousDate: string | null) {
-    const today = new Date().toISOString().slice(0, 10);
-    if (!previousDate) {return { streakDays: 1, lastActivityDate: today };}
-    if (previousDate === today) {return { streakDays: null, lastActivityDate: today };}
-
-    const diffDays = Math.round(
-        (new Date(today).getTime() - new Date(previousDate).getTime()) / 86_400_000,
-    );
-
-    if (diffDays === 1) {
-        return { streakDays: 'increment', lastActivityDate: today } as const;
-    }
-
-    return { streakDays: 1, lastActivityDate: today };
 }
 
 // deno-lint-ignore no-explicit-any
