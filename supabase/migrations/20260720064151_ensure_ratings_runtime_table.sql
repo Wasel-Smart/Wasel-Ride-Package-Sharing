@@ -11,6 +11,20 @@ create table if not exists public.ratings (
   updated_at timestamptz not null default timezone('utc', now()),
   unique (booking_id, rider_id)
 );
+
+-- The legacy baseline created ratings with rater_id/rated_id and omitted the
+-- canonical rider_id/driver_id columns. CREATE TABLE IF NOT EXISTS does not
+-- reconcile an existing table, so normalize it before building indexes/policies.
+alter table public.ratings
+  add column if not exists rider_id uuid,
+  add column if not exists driver_id uuid,
+  add column if not exists review text,
+  add column if not exists updated_at timestamptz not null default timezone('utc', now());
+
+create unique index if not exists idx_ratings_booking_rider
+  on public.ratings (booking_id, rider_id)
+  where rider_id is not null;
+
 create index if not exists idx_ratings_driver_created
   on public.ratings (driver_id, created_at desc);
 create index if not exists idx_ratings_trip
