@@ -18,8 +18,7 @@ CREATE UNIQUE INDEX unique_active_booking
   ON public.bookings (trip_id, passenger_id)
   WHERE booking_status NOT IN (
     'cancelled'::booking_status_v2,
-    'refunded'::booking_status_v2,
-    'rejected'::booking_status_v2
+    'refunded'::booking_status_v2
   );
 
 COMMIT;
