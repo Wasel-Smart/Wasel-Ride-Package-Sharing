@@ -7,6 +7,8 @@
 -- for active bookings only; terminal rows remain in the audit history.
 -- ============================================================================
 
+BEGIN;
+
 ALTER TABLE public.bookings
   DROP CONSTRAINT IF EXISTS unique_active_booking;
 
@@ -19,3 +21,5 @@ CREATE UNIQUE INDEX unique_active_booking
     'refunded'::booking_status_v2,
     'rejected'::booking_status_v2
   );
+
+COMMIT;
