@@ -8,7 +8,6 @@ import {
   constantTimeEqual,
   type AdminClient,
 } from './shared.ts';
-import { resolveAccessRole } from '../_shared/rbac.ts';
 import {
   decideVerification,
   scoreRisk,
