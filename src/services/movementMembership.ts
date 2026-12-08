@@ -138,29 +138,6 @@ async function loadSnapshotFromDB(userId: string): Promise<MovementMembershipSna
 }
 
 /**
- * Writes the snapshot to Supabase (upsert) for the given user.
- * Errors are logged but never thrown — localStorage remains the source of truth
- * for the UI; Supabase is the durable store.
- */
-async function saveSnapshotToDB(userId: string, snapshot: MovementMembershipSnapshot): Promise<void> {
-  if (!supabase || !userId) { return; }
-  try {
-    await supabase.from('movement_membership').upsert({
-      user_id: userId,
-      plus_active: snapshot.plusActive,
-      commuter_pass_route_id: snapshot.commuterPassRouteId,
-      movement_credits: snapshot.movementCredits,
-      streak_days: snapshot.streakDays,
-      daily_route_id: snapshot.dailyRouteId,
-      loyalty_tier: snapshot.loyaltyTier,
-      last_activity_date: snapshot.lastActivityDate,
-    }, { onConflict: 'user_id' });
-  } catch (err) {
-    console.warn('[movementMembership] DB save failed:', err instanceof Error ? err.message : String(err));
-  }
-}
-
-/**
  * Hydrates local membership state from Supabase on first load.
  * Call this once after the user signs in to sync cross-device state.
  */
@@ -171,13 +148,9 @@ export async function hydrateMovementMembership(userId: string): Promise<void> {
   writeSnapshot(dbSnapshot);
 }
 
-/** Write to localStorage AND schedule a Supabase upsert. userId optional — skipped when not signed in. */
-function writeSnapshotWithSync(snapshot: MovementMembershipSnapshot, userId?: string | null): MovementMembershipSnapshot {
-  writeSnapshot(snapshot);
-  if (userId) {
-    saveSnapshotToDB(userId, snapshot).catch(() => { /* logged inside */ });
-  }
-  return snapshot;
+/** Client-side membership state is a display cache only; durable writes are server-controlled. */
+function writeSnapshotWithSync(snapshot: MovementMembershipSnapshot, _userId?: string | null): MovementMembershipSnapshot {
+  return writeSnapshot(snapshot);
 }
 export function getMovementMembershipSnapshot() {
   const snapshot = readSnapshot();
