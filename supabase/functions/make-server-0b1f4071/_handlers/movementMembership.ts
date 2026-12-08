@@ -146,26 +146,6 @@ export async function handleMovementMembershipRequest(request: Request, path: st
     // POST /movement-membership/activate-plus
     if (request.method === 'POST' && route === '/activate-plus') {
         return json({ error: 'Verified payment confirmation is required before activating Wasel Plus.' }, 402);
-        const limited = await consumeRateLimit(auth.admin, `movement-plus-activate:${userId}`, 5, { windowSeconds: 3600, failClosed: true });
-        if (limited) {return limited;}
-
-        const snapshot = await getMembership(auth.admin, userId);
-        const updated = await upsertMembership(auth.admin, userId, {
-            plusActive: true,
-            plusActivatedAt: new Date().toISOString(),
-            loyaltyTier: resolveTier(snapshot.movementCredits),
-        });
-
-        // Record activity for streak
-        const streak = updateStreak(snapshot.lastActivityDate);
-        if (streak.streakDays !== null) {
-            await upsertMembership(auth.admin, userId, {
-                streakDays: streak.streakDays === 'increment' ? snapshot.streakDays + 1 : streak.streakDays,
-                lastActivityDate: streak.lastActivityDate,
-            });
-        }
-
-        return json({ membership: updated, activated: true }, 200);
     }
 
     // POST /movement-membership/cancel-plus
@@ -184,30 +164,6 @@ export async function handleMovementMembershipRequest(request: Request, path: st
     // POST /movement-membership/start-pass
     if (request.method === 'POST' && route === '/start-pass') {
         return json({ error: 'Verified payment confirmation is required before starting a commuter pass.' }, 402);
-        const limited = await consumeRateLimit(auth.admin, `movement-pass-start:${userId}`, 5, { windowSeconds: 3600, failClosed: true });
-        if (limited) {return limited;}
-
-        const body = await request.json().catch(() => ({})) as Record<string, unknown>;
-        const routeId = sanitizePlainText(body.routeId ?? '', 100);
-        if (!routeId) {
-            return json({ error: 'routeId is required' }, 400);
-        }
-
-        const snapshot = await getMembership(auth.admin, userId);
-        const streak = updateStreak(snapshot.lastActivityDate);
-        const credits = snapshot.movementCredits + POINTS.pass_started;
-
-        const updated = await upsertMembership(auth.admin, userId, {
-            plusActive: true,
-            commuterPassRouteId: routeId,
-            dailyRouteId: routeId,
-            movementCredits: credits,
-            streakDays: streak.streakDays === 'increment' ? snapshot.streakDays + 1 : (streak.streakDays ?? snapshot.streakDays),
-            loyaltyTier: resolveTier(credits),
-            lastActivityDate: streak.lastActivityDate,
-        });
-
-        return json({ membership: updated, passStarted: true }, 200);
     }
 
     // POST /movement-membership/cancel-pass
