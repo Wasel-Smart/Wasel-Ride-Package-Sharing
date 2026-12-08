@@ -465,29 +465,37 @@ ALTER TABLE country_feature_flags ENABLE ROW LEVEL SECURITY;
 ALTER TABLE user_regional_preferences ENABLE ROW LEVEL SECURITY;
 ALTER TABLE config_audit_log ENABLE ROW LEVEL SECURITY;
 -- Public read access for countries, currencies, exchange rates
+DROP POLICY IF EXISTS "Public read access to active countries" ON countries;
 CREATE POLICY "Public read access to active countries"
   ON countries FOR SELECT
   USING (status = 'active' OR status = 'coming_soon');
+DROP POLICY IF EXISTS "Public read access to currencies" ON currencies;
 CREATE POLICY "Public read access to currencies"
   ON currencies FOR SELECT
   USING (is_active = true);
+DROP POLICY IF EXISTS "Public read access to exchange rates" ON exchange_rates;
 CREATE POLICY "Public read access to exchange rates"
   ON exchange_rates FOR SELECT
   USING (is_active = true);
 -- Users can read their own preferences
+DROP POLICY IF EXISTS "Users can read own regional preferences" ON user_regional_preferences;
 CREATE POLICY "Users can read own regional preferences"
   ON user_regional_preferences FOR SELECT
   USING (auth.uid() = user_id);
+DROP POLICY IF EXISTS "Users can update own regional preferences" ON user_regional_preferences;
 CREATE POLICY "Users can update own regional preferences"
   ON user_regional_preferences FOR UPDATE
   USING (auth.uid() = user_id);
+DROP POLICY IF EXISTS "Users can insert own regional preferences" ON user_regional_preferences;
 CREATE POLICY "Users can insert own regional preferences"
   ON user_regional_preferences FOR INSERT
   WITH CHECK (auth.uid() = user_id);
 -- Admin-only policies for config tables
+DROP POLICY IF EXISTS "Admins can manage country_configs" ON country_configs;
 CREATE POLICY "Admins can manage country_configs"
   ON country_configs FOR ALL
   USING (auth.jwt() ->> 'role' = 'admin');
+DROP POLICY IF EXISTS "Admins can manage service_zones" ON service_zones;
 CREATE POLICY "Admins can manage service_zones"
   ON service_zones FOR ALL
   USING (auth.jwt() ->> 'role' = 'admin');
