@@ -8,7 +8,7 @@ import {
 const MEMBERSHIP_KEY = 'wasel-movement-membership';
 
 export type MovementActivityType =
-  'ride_booked' | 'route_published' | 'package_created' | 'pass_started' | 'referral_unlocked';
+  'ride_booked' | 'route_published' | 'package_created' | 'pass_started';
 
 export type LoyaltyTier = 'starter' | 'dense' | 'network' | 'infrastructure';
 
@@ -37,7 +37,6 @@ const DEFAULT_POINTS: Record<MovementActivityType, number> = {
   route_published: 34,
   package_created: 18,
   pass_started: 45,
-  referral_unlocked: 30,
 };
 
 function isBrowser() {
@@ -272,41 +271,6 @@ export function recordMovementActivity(
 export function getMembershipCorridor(routeId?: string | null): CorridorOpportunity | null {
   if (!routeId) {return getCorridorOpportunityById(DEFAULT_CORRIDOR_ID);}
   return getCorridorOpportunityById(routeId);
-}
-
-// ── Referral code flow ────────────────────────────────────────────────────────
-
-/**
- * Generates a referral code for the user (deterministic from their user ID).
- * Format: WSL-XXXXXXXX (8 uppercase alphanumeric chars).
- */
-export function generateReferralCode(userId: string): string {
-  const hash = userId.replace(/-/g, '').slice(0, 8).toUpperCase();
-  return `WSL-${hash}`;
-}
-
-/**
- * Redeems a referral code and credits both the referrer and the new user.
- * Returns the number of credits awarded to this user.
- */
-export async function redeemReferralCode(
-  userId: string,
-  referralCode: string,
-): Promise<{ creditsAwarded: number; referrerCode: string }> {
-  if (!supabase) { throw new Error('Referral redemption requires a Supabase connection.'); }
-  // Normalize code
-  const code = referralCode.trim().toUpperCase();
-  if (!/^WSL-[A-Z0-9]{8}$/.test(code)) {
-    throw new Error('Invalid referral code format. Codes look like WSL-XXXXXXXX.');
-  }
-  const { error } = await supabase.rpc('redeem_referral_code', {
-    p_user_id: userId,
-    p_referral_code: code,
-  });
-  if (error) { throw new Error(`Could not redeem referral code: ${error.message}`); }
-  // Award credits locally
-  recordMovementActivity('referral_unlocked', null, DEFAULT_POINTS.referral_unlocked, userId);
-  return { creditsAwarded: DEFAULT_POINTS.referral_unlocked, referrerCode: code };
 }
 
 // ── Credit expiry ─────────────────────────────────────────────────────────────
