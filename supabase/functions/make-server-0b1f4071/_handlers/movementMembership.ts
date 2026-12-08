@@ -2,7 +2,6 @@ import {
     json,
     authenticateRequest,
     consumeRateLimit,
-    sanitizePlainText,
 } from './shared.ts';
 
 export interface MovementMembershipSnapshot {
@@ -28,13 +27,6 @@ const DEFAULT_SNAPSHOT: MovementMembershipSnapshot = {
     plusActivatedAt: null,
     plusCancelledAt: null,
 };
-
-function resolveTier(credits: number): 'starter' | 'dense' | 'network' | 'infrastructure' {
-    if (credits >= 900) {return 'infrastructure';}
-    if (credits >= 600) {return 'network';}
-    if (credits >= 300) {return 'dense';}
-    return 'starter';
-}
 
 // deno-lint-ignore no-explicit-any
 async function getMembership(admin: any, userId: string): Promise<MovementMembershipSnapshot> {
