@@ -5,7 +5,6 @@ const appConfig = require('./app.json');
 
 const requiredPlugins = [
   '@react-native-community/datetimepicker',
-  '@stripe/stripe-react-native',
   'expo-splash-screen',
   'expo-status-bar',
   'expo-web-browser',
@@ -16,6 +15,20 @@ for (const plugin of requiredPlugins) {
   if (!appConfig.expo.plugins.some((entry) => (Array.isArray(entry) ? entry[0] : entry) === plugin)) {
     appConfig.expo.plugins.push(plugin);
   }
+}
+
+// Stripe's config plugin requires an options object. Keep Apple Pay optional
+// until the Apple merchant identifier is configured in the build environment.
+appConfig.expo.plugins = appConfig.expo.plugins.map((entry) => {
+  if ((Array.isArray(entry) ? entry[0] : entry) !== '@stripe/stripe-react-native') return entry;
+  return ['@stripe/stripe-react-native', {
+    merchantIdentifier: process.env.EXPO_PUBLIC_STRIPE_MERCHANT_ID || '',
+  }];
+});
+if (!appConfig.expo.plugins.some((entry) => (Array.isArray(entry) ? entry[0] : entry) === '@stripe/stripe-react-native')) {
+  appConfig.expo.plugins.push(['@stripe/stripe-react-native', {
+    merchantIdentifier: process.env.EXPO_PUBLIC_STRIPE_MERCHANT_ID || '',
+  }]);
 }
 
 const googleServicesPath = path.join(__dirname, 'google-services.json');

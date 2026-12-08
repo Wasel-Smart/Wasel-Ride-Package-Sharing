@@ -26,7 +26,6 @@ if (typeof global.URLSearchParams === 'undefined') {
   global.URLSearchParams = URLSearchParams;
 }
 
-import '@testing-library/react-native/extend-expect';
 
 process.env.EXPO_PUBLIC_API_URL = 'https://api.wasel14.online';
 
