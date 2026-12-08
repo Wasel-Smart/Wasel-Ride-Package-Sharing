@@ -18,25 +18,53 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 -- ENUMS
 -- =====================================================
 
-CREATE TYPE user_role AS ENUM ('passenger', 'driver', 'both', 'admin');
-CREATE TYPE trip_mode AS ENUM ('carpooling', 'on_demand', 'scheduled', 'package', 'return');
-CREATE TYPE trip_status AS ENUM (
+DO $
+BEGIN
+  IF to_regtype('public.user_role') IS NULL THEN
+    CREATE TYPE public.user_role AS ENUM ('passenger', 'driver', 'both', 'admin');
+  END IF;
+  IF to_regtype('public.trip_mode') IS NULL THEN
+    CREATE TYPE public.trip_mode AS ENUM ('carpooling', 'on_demand', 'scheduled', 'package', 'return');
+  END IF;
+  IF to_regtype('public.trip_status') IS NULL THEN
+    CREATE TYPE public.trip_status AS ENUM (
   'posted', 'requested', 'matched', 'accepted', 'booked', 'confirmed',
   'pickup', 'in_progress', 'completed', 'cancelled', 'disputed'
 );
-CREATE TYPE gender AS ENUM ('male', 'female', 'unspecified');
-CREATE TYPE gender_preference AS ENUM ('mixed', 'women_only', 'men_only', 'family_only');
-CREATE TYPE vehicle_type AS ENUM ('economy', 'comfort', 'premium', 'van', 'suv');
-CREATE TYPE package_size AS ENUM ('small', 'medium', 'large', 'extra_large');
-CREATE TYPE payment_status AS ENUM ('pending', 'processing', 'completed', 'failed', 'refunded');
-CREATE TYPE payment_method AS ENUM ('cash', 'card', 'wallet', 'apple_pay', 'google_pay', 'split');
-CREATE TYPE verification_status AS ENUM ('unverified', 'pending', 'verified', 'rejected');
-CREATE TYPE driver_status AS ENUM ('offline', 'online', 'busy', 'in_trip');
-CREATE TYPE notification_type AS ENUM (
+  END IF;
+  IF to_regtype('public.gender') IS NULL THEN
+    CREATE TYPE public.gender AS ENUM ('male', 'female', 'unspecified');
+  END IF;
+  IF to_regtype('public.gender_preference') IS NULL THEN
+    CREATE TYPE public.gender_preference AS ENUM ('mixed', 'women_only', 'men_only', 'family_only');
+  END IF;
+  IF to_regtype('public.vehicle_type') IS NULL THEN
+    CREATE TYPE public.vehicle_type AS ENUM ('economy', 'comfort', 'premium', 'van', 'suv');
+  END IF;
+  IF to_regtype('public.package_size') IS NULL THEN
+    CREATE TYPE public.package_size AS ENUM ('small', 'medium', 'large', 'extra_large');
+  END IF;
+  IF to_regtype('public.payment_status') IS NULL THEN
+    CREATE TYPE public.payment_status AS ENUM ('pending', 'processing', 'completed', 'failed', 'refunded');
+  END IF;
+  IF to_regtype('public.payment_method') IS NULL THEN
+    CREATE TYPE public.payment_method AS ENUM ('cash', 'card', 'wallet', 'apple_pay', 'google_pay', 'split');
+  END IF;
+  IF to_regtype('public.verification_status') IS NULL THEN
+    CREATE TYPE public.verification_status AS ENUM ('unverified', 'pending', 'verified', 'rejected');
+  END IF;
+  IF to_regtype('public.driver_status') IS NULL THEN
+    CREATE TYPE public.driver_status AS ENUM ('offline', 'online', 'busy', 'in_trip');
+  END IF;
+  IF to_regtype('public.notification_type') IS NULL THEN
+    CREATE TYPE public.notification_type AS ENUM (
   'trip_request', 'trip_matched', 'trip_accepted', 'trip_cancelled',
   'payment_received', 'rating_received', 'message_received',
   'safety_alert', 'promotion', 'system'
 );
+  END IF;
+END
+$;
 -- =====================================================
 -- CORE TABLES
 -- =====================================================
