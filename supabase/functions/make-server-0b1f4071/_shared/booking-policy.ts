@@ -127,7 +127,7 @@ export function parseEntityRoute(
 ): { id: string; action: string | null } | null {
   const escapedPrefix = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const match = new RegExp(`^/${escapedPrefix}/([^/]+)(?:/([^/]+))?$`).exec(path);
-  if (!match) { return null; }
+  if (!match || !match[1]) { return null; }
   try {
     return {
       id: decodeURIComponent(match[1]),
