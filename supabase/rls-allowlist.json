@@ -16,6 +16,7 @@
   "disputes": "Dispute evidence and case state are accessed through authenticated, ownership-checked Edge Functions.",
   "error_logs": "Internal error logs may contain sensitive diagnostics and are service-role-only.",
   "health_checks": "Infrastructure health records are written and read by trusted monitoring handlers.",
+  "platform_fee_ledger": "Append-only platform revenue ledger; all client roles are explicitly revoked and financial writes are performed only by trusted SECURITY DEFINER settlement functions.",
   "pricing_rules": "Pricing rule administration is service-role-only; client prices are calculated through trusted APIs.",
   "pricing_zones": "Pricing-zone administration is server-mediated to prevent client tampering with fares.",
   "processed_stripe_events": "Payment-provider event deduplication records are restricted to verified webhook handlers.",
@@ -24,5 +25,6 @@
   "refunds": "Refund records are financial data and are accessible only through authorized payment handlers.",
   "route_restrictions": "Route restriction administration is server-only; clients receive filtered route results.",
   "system_alerts": "Internal system alerts are restricted to trusted monitoring and operations handlers.",
+  "system_kv": "Internal service-role key/value state used for scheduled trust-score decay; anon and authenticated access are explicitly revoked and only trusted backend routines may read or write it.",
   "trip_analytics": "Trip-level analytics are service-role-only to protect user and operational data."
 }
