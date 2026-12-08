@@ -42,7 +42,7 @@ BEGIN
     from information_schema.columns
     where table_schema = 'public'
       and table_name = 'trips'
-      and column_name = 'trip_id'
+      and column_name = 'driver_id'
   ) then
     if exists (
       select 1
@@ -66,7 +66,7 @@ BEGIN
     from information_schema.columns
     where table_schema = 'public'
       and table_name = 'bookings'
-      and column_name = 'booking_id'
+      and column_name = 'passenger_id'
   ) then
     if exists (
       select 1
@@ -84,37 +84,13 @@ BEGIN
     select 1
     from information_schema.tables
     where table_schema = 'public'
-      and table_name = 'drivers'
-  ) and not exists (
-    select 1
-    from information_schema.columns
-    where table_schema = 'public'
-      and table_name = 'drivers'
-      and column_name = 'driver_id'
-  ) then
-    if exists (
-      select 1
-      from information_schema.tables
-      where table_schema = 'public'
-        and table_name = 'legacy_drivers'
-    ) then
-      raise exception 'public.legacy_drivers already exists; manual review required before cutover';
-    end if;
-
-    alter table public.drivers rename to legacy_drivers;
-  end if;
-
-  if exists (
-    select 1
-    from information_schema.tables
-    where table_schema = 'public'
       and table_name = 'vehicles'
   ) and not exists (
     select 1
     from information_schema.columns
     where table_schema = 'public'
       and table_name = 'vehicles'
-      and column_name = 'vehicle_id'
+      and column_name = 'user_id'
   ) then
     if exists (
       select 1
@@ -127,54 +103,6 @@ BEGIN
 
     alter table public.vehicles rename to legacy_vehicle_catalog;
   end if;
-  if exists (
-    select 1
-    from information_schema.tables
-    where table_schema = 'public'
-      and table_name = 'wallets'
-  ) and not exists (
-    select 1
-    from information_schema.columns
-    where table_schema = 'public'
-      and table_name = 'wallets'
-      and column_name = 'wallet_id'
-  ) then
-    if exists (
-      select 1
-      from information_schema.tables
-      where table_schema = 'public'
-        and table_name = 'legacy_wallets'
-    ) then
-      raise exception 'public.legacy_wallets already exists; manual review required before cutover';
-    end if;
-
-    alter table public.wallets rename to legacy_wallets;
-  end if;
-
-  if exists (
-    select 1
-    from information_schema.tables
-    where table_schema = 'public'
-      and table_name = 'transactions'
-  ) and not exists (
-    select 1
-    from information_schema.columns
-    where table_schema = 'public'
-      and table_name = 'transactions'
-      and column_name = 'transaction_id'
-  ) then
-    if exists (
-      select 1
-      from information_schema.tables
-      where table_schema = 'public'
-        and table_name = 'legacy_transactions'
-    ) then
-      raise exception 'public.legacy_transactions already exists; manual review required before cutover';
-    end if;
-
-    alter table public.transactions rename to legacy_transactions;
-  end if;
-
 END;
 $wasel_cutover$;
 DO $wasel_comments$
@@ -215,14 +143,5 @@ BEGIN
       'Legacy vehicle catalog preserved during canonical Wasel contract cutover.';
   end if;
 
-  if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'legacy_drivers') then
-    comment on table public.legacy_drivers is 'Legacy drivers table preserved during canonical Wasel contract cutover.';
-  end if;
-  if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'legacy_wallets') then
-    comment on table public.legacy_wallets is 'Legacy wallets table preserved during canonical Wasel contract cutover.';
-  end if;
-  if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'legacy_transactions') then
-    comment on table public.legacy_transactions is 'Legacy transactions table preserved during canonical Wasel contract cutover.';
-  end if;
 END;
 $wasel_comments$;
