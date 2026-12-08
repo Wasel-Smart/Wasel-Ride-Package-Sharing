@@ -18,7 +18,7 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 -- ENUMS
 -- =====================================================
 
-DO $
+DO $wasel$
 BEGIN
   IF to_regtype('public.user_role') IS NULL THEN
     CREATE TYPE public.user_role AS ENUM ('passenger', 'driver', 'both', 'admin');
