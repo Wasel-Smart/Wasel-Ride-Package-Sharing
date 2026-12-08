@@ -18,12 +18,11 @@ function randomVerificationCode (): string {
   const span = 900000; // maps to 100000..999999 inclusive
   const limit = Math.floor( 0x100000000 / span ) * span;
   const buf = new Uint32Array( 1 );
-  let v = 0;
-  do {
+  for ( ;; ) {
     crypto.getRandomValues( buf );
-    v = buf[ 0 ] ?? 0;
-  } while ( v >= limit );
-  return String( 100000 + ( v % span ) );
+    const value = buf[ 0 ] ?? 0;
+    if ( value < limit ) {return String( 100000 + ( value % span ) );}
+  }
 }
 
 /**
