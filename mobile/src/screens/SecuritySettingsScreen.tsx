@@ -1,5 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { Alert, Modal, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   ActionRow,
   InfoCard,
@@ -11,12 +13,15 @@ import {
 import { apiClient } from '../lib/api';
 import { useAuth } from '../providers/AuthProvider';
 import { biometricAuth } from '../services/biometricAuth';
+import { startPhoneVerification } from '../services/phoneVerification';
+import type { RootStackParamList } from '../navigation/types';
 import { colors, radii, spacing } from '../theme';
 
 type ActiveModal = null | 'password' | 'email' | 'phone' | 'delete';
 
 export default function SecuritySettingsScreen() {
-  const { user, signOut, signOutAllDevices, changePassword, updateEmail, updatePhone } = useAuth();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const { user, signOut, signOutAllDevices, changePassword, updateEmail } = useAuth();
   const [biometricEnabled, setBiometricEnabled] = useState(biometricAuth.isEnabled());
   const [biometricSupported] = useState(biometricAuth.isSupported());
   const [loading, setLoading] = useState(false);
@@ -108,15 +113,19 @@ export default function SecuritySettingsScreen() {
     }
     setLoading(true);
     try {
-      await updatePhone(cleaned);
+      await startPhoneVerification(cleaned);
       setActiveModal(null);
-      Alert.alert('تم بنجاح', 'تم تحديث رقم الهاتف.');
+      Alert.alert(
+        'تم إرسال رمز التحقق',
+        'أكمل التحقق من مركز الثقة قبل استخدام رقم الهاتف الجديد.',
+        [{ text: 'متابعة', onPress: () => navigation.navigate('TrustCenter') }],
+      );
     } catch (err) {
       Alert.alert('خطأ', err instanceof Error ? err.message : 'فشل تحديث رقم الهاتف.');
     } finally {
       setLoading(false);
     }
-  }, [newPhone, updatePhone]);
+  }, [newPhone, navigation]);
 
   const handleExportData = useCallback(async () => {
     setLoading(true);

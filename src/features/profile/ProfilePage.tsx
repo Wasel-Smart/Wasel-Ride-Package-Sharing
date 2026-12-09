@@ -51,7 +51,7 @@ function showToast(message: string) {
 
 export default function ProfilePage() {
   const { user, signOut, updateUser } = useLocalAuth();
-  const { updateProfile } = useAuth();
+  const { refreshProfile, updateProfile } = useAuth();
   const { language, t } = useLanguage();
   const nav = useIframeSafeNavigate();
   const { isSupported, permission, requestPermission } = usePushNotifications();
@@ -67,6 +67,7 @@ export default function ProfilePage() {
       user={user}
       signOut={signOut}
       updateProfile={updateProfile}
+      refreshProfile={refreshProfile}
       updateUser={updateUser}
       ar={ar}
       t={t}
@@ -83,6 +84,7 @@ interface ProfilePageContentProps {
   user: NonNullable<ReturnType<typeof useLocalAuth>['user']>;
   signOut: ReturnType<typeof useLocalAuth>['signOut'];
   updateProfile: ReturnType<typeof useAuth>['updateProfile'];
+  refreshProfile: ReturnType<typeof useAuth>['refreshProfile'];
   updateUser: ReturnType<typeof useLocalAuth>['updateUser'];
   ar: boolean;
   t: (key: string) => string;
@@ -97,6 +99,7 @@ function ProfilePageContent({
   user,
   signOut,
   updateProfile,
+  refreshProfile,
   updateUser,
   ar,
   t,
@@ -137,6 +140,7 @@ function ProfilePageContent({
     ar,
     nav,
     updateProfile,
+    refreshProfile,
     updateUser,
     notificationSupport: {
       isSupported,

@@ -26,6 +26,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { apiClient } from '../lib/api';
+import { startPhoneVerification } from '../services/phoneVerification';
 import { useOffline } from '../hooks/useOffline';
 import { colors, radii, spacing } from '../theme';
 import * as ImagePicker from 'expo-image-picker';
@@ -50,6 +51,7 @@ const ProfileScreen = React.memo(function ProfileScreen() {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [savedPhone, setSavedPhone] = useState('');
   const [saving, setSaving] = useState(false);
   const [avatar, setAvatar] = useState<string | null>(null);
 
@@ -112,6 +114,7 @@ const ProfileScreen = React.memo(function ProfileScreen() {
       if (response.data) {
         setName(response.data.full_name ?? displayName);
         setPhone(response.data.phone_number ?? '');
+        setSavedPhone(response.data.phone_number ?? '');
         setAvatar(response.data.avatar_url ?? null);
       }
     } catch {
@@ -128,24 +131,41 @@ const ProfileScreen = React.memo(function ProfileScreen() {
     if (!user) return;
     setSaving(true);
     try {
+      const phoneChanged = phone.trim() !== savedPhone.trim();
+      if (phoneChanged && !phone.trim()) {
+        throw new Error(language === 'ar'
+          ? 'لا يمكن حذف رقم الهاتف من الملف الشخصي. غيّره عبر مركز الثقة بعد التحقق.'
+          : 'Phone numbers cannot be removed here. Verify a replacement in Trust Center.');
+      }
+
       const response = await apiClient.request(`/profile/${user.id}`, {
         method: 'PATCH',
         body: {
           full_name: name.trim(),
-          phone_number: phone.trim(),
           ...(avatar ? { avatar_url: avatar } : {}),
         },
       });
       if (response.error) throw new Error(response.error);
       setEditing(false);
-      Alert.alert(language === 'ar' ? 'تم الحفظ' : 'Saved', t('profile.saved'));
+      if (phoneChanged) {
+        const result = await startPhoneVerification(phone);
+        setPhone(result.phoneNumber);
+        setSavedPhone(result.phoneNumber);
+        Alert.alert(
+          language === 'ar' ? 'تم إرسال رمز التحقق' : 'Verification code sent',
+          language === 'ar' ? 'أكمل التحقق من مركز الثقة.' : 'Finish verification in Trust Center.',
+          [{ text: language === 'ar' ? 'متابعة' : 'Continue', onPress: () => navigation.navigate('TrustCenter') }],
+        );
+      } else {
+        Alert.alert(language === 'ar' ? 'تم الحفظ' : 'Saved', t('profile.saved'));
+      }
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       Alert.alert(language === 'ar' ? 'خطأ' : 'Error', t('profile.saveError'), [{ text: t('profile.cancel') }]);
     } finally {
       setSaving(false);
     }
-  }, [user, name, phone, avatar, language, t]);
+  }, [user, name, phone, savedPhone, avatar, language, t, navigation]);
 
   const handlePickAvatar = useCallback(async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();

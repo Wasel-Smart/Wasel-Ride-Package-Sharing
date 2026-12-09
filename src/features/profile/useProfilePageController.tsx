@@ -219,22 +219,26 @@ export function useProfilePageController({
       return;
     }
 
+    if (!normalized && user.phone) {
+      showToast(
+        ar
+          ? 'لا يمكن حذف رقم الهاتف هنا. استخدم رقمًا بديلاً وأكمل التحقق.'
+          : 'Phone numbers cannot be removed here. Verify a replacement number instead.',
+      );
+      return;
+    }
+
     if ((normalized ?? '') === (user.phone ?? '')) {
       setEditingField(null);
+      return;
+    }
+    if (!normalized) {
+      showToast(ar ? 'يرجى إدخال رقم هاتف صالح' : 'Please enter a valid phone number');
       return;
     }
 
     setSavingField('phone');
     try {
-      if (!normalized) {
-        const { error } = await updateProfile({ phone_number: null, phone_verified: false });
-        if (error) { throw error; }
-        await refreshProfileSafely(refreshProfile);
-        setEditingField(null);
-        showToast(ar ? 'تم حذف رقم الهاتف' : 'Phone number removed');
-        return;
-      }
-
       const result = await startTrustPhoneVerification({ phoneNumber: normalized });
       await refreshProfileSafely(refreshProfile);
       setEditingField(null);

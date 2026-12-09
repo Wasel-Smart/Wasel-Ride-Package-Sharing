@@ -24,6 +24,7 @@ import { useAuth } from '../providers/AuthProvider';
 import { apiClient } from '../lib/api';
 import { supabase } from '../lib/config';
 import { useLanguage } from '../contexts/LanguageContext';
+import { confirmPhoneVerification, startPhoneVerification } from '../services/phoneVerification';
 import type { RootStackParamList } from '../navigation/types';
 import { colors, radii, spacing, typography } from '../theme';
 
@@ -88,7 +89,9 @@ const TrustCenterScreen = React.memo(function TrustCenterScreen() {
         apiClient.get<{ latestRun?: { status?: string; decision?: string }; checks?: unknown[] }>('verification/progress'),
       ]);
       if (trustRes.status === 'fulfilled' && trustRes.value.data?.status) {
-        setStatus(trustRes.value.data.status);
+        const nextStatus = trustRes.value.data.status;
+        setStatus(nextStatus);
+        setPhone((current) => current || String(nextStatus.steps.phone.meta?.phone ?? ''));
       } else {
         setStatus(buildLocalFallback(user));
       }
@@ -137,11 +140,8 @@ const TrustCenterScreen = React.memo(function TrustCenterScreen() {
     if (phoneError) return;
 
     await run('phone-start', async () => {
-      const response = await apiClient.request('/trust/phone/start', {
-        method: 'POST',
-        body: { phoneNumber: phone.trim() },
-      });
-      if (response.error) throw new Error(response.error);
+      const result = await startPhoneVerification(phone);
+      setPhone(result.phoneNumber);
     });
   }, [phone, run, validatePhone]);
 
@@ -153,11 +153,7 @@ const TrustCenterScreen = React.memo(function TrustCenterScreen() {
     setErrors((prev) => ({ ...prev, phoneCode: null }));
 
     await run('phone-confirm', async () => {
-      const response = await apiClient.request('/trust/phone/confirm', {
-        method: 'POST',
-        body: { code: phoneCode.trim() },
-      });
-      if (response.error) throw new Error(response.error);
+      await confirmPhoneVerification(phoneCode);
       setPhoneCode('');
     });
   }, [phoneCode, run, t]);

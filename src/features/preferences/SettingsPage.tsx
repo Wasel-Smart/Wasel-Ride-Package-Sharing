@@ -254,18 +254,17 @@ export default function SettingsPage() {
       toast.message(ar ? 'ما في إشي جديد للحفظ.' : 'There is nothing new to save.');
       return;
     }
+    if (!normalized) {
+      toast.error(
+        ar
+          ? 'لا يمكن حذف رقم الهاتف من هنا. استخدم رقمًا بديلاً وأكمل التحقق.'
+          : 'Phone numbers cannot be removed here. Verify a replacement number instead.',
+      );
+      return;
+    }
 
     setPhoneSaving(true);
     try {
-      if (!normalized) {
-        const { error } = await updateProfile({ phone_number: null, phone_verified: false });
-        if (error) { throw error; }
-        await refreshPhoneProfile();
-        setOtpInput('');
-        toast.success(ar ? 'تم حذف رقم الهاتف.' : 'Phone number removed.');
-        return;
-      }
-
       const result = await startTrustPhoneVerification({ phoneNumber: normalized });
       if (result.devCode) {
         setOtpInput(result.devCode);

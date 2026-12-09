@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
+import { requestsUnverifiedPhoneChange } from './phone-guard.ts';
 import {
     resolveAccessRole,
 } from './_shared/rbac.ts';
@@ -189,6 +190,16 @@ async function handleProfileRequest(request: Request, path: string) {
   }
 
   if (request.method === 'PATCH') {
+    if (requestsUnverifiedPhoneChange(body, user.phone_number)) {
+      return json(
+        {
+          error: 'Phone numbers must be changed and verified through Trust Center.',
+          code: 'PHONE_VERIFICATION_REQUIRED',
+        },
+        409,
+      );
+    }
+
     const resolvedRole = resolveAccessRole(user.role);
     const isPrivileged = isHighPrivilegeRole(resolvedRole);
     if (isPrivileged) {

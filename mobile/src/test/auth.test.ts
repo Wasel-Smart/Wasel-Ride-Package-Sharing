@@ -164,13 +164,6 @@ describe('MobileAuthService', () => {
     expect(result).toEqual({});
   });
 
-  it('updatePhone calls supabase auth updateUser', async () => {
-    mockAuth.updateUser.mockResolvedValue({ error: null });
-    const result = await service.updatePhone('+962791234567');
-    expect(mockAuth.updateUser).toHaveBeenCalledWith({ phone: '+962791234567' });
-    expect(result).toEqual({});
-  });
-
   it('resetPassword calls supabase auth resetPasswordForEmail', async () => {
     mockAuth.resetPasswordForEmail.mockResolvedValue({ error: null });
     const result = await service.resetPassword('user@example.com');
