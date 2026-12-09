@@ -20,6 +20,7 @@ import {
     MOBILITY_OS_RUNTIME_SQL,
 } from '../_shared/mobility-os-runtime.ts';
 import { toNumber } from '../_shared/pricing.ts';
+import { getCanonicalPhoneNumber } from '../_shared/phone.ts';
 import {
     hasPermission,
     isHighPrivilegeRole,
@@ -96,7 +97,7 @@ export {
 } from '../_shared/mobility-os-runtime.ts';
 
 export { calculateDirectPrice, toNumber } from '../_shared/pricing.ts';
-export { normalizePhoneNumber, isValidE164Phone } from '../_shared/phone.ts';
+export { normalizePhoneNumber, isValidE164Phone, getCanonicalPhoneNumber } from '../_shared/phone.ts';
 
 export {
   buildSubscriptionRecord,
@@ -991,12 +992,13 @@ export async function ensureCanonicalUserForAuth (
       authUser.phone ??
       'Wasel User'
     ).trim() || 'Wasel User';
-  const phoneNumber = String(
+  const phoneNumber = getCanonicalPhoneNumber(
     body.phone_number ??
       body.phone ??
       ( authUser.user_metadata as Record<string, unknown> | undefined )?.phone ??
       '',
-  ).trim() || null;
+    authUserId,
+  );
 
   const { data: existing, error: selectError } = await admin
     .from( 'users' )

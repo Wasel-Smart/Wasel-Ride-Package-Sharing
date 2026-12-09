@@ -18,8 +18,10 @@
 export function parseWalletRoute ( path: string ) {
   const match = /^\/wallet\/([^/]+)(?:\/([^/]+))?(?:\/([^/]+))?$/.exec( path );
   if ( !match ) {return null;}
+  const userId = match[ 1 ];
+  if ( !userId ) {return null;}
   return {
-    userId: decodeURIComponent( match[ 1 ] ),
+    userId: decodeURIComponent( userId ),
     action: match[ 2 ] ? decodeURIComponent( match[ 2 ] ) : '',
     resourceId: match[ 3 ] ? decodeURIComponent( match[ 3 ] ) : null,
   };
@@ -29,8 +31,10 @@ export function parseEntityRoute ( path: string, prefix: string ) {
   const escapedPrefix = prefix.replace( /[.*+?^${}()|[\]\\]/g, '\\$&' );
   const match = new RegExp( `^/${ escapedPrefix }/([^/]+)(?:/([^/]+))?$` ).exec( path );
   if ( !match ) {return null;}
+  const id = match[ 1 ];
+  if ( !id ) {return null;}
   return {
-    id: decodeURIComponent( match[ 1 ] ),
+    id: decodeURIComponent( id ),
     action: match[ 2 ] ? decodeURIComponent( match[ 2 ] ) : null,
   };
 }

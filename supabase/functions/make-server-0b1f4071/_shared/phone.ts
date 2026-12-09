@@ -2,6 +2,16 @@ const JORDAN_MOBILE_REGEX = /^(\+?962|0)(7[0-9]\d{7}|[0-9]\d{6})$/;
 const JORDAN_LANDLINE_REGEX = /^(\+?962|0)(6\d{6})$/;
 const IRAQ_MOBILE_REGEX = /^(\+?964|0)(7[0-9]\d{8,9})$/;
 
+/**
+ * public.users.phone_number is required and unique in the canonical schema,
+ * while phone-less auth accounts are valid. Keep a deterministic internal
+ * placeholder until the account holder verifies a real number.
+ */
+export function getCanonicalPhoneNumber(value: unknown, authUserId: string): string {
+  const phoneNumber = String(value ?? '').trim();
+  return phoneNumber || `pending-${authUserId}`;
+}
+
 export function normalizePhoneNumber(value: unknown): string {
   return String(value ?? '')
     .trim()
