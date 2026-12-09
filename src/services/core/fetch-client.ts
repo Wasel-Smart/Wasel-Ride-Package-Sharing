@@ -226,3 +226,20 @@ export async function getAuthDetails(): Promise<AuthDetails> {
     userId: session.user.id,
   };
 }
+
+/** Force-refresh a cached session after an Edge route rejects its access token. */
+export async function refreshAuthDetails(): Promise<AuthDetails> {
+  if (!supabase) {
+    throw new Error('Supabase client is not initialised');
+  }
+
+  const { data, error } = await supabase.auth.refreshSession();
+  if (error || !data.session) {
+    throw new Error('Session expired. Please sign in again.');
+  }
+
+  return {
+    token: data.session.access_token,
+    userId: data.session.user.id,
+  };
+}

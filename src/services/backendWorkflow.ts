@@ -1,4 +1,4 @@
-import { API_URL, createEdgeHeaders, fetchWithRetry, getAuthDetails, publicAnonKey } from './core';
+import { API_URL, createEdgeHeaders, fetchWithRetry, getAuthDetails, publicAnonKey, refreshAuthDetails } from './core';
 import { getConfig } from '../utils/env';
 import { validateApiUrl } from '../utils/sanitization';
 import {
@@ -138,6 +138,10 @@ function getPayloadMessage(payload: unknown): string | null {
   return typeof message === 'string' ? message : null;
 }
 
+function isInvalidAccessTokenMessage(message: string | null): boolean {
+  return Boolean(message && /invalid auth token|invalid jwt|jwt expired|token expired|expired jwt/i.test(message));
+}
+
 function getTrustedApiDomains(): string[] {
   const configuredDomain = getConfig().allowedApiDomain || 'wasel14.online';
   const domains = ['supabase.co', 'supabase.net', configuredDomain].filter(Boolean);
@@ -219,16 +223,44 @@ export async function requestEdgeJson<T>({
     finalHeaders.set('Content-Type', 'application/json');
   }
 
-  const response = await fetchWithRetry(
-    `${API_URL}${path}`,
-    {
-      method,
-      headers: finalHeaders,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-      timeout,
-    },
+  const requestUrl = `${API_URL}${path}`;
+  const requestOptions = {
+    method,
+    headers: finalHeaders,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+    timeout,
+  };
+  let response = await fetchWithRetry(
+    requestUrl,
+    requestOptions,
     retries,
   );
+
+  // An expired/revoked cached access token should not strand an otherwise
+  // refreshable Supabase session. Authentication runs before phone handlers,
+  // so retrying once after refresh cannot duplicate an OTP send or write.
+  if (authMode === 'required' && response.status === 401) {
+    const rejectedPayload = await response.clone().json().catch(() => null);
+    if (isInvalidAccessTokenMessage(getPayloadMessage(rejectedPayload))) {
+      let refreshedToken: string;
+      try {
+        const refreshed = await refreshAuthDetails();
+        refreshedToken = refreshed.token;
+      } catch {
+        throw new BackendRequestError(
+          `${operation} requires a valid session. Please sign in again and retry.`,
+          { status: 401, payload: rejectedPayload, recoverable: false },
+        );
+      }
+      const refreshedHeaders = new Headers(finalHeaders);
+      refreshedHeaders.set('Authorization', `Bearer ${refreshedToken}`);
+      response = await fetchWithRetry(
+        requestUrl,
+        { ...requestOptions, headers: refreshedHeaders },
+        retries,
+      );
+    }
+  }
 
   if (!response.ok) {
     const payload = await response.json().catch(() => null);

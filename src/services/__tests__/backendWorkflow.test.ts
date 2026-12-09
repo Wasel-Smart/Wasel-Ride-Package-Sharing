@@ -8,6 +8,7 @@ vi.mock('../core', () => ({
   createEdgeHeaders: vi.fn(() => new Headers()),
   fetchWithRetry: vi.fn(),
   getAuthDetails: vi.fn(),
+  refreshAuthDetails: vi.fn(),
 }));
 
 vi.mock('../../utils/env', () => ({
@@ -36,12 +37,13 @@ import {
   runBackendWorkflow,
   getSecureBackendFallbackError,
 } from '../backendWorkflow';
-import { fetchWithRetry, getAuthDetails } from '../core';
+import { fetchWithRetry, getAuthDetails, refreshAuthDetails } from '../core';
 import { isFallbackAllowed } from '../../utils/fallbackStrategy';
 import { isCircuitBreakerOpenError } from '../../utils/circuitBreaker';
 
 const mockFetch = vi.mocked(fetchWithRetry);
 const mockGetAuth = vi.mocked(getAuthDetails);
+const mockRefreshAuth = vi.mocked(refreshAuthDetails);
 const mockFallbackAllowed = vi.mocked(isFallbackAllowed);
 const mockCircuitOpen = vi.mocked(isCircuitBreakerOpenError);
 
@@ -176,6 +178,40 @@ describe('requestEdgeJson', () => {
     mockFetch.mockResolvedValueOnce(makeErrorResponse({ error: 'Internal error' }, 500));
     await expect(requestEdgeJson({ path: '/trips', operation: 'getTrips' }))
       .rejects.toMatchObject({ status: 500, recoverable: true });
+  });
+
+  it('refreshes and retries once when the secure API rejects a stale access token', async () => {
+    mockFetch
+      .mockResolvedValueOnce(makeErrorResponse({ error: 'Invalid auth token' }, 401))
+      .mockResolvedValueOnce(makeOkResponse({ started: true }));
+    mockRefreshAuth.mockResolvedValueOnce({ token: 'fresh-token', userId: 'user-1' });
+
+    const result = await requestEdgeJson({
+      path: '/v1/trust/phone/start',
+      operation: 'Phone verification start',
+      authMode: 'required',
+      method: 'POST',
+      body: { phoneNumber: '+962791234567' },
+    });
+
+    expect(result).toEqual({ started: true });
+    expect(mockRefreshAuth).toHaveBeenCalledOnce();
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(new Headers(mockFetch.mock.calls[1][1]?.headers).get('Authorization')).toBe('Bearer fresh-token');
+  });
+
+  it('does not refresh a token for unrelated authorization failures', async () => {
+    mockFetch.mockResolvedValueOnce(makeErrorResponse({ error: 'Not authorized for this action' }, 401));
+
+    await expect(requestEdgeJson({
+      path: '/v1/trust/phone/start',
+      operation: 'Phone verification start',
+      authMode: 'required',
+      method: 'POST',
+      body: { phoneNumber: '+962791234567' },
+    })).rejects.toMatchObject({ status: 401, message: 'Not authorized for this action' });
+    expect(mockRefreshAuth).not.toHaveBeenCalled();
+    expect(mockFetch).toHaveBeenCalledOnce();
   });
 
   it('throws BackendRequestError when authMode=required and no token', async () => {
