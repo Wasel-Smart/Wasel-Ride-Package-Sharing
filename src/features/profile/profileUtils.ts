@@ -1,3 +1,5 @@
+import { isValidE164Phone, normalizePhone } from '../../shared/validation/phone';
+
 export function getProfileInitials(name?: string | null) {
   return (
     (name ?? '')
@@ -15,12 +17,12 @@ export function normalizeProfilePhone(phone: string): string | null {
   const trimmed = phone.trim();
   if (!trimmed) {return null;}
 
-  const normalized = trimmed.replace(/[\s()-]/g, '');
-  if (!/^\+?\d{8,15}$/.test(normalized)) {
+  try {
+    const normalized = normalizePhone(trimmed.replace(/[()]/g, ''));
+    return isValidE164Phone(normalized) ? normalized : null;
+  } catch {
     return null;
   }
-
-  return normalized.startsWith('+') ? normalized : `+${normalized}`;
 }
 
 export function buildProfileExportPayload(user: {

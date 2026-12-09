@@ -3,6 +3,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { normalizePhone, normalizePhoneNumber, isValidE164Phone } from '../../src/shared/validation/phone';
+import { normalizeProfilePhone } from '../../src/features/profile/profileUtils';
 
 describe('normalizePhone — extended branch coverage', () => {
   // ── Jordanian mobile ────────────────────────────────────────────────────────
@@ -109,5 +110,19 @@ describe('isValidE164Phone', () => {
 
   it('rejects numbers with spaces', () => {
     expect(isValidE164Phone('+962 79 123 4567')).toBe(false);
+  });
+});
+
+describe('normalizeProfilePhone', () => {
+  it('normalizes local Jordanian mobile input to E.164', () => {
+    expect(normalizeProfilePhone('079 123 4567')).toBe('+962791234567');
+  });
+
+  it('normalizes local Iraqi mobile input to E.164', () => {
+    expect(normalizeProfilePhone('0770 123 4567')).toBe('+9647701234567');
+  });
+
+  it('returns null for invalid phone input', () => {
+    expect(normalizeProfilePhone('not a phone number')).toBeNull();
   });
 });

@@ -12,12 +12,12 @@ import {
   StatusBadge,
 } from '../../components/wasel-ui/WaselPagePrimitives';
 import { useAuth } from '../../contexts/AuthContext';
-import { confirmDirectTrustPhoneVerification } from '../../services/directSupabase/trust';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useLocalAuth } from '../../contexts/LocalAuth';
 import { normalizeProfilePhone } from '../../features/profile/profileUtils';
 import { useIframeSafeNavigate } from '../../hooks/useIframeSafeNavigate';
 import type { Language } from '../../locales/translations';
+import { confirmTrustPhoneVerification, startTrustPhoneVerification } from '../../services/trustCenter';
 import {
   getAccountSettings,
   getDefaultAccountSettings,
@@ -116,6 +116,26 @@ export default function SettingsPage() {
 
   const passwordStrength = useMemo(() => checkPasswordStrength(passwordInput), [passwordInput]);
   const twoFactorEnabled = Boolean(user?.twoFactorEnabled ?? profile?.two_factor_enabled);
+
+  const refreshPhoneProfile = async () => {
+    try {
+      await refreshProfile();
+    } catch (error) {
+      console.warn('[Settings] profile refresh failed after phone verification action:', error);
+    }
+  };
+
+  const confirmPhone = async () => {
+    if (!user?.id) {return;}
+    try {
+      await confirmTrustPhoneVerification({ code: otpInput.trim() });
+      await refreshPhoneProfile();
+      toast.success(ar ? 'تم توثيق الهاتف.' : 'Phone verified.');
+      setOtpInput('');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error));
+    }
+  };
 
   useEffect(() => {
     setPhoneInput(user?.phone ?? '');
@@ -230,33 +250,37 @@ export default function SettingsPage() {
       toast.error(ar ? 'أدخل رقم هاتف صحيح.' : 'Please enter a valid phone number.');
       return;
     }
-    if ((normalized ?? '') === (user?.phone ?? '')) {
+    if (!normalized && !(user?.phone ?? profile?.phone_number)) {
       toast.message(ar ? 'ما في إشي جديد للحفظ.' : 'There is nothing new to save.');
+      return;
+    }
+    if (!normalized) {
+      toast.error(
+        ar
+          ? 'لا يمكن حذف رقم الهاتف من هنا. استخدم رقمًا بديلاً وأكمل التحقق.'
+          : 'Phone numbers cannot be removed here. Verify a replacement number instead.',
+      );
       return;
     }
 
     setPhoneSaving(true);
-    const { error } = await updateProfile({ phone_number: normalized });
-    setPhoneSaving(false);
-
-    if (error) {
+    try {
+      const result = await startTrustPhoneVerification({ phoneNumber: normalized });
+      if (result.devCode) {
+        setOtpInput(result.devCode);
+        toast.success(ar ? `تم إرسال الرمز: ${result.devCode}` : `[DEV] Verification code: ${result.devCode}`);
+      } else {
+        setOtpInput('');
+        toast.success(
+          ar ? `أرسلنا رمز التحقق إلى ${result.phoneNumber}.` : `Verification code sent to ${result.phoneNumber}.`,
+        );
+      }
+      await refreshPhoneProfile();
+    } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
-      return;
+    } finally {
+      setPhoneSaving(false);
     }
-
-    updateUser({
-      phone: normalized || undefined,
-      phoneVerified: false,
-    });
-    toast.success(
-      normalized
-        ? ar
-          ? 'تم حفظ رقم الهاتف.'
-          : 'Phone number saved.'
-        : ar
-          ? 'تم حذف رقم الهاتف.'
-          : 'Phone number removed.',
-    );
   };
 
   const saveEmail = async () => {
@@ -1060,17 +1084,8 @@ export default function SettingsPage() {
                   />
                     <ActionButton
                       label={ar ? 'تأكيد رمز التحقق' : 'Confirm verification code'}
-                      onClick={async () => {
-                        if (!user?.id) {return;}
-                        try {
-                          await confirmDirectTrustPhoneVerification(user.id, otpInput);
-                          toast.success(ar ? 'تم توثيق الهاتف.' : 'Phone verified.');
-                          setOtpInput('');
-                        } catch (e) {
-                          toast.error(e instanceof Error ? e.message : String(e));
-                        }
-                      }}
-                      disabled={!user || !otpInput}
+                      onClick={() => { void confirmPhone(); }}
+                      disabled={!user || !otpInput || phoneSaving}
                       variant="secondary"
                     />
                     <FormField

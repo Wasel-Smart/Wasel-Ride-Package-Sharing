@@ -59,14 +59,12 @@ function phoneServerError ( route: string, error: { message?: string } | null | 
  * otherwise a failed attempt silently destroys a number the user had already
  * verified.
  */
-async function restorePhoneAfterFailedDelivery (
+export async function restorePhoneAfterFailedDelivery (
   admin: AdminClient,
   userId: string,
   previousPhoneNumber: string | null,
   previousPhoneVerifiedAt: string | null,
 ): Promise<void> {
-  if ( !previousPhoneNumber ) {return;}
-
   const { error } = await admin
     .from( 'users' )
     .update({ phone_number: previousPhoneNumber, phone_verified_at: previousPhoneVerifiedAt })
@@ -182,6 +180,12 @@ async function startPhoneVerification ( request: Request ) {
     .select( 'otp_session_id' )
     .single();
   if ( otpError ) {
+    await restorePhoneAfterFailedDelivery(
+      auth.admin,
+      auth.canonicalUser.id,
+      previousPhoneNumber,
+      previousPhoneVerifiedAt,
+    );
     return phoneServerError( 'trust/phone/start:insert-otp', otpError );
   }
 

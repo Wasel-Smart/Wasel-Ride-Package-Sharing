@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'path';
@@ -23,8 +23,65 @@ const buildTimePlugin = {
   },
 };
 
-export default defineConfig(({ mode }) => ({
-  envDir: path.resolve(import.meta.dirname, process.env.WASEL_ENV_DIR || '.'),
+const DEV_API_PROXY_PATH = '/__wasel_dev_backend';
+
+type DevProxyEnvironment = Record<string, string | undefined>;
+
+function resolveRemoteApiEndpoint(env: DevProxyEnvironment) {
+  const configuredApiUrl = env.VITE_API_URL?.trim();
+  const functionsBaseUrl = (
+    env.VITE_EDGE_FUNCTIONS_BASE_URL?.trim() ||
+    (env.VITE_SUPABASE_URL?.trim()
+      ? `${env.VITE_SUPABASE_URL.trim().replace(/\/$/, '')}/functions/v1`
+      : '')
+  ).replace(/\/$/, '');
+  const functionName = env.VITE_EDGE_FUNCTION_NAME?.trim() || 'make-server-0b1f4071';
+  const endpointValue = configuredApiUrl || `${functionsBaseUrl}/${functionName}`;
+
+  try {
+    const endpoint = new URL(endpointValue);
+    if (endpoint.protocol !== 'https:') {return null;}
+    return { origin: endpoint.origin, path: endpoint.pathname.replace(/\/$/, '') };
+  } catch {
+    return null;
+  }
+}
+
+function resolveTrustedProxyOrigin(env: DevProxyEnvironment): string {
+  const candidate = env.VITE_APP_ORIGIN?.trim() || env.VITE_APP_URL?.trim() || env.APP_BASE_URL?.trim() || 'https://www.wasel14.online';
+  try {
+    const origin = new URL(candidate).origin;
+    if (origin === 'https://wasel14.online' || origin === 'https://www.wasel14.online') {return origin;}
+  } catch {
+    // Fall through to the explicit production origin.
+  }
+  return 'https://www.wasel14.online';
+}
+
+export default defineConfig(({ mode }) => {
+  const envDir = path.resolve(import.meta.dirname, process.env.WASEL_ENV_DIR || '.');
+  const env = { ...loadEnv(mode, envDir, ''), ...process.env };
+  const remoteApiEndpoint = mode === 'development' ? resolveRemoteApiEndpoint(env) : null;
+  const devApiProxyEnabled = Boolean(remoteApiEndpoint) && env.VITE_DEV_API_PROXY?.trim().toLowerCase() !== 'false';
+  const devApiProxy = devApiProxyEnabled && remoteApiEndpoint ? {
+    [DEV_API_PROXY_PATH]: {
+      target: remoteApiEndpoint.origin,
+      changeOrigin: true,
+      secure: true,
+      rewrite: (requestPath: string) => `${remoteApiEndpoint.path}${requestPath.slice(DEV_API_PROXY_PATH.length)}`,
+      configure: (proxy: Parameters<NonNullable<import('vite').ProxyOptions['configure']>>[0]) => {
+        proxy.on('proxyReq', proxyRequest => {
+          proxyRequest.setHeader('origin', resolveTrustedProxyOrigin(env));
+        });
+      },
+    },
+  } : undefined;
+
+  return {
+    envDir,
+    define: {
+      'import.meta.env.VITE_DEV_API_PROXY': JSON.stringify(devApiProxyEnabled ? 'true' : 'false'),
+    },
   plugins: [
     react(),
     tailwindcss(),
@@ -116,6 +173,7 @@ export default defineConfig(({ mode }) => ({
     // sets WASEL_NO_OPEN). Interactive `npm run dev` still opens one.
     open: !process.env.CI && process.env.WASEL_NO_OPEN !== 'true',
     host: '127.0.0.1',
+    ...(devApiProxy ? { proxy: devApiProxy } : {}),
     // The project lives under OneDrive and contains large non-web trees. Watching
     // them slows startup and can trigger spurious reloads mid-test.
     watch: {
@@ -178,4 +236,5 @@ export default defineConfig(({ mode }) => ({
     // eager dependency graph. They must NOT appear in `include` above.
     exclude: ['@react-three/fiber', '@react-three/drei', 'three'],
   },
-}));
+  };
+});

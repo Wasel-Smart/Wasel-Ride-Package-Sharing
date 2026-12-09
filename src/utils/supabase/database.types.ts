@@ -397,18 +397,46 @@ export interface Database {
       }>;
 
       referrals: RowSet<{
-        id?: string;
-        referrer_id?: string | null;
-        referee_id?: string | null;
-        referral_code?: string | null;
-        referrer_reward_jod?: number | string | null;
-        referee_reward_jod?: number | string | null;
-        referee_completed_first_trip?: boolean | null;
-        referrer_rewarded?: boolean | null;
-        redeemed_at?: string | null;
-        completed_at?: string | null;
-        rewarded_at?: string | null;
-        created_at?: string | null;
+        id: string;
+        referrer_id: string;
+        referee_id: string;
+        referral_code: string;
+        credits_awarded: number;
+        referrer_reward_jod: number | null;
+        referee_reward_jod: number | null;
+        referee_completed_first_trip: boolean;
+        referrer_rewarded: boolean;
+        redeemed_at: string;
+        completed_at: string | null;
+        rewarded_at: string | null;
+        created_at: string;
+      }>;
+
+      corridor_metrics: RowSet<{
+        route_id: string;
+        stage: 'narrow' | 'prove' | 'expand';
+        weekly_rides: number;
+        weekly_ride_goal: number;
+        repeat_ride_rate: number;
+        repeat_ride_goal: number;
+        supply_reliability: number;
+        savings_percent: number;
+        updated_at: string;
+      }>;
+
+      movement_membership: RowSet<{
+        user_id: string;
+        plus_active: boolean;
+        plus_activated_at: string | null;
+        plus_cancelled_at: string | null;
+        commuter_pass_route_id: string | null;
+        movement_credits: number;
+        streak_days: number;
+        daily_route_id: string | null;
+        loyalty_tier: 'starter' | 'dense' | 'network' | 'infrastructure';
+        last_activity_date: string | null;
+        created_at: string;
+        updated_at: string;
       }>;
 
       growth_events: RowSet<{
@@ -632,6 +660,19 @@ export interface Database {
     };
 
     Functions: {
+      auth_owns_canonical_user: {
+        Args: { p_user_id: string };
+        Returns: boolean;
+      };
+
+      redeem_referral_code: {
+        Args: {
+          p_user_id: string;
+          p_referral_code: string;
+        };
+        Returns: number;
+      };
+
       app_enable_driver_mode: {
         Args: Record<PropertyKey, never>;
         Returns: Json;

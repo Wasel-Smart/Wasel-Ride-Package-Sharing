@@ -71,6 +71,8 @@ const smsFrom = env.TWILIO_SMS_FROM?.trim();
 const verifyServiceSid = env.TWILIO_VERIFY_SERVICE_SID?.trim();
 const whatsappFrom = env.TWILIO_WHATSAPP_FROM?.trim();
 const requireApiKeyAuth = env.REQUIRE_TWILIO_API_KEY_AUTH === 'true';
+const hasApiKeyCredentials = Boolean(apiKeySid || apiKeySecret);
+const hasDirectSmsSender = Boolean(messagingServiceSid || smsFrom);
 
 function requireValue(name, value, pattern) {
   if (!value) {
@@ -126,16 +128,24 @@ async function twilioGet(url, authorization = authHeader()) {
 async function main() {
   requireValue('TWILIO_ACCOUNT_SID', accountSid, /^AC[a-f0-9]{32}$/i);
   requireValue('TWILIO_AUTH_TOKEN', authToken, /^[a-f0-9]{32}$/i);
-  requireValue('TWILIO_API_KEY_SID', apiKeySid, /^SK[a-f0-9]{32}$/i);
-  requireValue('TWILIO_API_KEY_SECRET', apiKeySecret);
-  requireValue('TWILIO_VERIFY_SERVICE_SID', verifyServiceSid, /^VA[a-f0-9]{32}$/i);
+  if (Boolean(apiKeySid) !== Boolean(apiKeySecret)) {
+    throw new Error('TWILIO_API_KEY_SID and TWILIO_API_KEY_SECRET must be configured together');
+  }
+  if (hasApiKeyCredentials) {
+    requireValue('TWILIO_API_KEY_SID', apiKeySid, /^SK[a-f0-9]{32}$/i);
+    requireValue('TWILIO_API_KEY_SECRET', apiKeySecret);
+  }
 
-  if (!messagingServiceSid && !smsFrom) {
-    throw new Error('TWILIO_MESSAGING_SERVICE_SID or TWILIO_SMS_FROM is required for SMS');
+  if (verifyServiceSid) {
+    requireValue('TWILIO_VERIFY_SERVICE_SID', verifyServiceSid, /^VA[a-f0-9]{32}$/i);
   }
 
   if (messagingServiceSid) {
     requireValue('TWILIO_MESSAGING_SERVICE_SID', messagingServiceSid, /^MG[a-f0-9]{32}$/i);
+  }
+
+  if (!verifyServiceSid && !hasDirectSmsSender) {
+    throw new Error('Configure TWILIO_VERIFY_SERVICE_SID or a direct SMS sender for verification');
   }
 
   if (smsFrom) {
@@ -156,7 +166,7 @@ async function main() {
 
   let apiKeyAuthOk = false;
   try {
-    if (messagingServiceSid && apiKeySid && apiKeySecret) {
+    if (messagingServiceSid && hasApiKeyCredentials) {
       const service = await twilioGet(
         `https://messaging.twilio.com/v1/Services/${messagingServiceSid}`,
         apiKeyAuthHeader(),
@@ -166,7 +176,7 @@ async function main() {
       }
     }
 
-    if (verifyServiceSid && apiKeySid && apiKeySecret) {
+    if (verifyServiceSid && hasApiKeyCredentials) {
       const verifyService = await twilioGet(
         `https://verify.twilio.com/v2/Services/${verifyServiceSid}`,
         apiKeyAuthHeader(),
@@ -177,7 +187,7 @@ async function main() {
     apiKeyAuthOk = false;
   }
 
-  if (requireApiKeyAuth && !apiKeyAuthOk) {
+  if (requireApiKeyAuth && (!hasApiKeyCredentials || !apiKeyAuthOk)) {
     throw new Error('Twilio API key does not authenticate against the configured account');
   }
 
@@ -195,13 +205,15 @@ async function main() {
     }
   }
 
-  await twilioGet(`https://verify.twilio.com/v2/Services/${verifyServiceSid}`);
+  if (verifyServiceSid) {
+    await twilioGet(`https://verify.twilio.com/v2/Services/${verifyServiceSid}`);
+  }
 
   console.log('Twilio configuration verified');
   console.log(`Account: ${account.friendly_name || account.sid} (${account.status}, ${account.type})`);
   console.log(`API key auth: ${apiKeyAuthOk ? 'verified' : 'configured but not accepted by Twilio REST auth'}`);
-  console.log(`SMS sender: ${messagingServiceSid ? 'Messaging Service' : 'Twilio number'}`);
-  console.log('Verify OTP: configured');
+  console.log(`SMS sender: ${messagingServiceSid ? 'Messaging Service' : smsFrom ? 'Twilio number' : 'Verify service'}`);
+  console.log(`Verify OTP: ${verifyServiceSid ? 'configured' : 'not configured'}`);
   console.log(`WhatsApp sender: ${whatsappFrom ? 'configured' : 'not configured'}`);
 
   if (String(account.type).toLowerCase() === 'trial') {

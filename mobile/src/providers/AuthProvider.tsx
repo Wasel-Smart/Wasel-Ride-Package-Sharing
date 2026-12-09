@@ -7,7 +7,7 @@ interface AuthContextType {
   loading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, fullName?: string, phone?: string) => Promise<void>;
-  updateUser: (updates: { email?: string; phone?: string; password?: string; name?: string; data?: AuthMetadata }) => Promise<void>;
+  updateUser: (updates: { email?: string; password?: string; name?: string; data?: AuthMetadata }) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signInWithFacebook: () => Promise<void>;
   signInWithPhone: (phone: string) => Promise<{ error?: Error }>;
@@ -15,7 +15,6 @@ interface AuthContextType {
   resetPassword: (email: string) => Promise<{ error?: Error }>;
   changePassword: (newPassword: string) => Promise<{ error?: Error }>;
   updateEmail: (newEmail: string) => Promise<{ error?: Error }>;
-  updatePhone: (newPhone: string) => Promise<{ error?: Error }>;
   signOutAllDevices: () => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -49,7 +48,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (error) throw error;
   }, []);
 
-  const updateUser = useCallback(async (updates: { email?: string; phone?: string; password?: string; name?: string; data?: AuthMetadata }) => {
+  const updateUser = useCallback(async (updates: { email?: string; password?: string; name?: string; data?: AuthMetadata }) => {
     const data: AuthMetadata = { ...(updates.data ?? {}) };
     if (updates.name) data.full_name = updates.name;
 
@@ -59,10 +58,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     if (updates.email) {
       const { error } = await authService.updateEmail(updates.email);
-      if (error) throw error;
-    }
-    if (updates.phone) {
-      const { error } = await authService.updatePhone(updates.phone);
       if (error) throw error;
     }
     if (data && Object.keys(data).length > 0) {
@@ -116,20 +111,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { error: undefined };
   }, []);
 
-  const updatePhone = useCallback(async (newPhone: string) => {
-    const { error } = await authService.updatePhone(newPhone);
-    if (error) throw error;
-    return { error: undefined };
-  }, []);
-
   const signOutAllDevices = useCallback(async () => {
     await authService.signOutAllDevices();
     setUser(null);
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, signIn, signUp, updateUser, signInWithGoogle, signInWithFacebook, signInWithPhone, verifyOtp, resetPassword, changePassword, updateEmail, updatePhone, signOutAllDevices, signOut }),
-    [loading, signIn, signUp, updateUser, signInWithGoogle, signInWithFacebook, signInWithPhone, verifyOtp, resetPassword, changePassword, updateEmail, updatePhone, signOutAllDevices, signOut, user],
+    () => ({ user, loading, signIn, signUp, updateUser, signInWithGoogle, signInWithFacebook, signInWithPhone, verifyOtp, resetPassword, changePassword, updateEmail, signOutAllDevices, signOut }),
+    [loading, signIn, signUp, updateUser, signInWithGoogle, signInWithFacebook, signInWithPhone, verifyOtp, resetPassword, changePassword, updateEmail, signOutAllDevices, signOut, user],
   );
 
   return (

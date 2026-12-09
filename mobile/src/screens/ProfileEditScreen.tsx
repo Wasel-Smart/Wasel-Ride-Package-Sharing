@@ -1,5 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   PremiumPanel,
   PrimaryButton,
@@ -8,10 +10,13 @@ import {
   StateNotice,
 } from '../components/MobilePrimitives';
 import { useAuth } from '../providers/AuthProvider';
+import type { RootStackParamList } from '../navigation/types';
+import { startPhoneVerification } from '../services/phoneVerification';
 import { colors, radii, spacing } from '../theme';
 import { validateEmail, validatePhone } from '../utils/security';
 
 export default function ProfileEditScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { user, updateUser } = useAuth();
   const [name, setName] = useState(user?.user_metadata?.name ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
@@ -28,15 +33,28 @@ export default function ProfileEditScreen() {
     if (phone.trim() && !validatePhone(phone)) { setError('رقم الهاتف غير صحيح.'); return; }
     setLoading(true);
     try {
-      await updateUser({ name, email, phone: phone.trim() || undefined });
+      const phoneChanged = phone.trim() !== (user?.phone ?? '').trim();
+      if (phoneChanged && !phone.trim()) {
+        throw new Error('Phone numbers cannot be removed here. Verify a replacement in Trust Center.');
+      }
+      await updateUser({ name, email });
+      if (phoneChanged) {
+        await startPhoneVerification(phone);
+        Alert.alert(
+          'Verification code sent',
+          'Finish verifying your new phone number in Trust Center.',
+          [{ text: 'Continue', onPress: () => navigation.navigate('TrustCenter') }],
+        );
+      } else {
+        Alert.alert('تم الحفظ', 'تم تحديث الملف الشخصي بنجاح.');
+      }
       setSuccess(true);
-      Alert.alert('تم الحفظ', 'تم تحديث الملف الشخصي بنجاح.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'فشل تحديث الملف الشخصي.');
     } finally {
       setLoading(false);
     }
-  }, [name, email, phone, updateUser]);
+  }, [name, email, phone, updateUser, user?.phone, navigation]);
 
   return (
     <ScreenShell testID="profile-edit-screen">

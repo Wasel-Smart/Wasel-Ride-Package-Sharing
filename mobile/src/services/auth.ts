@@ -337,11 +337,6 @@ export class MobileAuthService {
     return error ? { error } : {};
   }
 
-  async updatePhone(newPhone: string): Promise<{ error?: AuthError }> {
-    const { error } = await this.supabase.auth.updateUser({ phone: newPhone });
-    return error ? { error } : {};
-  }
-
   async updateUser(data: AuthMetadata): Promise<{ error?: AuthError }> {
     const { error } = await this.supabase.auth.updateUser({ data });
     return error ? { error } : {};
