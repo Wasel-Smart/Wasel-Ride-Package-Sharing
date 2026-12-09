@@ -27,7 +27,7 @@ jobs:
 
       - name: Checkout code
         if: steps.release.outputs.publish == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -39,7 +39,7 @@ jobs:
       - name: Generate changelog for release
         if: steps.release.outputs.publish == 'true'
         id: changelog
-        uses: mikepenz/release-changelog-builder-action@v4
+        uses: mikepenz/release-changelog-builder-action@v5
         with:
           configuration: ".github/changelog-config.json"
           toTag: "v${{ steps.package.outputs.current-version}}"
