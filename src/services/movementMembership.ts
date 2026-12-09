@@ -305,7 +305,9 @@ export async function redeemReferralCode(
   });
   if (error) { throw new Error(`Could not redeem referral code: ${error.message}`); }
   // Award credits locally
-  recordMovementActivity('referral_unlocked', null, DEFAULT_POINTS.referral_unlocked, userId);
+  // The RPC awards both participants atomically in Postgres. Update only this
+  // device's snapshot here so a background upsert cannot overwrite those rows.
+  recordMovementActivity('referral_unlocked', null, DEFAULT_POINTS.referral_unlocked);
   return { creditsAwarded: DEFAULT_POINTS.referral_unlocked, referrerCode: code };
 }
 
