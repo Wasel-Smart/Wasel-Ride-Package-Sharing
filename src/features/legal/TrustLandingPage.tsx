@@ -16,8 +16,8 @@ const controls = [
     icon: Lock,
     title: 'Encrypted transport and storage',
     titleAr: 'تشفير النقل والتخزين',
-    detail: 'TLS 1.2+ for all data in transit and AES-256 encryption for sensitive account, wallet, and verification records at rest.',
-    detailAr: 'TLS 1.2+ لجميع البيانات أثناء النقل وتشفير AES-256 للسجلات الحساسة للحساب والمحفظة والتوثيق.',
+    detail: 'Data in transit and at rest is protected by the configured hosting and database controls. This page does not publish a verified algorithm or deployment-specific control statement.',
+    detailAr: 'تحمي ضوابط الاستضافة وقاعدة البيانات البيانات أثناء النقل والتخزين. لا تنشر هذه الصفحة خوارزمية مؤكدة أو تفاصيل ضوابط خاصة بالنشر الحالي.',
     accent: 'var(--primary)',
   },
   {
@@ -32,16 +32,16 @@ const controls = [
     icon: KeyRound,
     title: 'Two-factor protection',
     titleAr: 'حماية التحقق الثنائي',
-    detail: 'Users can enable authenticator-based two-factor authentication with backup codes for account recovery.',
-    detailAr: 'المستخدم بقدر يفعّل التحقق الثنائي عبر تطبيق المصادقة مع أكواد احتياطية لاسترجاع الحساب.',
+    detail: 'Authenticator-based two-factor setup depends on support in the current account environment. Check Security settings for availability.',
+    detailAr: 'يعتمد إعداد التحقق الثنائي عبر تطبيق المصادقة على دعم بيئة الحساب الحالية. راجع إعدادات الأمان لمعرفة مدى التوفر.',
     accent: C.gold,
   },
   {
     icon: Shield,
     title: 'Application security',
     titleAr: 'أمان التطبيق',
-    detail: 'Content Security Policy, HSTS, permissions policy, and rate limiting on all public write routes. Role-based access controls at the backend boundary.',
-    detailAr: 'سياسة أمان المحتوى وHSTS وسياسة الأذونات وتحديد المعدل على جميع مسارات الكتابة العامة. ضوابط وصول قائمة على الأدوار.',
+    detail: 'The application configures browser security headers, request protections, rate limits, and server-side authorization. Coverage depends on the route and deployment.',
+    detailAr: 'يهيئ التطبيق ترويسات أمان المتصفح وحماية الطلبات وتحديد المعدل والتفويض على الخادم. تختلف التغطية حسب المسار وبيئة النشر.',
     accent: C.blueLight,
   },
 ] as const;
@@ -49,26 +49,26 @@ const controls = [
 const complianceItems = [
   {
     icon: ShieldCheck,
-    title: 'GDPR',
+    title: 'Privacy and data rights',
     titleAr: 'الائحة العامة لحماية البيانات',
-    detail: 'Data minimization, purpose limitation, and user rights including access, rectification, erasure, and portability.',
-    detailAr: 'تقليل البيانات وتحديد الغرض وحقوق المستخدم بما في ذلك الوصول والتصحيح والحذف والنقل.',
+    detail: 'Read the Privacy Policy for current data-handling disclosures and available account requests. This page is not a certification statement.',
+    detailAr: 'راجع سياسة الخصوصية لمعرفة إفصاحات معالجة البيانات والطلبات المتاحة للحساب. لا تمثل هذه الصفحة شهادة امتثال.',
     accent: C.green,
   },
   {
     icon: ShieldCheck,
-    title: 'Jordanian Data Protection',
+    title: 'Local regulatory disclosures',
     titleAr: 'قوانين حماية البيانات الأردنية',
-    detail: 'Compliance with local data protection regulations for data collection, processing, and cross-border transfer.',
-    detailAr: 'الامتثال للوائح حماية البيانات المحلية لجمع البيانات ومعالجتها والنقل عبر الحدود.',
+    detail: 'Contact Wasel for current, jurisdiction-specific regulatory information and data-processing terms.',
+    detailAr: 'تواصل مع واصل للحصول على معلومات تنظيمية وشروط معالجة بيانات محدثة ومحددة للولاية القضائية.',
     accent: 'var(--primary)',
   },
   {
     icon: ShieldCheck,
-    title: 'TRC Certified',
+    title: 'Telecommunications licensing',
     titleAr: 'معتمد من هيئة تنظيم قطاع الاتصالات',
-    detail: 'Certified by the Telecommunications Regulatory Commission for mobility and communication services.',
-    detailAr: 'معتمد من هيئة تنظيم قطاع الاتصالات لخدمات التنقل والاتصالات.',
+    detail: 'No TRC certification claim is made here. Contact Wasel for current license or authorization details.',
+    detailAr: 'لا تدعي هذه الصفحة وجود شهادة من هيئة تنظيم قطاع الاتصالات. تواصل مع واصل للحصول على تفاصيل الترخيص أو التفويض الحالي.',
     accent: C.gold,
   },
 ] as const;
@@ -133,26 +133,26 @@ const incidentStepsAr = [
 const dataResidencyItems = [
   {
     icon: Globe2,
-    title: 'Primary region',
-    titleAr: 'المنطقة الأساسية',
-    detail: 'User data is hosted in AWS me-south-1 (Bahrain) with Vercel Edge Network CDN and Supabase Middle East database.',
-    detailAr: 'بيانات المستخدم مستضافة في AWS me-south-1 (البحرين) مع شبكة Vercel Edge وقاعدة بيانات Supabase في الشرق الأوسط.',
+    title: 'Deployment region',
+    titleAr: 'منطقة النشر',
+    detail: 'The current deployment region and data location are not verified or published on this page. Contact Wasel for the current provider-region list.',
+    detailAr: 'لم يتم التحقق من منطقة النشر وموقع البيانات الحاليين أو نشرهما في هذه الصفحة. تواصل مع واصل للحصول على قائمة المناطق الحالية لدى المزوّدين.',
     accent: 'var(--primary)',
   },
   {
     icon: MapPinned,
-    title: 'Future expansion',
-    titleAr: 'التوسع القادم',
-    detail: 'UAE (AWS me-south-1) and Saudi Arabia (AWS me-central-1) are planned with local regulatory alignment.',
-    detailAr: 'الإمارات (AWS me-south-1) والمملكة العربية السعودية (AWS me-central-1) مخطط لهما مع امتثال محلي.',
+    title: 'Regional plans',
+    titleAr: 'الخطط الإقليمية',
+    detail: 'Regional expansion plans and regulatory readiness are not published here.',
+    detailAr: 'لا تنشر هذه الصفحة خطط التوسع الإقليمي أو جاهزية الامتثال التنظيمي.',
     accent: C.gold,
   },
   {
     icon: Lock,
     title: 'Data handling',
     titleAr: 'معالجة البيانات',
-    detail: 'User data stays in the home region. Payment data is tokenized. Analytics are aggregated and anonymized.',
-    detailAr: 'بيانات المستخدم تبقى في المنطقة الأساسية. بيانات الدفع مُرمزّة. التحليلات مجمّعة ومجهولة.',
+    detail: 'Data transfers, retention, and payment-data handling are described in the Privacy Policy and provider terms; contact support for deployment-specific details.',
+    detailAr: 'توضح سياسة الخصوصية وشروط المزوّدين نقل البيانات والاحتفاظ بها ومعالجة بيانات الدفع؛ تواصل مع الدعم للتفاصيل الخاصة بالنشر الحالي.',
     accent: C.green,
   },
 ] as const;
@@ -162,32 +162,32 @@ const subProcessorItems = [
     icon: Server,
     title: 'Supabase',
     titleAr: 'Supabase',
-    detail: 'Authentication, database, and edge functions. Data processed under Supabase privacy policy and DPA.',
-    detailAr: 'مصادقة وقاعدة بيانات ووظائف حافة. تتم المعالجة بموجب سياسة خصوصية Supabase واتفاقية معالجة البيانات.',
+    detail: 'May provide authentication, database, and serverless functions where configured. Processing location depends on the active project configuration.',
+    detailAr: 'قد توفر المصادقة وقاعدة البيانات والوظائف دون خادم عند تهيئتها. يعتمد موقع المعالجة على إعداد المشروع النشط.',
     accent: 'var(--primary)',
   },
   {
     icon: Server,
     title: 'Vercel',
     titleAr: 'Vercel',
-    detail: 'Frontend hosting and edge delivery. No persistent user data stored on Vercel infrastructure.',
-    detailAr: 'استضافة الواجهة وتوصيل الحافة. لا يتم تخزين بيانات مستخدم ثابتة على بنية Vercel.',
+    detail: 'May provide frontend hosting and edge delivery. See the Privacy Policy for applicable provider disclosures and data handling.',
+    detailAr: 'قد توفر استضافة الواجهة وتوصيل الحافة. راجع سياسة الخصوصية لإفصاحات المزوّدين ومعالجة البيانات المنطبقة.',
     accent: C.green,
   },
   {
     icon: Server,
     title: 'Stripe',
     titleAr: 'Stripe',
-    detail: 'Payment processing and payout orchestration. PCI-DSS compliant. Card data never touches Wasel servers.',
-    detailAr: 'معالجة المدفوعات وتنسيق السحب. متوافق مع PCI-DSS. بيانات البطاقة لا تصل أبداً لخوادم واصل.',
+    detail: 'May process payment transactions where enabled. Review the Privacy Policy and payment-provider terms for the applicable data flow.',
+    detailAr: 'قد تعالج معاملات الدفع عند تفعيلها. راجع سياسة الخصوصية وشروط مزوّد الدفع لمعرفة تدفق البيانات المنطبق.',
     accent: C.gold,
   },
   {
     icon: Mail,
     title: 'Twilio / SendGrid',
     titleAr: 'Twilio / SendGrid',
-    detail: 'SMS and email delivery for verification, notifications, and support. Used only for transactional messages.',
-    detailAr: 'توصيل الرسائل النصية والبريد الإلكتروني للتحقق والإشعارات والدعم. يُستخدم فقط للرسائل المعاملاتية.',
+    detail: 'May deliver verification and transactional messages when configured. The active provider depends on the deployment.',
+    detailAr: 'قد توصل رسائل التحقق والرسائل التشغيلية عند تهيئتها. يعتمد المزوّد النشط على بيئة النشر.',
     accent: C.blueLight,
   },
 ] as const;
@@ -197,8 +197,8 @@ const auditItems = [
     icon: ShieldCheck,
     title: 'Production hardening',
     titleAr: 'تصليب الإنتاج',
-    detail: 'CSRF protection, password hashing, RBAC enforcement, and Kubernetes network policies were audited and implemented in 2026.',
-    detailAr: 'حماية CSRF، تجزئة كلمات المرور، تطبيق RBAC، وسياسات شبكة Kubernetes تم تدقيقها وتطبيقها في 2026.',
+    detail: 'The repository includes request-security controls, authorization checks, and CI security workflows. This page does not claim an independent audit.',
+    detailAr: 'يتضمن المستودع ضوابط أمان للطلبات وفحوصات تفويض ومسارات أمان للتكامل المستمر. لا تدعي هذه الصفحة إجراء تدقيق مستقل.',
     accent: C.green,
   },
   {
@@ -213,42 +213,16 @@ const auditItems = [
     icon: Lock,
     title: 'Secrets management',
     titleAr: 'إدارة الأسرار',
-    detail: 'Production secrets are stored in CI secrets, vaults, or deployment environment stores. No secrets in client bundles.',
-    detailAr: 'أسرار الإنتاج مخزنة في أسرار CI أو خزائن أو متاجر بيئة النشر. لا توجد أسرار في حزم العميل.',
+    detail: 'Secret scanning is configured in CI. Deployment secret storage and client-bundle exposure should be verified for each production environment.',
+    detailAr: 'تم تهيئة فحص الأسرار في التكامل المستمر. يجب التحقق من تخزين أسرار النشر وعدم كشفها في حزم العميل لكل بيئة إنتاج.',
     accent: C.gold,
   },
 ] as const;
 
-const statusItems = [
-  {
-    title: 'API gateway',
-    titleAr: 'بوابة API',
-    value: '99.9%',
-    detail: 'p95 < 250ms',
-    accent: C.green,
-  },
-  {
-    title: 'Identity service',
-    titleAr: 'خدمة الهوية',
-    value: '99.95%',
-    detail: 'p95 < 200ms',
-    accent: 'var(--primary)',
-  },
-  {
-    title: 'Ride matching',
-    titleAr: 'مطابقة الرحلات',
-    value: '99.9%',
-    detail: 'p95 < 700ms',
-    accent: C.gold,
-  },
-  {
-    title: 'Payment service',
-    titleAr: 'خدمة الدفع',
-    value: '99.95%',
-    detail: 'p95 < 350ms',
-    accent: C.green,
-  },
-] as const;
+const statusDisclosure = {
+  en: 'Wasel does not currently publish measured uptime or latency figures on this page. Contact support for current service availability or incident information.',
+  ar: 'لا تنشر واصل حالياً أرقاماً مقاسة للتوفر أو زمن الاستجابة في هذه الصفحة. تواصل مع الدعم لمعرفة التوفر الحالي أو معلومات الحوادث.',
+} as const;
 
 export function TrustCenterPage() {
   const { language, dir } = useLanguage();
@@ -326,8 +300,8 @@ export function TrustCenterPage() {
           />
           <MetricCard
             label={ar ? 'الامتثال' : 'Compliance'}
-            value="GDPR + TRC"
-            detail={ar ? 'قوانين محلية ودولية' : 'Local and international regulations'}
+            value={ar ? 'الإفصاحات' : 'Disclosures'}
+            detail={ar ? 'راجع السياسات للحصول على المعلومات الحالية' : 'See policies for current information'}
             accent={C.gold}
             icon={<ShieldCheck size={18} />}
           />
@@ -405,11 +379,11 @@ export function TrustCenterPage() {
         </SectionCard>
 
         <SectionCard
-          title={ar ? 'الامتثال القانوني' : 'Legal Compliance'}
+          title={ar ? 'الخصوصية والمعلومات التنظيمية' : 'Privacy and regulatory information'}
           subtitle={
             ar
-              ? 'الثقة بتزيد لما تكون المتطلبات القانونية سهلة القراءة.'
-              : 'Trust improves when legal expectations are easy to scan.'
+              ? 'راجع الإفصاحات المنشورة واطلب معلومات محدثة عن التراخيص والامتثال.'
+              : 'Review published disclosures and request current licensing or compliance information.'
           }
           icon={<ShieldCheck size={18} color={'var(--primary)'} />}
         >
@@ -611,17 +585,15 @@ export function TrustCenterPage() {
               </div>
               <div style={{ color: 'var(--muted-foreground)', fontSize: TYPE.size.sm, lineHeight: 1.7 }}>
                 {ar
-                  ? 'أرسل تفاصيل الثغرة إلى فريق الأمان لدينا. نرد خلال 72 ساعة ونعمل معك على جدول زمني معقول للإصلاح.'
-                  : 'Send vulnerability details to our security team. We respond within 72 hours and work with you on a reasonable fix timeline.'}
+                  ? 'أرسل تفاصيل الثغرة إلى security@wasel.jo. لا نعلن حالياً عن مدة استجابة مضمونة.'
+                  : 'Email security@wasel.jo with vulnerability details. We do not currently publish a guaranteed response time.'}
               </div>
-              <WaselButton
-                type="button"
-                variant="primary"
-                onClick={() => { void nav('/app/support'); }}
-                style={{ alignSelf: 'flex-start' }}
+              <a
+                href="mailto:security@wasel.jo?subject=Security%20vulnerability%20report"
+                style={{ alignSelf: 'flex-start', color: 'var(--primary)', fontWeight: TYPE.weight.bold }}
               >
-                {ar ? 'افتح الدعم' : 'Open support'}
-              </WaselButton>
+                {ar ? 'راسل فريق الأمان' : 'Email the security team'}
+              </a>
             </div>
             <div
               style={{
@@ -650,8 +622,8 @@ export function TrustCenterPage() {
           title={ar ? 'موقع البيانات' : 'Data residency'}
           subtitle={
             ar
-              ? 'واصل يحترم سيادة البيانات ويخزنها في المنطقة الأقرب للمستخدم.'
-              : 'Wasel respects data sovereignty and stores data in the region closest to the user.'
+              ? 'لم يتم التحقق من مناطق النشر الحالية هنا. اطلب القائمة الحالية من فريق واصل.'
+              : 'Current deployment regions are not verified on this page. Request the current list from Wasel.'
           }
           icon={<Globe2 size={18} color={'var(--primary)'} />}
         >
@@ -778,8 +750,8 @@ export function TrustCenterPage() {
           title={ar ? 'التقييمات الأمنية' : 'Security assessments'}
           subtitle={
             ar
-              ? 'المنصّة تخضع لتدقيقات أمنية منتظمة ومراجعة تبعيات آلية.'
-              : 'The platform undergoes regular security audits and automated dependency review.'
+              ? 'تعرض هذه الصفحة ضوابط المستودع ومسارات التكامل المستمر، ولا تدعي تدقيقاً مستقلاً.'
+              : 'This page describes repository controls and CI workflows; it does not claim an independent audit.'
           }
           icon={<ShieldCheck size={18} color={C.green} />}
         >
@@ -842,8 +814,8 @@ export function TrustCenterPage() {
           title={ar ? 'الموثوقية والتوفر' : 'Reliability and uptime'}
           subtitle={
             ar
-              ? 'نهدف لخدمة متاحة على مدار السنة مع أهداف زمن استجابة واضحة.'
-              : 'We target year-round availability with clear response-time objectives.'
+              ? 'لا ننشر حالياً أرقاماً مقاسة للتوفر أو زمن الاستجابة.'
+              : 'Measured uptime and latency figures are not currently published.'
           }
           icon={<TimerReset size={18} color={C.gold} />}
         >
@@ -854,30 +826,9 @@ export function TrustCenterPage() {
               gap: 12,
             }}
           >
-            {statusItems.map(item => (
-              <div
-                key={item.title}
-                style={{
-                  borderRadius: R.xxl,
-                  border: `1px solid ${item.accent}24`,
-                  background: `radial-gradient(circle at top left, ${item.accent}12, transparent 34%), ${'var(--card)'}`,
-                  boxShadow: SH.md,
-                  padding: SPACE[5],
-                  display: 'grid',
-                  gap: 6,
-                }}
-              >
-                <div style={{ color: 'var(--muted-foreground)', fontSize: TYPE.size.xs, textTransform: 'uppercase', letterSpacing: TYPE.letterSpacing.wide }}>
-                  {ar ? item.titleAr : item.title}
-                </div>
-                <div style={{ color: item.accent, fontSize: TYPE.size.xl, fontWeight: TYPE.weight.ultra }}>
-                  {item.value}
-                </div>
-                <div style={{ color: 'var(--muted-foreground)', fontSize: TYPE.size.sm }}>
-                  {item.detail}
-                </div>
-              </div>
-            ))}
+            <div style={{ color: 'var(--muted-foreground)', fontSize: TYPE.size.sm, lineHeight: 1.7 }}>
+              {ar ? statusDisclosure.ar : statusDisclosure.en}
+            </div>
           </div>
         </SectionCard>
       </div>

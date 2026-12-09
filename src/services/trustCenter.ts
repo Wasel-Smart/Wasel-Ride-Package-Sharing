@@ -2,15 +2,21 @@ import type { WaselUser } from '../contexts/LocalAuth';
 import { getAuthCallbackUrl, resolveAuthRedirectOrigin } from '../utils/env';
 import { supabase } from '../utils/supabase/client';
 import { requestEdgeJson, runBackendWorkflow } from './backendWorkflow';
-import {
-  enableDirectTrustDriverMode,
-  submitDirectTrustDriverDocuments,
-} from './directSupabase';
+import { enableDirectTrustDriverMode } from './directSupabase';
 import { buildFallbackTrustCenterStatus, type ReviewHistoryItem, type TrustCenterStatus } from './trustCenterModel';
 
 function toErrorMessage ( error: unknown ): string {
   if ( error instanceof Error ) { return error.message; }
   return 'Trust Center request failed.';
+}
+
+export function isTrustPreviewMode ( user?: WaselUser | null ): user is WaselUser {
+  if ( !user ) { return false; }
+  // `local` is an E2E-only session marker, intentionally excluded from the
+  // production WaselUser type. Keep preview fallback support for that marker
+  // without widening the auth model and accidentally treating it as a real mode.
+  const backendMode = ( user as unknown as { backendMode?: string } ).backendMode;
+  return backendMode === 'demo' || backendMode === 'local';
 }
 
 async function getTrustUserId (): Promise<string> {
@@ -47,7 +53,7 @@ export interface DriverDocumentsPayload {
 
 export async function getTrustCenterStatus ( user?: WaselUser | null ): Promise<TrustCenterStatus> {
   if ( !supabase ) {
-    if ( user?.backendMode === 'demo' ) { return buildFallbackTrustCenterStatus( user ); }
+    if ( isTrustPreviewMode( user ) ) { return buildFallbackTrustCenterStatus( user ); }
     throw new Error( 'Live Trust Center is unavailable because Supabase is not initialised.' );
   }
 
@@ -56,12 +62,12 @@ export async function getTrustCenterStatus ( user?: WaselUser | null ): Promise<
     const result = await supabase.auth.getSession();
     session = result.data?.session ?? null;
   } catch {
-    if ( user?.backendMode === 'demo' ) { return buildFallbackTrustCenterStatus( user ); }
+    if ( isTrustPreviewMode( user ) ) { return buildFallbackTrustCenterStatus( user ); }
     throw new Error( 'Unable to verify your live session. Please sign in again.' );
   }
 
   if ( !session ) {
-    if ( user?.backendMode === 'demo' ) { return buildFallbackTrustCenterStatus( user ); }
+    if ( isTrustPreviewMode( user ) ) { return buildFallbackTrustCenterStatus( user ); }
     throw new Error( 'Not authenticated. Live driver status cannot be verified.' );
   }
 
@@ -75,16 +81,17 @@ export async function getTrustCenterStatus ( user?: WaselUser | null ): Promise<
   } catch ( error ) {
     // Never substitute cached client state for the live compliance decision.
     // In production, an unavailable status endpoint must remain visibly unknown.
-    if ( user?.backendMode === 'demo' ) {
+    if ( isTrustPreviewMode( user ) ) {
       return buildFallbackTrustCenterStatus( user );
     }
     throw new Error( toErrorMessage( error ), { cause: error } );
   }
 }
 
-export async function fetchReviewHistory (): Promise<ReviewHistoryItem[]> {
+export async function fetchReviewHistory ( user?: WaselUser | null ): Promise<ReviewHistoryItem[]> {
   if ( !supabase ) {
-    return [];
+    if ( isTrustPreviewMode( user ) ) { return []; }
+    throw new Error( 'Live Trust Center review history is unavailable because Supabase is not initialised.' );
   }
 
   let session;
@@ -92,23 +99,24 @@ export async function fetchReviewHistory (): Promise<ReviewHistoryItem[]> {
     const result = await supabase.auth.getSession();
     session = result.data?.session ?? null;
   } catch {
-    return [];
+    if ( isTrustPreviewMode( user ) ) { return []; }
+    throw new Error( 'Unable to verify your live session. Please sign in again.' );
   }
 
   if ( !session ) {
-    return [];
+    if ( isTrustPreviewMode( user ) ) { return []; }
+    throw new Error( 'Not authenticated. Live review history cannot be verified.' );
   }
 
-  try {
-    const payload = await requestEdgeJson<{ items: ReviewHistoryItem[] }>( {
-      path: '/v1/trust/review-history',
-      authMode: 'required',
-      operation: 'Trust Center review history',
-    } );
-    return payload.items ?? [];
-  } catch {
-    return [];
+  const payload = await requestEdgeJson<{ items: ReviewHistoryItem[] }>( {
+    path: '/v1/trust/review-history',
+    authMode: 'required',
+    operation: 'Trust Center review history',
+  } );
+  if ( !Array.isArray( payload.items ) ) {
+    throw new Error( 'Trust Center review history returned an invalid response.' );
   }
+  return payload.items;
 }
 
 export async function startTrustPhoneVerification ( payload: StartPhoneVerificationPayload ) {
@@ -199,7 +207,9 @@ export async function submitTrustDriverDocuments ( payload: DriverDocumentsPaylo
   }>( {
     operation: 'Driver documents submission',
     authMode: 'required',
-    fallbackPolicy: 'always',
+    // Document review changes multiple canonical records and must follow the
+    // same server-side workflow as every other production submission.
+    fallbackPolicy: 'never',
     operationType: 'write',
     edge: context =>
       requestEdgeJson( {
@@ -210,7 +220,6 @@ export async function submitTrustDriverDocuments ( payload: DriverDocumentsPaylo
         context,
         operation: 'Driver documents submission',
       } ),
-    fallback: context => submitDirectTrustDriverDocuments( context.userId ?? '', payload ),
   } );
 
   return response;

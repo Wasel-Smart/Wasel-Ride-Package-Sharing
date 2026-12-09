@@ -38,6 +38,7 @@ import {
   handleSetPushPreference,
 } from './_handlers/notifications.ts';
 import { handleSubmitReview } from './_handlers/reviews.ts';
+import { handleGetTrustReviewHistory } from './_handlers/trust.ts';
 import {
   handleStripeWebhook, handleCliqWebhook, handleResendWebhook, handleTwilioWebhook, handleSendSmsHook } from './_handlers/webhooks.ts';
 import { logEvent, logHttpRequest } from './_shared/observability.ts';
@@ -479,6 +480,12 @@ const ROUTES: RouteDescriptor[] = [
     methods: [ 'GET' ],
     test: ( path ) => path === '/trust/status',
     handle: ( request ) => handleGetTrustStatus( request ),
+  },
+  {
+    id: 'trust-review-history',
+    methods: [ 'GET' ],
+    test: ( path ) => path === '/trust/review-history',
+    handle: ( request ) => handleGetTrustReviewHistory( request ),
   },
   {
     id: 'trust-phone-start',

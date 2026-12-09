@@ -7,6 +7,8 @@ function statusStyle(status: ReviewHistoryItem['status']) {
       return { bg: C.greenDim, color: C.green, border: `${C.green}33` };
     case 'rejected':
       return { bg: 'color-mix(in srgb, var(--destructive) 14%, transparent)', color: 'var(--destructive)', border: `${'var(--destructive)'}33` };
+    case 'expired':
+      return { bg: 'color-mix(in srgb, var(--destructive) 14%, transparent)', color: 'var(--destructive)', border: `${'var(--destructive)'}33` };
     default:
       return { bg: C.goldDim, color: C.gold, border: `${C.gold}33` };
   }
@@ -128,7 +130,9 @@ export function ReviewTimeline({ items, t }: { items: ReviewHistoryItem[]; t: (k
                 ? t('trustCenterExpanded.reviewHistoryPending')
                 : item.status === 'approved'
                   ? t('trustCenterExpanded.reviewHistoryApproved')
-                  : t('trustCenterExpanded.reviewHistoryRejected')}
+                  : item.status === 'expired'
+                    ? t('trustCenterExpanded.reviewHistoryExpired')
+                    : t('trustCenterExpanded.reviewHistoryRejected')}
             </div>
           </div>
         );

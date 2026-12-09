@@ -1,10 +1,6 @@
-import { API_URL, publicAnonKey } from './api-resolver';
-import {
-  checkSupabaseConnection,
-  supabase as supabaseClient,
-} from '../../utils/supabase/client';
+import { API_URL } from './api-resolver';
 import { circuitBreakers, CircuitState } from '../../utils/circuitBreaker';
-import { createEdgeHeaders } from './edge-headers';
+import { createEdgeHealthHeaders } from './edge-headers';
 
 export type BackendStatus = 'unknown' | 'healthy' | 'degraded' | 'offline';
 
@@ -18,8 +14,8 @@ export interface AvailabilitySnapshot {
 
 type AvailabilityListener = (snapshot: AvailabilitySnapshot) => void;
 
-let edgeFunctionAvailable = Boolean(supabaseClient || API_URL);
-let backendStatus: BackendStatus = supabaseClient ? 'unknown' : 'degraded';
+let edgeFunctionAvailable = Boolean(API_URL);
+let backendStatus: BackendStatus = API_URL ? 'unknown' : 'degraded';
 let lastCheckedAt: number | null = null;
 let loggedLocalHealthBypass = false;
 const availabilityListeners = new Set<AvailabilityListener>();
@@ -55,15 +51,30 @@ function shouldPreferDirectSupabaseHealth(): boolean {
 }
 
 async function markSupabaseHealth(): Promise<boolean> {
-  if (!supabaseClient) {
+  if (!API_URL) {
     setEdgeFunctionAvailability(false);
     setBackendStatus(getNetworkOnline() ? 'degraded' : 'offline');
     return false;
   }
 
-  const healthy = await checkSupabaseConnection(true).catch(() => false);
-  setEdgeFunctionAvailability(healthy);
-  setBackendStatus(healthy ? 'healthy' : getNetworkOnline() ? 'degraded' : 'offline');
+  // getSession() only reads the locally cached auth session; it is not a
+  // network health check. Probe the actual secure Edge API instead.
+  let healthy = false;
+  try {
+    const response = await fetch(`${API_URL}/health`, {
+      signal: AbortSignal.timeout(8_000),
+      headers: createEdgeHealthHeaders(),
+    });
+    healthy = response.ok;
+  } catch {
+    healthy = false;
+  }
+  if (healthy) {
+    markBackendHealthy();
+  } else {
+    setEdgeFunctionAvailability(false);
+    setBackendStatus(getNetworkOnline() ? 'degraded' : 'offline');
+  }
   return healthy;
 }
 
@@ -120,6 +131,17 @@ function setBackendStatus(nextStatus: BackendStatus): void {
 
 export { setBackendStatus };
 
+function markBackendHealthy(): void {
+  // Health checks bypass the API breaker and can safely release it after the
+  // live backend has recovered, without waiting for an unrelated request.
+  const breaker = circuitBreakers.get('api-calls');
+  if (breaker.getState() !== CircuitState.CLOSED) {
+    breaker.reset();
+  }
+  setEdgeFunctionAvailability(true);
+  setBackendStatus('healthy');
+}
+
 export function getAvailabilitySnapshot(): AvailabilitySnapshot {
   return buildAvailabilitySnapshot();
 }
@@ -172,7 +194,7 @@ export async function probeBackendHealth(timeout = 8_000): Promise<AvailabilityS
     return buildAvailabilitySnapshot();
   }
 
-  if (!API_URL || !publicAnonKey || shouldPreferDirectSupabaseHealth()) {
+  if (!API_URL || shouldPreferDirectSupabaseHealth()) {
     await markSupabaseHealth();
     return buildAvailabilitySnapshot();
   }
@@ -180,12 +202,11 @@ export async function probeBackendHealth(timeout = 8_000): Promise<AvailabilityS
   try {
     const response = await fetch(`${API_URL}/health`, {
       signal: AbortSignal.timeout(timeout),
-      headers: createEdgeHeaders(),
+      headers: createEdgeHealthHeaders(),
     });
 
     if (response.ok) {
-      setEdgeFunctionAvailability(true);
-      setBackendStatus('healthy');
+      markBackendHealthy();
     } else if (!(await markSupabaseHealth())) {
       setEdgeFunctionAvailability(false);
       setBackendStatus('degraded');
@@ -206,7 +227,7 @@ export async function warmUpServer(): Promise<void> {
     return;
   }
 
-  if (!API_URL || !publicAnonKey || shouldPreferDirectSupabaseHealth()) {
+  if (!API_URL || shouldPreferDirectSupabaseHealth()) {
     serverWarm = await markSupabaseHealth();
     return;
   }
@@ -216,13 +237,12 @@ export async function warmUpServer(): Promise<void> {
   try {
     const response = await fetch(`${API_URL}/health`, {
       signal: AbortSignal.timeout(12_000),
-      headers: createEdgeHeaders(),
+      headers: createEdgeHealthHeaders(),
     });
 
     if (response.ok) {
       serverWarm = true;
-      setEdgeFunctionAvailability(true);
-      setBackendStatus('healthy');
+      markBackendHealthy();
       return;
     }
   } catch {

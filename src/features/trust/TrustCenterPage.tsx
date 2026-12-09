@@ -44,6 +44,7 @@ import {
   enableTrustDriverMode,
   fetchReviewHistory,
   getTrustCenterStatus,
+  isTrustPreviewMode,
   resendTrustEmailConfirmation,
   startTrustPhoneVerification,
   submitTrustDriverDocuments,
@@ -135,7 +136,9 @@ function getNextTrustStepDetail (
   t: ( key: string ) => string,
 ): string {
   if ( !status?.nextStepId ) {
-    return t( 'trustCenterExpanded.allCapabilitiesReady' );
+    return status
+      ? t( 'trustCenterExpanded.allCapabilitiesReady' )
+      : t( 'trustCenterExpanded.statusUnavailable' );
   }
 
   switch ( status.nextStepId ) {
@@ -164,6 +167,7 @@ export default function TrustCenterPage () {
   const walletRef = useRef<HTMLDivElement | null>( null );
 
   const [ trustStatus, setTrustStatus ] = useState<TrustCenterStatus | null>( null );
+  const [ statusError, setStatusError ] = useState<string | null>( null );
   const [ statusLoading, setStatusLoading ] = useState( false );
   const [ initialLoading, setInitialLoading ] = useState( true );
   const [ actionKey, setActionKey ] = useState<string | null>( null );
@@ -179,13 +183,15 @@ export default function TrustCenterPage () {
   }>( { open: false, title: '', description: '', onConfirm: () => { } } );
   const [ validationErrors, setValidationErrors ] = useState<Record<string, string | null>>( {} );
   const [ reviewHistory, setReviewHistory ] = useState<ReviewHistoryItem[]>( [] );
+  const [ reviewHistoryError, setReviewHistoryError ] = useState<string | null>( null );
+  const [ reviewHistoryLoading, setReviewHistoryLoading ] = useState( false );
   const [ onboardingDismissed, setOnboardingDismissed ] = useState( false );
   const [ pendingSync, setPendingSync ] = useState( false );
   const [ driverActionError, setDriverActionError ] = useState<string | null>( null );
   const previousStatusRef = useRef<TrustCenterStatus | null>( null );
 
   const fallbackStatus = useMemo(
-    () => ( user ? buildFallbackTrustCenterStatus( user ) : null ),
+    () => ( isTrustPreviewMode( user ) ? buildFallbackTrustCenterStatus( user! ) : null ),
     [ user ],
   );
   const effectiveStatus = trustStatus ?? fallbackStatus;
@@ -209,13 +215,21 @@ export default function TrustCenterPage () {
     try {
       const nextStatus = await getTrustCenterStatus( user );
       setTrustStatus( nextStatus );
+      setStatusError( null );
       previousStatusRef.current = nextStatus;
     } catch ( error ) {
-      const fallback = buildFallbackTrustCenterStatus( user );
-      setTrustStatus( fallback );
-      previousStatusRef.current = fallback;
+      setStatusError( toErrorMessage( error ) );
+      if ( isTrustPreviewMode( user ) ) {
+        const fallback = buildFallbackTrustCenterStatus( user );
+        setTrustStatus( fallback );
+        previousStatusRef.current = fallback;
+      } else {
+        // Live verification must come from the secure backend, never cached profile flags.
+        setTrustStatus( null );
+        previousStatusRef.current = null;
+      }
       if ( !silent ) {
-        console.warn( '[Trust Center] Using fallback status:', error );
+        console.warn( '[Trust Center] Live status unavailable:', error );
       }
     } finally {
       if ( !silent ) { setStatusLoading( false ); }
@@ -224,13 +238,19 @@ export default function TrustCenterPage () {
   }, [ user ] );
 
   const loadReviewHistory = useCallback( async () => {
+    setReviewHistoryError( null );
+    setReviewHistoryLoading( true );
     try {
-      const items = await fetchReviewHistory();
+      const items = await fetchReviewHistory( user );
       setReviewHistory( items );
-    } catch {
+      setReviewHistoryError( null );
+    } catch ( error ) {
       setReviewHistory( [] );
+      setReviewHistoryError( toErrorMessage( error ) );
+    } finally {
+      setReviewHistoryLoading( false );
     }
-  }, [] );
+  }, [ user ] );
 
   const emailBadge = useMemo(
     () => getStepBadge( effectiveStatus?.steps.email.state ?? 'not_started', t ),
@@ -244,8 +264,10 @@ export default function TrustCenterPage () {
   useEffect( () => {
     if ( !user ) {
       setTrustStatus( null );
+      setStatusError( null );
       setInitialLoading( false );
       setReviewHistory( [] );
+      setReviewHistoryError( null );
       return;
     }
     setInitialLoading( true );
@@ -270,22 +292,30 @@ export default function TrustCenterPage () {
     {
       title: t( 'trustCenterExpanded.postRides' ),
       icon: <BadgeCheck size={ 18 } />,
-      gate: evaluateTrustCapability( user, 'offer_ride' ),
+      gate: statusError && !isTrustPreviewMode( user )
+        ? { allowed: false, reason: null, recommendation: null }
+        : evaluateTrustCapability( user, 'offer_ride' ),
     },
     {
       title: t( 'trustCenterExpanded.carryPackages' ),
       icon: <Package size={ 18 } />,
-      gate: evaluateTrustCapability( user, 'carry_packages' ),
+      gate: statusError && !isTrustPreviewMode( user )
+        ? { allowed: false, reason: null, recommendation: null }
+        : evaluateTrustCapability( user, 'carry_packages' ),
     },
     {
       title: t( 'trustCenterExpanded.receivePayouts' ),
       icon: <Wallet size={ 18 } />,
-      gate: evaluateTrustCapability( user, 'receive_payouts' ),
+      gate: statusError && !isTrustPreviewMode( user )
+        ? { allowed: false, reason: null, recommendation: null }
+        : evaluateTrustCapability( user, 'receive_payouts' ),
     },
     {
       title: t( 'trustCenterExpanded.prioritySupport' ),
       icon: <Headphones size={ 18 } />,
-      gate: evaluateTrustCapability( user, 'priority_support' ),
+      gate: statusError && !isTrustPreviewMode( user )
+        ? { allowed: false, reason: null, recommendation: null }
+        : evaluateTrustCapability( user, 'priority_support' ),
     },
   ];
   const unlockedCount = capabilityRows.filter( item => item.gate.allowed ).length;
@@ -301,12 +331,17 @@ export default function TrustCenterPage () {
           : walletStep?.meta.walletStatus === 'unavailable'
             ? { label: t( 'trustCenterExpanded.unavailable' ), color: 'var(--destructive)' }
             : { label: t( 'trustCenterExpanded.active' ), color: C.green };
-  const heroAccent = effectiveStatus?.blockedSteps.length
+  const liveStatusUnknown = Boolean( statusError && !isTrustPreviewMode( user ) );
+  const heroAccent = liveStatusUnknown
+    ? 'var(--destructive)'
+    : effectiveStatus?.blockedSteps.length
     ? 'var(--destructive)'
     : effectiveStatus?.nextStepId
       ? 'var(--primary)'
       : C.green;
-  const heroLabel = effectiveStatus?.blockedSteps.length
+  const heroLabel = liveStatusUnknown
+    ? t( 'trustCenterExpanded.statusUnknown' )
+    : effectiveStatus?.blockedSteps.length
     ? t( 'trustCenterExpanded.needsReview' )
     : effectiveStatus?.nextStepId
       ? t( 'trustCenterExpanded.actionNeeded' )
@@ -514,6 +549,19 @@ export default function TrustCenterPage () {
   return (
     <PageShell maxWidth={ 880 } dir={ ar ? 'rtl' : 'ltr' }>
       <div style={ { paddingInline: SPACE[ 4 ] } } aria-live="polite">
+        { statusError && !isTrustPreviewMode( user ) ? (
+          <div style={ { marginBlock: SPACE[ 3 ] } }>
+            <FailureNotice message={ t( 'trustCenterExpanded.statusUnavailable' ) } />
+            <WaselButton
+              onClick={ () => { void reloadTrustStatus(); } }
+              loading={ statusLoading }
+              disabled={ statusLoading }
+              variant="outline"
+            >
+              { t( 'trustCenterExpanded.refreshStatus' ) }
+            </WaselButton>
+          </div>
+        ) : null }
         { initialLoading && !trustStatus ? (
           <TrustSkeleton />
         ) : (
@@ -532,7 +580,7 @@ export default function TrustCenterPage () {
               aria-hidden="true"
               style={ {
                 position: 'relative',
-                marginBottom: -SPACE[ 6 ],
+                marginBottom: '-24px',
                 pointerEvents: 'none',
               } }
             >
@@ -1226,7 +1274,20 @@ export default function TrustCenterPage () {
               subtitle={ t( 'trustCenterExpanded.reviewHistorySubtitle' ) }
               icon={ <Activity size={ 16 } color={ 'var(--primary)' } /> }
             >
-              <ReviewTimeline items={ reviewHistory } t={ t } />
+              { reviewHistoryError ? (
+                <div style={ { marginBottom: SPACE[ 3 ] } }>
+                  <FailureNotice message={ t( 'trustCenterExpanded.reviewHistoryUnavailable' ) } />
+                  <WaselButton
+                    onClick={ () => { void loadReviewHistory(); } }
+                    loading={ reviewHistoryLoading }
+                    disabled={ reviewHistoryLoading }
+                    variant="outline"
+                  >
+                    { t( 'trustCenterExpanded.retryButton' ) }
+                  </WaselButton>
+                </div>
+              ) : null }
+              { reviewHistoryError ? null : <ReviewTimeline items={ reviewHistory } t={ t } /> }
             </SectionCard>
 
             <SectionCard

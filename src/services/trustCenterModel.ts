@@ -32,7 +32,7 @@ export interface WalletStandingStepMeta {
 export interface ReviewHistoryItem {
   id: string;
   type: 'driver_documents';
-  status: 'pending' | 'approved' | 'rejected';
+  status: 'pending' | 'approved' | 'rejected' | 'expired';
   submittedAt: string;
   reviewedAt: string | null;
   failureReason: string | null;

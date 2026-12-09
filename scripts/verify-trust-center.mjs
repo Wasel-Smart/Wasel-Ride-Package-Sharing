@@ -55,14 +55,14 @@ checks.forEach(({ name, path }) => {
 console.log('\n📋 Route Configuration:');
 console.log('   Primary: /app/trust');
 console.log('   Legacy:  /trust → /app/trust');
-console.log('   Port:    3002 (default dev server)');
+console.log('   Port:    Use the port configured by the project dev server.');
 
 console.log('\n🧪 Run Tests:');
-console.log('   npm run test:e2e tests/e2e/trust-center.spec.ts');
+console.log('   npm run test:e2e -- tests/e2e/trust-center.spec.ts');
 
 console.log('\n🚀 Start Dev Server:');
 console.log('   npm run dev');
-console.log('   Navigate to: http://127.0.0.1:3002/app/trust');
+console.log('   Navigate to: <dev-server-origin>/app/trust');
 
 if (allPassed) {
   console.log('\n✨ All Trust Center components are properly configured!\n');

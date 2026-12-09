@@ -89,6 +89,42 @@ export async function handleGetTrustStatus ( request: Request ) {
   }
 }
 
+export async function handleGetTrustReviewHistory ( request: Request ) {
+  const auth = await authenticateRequest( request );
+  if ( 'error' in auth ) {return auth.error;}
+
+  const { data, error } = await auth.admin
+    .from( 'verification_records' )
+    .select( 'verification_id, document_status, verification_timestamp, updated_at, provider_reference, document_reference, failure_reason' )
+    .eq( 'user_id', auth.canonicalUser.id )
+    .eq( 'provider_reference', 'driver_documents' )
+    .order( 'verification_timestamp', { ascending: false } )
+    .limit( 50 );
+
+  if ( error ) {
+    logPhoneActionFailure( 'trust/review-history', error );
+    return json( { error: 'Trust Center review history is temporarily unavailable.' }, 502 );
+  }
+
+  const items = ( data ?? [] ).map( record => {
+    const rawStatus = String( record.document_status ?? 'pending' );
+    const status = rawStatus === 'verified' ? 'approved' : rawStatus;
+    const isReviewed = status !== 'pending';
+    return {
+      id: String( record.verification_id ),
+      type: 'driver_documents' as const,
+      status: status === 'expired' ? 'expired' as const : status === 'rejected' ? 'rejected' as const : status === 'approved' ? 'approved' as const : 'pending' as const,
+      submittedAt: String( record.verification_timestamp ?? record.updated_at ?? '' ),
+      reviewedAt: isReviewed ? String( record.updated_at ?? '' ) || null : null,
+      failureReason: record.failure_reason ? String( record.failure_reason ) : null,
+      providerReference: record.provider_reference ? String( record.provider_reference ) : null,
+      documentReference: record.document_reference ? String( record.document_reference ) : null,
+    };
+  } );
+
+  return json( { items } );
+}
+
 export async function handleStartPhoneVerification ( request: Request ) {
   try {
     return await startPhoneVerification( request );

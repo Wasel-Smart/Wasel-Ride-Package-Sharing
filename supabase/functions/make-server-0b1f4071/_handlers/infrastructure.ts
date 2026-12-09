@@ -7,6 +7,7 @@ import {
     STRIPE_WASEL_PLUS_PRICE_ID,
     STRIPE_WEBHOOK_SECRET,
     deliveryEnv,
+    getAdminClient,
     getWorkerSecret,
     hasTwilioVerifyRuntime,
     hasWorkerAccess,
@@ -17,8 +18,25 @@ import {
 } from '../_shared/request-security.ts';
 
 
-export function handleHealth ( request: Request ) {
+export async function handleHealth ( request: Request ) {
   const publicPayload = buildPublicHealthPayload( SERVICE_NAME );
+
+  // The public health route gates recovery from the frontend's API circuit
+  // breaker, so it must verify the dependency required by secure workflows,
+  // not merely that this Edge Function process is alive.
+  try {
+    const { error } = await getAdminClient().from( 'users' ).select( 'id' ).limit( 1 );
+    if ( error ) { throw error; }
+  } catch ( error ) {
+    console.error( '[health] Database dependency unavailable', {
+      message: error instanceof Error ? error.message : String( error ),
+    } );
+    return json( { ok: false, service: SERVICE_NAME, dependencies: { database: 'unavailable' } }, 503 );
+  }
+  const readyPayload = {
+    ...publicPayload,
+    dependencies: { database: 'available' },
+  };
 
   const emailConfigured = Boolean( deliveryEnv.resendApiKey && deliveryEnv.resendFromEmail ) ||
     Boolean( deliveryEnv.sendgridApiKey && deliveryEnv.sendgridFromEmail );
@@ -46,11 +64,11 @@ export function handleHealth ( request: Request ) {
   }
 
   if ( !RUNTIME_ADMIN_ENABLED || !hasWorkerAccess( request ) ) {
-    return json( publicPayload );
+    return json( readyPayload );
   }
 
   return json( {
-    ...publicPayload,
+    ...readyPayload,
     runtimeAdminEnabled: true,
     twoFactor: {
       enabled: true,

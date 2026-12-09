@@ -1,7 +1,7 @@
 import { API_URL } from './api-resolver';
 import { getConfig } from '../../utils/env';
 import { validateApiUrl } from '../../utils/sanitization';
-import { circuitBreakers } from '../../utils/circuitBreaker';
+import { circuitBreakers, isCircuitBreakerOpenError } from '../../utils/circuitBreaker';
 import { addCSRFHeader } from '../../utils/csrf';
 import { supabase as supabaseClient } from '../../utils/supabase/client';
 import {
@@ -9,6 +9,7 @@ import {
   setEdgeFunctionAvailability,
   getNetworkOnline,
   setBackendStatus,
+  probeBackendHealth,
 } from './availability';
 
 export interface FetchWithRetryOptions extends RequestInit {
@@ -147,7 +148,24 @@ export async function fetchWithRetry(
     }
   };
 
-  return breaker.execute(executeFetch);
+  try {
+    return await breaker.execute(executeFetch);
+  } catch (error) {
+    if (!(isCircuitBreakerOpenError(error) && getNetworkOnline())) {
+      throw error;
+    }
+
+    // The API breaker may be open from older transient failures. Probe the
+    // secure backend once before failing this request; a successful database
+    // health check resets the breaker and lets this request perform one real
+    // route attempt. If health is still degraded, preserve the existing
+    // fail-fast behavior and leave the breaker open.
+    const health = await probeBackendHealth();
+    if (health.backendStatus !== 'healthy') {
+      throw error;
+    }
+    return breaker.execute(executeFetch);
+  }
 }
 
 const RETRYABLE_STATUS_CODES = [502, 503, 504];
