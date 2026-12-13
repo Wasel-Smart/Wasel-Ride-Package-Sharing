@@ -24,8 +24,17 @@ BEGIN
   ) OR NOT EXISTS (
     SELECT 1 FROM information_schema.columns
     WHERE table_schema = 'public' AND table_name = 'drivers' AND column_name = 'user_id'
+  ) OR NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint c
+    JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey)
+    WHERE c.conrelid = 'public.drivers'::regclass
+      AND c.conname = 'drivers_id_fkey'
+      AND c.contype = 'f'
+      AND c.confrelid = 'public.users'::regclass
+      AND a.attname = 'id'
   ) THEN
-    RAISE EXCEPTION 'public.drivers is missing its canonical identity columns';
+    RAISE EXCEPTION 'public.drivers identity schema is not reconciled';
   END IF;
 
   INSERT INTO driver_identity_compat_smoke (user_id)
