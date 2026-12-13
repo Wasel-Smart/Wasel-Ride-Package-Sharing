@@ -726,8 +726,23 @@ export async function authenticateRequest ( request: Request ): Promise<AuthResu
     try {
       canonicalUser = await ensureCanonicalUserForAuth( admin, authData.user as unknown as Record<string, unknown> ) as CanonicalUserRow;
     } catch ( createError ) {
-      console.error( '[auth] auto-create canonical user failed', createError );
-      return { error: json( { error: 'Unable to create your user profile. Please try again.' }, 500 ) };
+      const traceId = crypto.randomUUID();
+      const failure = createError as { code?: unknown; message?: unknown; details?: unknown; hint?: unknown };
+      // Keep identity and provider data out of logs while preserving the
+      // Postgres error code and operation details needed to diagnose failures.
+      console.error( '[auth] auto-create canonical user failed', {
+        traceId,
+        code: typeof failure?.code === 'string' ? failure.code : undefined,
+        message: typeof failure?.message === 'string' ? failure.message : String( createError ),
+        details: typeof failure?.details === 'string' ? failure.details : undefined,
+        hint: typeof failure?.hint === 'string' ? failure.hint : undefined,
+      } );
+      return {
+        error: json(
+          { error: 'Unable to create your user profile. Please try again.', code: 'PROFILE_BOOTSTRAP_FAILED', traceId },
+          500,
+        ),
+      };
     }
     if ( !canonicalUser ) {
       return { error: json( { error: 'Canonical user profile was not found' }, 404 ) };
@@ -1012,6 +1027,86 @@ export async function ensureCanonicalUserForAuth (
   if ( selectError ) {throw selectError;}
   if ( existing ) {return existing;}
 
+  // Older canonical rows can have the auth UUID in `id` while `auth_user_id`
+  // is still NULL. authenticateRequest already supports that legacy shape;
+  // profile bootstrap must reconcile it instead of attempting a duplicate-PK
+  // insert and reporting that the user's profile cannot be created.
+  const { data: legacyRow, error: legacyLookupError } = await admin
+    .from( 'users' )
+    .select( '*' )
+    .eq( 'id', authUserId )
+    .maybeSingle();
+  if ( legacyLookupError ) {throw legacyLookupError;}
+  if ( legacyRow ) {
+    if ( legacyRow.auth_user_id && legacyRow.auth_user_id !== authUserId ) {
+      throw new Error( 'Canonical profile is linked to a different authentication account.' );
+    }
+    if ( !legacyRow.auth_user_id ) {
+      const { data: linkedRow, error: linkError } = await admin
+        .from( 'users' )
+        .update( { auth_user_id: authUserId } )
+        .eq( 'id', authUserId )
+        .is( 'auth_user_id', null )
+        .select( '*' )
+        .maybeSingle();
+      if ( linkError ) {throw linkError;}
+      if ( linkedRow ) {return linkedRow;}
+
+      // Another request may have linked it between the lookup and update.
+      const { data: linkedByConcurrentRequest, error: concurrentLookupError } = await admin
+        .from( 'users' )
+        .select( '*' )
+        .eq( 'auth_user_id', authUserId )
+        .maybeSingle();
+      if ( concurrentLookupError ) {throw concurrentLookupError;}
+      if ( linkedByConcurrentRequest ) {return linkedByConcurrentRequest;}
+      throw new Error( 'Canonical profile changed while it was being linked.' );
+    }
+    return legacyRow;
+  }
+
+  // OAuth can return a valid, email-verified identity whose older canonical
+  // profile predates auth_user_id (for example a row written by an earlier
+  // signup path). Recover that exact identity by verified email before trying
+  // an INSERT that would otherwise fail on users_email_key. Never claim a row
+  // already linked to another auth account, and never use an unverified email.
+  const emailIsVerified = Boolean( authUser.email_confirmed_at || authUser.confirmed_at );
+  if ( emailIsVerified && authUser.email ) {
+    const { data: emailRow, error: emailLookupError } = await admin
+      .from( 'users' )
+      .select( '*' )
+      .eq( 'email', email )
+      .maybeSingle();
+    if ( emailLookupError ) {throw emailLookupError;}
+    if ( emailRow ) {
+      if ( emailRow.auth_user_id && emailRow.auth_user_id !== authUserId ) {
+        throw new Error( 'Verified email is already linked to another authentication account.' );
+      }
+      if ( !emailRow.auth_user_id ) {
+        const { data: linkedEmailRow, error: emailLinkError } = await admin
+          .from( 'users' )
+          .update( { auth_user_id: authUserId } )
+          .eq( 'id', emailRow.id )
+          .is( 'auth_user_id', null )
+          .select( '*' )
+          .maybeSingle();
+        if ( emailLinkError ) {throw emailLinkError;}
+        if ( linkedEmailRow ) {return linkedEmailRow;}
+
+        // A concurrent login may have completed the same verified-email link.
+        const { data: linkedByConcurrentRequest, error: concurrentEmailLookupError } = await admin
+          .from( 'users' )
+          .select( '*' )
+          .eq( 'auth_user_id', authUserId )
+          .maybeSingle();
+        if ( concurrentEmailLookupError ) {throw concurrentEmailLookupError;}
+        if ( linkedByConcurrentRequest ) {return linkedByConcurrentRequest;}
+        throw new Error( 'Verified email profile changed while it was being linked.' );
+      }
+      return emailRow;
+    }
+  }
+
   const { data, error } = await admin
     .from( 'users' )
     .insert( {
@@ -1026,7 +1121,27 @@ export async function ensureCanonicalUserForAuth (
     } )
     .select( '*' )
     .single();
-  if ( error ) {throw error;}
+  if ( error ) {
+    // Auth triggers and simultaneous requests can race to create the same
+    // canonical row. Re-read by both supported keys before surfacing the DB
+    // error; never overwrite the row created by the winning request.
+    const { data: createdConcurrently, error: concurrentLookupError } = await admin
+      .from( 'users' )
+      .select( '*' )
+      .eq( 'auth_user_id', authUserId )
+      .maybeSingle();
+    if ( concurrentLookupError ) {throw concurrentLookupError;}
+    if ( createdConcurrently ) {return createdConcurrently;}
+
+    const { data: insertedByAuthId, error: idLookupError } = await admin
+      .from( 'users' )
+      .select( '*' )
+      .eq( 'id', authUserId )
+      .maybeSingle();
+    if ( idLookupError ) {throw idLookupError;}
+    if ( insertedByAuthId?.auth_user_id === authUserId ) {return insertedByAuthId;}
+    throw error;
+  }
 
   try {
     await admin

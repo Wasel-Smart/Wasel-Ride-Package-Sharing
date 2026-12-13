@@ -103,3 +103,39 @@ Deno.test('profile bootstrap refuses to attach an auth account to a row owned by
     'linked to a different authentication account',
   );
 });
+
+Deno.test('verified OAuth email links its existing unclaimed canonical profile', async () => {
+  const legacyProfileId = 'e404afc0-0933-45e2-bc62-27844f1b9d7e';
+  const verifiedAuthUser = {
+    ...authUser,
+    email_confirmed_at: '2026-12-14T00:00:00.000Z',
+  };
+  const { admin, rows } = createAdmin([{
+    __table: 'users', id: legacyProfileId, auth_user_id: null,
+    email: 'rider@example.test', phone_number: '+962790000001', full_name: 'Existing Rider',
+  }]);
+
+  const result = await ensureCanonicalUserForAuth(admin as never, verifiedAuthUser as never);
+
+  assertEquals(result.id, legacyProfileId);
+  assertEquals(result.auth_user_id, authUserId);
+  assertEquals(rows.length, 1);
+});
+
+Deno.test('verified email cannot claim a canonical profile linked to another auth account', async () => {
+  const verifiedAuthUser = {
+    ...authUser,
+    email_confirmed_at: '2026-12-14T00:00:00.000Z',
+  };
+  const { admin } = createAdmin([{
+    __table: 'users', id: 'e404afc0-0933-45e2-bc62-27844f1b9d7e',
+    auth_user_id: '0f1eb302-c956-4c49-ae2c-6be29ac23a10',
+    email: 'rider@example.test', phone_number: '+962790000001', full_name: 'Existing Rider',
+  }]);
+
+  await assertRejects(
+    () => ensureCanonicalUserForAuth(admin as never, verifiedAuthUser as never),
+    Error,
+    'already linked to another authentication account',
+  );
+});

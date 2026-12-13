@@ -28,11 +28,28 @@ export async function handleProfileRequest ( request: Request, path: string ) {
 
   const profileRoute = parseEntityRoute( path, 'profile' );
   const body = request.method === 'GET' ? {} : await request.json().catch( () => ( {} ) );
-  const user = await ensureCanonicalUserForAuth(
-    auth.admin,
-    auth.authUser as unknown as Record<string, unknown>,
-    body,
-  );
+  let user;
+  try {
+    user = await ensureCanonicalUserForAuth(
+      auth.admin,
+      auth.authUser as unknown as Record<string, unknown>,
+      body,
+    );
+  } catch ( createError ) {
+    const traceId = crypto.randomUUID();
+    const failure = createError as { code?: unknown; message?: unknown; details?: unknown; hint?: unknown };
+    console.error( '[auth] profile endpoint bootstrap failed', {
+      traceId,
+      code: typeof failure?.code === 'string' ? failure.code : undefined,
+      message: typeof failure?.message === 'string' ? failure.message : String( createError ),
+      details: typeof failure?.details === 'string' ? failure.details : undefined,
+      hint: typeof failure?.hint === 'string' ? failure.hint : undefined,
+    } );
+    return json(
+      { error: 'Unable to create your user profile. Please try again.', code: 'PROFILE_BOOTSTRAP_FAILED', traceId },
+      500,
+    );
+  }
   const requestedUserId = profileRoute?.id ?? String( user.id );
 
   if ( requestedUserId !== String( user.id ) && requestedUserId !== String( user.auth_user_id ) ) {

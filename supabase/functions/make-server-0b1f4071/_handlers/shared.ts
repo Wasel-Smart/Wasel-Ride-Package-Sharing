@@ -722,8 +722,23 @@ export async function authenticateRequest ( request: Request ): Promise<AuthResu
     try {
       canonicalUser = await ensureCanonicalUserForAuth( admin, authData.user as unknown as Record<string, unknown> ) as CanonicalUserRow;
     } catch ( createError ) {
-      console.error( '[auth] auto-create canonical user failed', createError );
-      return { error: json( { error: 'Unable to create your user profile. Please try again.' }, 500 ) };
+      const traceId = crypto.randomUUID();
+      const failure = createError as { code?: unknown; message?: unknown; details?: unknown; hint?: unknown };
+      // Keep identity and provider data out of logs while preserving the
+      // Postgres error code and operation details needed to diagnose failures.
+      console.error( '[auth] auto-create canonical user failed', {
+        traceId,
+        code: typeof failure?.code === 'string' ? failure.code : undefined,
+        message: typeof failure?.message === 'string' ? failure.message : String( createError ),
+        details: typeof failure?.details === 'string' ? failure.details : undefined,
+        hint: typeof failure?.hint === 'string' ? failure.hint : undefined,
+      } );
+      return {
+        error: json(
+          { error: 'Unable to create your user profile. Please try again.', code: 'PROFILE_BOOTSTRAP_FAILED', traceId },
+          500,
+        ),
+      };
     }
     if ( !canonicalUser ) {
       return { error: json( { error: 'Canonical user profile was not found' }, 404 ) };
@@ -1044,6 +1059,48 @@ export async function ensureCanonicalUserForAuth (
       throw new Error( 'Canonical profile changed while it was being linked.' );
     }
     return legacyRow;
+  }
+
+  // OAuth can return a valid, email-verified identity whose older canonical
+  // profile predates auth_user_id (for example a row written by an earlier
+  // signup path). Recover that exact identity by verified email before trying
+  // an INSERT that would otherwise fail on users_email_key. Never claim a row
+  // already linked to another auth account, and never use an unverified email.
+  const emailIsVerified = Boolean( authUser.email_confirmed_at || authUser.confirmed_at );
+  if ( emailIsVerified && authUser.email ) {
+    const { data: emailRow, error: emailLookupError } = await admin
+      .from( 'users' )
+      .select( '*' )
+      .eq( 'email', email )
+      .maybeSingle();
+    if ( emailLookupError ) {throw emailLookupError;}
+    if ( emailRow ) {
+      if ( emailRow.auth_user_id && emailRow.auth_user_id !== authUserId ) {
+        throw new Error( 'Verified email is already linked to another authentication account.' );
+      }
+      if ( !emailRow.auth_user_id ) {
+        const { data: linkedEmailRow, error: emailLinkError } = await admin
+          .from( 'users' )
+          .update( { auth_user_id: authUserId } )
+          .eq( 'id', emailRow.id )
+          .is( 'auth_user_id', null )
+          .select( '*' )
+          .maybeSingle();
+        if ( emailLinkError ) {throw emailLinkError;}
+        if ( linkedEmailRow ) {return linkedEmailRow;}
+
+        // A concurrent login may have completed the same verified-email link.
+        const { data: linkedByConcurrentRequest, error: concurrentEmailLookupError } = await admin
+          .from( 'users' )
+          .select( '*' )
+          .eq( 'auth_user_id', authUserId )
+          .maybeSingle();
+        if ( concurrentEmailLookupError ) {throw concurrentEmailLookupError;}
+        if ( linkedByConcurrentRequest ) {return linkedByConcurrentRequest;}
+        throw new Error( 'Verified email profile changed while it was being linked.' );
+      }
+      return emailRow;
+    }
   }
 
   const { data, error } = await admin
