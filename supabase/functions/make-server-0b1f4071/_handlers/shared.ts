@@ -1008,6 +1008,44 @@ export async function ensureCanonicalUserForAuth (
   if ( selectError ) {throw selectError;}
   if ( existing ) {return existing;}
 
+  // Older canonical rows can have the auth UUID in `id` while `auth_user_id`
+  // is still NULL. authenticateRequest already supports that legacy shape;
+  // profile bootstrap must reconcile it instead of attempting a duplicate-PK
+  // insert and reporting that the user's profile cannot be created.
+  const { data: legacyRow, error: legacyLookupError } = await admin
+    .from( 'users' )
+    .select( '*' )
+    .eq( 'id', authUserId )
+    .maybeSingle();
+  if ( legacyLookupError ) {throw legacyLookupError;}
+  if ( legacyRow ) {
+    if ( legacyRow.auth_user_id && legacyRow.auth_user_id !== authUserId ) {
+      throw new Error( 'Canonical profile is linked to a different authentication account.' );
+    }
+    if ( !legacyRow.auth_user_id ) {
+      const { data: linkedRow, error: linkError } = await admin
+        .from( 'users' )
+        .update( { auth_user_id: authUserId } )
+        .eq( 'id', authUserId )
+        .is( 'auth_user_id', null )
+        .select( '*' )
+        .maybeSingle();
+      if ( linkError ) {throw linkError;}
+      if ( linkedRow ) {return linkedRow;}
+
+      // Another request may have linked it between the lookup and update.
+      const { data: linkedByConcurrentRequest, error: concurrentLookupError } = await admin
+        .from( 'users' )
+        .select( '*' )
+        .eq( 'auth_user_id', authUserId )
+        .maybeSingle();
+      if ( concurrentLookupError ) {throw concurrentLookupError;}
+      if ( linkedByConcurrentRequest ) {return linkedByConcurrentRequest;}
+      throw new Error( 'Canonical profile changed while it was being linked.' );
+    }
+    return legacyRow;
+  }
+
   const { data, error } = await admin
     .from( 'users' )
     .insert( {
@@ -1022,7 +1060,27 @@ export async function ensureCanonicalUserForAuth (
     } )
     .select( '*' )
     .single();
-  if ( error ) {throw error;}
+  if ( error ) {
+    // Auth triggers and simultaneous requests can race to create the same
+    // canonical row. Re-read by both supported keys before surfacing the DB
+    // error; never overwrite the row created by the winning request.
+    const { data: createdConcurrently, error: concurrentLookupError } = await admin
+      .from( 'users' )
+      .select( '*' )
+      .eq( 'auth_user_id', authUserId )
+      .maybeSingle();
+    if ( concurrentLookupError ) {throw concurrentLookupError;}
+    if ( createdConcurrently ) {return createdConcurrently;}
+
+    const { data: insertedByAuthId, error: idLookupError } = await admin
+      .from( 'users' )
+      .select( '*' )
+      .eq( 'id', authUserId )
+      .maybeSingle();
+    if ( idLookupError ) {throw idLookupError;}
+    if ( insertedByAuthId?.auth_user_id === authUserId ) {return insertedByAuthId;}
+    throw error;
+  }
 
   try {
     await admin
