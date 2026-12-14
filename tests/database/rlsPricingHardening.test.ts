@@ -5,14 +5,18 @@ import path from 'node:path';
 
 const migrationPath = path.resolve(
   __dirname,
-  '../../supabase/migrations/20261017000000_rls_price_and_view_hardening.sql',
+  '../../supabase/migrations_quarantine/20261017000000_rls_price_and_view_hardening.sql',
 );
 const rollbackPath = path.resolve(
   __dirname,
   '../../supabase/migrations/rollback/20261017_rls_price_and_view_hardening_rollback.sql',
 );
 
-describe('RLS / pricing / view hardening migration', () => {
+describe('Quarantined legacy RLS / pricing / view hardening migration', () => {
+  it('stays out of the active migration chain', () => {
+    expect(fs.existsSync(path.resolve(__dirname, '../../supabase/migrations/20261017000000_rls_price_and_view_hardening.sql'))).toBe(false);
+    expect(fs.existsSync(migrationPath)).toBe(true);
+  });
   const sql = fs.readFileSync(migrationPath, 'utf8');
 
   it('detects client roles and protects server-owned booking fields', () => {
