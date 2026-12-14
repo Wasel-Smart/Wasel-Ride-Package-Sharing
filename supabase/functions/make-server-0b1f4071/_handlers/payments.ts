@@ -3,6 +3,7 @@ import {
     authenticateRequest,
     enforcePermission,
     consumeRateLimit,
+    requireAal2Token,
     ALLOWED_PAYMENT_CURRENCIES,
     MAX_PAYMENT_AMOUNT_MINOR,
     MIN_PAYMENT_AMOUNT_MINOR,
