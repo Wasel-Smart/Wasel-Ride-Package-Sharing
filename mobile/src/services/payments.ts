@@ -168,8 +168,12 @@ class PaymentService {
         return { success: false, error: 'No checkout URL returned' };
       }
 
-      const opened = await Linking.openURL(payment.checkoutUrl);
-      if (!opened) {
+      try {
+        // Linking.openURL resolves void on success and rejects on failure.
+        // Treating its resolved value as a boolean incorrectly rejected valid
+        // checkout launches on real iOS/Android devices.
+        await Linking.openURL(payment.checkoutUrl);
+      } catch {
         return { success: false, error: 'Unable to open payment checkout' };
       }
 
