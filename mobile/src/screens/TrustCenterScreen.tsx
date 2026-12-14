@@ -516,11 +516,11 @@ function buildLocalFallback(user: any): TrustStatus {
       detail: 'Enable Driver mode before submitting driver documents.',
       failureReason: null,
     },
-    walletStanding: {
+walletStanding: {
       id: 'walletStanding',
-      state: walletStatus === 'active' ? 'completed' : 'failed',
+      state: walletStatus === 'active' ? 'completed' : walletStatus === 'limited' ? 'in_progress' : 'failed',
       detail: walletStatus === 'active' ? 'Wallet standing is healthy.' : `Wallet standing is ${walletStatus}.`,
-      failureReason: walletStatus && walletStatus !== 'active' ? `Wallet is ${walletStatus}.` : null,
+      failureReason: walletStatus === 'active' || walletStatus === 'limited' ? null : `Wallet is ${walletStatus}.`,
     },
   };
 
