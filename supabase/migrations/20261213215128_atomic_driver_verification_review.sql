@@ -28,6 +28,7 @@ DECLARE
   v_target_status text;
   v_document_count integer;
   v_failed_checks integer;
+  v_mandatory_check_count integer;
   v_unresolved_checks integer;
   v_unresolved_documents integer;
 BEGIN
@@ -87,6 +88,22 @@ BEGIN
 
     IF v_document_count <> 6 THEN
       RAISE EXCEPTION 'All six required verification documents must be present and reviewable.'
+        USING ERRCODE = 'P0004';
+    END IF;
+
+    SELECT count(DISTINCT check_type)
+      INTO v_mandatory_check_count
+      FROM public.verification_checks
+     WHERE run_id = p_run_id
+       AND mandatory = true
+       AND check_type IN (
+         'identity_authenticity', 'liveness', 'facial_match', 'driving_licence',
+         'vehicle_registration', 'insurance', 'inspection', 'watchlist'
+       )
+       AND status NOT IN ('failed', 'expired');
+
+    IF v_mandatory_check_count <> 8 THEN
+      RAISE EXCEPTION 'All eight mandatory verification checks must exist and none may be failed or expired.'
         USING ERRCODE = 'P0004';
     END IF;
 
