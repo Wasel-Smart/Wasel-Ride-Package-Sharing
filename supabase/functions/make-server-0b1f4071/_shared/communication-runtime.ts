@@ -237,11 +237,14 @@ export function buildTwilioRequest(
   }
 
   const providerWebhookBaseUrl = resolveProviderWebhookBaseUrl(env.functionBaseUrl);
-  // Callbacks are now authenticated by Twilio signature verification
-  // (X-Twilio-Signature) instead of a URL token, so the StatusCallback URL must
-  // not carry a secret query parameter.
-  if (providerWebhookBaseUrl) {
-    params.set('StatusCallback', `${providerWebhookBaseUrl}/twilio`);
+  // Prefer the explicitly configured public callback URL. The inbound webhook
+  // validator must sign exactly this URL; inferring it from the request host can
+  // fail behind Supabase/Vercel proxies or point to the wrong Edge Function.
+  // No shared secret is placed in the callback URL.
+  const statusCallbackUrl = env.twilioWebhookPublicUrl?.trim() ||
+    (providerWebhookBaseUrl ? `${providerWebhookBaseUrl}/twilio` : undefined);
+  if (statusCallbackUrl) {
+    params.set('StatusCallback', statusCallbackUrl);
   }
 
   return {
