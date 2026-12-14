@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { isCompletedReviewBooking } from '../../supabase/functions/make-server-0b1f4071/_shared/review-policy';
 
 /**
  * The edge function is Deno-only and cannot be imported into Vitest, so this
@@ -31,7 +32,6 @@ const REVIEWS = readSource(
   'supabase/functions/make-server-0b1f4071/_handlers/reviews.ts',
 );
 const SHARED = readSource('supabase/functions/make-server-0b1f4071/_handlers/shared.ts');
-const REVIEW_POLICY = readSource('supabase/functions/make-server-0b1f4071/_shared/review-policy.ts');
 
 const ACTIVE_TRIP_API = readSource('src/services/activeTrip.ts');
 const NOTIFICATIONS_API = readSource('src/services/notifications.ts');
@@ -96,24 +96,60 @@ describe('/reviews honours the client contract, not the /ratings contract', () =
 
   it('maps the client payload onto the immutable ratings record', () => {
     expect(REVIEWS).toContain("from( 'ratings' )");
+    // persistImmutableReview maps the parsed input onto the ratings columns.
     expect(REVIEWS).toContain('rider_id: input.riderId');
     expect(REVIEWS).toContain('driver_id: input.driverId');
     expect(REVIEWS).toContain('review: input.comment');
     expect(REVIEWS).toContain(".eq( 'booking_id', input.bookingId )");
+    // …and the handler feeds it the authenticated rider and the resolved driver.
+    expect(REVIEWS).toContain('riderId: canonicalUser.id');
+    expect(REVIEWS).toContain('driverId: context.driver.driverId');
+    expect(REVIEWS).toContain('comment: review.comment');
   });
 
   it('rejects out-of-range scores and empty reviewees', () => {
-    expect(REVIEWS).toContain("overall_rating must be between 1 and 5");
+    expect(REVIEWS).toContain('overall_rating must be between 1 and 5');
     expect(REVIEWS).toContain('reviewee_id is required');
   });
 
-  it('requires server-persisted trip completion and tolerates booking sync lag', () => {
-    // Booking status may still be confirmed while the trip row is already
-    // completed; the persisted trip state, not client timing, proves eligibility.
+  it('does not require a completed booking, which the client cannot satisfy', () => {
+    // The rating sheet fires the moment the ride ends, before the booking is
+    // flipped to `completed`. The booking may still be `confirmed` (or
+    // `checked_in`); what must be completed is the trip. Asserted against the
+    // shared policy behaviourally, not by string-matching the handler.
     expect(REVIEWS).toContain('isCompletedReviewBooking');
-    expect(REVIEW_POLICY).toContain("'confirmed'");
-    expect(REVIEW_POLICY).toContain("trip_status === 'completed'");
     expect(REVIEWS).toContain('No completed trip was found to review');
+    expect(
+      isCompletedReviewBooking({
+        booking_status: 'confirmed',
+        trips: { trip_status: 'completed' },
+      }),
+    ).toBe(true);
+    expect(
+      isCompletedReviewBooking({
+        booking_status: 'checked_in',
+        trips: { trip_status: 'completed' },
+      }),
+    ).toBe(true);
+    expect(
+      isCompletedReviewBooking({
+        booking_status: 'completed',
+        trips: { trip_status: 'completed' },
+      }),
+    ).toBe(true);
+    expect(
+      isCompletedReviewBooking({
+        booking_status: 'confirmed',
+        trips: { trip_status: 'in_progress' },
+      }),
+    ).toBe(false);
+    expect(
+      isCompletedReviewBooking({
+        booking_status: 'pending',
+        trips: { trip_status: 'completed' },
+      }),
+    ).toBe(false);
+    expect(REVIEWS).not.toMatch(/booking_status\s*!==\s*'completed'/);
   });
 
   it('only lets a rider review a driver they actually travelled with', () => {
@@ -132,12 +168,12 @@ describe('/notifications authorization', () => {
     // could write into an arbitrary user's feed.
     expect(NOTIFICATIONS).toContain('notifications:send');
     expect(NOTIFICATIONS).toContain('Cannot send notifications to another user');
-    expect(NOTIFICATIONS).toContain("recipientId === auth.canonicalUser.id");
+    expect(NOTIFICATIONS).toContain('recipientId === auth.canonicalUser.id');
   });
 
   it('persists the browser push opt-in the hook sends', () => {
     expect(PUSH_HOOK).toContain('${ API_URL }/notifications/push-pref');
-    expect(PUSH_HOOK).toContain('enabled: perm === \'granted\'');
+    expect(PUSH_HOOK).toContain("enabled: perm === 'granted'");
     expect(NOTIFICATIONS).toContain('push_enabled: enabled');
   });
 });
