@@ -1,5 +1,10 @@
 # migrations_quarantine
 
+## 20260320000000_w_mobility_platform_complete.sql
+Moved out of the active migration chain because it is a second standalone legacy schema, not an incremental migration. It re-declares types already created by the consolidated 20260210000000 baseline (including `trip_status`) and creates legacy `users`, `driver_profiles`, and related tables that conflict with the current canonical `public.users` / `trip_status_v2` model. Applying it after the baseline fails with `type "trip_status" already exists` and is not present in the connected production project's applied migration history.
+
+Do not restore this file as-is. Reconcile the intended business objects against a fresh `supabase db pull` and create a new additive migration only after staging validation.
+
 Files here are NOT applied by `supabase db push` (the CLI only reads `supabase/migrations/*.sql`).
 
 ## 20261017000000_rls_price_and_view_hardening.sql
