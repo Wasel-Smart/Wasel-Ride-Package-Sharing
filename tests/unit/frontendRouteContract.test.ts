@@ -94,12 +94,13 @@ describe('/reviews honours the client contract, not the /ratings contract', () =
     }
   });
 
-  it('maps them onto the ratings columns instead of aliasing to /ratings', () => {
+  it('maps the client payload onto the immutable ratings record', () => {
     expect(REVIEWS).toContain("from( 'ratings' )");
     // persistImmutableReview maps the parsed input onto the ratings columns.
     expect(REVIEWS).toContain('rider_id: input.riderId');
     expect(REVIEWS).toContain('driver_id: input.driverId');
     expect(REVIEWS).toContain('review: input.comment');
+    expect(REVIEWS).toContain(".eq( 'booking_id', input.bookingId )");
     // …and the handler feeds it the authenticated rider and the resolved driver.
     expect(REVIEWS).toContain('riderId: canonicalUser.id');
     expect(REVIEWS).toContain('driverId: context.driver.driverId');
@@ -107,7 +108,7 @@ describe('/reviews honours the client contract, not the /ratings contract', () =
   });
 
   it('rejects out-of-range scores and empty reviewees', () => {
-    expect(REVIEWS).toContain("overall_rating must be between 1 and 5");
+    expect(REVIEWS).toContain('overall_rating must be between 1 and 5');
     expect(REVIEWS).toContain('reviewee_id is required');
   });
 
@@ -117,11 +118,37 @@ describe('/reviews honours the client contract, not the /ratings contract', () =
     // `checked_in`); what must be completed is the trip. Asserted against the
     // shared policy behaviourally, not by string-matching the handler.
     expect(REVIEWS).toContain('isCompletedReviewBooking');
-    expect(isCompletedReviewBooking({ booking_status: 'confirmed', trips: { trip_status: 'completed' } })).toBe(true);
-    expect(isCompletedReviewBooking({ booking_status: 'checked_in', trips: { trip_status: 'completed' } })).toBe(true);
-    expect(isCompletedReviewBooking({ booking_status: 'completed', trips: { trip_status: 'completed' } })).toBe(true);
-    expect(isCompletedReviewBooking({ booking_status: 'confirmed', trips: { trip_status: 'in_progress' } })).toBe(false);
-    expect(isCompletedReviewBooking({ booking_status: 'pending', trips: { trip_status: 'completed' } })).toBe(false);
+    expect(REVIEWS).toContain('No completed trip was found to review');
+    expect(
+      isCompletedReviewBooking({
+        booking_status: 'confirmed',
+        trips: { trip_status: 'completed' },
+      }),
+    ).toBe(true);
+    expect(
+      isCompletedReviewBooking({
+        booking_status: 'checked_in',
+        trips: { trip_status: 'completed' },
+      }),
+    ).toBe(true);
+    expect(
+      isCompletedReviewBooking({
+        booking_status: 'completed',
+        trips: { trip_status: 'completed' },
+      }),
+    ).toBe(true);
+    expect(
+      isCompletedReviewBooking({
+        booking_status: 'confirmed',
+        trips: { trip_status: 'in_progress' },
+      }),
+    ).toBe(false);
+    expect(
+      isCompletedReviewBooking({
+        booking_status: 'pending',
+        trips: { trip_status: 'completed' },
+      }),
+    ).toBe(false);
     expect(REVIEWS).not.toMatch(/booking_status\s*!==\s*'completed'/);
   });
 
@@ -141,12 +168,12 @@ describe('/notifications authorization', () => {
     // could write into an arbitrary user's feed.
     expect(NOTIFICATIONS).toContain('notifications:send');
     expect(NOTIFICATIONS).toContain('Cannot send notifications to another user');
-    expect(NOTIFICATIONS).toContain("recipientId === auth.canonicalUser.id");
+    expect(NOTIFICATIONS).toContain('recipientId === auth.canonicalUser.id');
   });
 
   it('persists the browser push opt-in the hook sends', () => {
     expect(PUSH_HOOK).toContain('${ API_URL }/notifications/push-pref');
-    expect(PUSH_HOOK).toContain('enabled: perm === \'granted\'');
+    expect(PUSH_HOOK).toContain("enabled: perm === 'granted'");
     expect(NOTIFICATIONS).toContain('push_enabled: enabled');
   });
 });

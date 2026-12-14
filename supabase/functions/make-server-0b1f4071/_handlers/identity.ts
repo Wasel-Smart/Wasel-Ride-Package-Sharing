@@ -86,7 +86,7 @@ export async function handleProfileRequest ( request: Request, path: string ) {
     if ( isAdmin ) {
       if ( typeof body.role === 'string' ) {
         const normalizedRole = body.role.toLowerCase();
-        if ( [ 'passenger', 'driver', 'operator', 'admin', 'support', 'finance', 'trust' ].includes( normalizedRole ) ) {
+        if ( [ 'passenger', 'driver', 'both', 'operator', 'admin', 'support', 'finance', 'trust' ].includes( normalizedRole ) ) {
           patch.role = normalizedRole;
         }
       }
@@ -319,7 +319,14 @@ export async function handleEnableDriverMode ( request: Request ) {
   const { data: activation, error } = await userClient.rpc( 'app_enable_driver_mode' );
   if ( error ) {
     const status = error.code === '42501' ? 403 : error.code === 'P0002' ? 404 : 500;
-    return json( { error: 'Internal server error' }, status );
+    const message = error.code === '42501' && error.message.includes('Verify your phone number')
+      ? 'Verify your phone number before enabling Driver mode.'
+      : error.code === '42501' && error.message.includes('Staff accounts')
+        ? 'Staff accounts cannot switch to Driver mode.'
+        : error.code === 'P0002'
+          ? 'Complete your account profile before enabling Driver mode.'
+          : 'Internal server error';
+    return json( { error: message }, status );
   }
   if ( !activation || activation.enabled !== true || activation.role !== 'driver' ) {
     return json( { error: 'Driver mode could not be enabled.' }, 500 );

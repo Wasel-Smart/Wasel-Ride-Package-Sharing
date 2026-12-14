@@ -49,7 +49,8 @@ function isTwilioVerifyConfigured(): boolean {
   const verifyServiceSid = Boolean(getEnv('TWILIO_VERIFY_SERVICE_SID'));
   const hasApiKeyPair = Boolean(getEnv('TWILIO_API_KEY_SID') && getEnv('TWILIO_API_KEY_SECRET'));
   const hasAuthToken = Boolean(getEnv('TWILIO_AUTH_TOKEN'));
-  return accountSid && verifyServiceSid && (hasApiKeyPair || hasAuthToken);
+  const devMode = getEnv('PHONE_OTP_DEV_MODE') === 'true';
+  return accountSid && verifyServiceSid && (hasApiKeyPair || hasAuthToken) && !devMode;
 }
 
 function createTraceId(): string {

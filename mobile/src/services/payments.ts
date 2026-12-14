@@ -347,10 +347,10 @@ class PaymentService {
         status: String(row.status ?? 'pending') as WalletWithdrawalRequest['status'],
         fundsReserved: Boolean(row.funds_reserved),
         fundsRefunded: Boolean(row.funds_refunded),
-        payoutReference: row.payout_reference === null || row.payout_reference === undefined ? null : String(row.payout_reference),
-        note: row.operator_note === null || row.operator_note === undefined ? null : String(row.operator_note),
+        payoutReference: (row.payout_reference === null || row.payout_reference === undefined) ? null : String(row.payout_reference),
+        note: (row.operator_note === null || row.operator_note === undefined) ? null : String(row.operator_note),
         createdAt: String(row.created_at ?? new Date().toISOString()),
-        processedAt: row.processed_at === null || row.processed_at === undefined ? null : String(row.processed_at),
+        processedAt: (row.processed_at === null || row.processed_at === undefined) ? null : String(row.processed_at),
       }));
     } catch {
       return null;

@@ -464,6 +464,15 @@ ALTER TABLE country_services ENABLE ROW LEVEL SECURITY;
 ALTER TABLE country_feature_flags ENABLE ROW LEVEL SECURITY;
 ALTER TABLE user_regional_preferences ENABLE ROW LEVEL SECURITY;
 ALTER TABLE config_audit_log ENABLE ROW LEVEL SECURITY;
+-- Reconcile any policies left by the legacy baseline before creating the canonical policies.
+DROP POLICY IF EXISTS "Public read access to active countries" ON countries;
+DROP POLICY IF EXISTS "Public read access to currencies" ON currencies;
+DROP POLICY IF EXISTS "Public read access to exchange rates" ON exchange_rates;
+DROP POLICY IF EXISTS "Users can read own regional preferences" ON user_regional_preferences;
+DROP POLICY IF EXISTS "Users can update own regional preferences" ON user_regional_preferences;
+DROP POLICY IF EXISTS "Users can insert own regional preferences" ON user_regional_preferences;
+DROP POLICY IF EXISTS "Admins can manage country_configs" ON country_configs;
+DROP POLICY IF EXISTS "Admins can manage service_zones" ON service_zones;
 -- Public read access for countries, currencies, exchange rates
 CREATE POLICY "Public read access to active countries"
   ON countries FOR SELECT

@@ -1,3 +1,6 @@
+-- QUARANTINED: legacy standalone schema; do not move into active migrations as-is.
+-- This file re-declares types from the consolidated baseline and conflicts with
+-- the current canonical public.users / trip_status_v2 model.
 -- =====================================================
 -- W Mobility Platform - Complete Database Schema
 -- =====================================================

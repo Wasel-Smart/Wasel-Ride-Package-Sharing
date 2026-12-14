@@ -336,13 +336,14 @@ export interface Database {
         id: string;
         auth_user_id: string | null;
         full_name: string;
-        phone_number: string;
-        email: string;
+        phone_number: string | null;
+        email: string | null;
+        email_verified_at: string | null;
         national_id: string | null;
         national_id_hash: string | null;
         national_id_last4: string | null;
         profile_status: 'pending' | 'active' | 'suspended' | 'blocked';
-        role: 'passenger' | 'driver' | 'admin' | 'support' | 'operator' | 'finance' | 'trust';
+        role: 'passenger' | 'driver' | 'both' | 'admin' | 'support' | 'operator' | 'finance' | 'trust';
         verification_level: 'level_0' | 'level_1' | 'level_2' | 'level_3';
         phone_verified_at: string | null;
         avatar_url: string | null;
@@ -677,6 +678,10 @@ export interface Database {
         Args: Record<PropertyKey, never>;
         Returns: Json;
       };
+      app_ensure_canonical_user: {
+        Args: { p_full_name?: string | null };
+        Returns: Json;
+      };
 
       match_alert_atomic: {
         Args: {
@@ -798,7 +803,7 @@ export interface Database {
         | 'hold'
         | 'release';
       trip_status_v2: 'draft' | 'open' | 'booked' | 'in_progress' | 'completed' | 'cancelled';
-      user_role_v2: 'passenger' | 'driver' | 'admin' | 'support' | 'operator' | 'finance' | 'trust';
+      user_role_v2: 'passenger' | 'driver' | 'both' | 'admin' | 'support' | 'operator' | 'finance' | 'trust';
       verification_level_v2: 'level_0' | 'level_1' | 'level_2' | 'level_3';
       verification_status_v2: 'unverified' | 'pending' | 'verified' | 'rejected' | 'expired';
       wallet_status_v2: 'active' | 'limited' | 'frozen' | 'closed';

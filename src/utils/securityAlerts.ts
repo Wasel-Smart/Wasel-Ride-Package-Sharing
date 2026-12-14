@@ -7,6 +7,8 @@
  */
 
 import { logger } from './monitoring';
+import { getApiHeaders } from './api';
+import { supabase } from './supabase/client';
 import { sanitizeLogMessage } from './sanitization';
 
 export type AlertSeverity = 'info' | 'warning' | 'critical';
@@ -122,11 +124,11 @@ class SecurityAlertManager {
 
   evaluate(event: SecurityAlertEvent): void {
     for (const rule of this.rules) {
-      if (!rule.enabled) continue;
+            if (!rule.enabled) { continue; }
       const now = Date.now();
       const lastFiredAt = this.lastFired.get(rule.id) ?? 0;
-      if (rule.cooldownMs > 0 && now - lastFiredAt < rule.cooldownMs) continue;
-      if (!rule.condition(event)) continue;
+            if (rule.cooldownMs > 0 && now - lastFiredAt < rule.cooldownMs) { continue; }
+            if (!rule.condition(event)) { continue; }
       this.lastFired.set(rule.id, now);
       const alert = this.createAlert(rule, event);
       this.alerts.push(alert);
@@ -176,12 +178,13 @@ class SecurityAlertManager {
   private async persistAlert(alert: SecurityAlert): Promise<void> {
     const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
     const fnName = import.meta.env.VITE_EDGE_FUNCTION_NAME as string | undefined;
-    const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
-    if (!url || !fnName || !key) return;
+        if (!url || !fnName || !supabase) { return; }
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+            if (!session?.access_token) { return; }
       await fetch(`${url}/functions/v1/${fnName}/v1/internal/security-alert`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'apikey': key },
+        headers: getApiHeaders(session.access_token, undefined, 'POST'),
         body: JSON.stringify({
           id: alert.id,
           severity: alert.severity,
@@ -214,7 +217,7 @@ class SecurityAlertManager {
   private dispatchSentry(alert: SecurityAlert): void {
     try {
       const Sentry = (window as unknown as { Sentry?: { captureMessage: (msg: string, opts: unknown) => void } }).Sentry;
-      if (!Sentry) return;
+            if (!Sentry) { return; }
       Sentry.captureMessage(`[Security] ${alert.title}`, {
         level: alert.severity === 'critical' ? 'error' : 'warning',
         tags: { security_alert: 'true', rule: alert.context.ruleId as string },
@@ -227,7 +230,7 @@ class SecurityAlertManager {
   private dispatchAppInsights(alert: SecurityAlert): void {
     try {
       const ai = (window as unknown as { appInsights?: { trackEvent: (opts: unknown) => void } }).appInsights;
-      if (!ai) return;
+            if (!ai) { return; }
       ai.trackEvent({
         name: 'SecurityAlert',
         properties: {
@@ -242,7 +245,7 @@ class SecurityAlertManager {
   }
 
   private async dispatchWebhook(alert: SecurityAlert): Promise<void> {
-    if (!this.webhookUrl) return;
+        if (!this.webhookUrl) { return; }
     try {
       await fetch(this.webhookUrl, {
         method: 'POST',
@@ -263,12 +266,12 @@ class SecurityAlertManager {
 
   acknowledge(alertId: string): void {
     const alert = this.alerts.find(a => a.id === alertId);
-    if (alert) alert.acknowledged = true;
+        if (alert) { alert.acknowledged = true; }
   }
 
   resolve(alertId: string): void {
     const alert = this.alerts.find(a => a.id === alertId);
-    if (alert) alert.resolvedAt = new Date();
+        if (alert) { alert.resolvedAt = new Date(); }
   }
 
   getActiveAlerts(): SecurityAlert[] {
@@ -295,6 +298,6 @@ export const securityAlertManager = new SecurityAlertManager();
 const webhookUrl = typeof import.meta !== 'undefined'
   ? (import.meta.env?.VITE_SECURITY_WEBHOOK_URL as string | undefined)
   : undefined;
-if (webhookUrl) securityAlertManager.configure(webhookUrl);
+if (webhookUrl) { securityAlertManager.configure(webhookUrl); }
 
 export default securityAlertManager;

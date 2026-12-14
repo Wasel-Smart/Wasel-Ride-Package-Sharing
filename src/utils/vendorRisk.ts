@@ -139,7 +139,7 @@ const INITIAL_VENDORS: Omit<Vendor, 'incidents'>[] = [
 function getSupabase() {
   const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
   const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
-  if (!url || !key) return null;
+    if (!url || !key) { return null; }
   return createClient(url, key);
 }
 
@@ -173,7 +173,7 @@ export class VendorRiskManager {
     if (!sb) { this.seedFallback(); return; }
     try {
       const { data, error } = await sb.from('vendor_risk').select('*');
-      if (error) throw error;
+            if (error) { throw error; }
       if (!data || data.length === 0) {
         await this.seedToSupabase(sb);
       } else {
@@ -191,12 +191,12 @@ export class VendorRiskManager {
 
   private seedFallback(): void {
     INITIAL_VENDORS.forEach(v => {
-      if (!this.cache.has(v.id)) this.cache.set(v.id, { ...v, incidents: [] });
+            if (!this.cache.has(v.id)) { this.cache.set(v.id, { ...v, incidents: [] }); }
     });
   }
 
   private async seedToSupabase(sb: ReturnType<typeof getSupabase>): Promise<void> {
-    if (!sb) return;
+        if (!sb) { return; }
     const rows = INITIAL_VENDORS.map(v => ({
       id: v.id,
       name: v.name,
@@ -213,7 +213,7 @@ export class VendorRiskManager {
       incidents: [],
     }));
     const { error } = await sb.from('vendor_risk').upsert(rows, { onConflict: 'id' });
-    if (error) logger.warning('VendorRiskManager: seed failed', { error: sanitizeLogMessage(error.message) });
+        if (error) { logger.warning('VendorRiskManager: seed failed', { error: sanitizeLogMessage(error.message) }); }
     this.seedFallback();
   }
 
@@ -234,41 +234,41 @@ export class VendorRiskManager {
 
   async recordReview(vendorId: string, assessment: Omit<VendorAssessment, 'vendorId'>): Promise<void> {
     const vendor = this.cache.get(vendorId);
-    if (!vendor) return;
+        if (!vendor) { return; }
     vendor.lastReviewedAt = assessment.assessedAt;
     vendor.nextReviewDue = new Date(
       assessment.assessedAt.getTime() + vendor.reviewPeriodDays * 24 * 60 * 60 * 1000,
     );
-    if (!assessment.approved) vendor.status = 'under-review';
+        if (!assessment.approved) { vendor.status = 'under-review'; }
     this.cache.set(vendorId, vendor);
 
     const sb = getSupabase();
-    if (!sb) return;
+        if (!sb) { return; }
     const { error } = await sb.from('vendor_risk').update({
       last_reviewed_at: vendor.lastReviewedAt.toISOString(),
       next_review_due: vendor.nextReviewDue.toISOString(),
       status: vendor.status,
       updated_at: new Date().toISOString(),
     }).eq('id', vendorId);
-    if (error) logger.warning('VendorRiskManager: review update failed', { error: sanitizeLogMessage(error.message) });
+        if (error) { logger.warning('VendorRiskManager: review update failed', { error: sanitizeLogMessage(error.message) }); }
   }
 
   async reportIncident(vendorId: string, incident: Omit<VendorIncident, 'id' | 'vendorId'>): Promise<void> {
     const vendor = this.cache.get(vendorId);
-    if (!vendor) return;
+        if (!vendor) { return; }
     const full: VendorIncident = { id: crypto.randomUUID(), vendorId, ...incident };
     vendor.incidents.push(full);
-    if (incident.severity === 'critical') vendor.status = 'under-review';
+        if (incident.severity === 'critical') { vendor.status = 'under-review'; }
     this.cache.set(vendorId, vendor);
 
     const sb = getSupabase();
-    if (!sb) return;
+        if (!sb) { return; }
     const { error } = await sb.from('vendor_risk').update({
       incidents: vendor.incidents,
       status: vendor.status,
       updated_at: new Date().toISOString(),
     }).eq('id', vendorId);
-    if (error) logger.warning('VendorRiskManager: incident update failed', { error: sanitizeLogMessage(error.message) });
+        if (error) { logger.warning('VendorRiskManager: incident update failed', { error: sanitizeLogMessage(error.message) }); }
   }
 
   getRiskSummary() {
