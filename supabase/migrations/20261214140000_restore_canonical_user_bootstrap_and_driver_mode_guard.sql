@@ -114,6 +114,13 @@ BEGIN
       v_auth.email_confirmed_at,
       'passenger'::public.user_role_v2
     )
+    ON CONFLICT (auth_user_id) DO UPDATE
+      SET email = COALESCE(EXCLUDED.email, public.users.email),
+          full_name = COALESCE(NULLIF(BTRIM(public.users.full_name), ''), EXCLUDED.full_name),
+          phone_number = COALESCE(public.users.phone_number, EXCLUDED.phone_number),
+          phone_verified_at = COALESCE(public.users.phone_verified_at, EXCLUDED.phone_verified_at),
+          email_verified_at = COALESCE(public.users.email_verified_at, EXCLUDED.email_verified_at),
+          updated_at = timezone('utc', now())
     RETURNING * INTO v_user;
   END IF;
 
@@ -194,8 +201,6 @@ BEGIN
   RETURN NEW;
 END;
 $function$;
-
-REVOKE ALL ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
 
 -- Repair existing auth accounts without creating duplicate profiles. The
 -- helper links verified-email legacy rows and creates missing canonical rows.
