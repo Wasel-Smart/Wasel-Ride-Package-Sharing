@@ -19,6 +19,14 @@ const quarantineReadmePath = path.resolve(
   __dirname,
   '../../supabase/migrations_quarantine/README.md',
 );
+const duplicateLegacySchemaActivePath = path.resolve(
+  __dirname,
+  '../../supabase/migrations/20260320000000_w_mobility_platform_complete.sql',
+);
+const duplicateLegacySchemaQuarantinePath = path.resolve(
+  __dirname,
+  '../../supabase/migrations_quarantine/20260320000000_w_mobility_platform_complete.sql',
+);
 
 describe('Quarantined legacy RLS / pricing / view hardening migration', () => {
   it('stays out of the active migration chain', () => {
@@ -35,6 +43,15 @@ describe('Quarantined legacy RLS / pricing / view hardening migration', () => {
     expect(sql).toContain('column t.id does not exist');
     expect(readme).toContain('Files here are NOT applied by');
     expect(readme).toContain('Do not restore it as-is');
+  });
+
+  it('keeps the duplicate legacy mobility schema out of the active migration chain', () => {
+    expect(fs.existsSync(duplicateLegacySchemaActivePath)).toBe(false);
+    expect(fs.existsSync(duplicateLegacySchemaQuarantinePath)).toBe(true);
+    const sql = fs.readFileSync(duplicateLegacySchemaQuarantinePath, 'utf8');
+    const readme = fs.readFileSync(quarantineReadmePath, 'utf8');
+    expect(sql).toContain('QUARANTINED: legacy standalone schema');
+    expect(readme).toContain('type "trip_status" already exists');
   });
 
   it('retains the rollback companion for controlled future review', () => {
