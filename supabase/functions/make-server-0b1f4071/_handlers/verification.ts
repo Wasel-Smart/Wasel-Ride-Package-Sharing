@@ -1273,11 +1273,17 @@ export async function handleSubmitVerification(request: Request) {
     return json({ submitted: true, runId: activeRun.run_id, status: activeRun.status, reused: true }, 202);
   }
 
-  const { data: driver } = await auth.admin
+  const { data: driver, error: driverLookupError } = await auth.admin
     .from('drivers')
     .select('driver_id')
     .eq('user_id', auth.canonicalUser.id)
     .maybeSingle();
+  if (driverLookupError) {
+    return json({ error: 'Unable to load the driver profile for verification.' }, 500);
+  }
+  if (!driver?.driver_id) {
+    return json({ error: 'Complete Driver mode setup before submitting verification documents.' }, 409);
+  }
 
   const retention = new Date(Date.now() + DOCUMENT_RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString();
   const now = new Date().toISOString();
@@ -1286,7 +1292,7 @@ export async function handleSubmitVerification(request: Request) {
     .from('verification_runs')
     .insert({
       user_id: auth.canonicalUser.id,
-      driver_id: driver?.driver_id ?? null,
+      driver_id: driver.driver_id,
       status: 'pending',
       submitted_at: now,
       licence_number: licenceNumber,
@@ -1332,14 +1338,14 @@ export async function handleSubmitVerification(request: Request) {
   }
 
   // Move the account to "under review" only after evidence and checks exist.
-  const { error: driverUpdateError } = await auth.admin.from('drivers').update({
+  const { data: driverUpdateResult, error: driverUpdateError } = await auth.admin.from('drivers').update({
     driver_status: 'pending_approval',
     background_check_status: 'pending',
     verification_level: 'level_2',
     license_number: licenceNumber,
     updated_at: now,
-  }).eq('user_id', auth.canonicalUser.id);
-  if (driverUpdateError) {
+  }).eq('driver_id', driver.driver_id).select('driver_id').maybeSingle();
+  if (driverUpdateError || !driverUpdateResult?.driver_id) {
     await auth.admin.from('verification_runs').delete().eq('run_id', runId);
     return json({ error: 'Unable to place the driver profile under verification review.' }, 500);
   }
