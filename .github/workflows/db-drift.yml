@@ -5,7 +5,7 @@ name: DB Drift
 # Required repository secrets (Settings > Secrets and variables > Actions):
 #   SUPABASE_ACCESS_TOKEN   personal access token (supabase.com/dashboard/account/tokens)
 #   SUPABASE_DB_PASSWORD    project database password
-#   SUPABASE_PROJECT_REF    project ref (xxxx in xxxx.supabase.co)
+# Optional repository variable: SUPABASE_PROJECT_REF (defaults to the connected production project ref).
 #
 # Protected branches must not run this workflow without credentials.
 # Set repository variable DB_DRIFT_ALLOW_SKIP=true only for forks/sandboxes
@@ -54,7 +54,7 @@ jobs:
               echo "run=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            echo "::error::Missing SUPABASE_ACCESS_TOKEN / SUPABASE_DB_PASSWORD / SUPABASE_PROJECT_REF. Set secrets or DB_DRIFT_ALLOW_SKIP=true for non-production forks."
+            echo "::error::Missing SUPABASE_ACCESS_TOKEN / SUPABASE_DB_PASSWORD. Set both secrets; do not skip production drift checks."
             exit 1
           fi
           echo "run=true" >> "$GITHUB_OUTPUT"
