@@ -1,3 +1,5 @@
+// react-native-worklets/plugin must come before react-native-reanimated/plugin
+// so the worklets runtime is registered before Reanimated v4 tries to use it.
 module.exports = function (api) {
   api.cache(true);
   return {
@@ -18,6 +20,8 @@ module.exports = function (api) {
           },
         },
       ],
+      'react-native-worklets/plugin',
+      'react-native-reanimated/plugin',
     ],
   };
 };
