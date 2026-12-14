@@ -1,5 +1,7 @@
 import {
     json,
+    authenticateRequest,
+    consumeRateLimit,
     CLIQ_CHECKOUT_URL_TEMPLATE,
     RUNTIME_ADMIN_ENABLED,
     SERVICE_NAME,
@@ -112,4 +114,66 @@ export async function handleHealth ( request: Request ) {
       appInsightsConfigured,
     },
   } );
+}
+
+
+/**
+ * Persists a bounded security alert from an authenticated Wasel client.
+ * The caller identity is taken from the verified session, never from the body.
+ */
+export async function handleInternalSecurityAlert ( request: Request ) {
+  const auth = await authenticateRequest( request );
+  if ( 'error' in auth ) {return auth.error;}
+
+  const limited = await consumeRateLimit(
+    auth.admin,
+    `security-alert:${ auth.canonicalUser.id }`,
+    20,
+    { windowSeconds: 3600, failClosed: true },
+  );
+  if ( limited ) {return limited;}
+
+  let body: Record<string, unknown>;
+  try {
+    const parsed: unknown = await request.json();
+    if ( !parsed || typeof parsed !== 'object' || Array.isArray( parsed ) ) {
+      return json( { error: 'Invalid alert payload.' }, 400 );
+    }
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return json( { error: 'Invalid alert payload.' }, 400 );
+  }
+
+  const severity = body.severity;
+  const title = typeof body.title === 'string' ? body.title.trim().slice( 0, 160 ) : '';
+  const description = typeof body.description === 'string' ? body.description.trim().slice( 0, 1200 ) : '';
+  const context = body.context && typeof body.context === 'object' && !Array.isArray( body.context )
+    ? body.context as Record<string, unknown>
+    : {};
+  const traceId = typeof body.trace_id === 'string' ? body.trace_id.trim().slice( 0, 120 ) : null;
+
+  if (
+    ( severity !== 'info' && severity !== 'warning' && severity !== 'critical' ) ||
+    !title ||
+    !description ||
+    JSON.stringify( context ).length > 8000
+  ) {
+    return json( { error: 'Invalid alert fields.' }, 400 );
+  }
+
+  const { error } = await auth.admin.from( 'security_alerts' ).insert( {
+    severity,
+    title,
+    description,
+    context,
+    trace_id: traceId,
+    user_id: auth.canonicalUser.id,
+  } );
+
+  if ( error ) {
+    console.error( '[security-alert] persistence failed', { code: error.code });
+    return json( { error: 'Security alert could not be saved.' }, 500 );
+  }
+
+  return json( { ok: true }, 201 );
 }
