@@ -27,6 +27,7 @@ Deno.env.set('STRIPE_WEBHOOK_SECRET', STRIPE_SECRET);
 Deno.env.set('CLIQ_WEBHOOK_SECRET', 'test-cliq-secret-32-chars-minimum!');
 Deno.env.set('CLIQ_WEBHOOK_AMOUNT_UNIT', 'jod');
 const TWILIO_TEST_SECRET = 'test-twilio-signing-secret-32-chars!';
+Deno.env.set('TWILIO_AUTH_TOKEN', TWILIO_TEST_SECRET);
 Deno.env.set('TWILIO_WEBHOOK_SIGNING_SECRET', TWILIO_TEST_SECRET);
 Deno.env.set('COMMUNICATION_WEBHOOK_TOKEN', 'test-communication-webhook-token-32chars!');
 Deno.env.set('SUPABASE_AUTH_HOOK_SEND_SMS_SECRET', `${AUTH_HOOK_OLD_SECRET}|${AUTH_HOOK_NEW_SECRET}`);
