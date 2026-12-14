@@ -26,6 +26,10 @@ DECLARE
   v_failed_run uuid := 'd2000000-0000-4000-8000-000000000003';
   v_auto_user uuid := 'd1000000-0000-4000-8000-000000000004';
   v_auto_run uuid := 'd2000000-0000-4000-8000-000000000004';
+  v_blocked_user uuid := 'd1000000-0000-4000-8000-000000000005';
+  v_blocked_run uuid := 'd2000000-0000-4000-8000-000000000005';
+  v_unnoted_user uuid := 'd1000000-0000-4000-8000-000000000006';
+  v_unnoted_run uuid := 'd2000000-0000-4000-8000-000000000006';
   v_status text;
   v_level text;
   v_user_level text;
@@ -34,33 +38,63 @@ DECLARE
   v_audit_count integer;
   v_failed boolean := false;
   v_conflict boolean := false;
+  v_blocked boolean := false;
+  v_unnoted boolean := false;
 BEGIN
   INSERT INTO public.users (id, full_name, phone_number, email)
   VALUES
     (v_review_user, 'Verification Review Test', '+962790000081', 'verification-review-test@example.invalid'),
     (v_reviewer, 'Verification Reviewer Test', '+962790000082', 'verification-reviewer-test@example.invalid'),
     (v_failed_user, 'Verification Rollback Test', '+962790000083', 'verification-rollback-test@example.invalid'),
-    (v_auto_user, 'Verification Automation Test', '+962790000084', 'verification-automation-test@example.invalid');
+    (v_auto_user, 'Verification Automation Test', '+962790000084', 'verification-automation-test@example.invalid'),
+    (v_blocked_user, 'Verification Failed Check Test', '+962790000085', 'verification-failed-check@example.invalid'),
+    (v_unnoted_user, 'Verification Missing Note Test', '+962790000086', 'verification-missing-note@example.invalid');
 
   INSERT INTO public.drivers (user_id, license_number)
-  VALUES (v_review_user, 'REVIEW-TEST-0001'), (v_failed_user, 'REVIEW-TEST-0002');
+  VALUES
+    (v_review_user, 'REVIEW-TEST-0001'),
+    (v_failed_user, 'REVIEW-TEST-0002'),
+    (v_blocked_user, 'REVIEW-TEST-0003'),
+    (v_unnoted_user, 'REVIEW-TEST-0004');
 
   INSERT INTO public.verification_runs (run_id, user_id, status)
   VALUES
     (v_review_run, v_review_user, 'needs_review'),
     (v_failed_run, v_failed_user, 'needs_review'),
-    (v_auto_run, v_auto_user, 'processing');
+    (v_auto_run, v_auto_user, 'processing'),
+    (v_blocked_run, v_blocked_user, 'needs_review'),
+    (v_unnoted_run, v_unnoted_user, 'needs_review');
 
   INSERT INTO public.verification_checks (run_id, check_type, status)
   VALUES
     (v_review_run, 'watchlist', 'escalated'),
     (v_failed_run, 'watchlist', 'escalated'),
-    (v_auto_run, 'watchlist', 'escalated');
+    (v_auto_run, 'watchlist', 'escalated'),
+    (v_blocked_run, 'watchlist', 'failed'),
+    (v_unnoted_run, 'watchlist', 'escalated');
 
   INSERT INTO public.verification_records (user_id, document_status, verification_level)
   VALUES
     (v_review_user, 'pending', 'level_0'),
-    (v_failed_user, 'pending', 'level_0');
+    (v_failed_user, 'pending', 'level_0'),
+    (v_blocked_user, 'pending', 'level_0'),
+    (v_unnoted_user, 'pending', 'level_0');
+
+  INSERT INTO public.verification_documents (run_id, user_id, document_type, storage_path)
+  SELECT run_data.run_id, run_data.user_id,
+         doc.document_type,
+         'test/' || run_data.run_id::text || '/' || doc.document_type
+  FROM (VALUES
+    (v_review_run, v_review_user),
+    (v_failed_run, v_failed_user),
+    (v_auto_run, v_auto_user),
+    (v_blocked_run, v_blocked_user),
+    (v_unnoted_run, v_unnoted_user)
+  ) AS run_data(run_id, user_id)
+  CROSS JOIN (VALUES
+    ('identity'), ('selfie'), ('driving_licence'),
+    ('vehicle_registration'), ('insurance'), ('inspection')
+  ) AS doc(document_type);
 
   PERFORM public.app_apply_driver_verification_decision(
     v_review_run, 'needs_review', 'approved', 'admin', v_reviewer,
@@ -88,6 +122,42 @@ BEGIN
   END;
   IF NOT v_conflict THEN
     RAISE EXCEPTION 'terminal review was not rejected as a conflict';
+  END IF;
+
+  BEGIN
+    PERFORM public.app_apply_driver_verification_decision(
+      v_blocked_run, 'needs_review', 'approved', 'admin', v_reviewer,
+      'Manual review completed', NULL, NULL, '[]'::jsonb, '[]'::jsonb
+    );
+  EXCEPTION WHEN SQLSTATE 'P0004' THEN
+    v_blocked := true;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'failed mandatory check was incorrectly approved';
+  END IF;
+  SELECT status INTO v_status FROM public.verification_runs WHERE run_id = v_blocked_run;
+  SELECT verification_level::text INTO v_level FROM public.drivers WHERE user_id = v_blocked_user;
+  SELECT status INTO v_check_status FROM public.verification_checks WHERE run_id = v_blocked_run;
+  IF v_status <> 'needs_review' OR v_level <> 'level_0' OR v_check_status <> 'failed' THEN
+    RAISE EXCEPTION 'failed mandatory check changed state despite blocked approval';
+  END IF;
+
+  BEGIN
+    PERFORM public.app_apply_driver_verification_decision(
+      v_unnoted_run, 'needs_review', 'approved', 'admin', v_reviewer,
+      '', NULL, NULL, '[]'::jsonb, '[]'::jsonb
+    );
+  EXCEPTION WHEN SQLSTATE 'P0005' THEN
+    v_unnoted := true;
+  END;
+  IF NOT v_unnoted THEN
+    RAISE EXCEPTION 'unresolved checks were approved without a reviewer note';
+  END IF;
+  SELECT status INTO v_status FROM public.verification_runs WHERE run_id = v_unnoted_run;
+  SELECT verification_level::text INTO v_level FROM public.drivers WHERE user_id = v_unnoted_user;
+  SELECT status INTO v_check_status FROM public.verification_checks WHERE run_id = v_unnoted_run;
+  IF v_status <> 'needs_review' OR v_level <> 'level_0' OR v_check_status <> 'escalated' THEN
+    RAISE EXCEPTION 'missing reviewer note changed verification state';
   END IF;
 
   EXECUTE format(
