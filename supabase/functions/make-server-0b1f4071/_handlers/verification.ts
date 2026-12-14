@@ -1301,7 +1301,7 @@ export async function handleSubmitVerification(request: Request) {
   }
   const runId = String(run.run_id);
 
-  await auth.admin.from('verification_documents').insert(
+  const { error: documentsError } = await auth.admin.from('verification_documents').insert(
     documents.map(doc => ({
       run_id: runId,
       user_id: auth.canonicalUser.id,
@@ -1312,8 +1312,12 @@ export async function handleSubmitVerification(request: Request) {
       retention_expires_at: retention,
     })),
   );
+  if (documentsError) {
+    await auth.admin.from('verification_runs').delete().eq('run_id', runId);
+    return json({ error: 'Unable to register uploaded verification documents.' }, 500);
+  }
 
-  await auth.admin.from('verification_checks').insert(
+  const { error: checksError } = await auth.admin.from('verification_checks').insert(
     MANDATORY.map(type => ({
       run_id: runId,
       check_type: type,
@@ -1322,22 +1326,42 @@ export async function handleSubmitVerification(request: Request) {
       document_type: CHECK_DOCUMENT_TYPE[type],
     })),
   );
+  if (checksError) {
+    await auth.admin.from('verification_runs').delete().eq('run_id', runId);
+    return json({ error: 'Unable to initialise required verification checks.' }, 500);
+  }
 
-  // Move the account to "under review" and record the verification row.
-  await auth.admin.from('drivers').update({
+  // Move the account to "under review" only after evidence and checks exist.
+  const { error: driverUpdateError } = await auth.admin.from('drivers').update({
     driver_status: 'pending_approval',
     background_check_status: 'pending',
     verification_level: 'level_2',
     license_number: licenceNumber,
     updated_at: now,
   }).eq('user_id', auth.canonicalUser.id);
-  await auth.admin.from('users').update({ verification_level: 'level_2', updated_at: now }).eq('id', auth.canonicalUser.id);
-  await auth.admin.from('verification_records').insert({
+  if (driverUpdateError) {
+    await auth.admin.from('verification_runs').delete().eq('run_id', runId);
+    return json({ error: 'Unable to place the driver profile under verification review.' }, 500);
+  }
+
+  const { error: userUpdateError } = await auth.admin.from('users')
+    .update({ verification_level: 'level_2', updated_at: now })
+    .eq('id', auth.canonicalUser.id);
+  if (userUpdateError) {
+    // Keep the driver locked in pending_approval; do not allow a partial update
+    // to restore publishing privileges.
+    return json({ error: 'Unable to update the account verification level.' }, 500);
+  }
+
+  const { error: recordError } = await auth.admin.from('verification_records').insert({
     user_id: auth.canonicalUser.id,
     document_status: 'pending',
     verification_level: 'level_2',
     provider_reference: 'driver_verification',
   });
+  if (recordError) {
+    return json({ error: 'Unable to create the verification record.' }, 500);
+  }
 
   await audit(auth.admin, runId, 'driver', auth.canonicalUser.id, 'verification_submitted', { documents: seen.size });
 
