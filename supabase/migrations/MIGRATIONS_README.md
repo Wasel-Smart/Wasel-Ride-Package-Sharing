@@ -1,3 +1,39 @@
+## Current linked project migration state (verified 2026-12-14)
+
+The connected production project `abkppuprydocccriuitk` was queried read-only with the Supabase migration listing on 2026-12-14. Its recorded versions are:
+
+- `20260125000000` `profile_change_history`
+- `20260210000000` `baseline_schema`
+- `20260211000000` `profile_change_history_trigger`
+- `20260302` `regionalization_schema`
+- `20260326080000` `legacy_public_table_cutover`
+- `20261204035438` `pin_application_function_search_path`
+- `20261204035539` `harden_authenticated_policy_roles`
+- `20261204035634` `restrict_country_config_rpc`
+- `20261204035734` `index_uncovered_foreign_keys`
+- `20261204035801` `remove_duplicate_indexes`
+- `20261204035831` `optimize_rls_auth_function_calls`
+- `20261204035912` `consolidate_permissive_policies`
+- `20261204061745` `move_relocatable_extensions_to_extensions_schema`
+- `20261204194321` `restore_canonical_user_contract_and_secure_driver_mode`
+- `20261214010000` `restore_canonical_runtime_columns`
+- `20261214123906` `create_trust_verification_tables`
+- `20261214124023` `harden_verification_records_anonymous_access`
+- `20261214125743` `create_security_alerts_table`
+- `20261214132222` `restore_canonical_user_bootstrap_and_driver_mode_guard`
+- `20261214132840` `harden_verified_phone_sync`
+- `20261214133719` `expand_user_role_v2`
+- `20261214133746` `preserve_both_role_on_driver_activation`
+- `20261214140000` `add_missing_trips_columns`
+
+This live snapshot supersedes the older 2026-11-03 and 2026-11-08 snapshots below. The remote history does **not** currently record several older local migrations, including `20260327090000_production_operating_model.sql` and `20260327110000_notifications_runtime_contract.sql`. Their absence is not proof that their effects are absent; the production schema has evolved through later migrations and targeted repairs.
+
+**Do not run `supabase db push` from this checkout against production.** The production deploy workflow intentionally deploys Edge Functions only and does not apply migrations. A separate migration reconciliation must compare every local-only migration against the current production catalog, a production backup, and a disposable restored database before any push or manual migration repair.
+
+The 2026-12-14 trust, verification, security-alert, canonical-user, role, and trip-column migrations listed above were applied and their live objects were checked before their exact versions were recorded in `supabase_migrations.schema_migrations`. This statement applies only to the listed versions, not to other local-only migrations.
+
+---
+
 # Wasel Database Migrations
 
 This folder contains all Supabase SQL migrations for the Wasel platform.
@@ -34,7 +70,7 @@ affected content under a new unique timestamp (see migration 20261102000000 for 
 
 ---
 
-## Linked Project Migration State (verified 2026-11-03)
+## Historical linked-project snapshot (verified 2026-11-03; superseded)
 
 The linked project history was queried with `supabase migration list --linked`, and
 the missing remote migration files were fetched with `supabase migration fetch --linked`.
