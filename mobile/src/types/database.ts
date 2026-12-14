@@ -3085,7 +3085,7 @@ export type Database = {
         | "in_progress"
         | "completed"
         | "cancelled"
-      user_role_v2: "passenger" | "driver" | "admin"
+      user_role_v2: "passenger" | "driver" | "admin" | "both" | "support" | "operator" | "finance" | "trust"
       vehicle_registration_status_v2:
         | "pending"
         | "active"
@@ -3295,7 +3295,7 @@ export const Constants = {
         "completed",
         "cancelled",
       ],
-      user_role_v2: ["passenger", "driver", "admin"],
+      user_role_v2: ["passenger", "driver", "admin", "both", "support", "operator", "finance", "trust"],
       vehicle_registration_status_v2: [
         "pending",
         "active",
