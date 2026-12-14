@@ -392,7 +392,7 @@ EXCEPTION WHEN OTHERS THEN
   RAISE NOTICE 'verification: storage insert policy not created: %', SQLERRM;
 END $$;
 
-DO $$ BEGIN
+DO $ BEGIN
   DROP POLICY IF EXISTS verification_documents_storage_update ON storage.objects;
   CREATE POLICY verification_documents_storage_update ON storage.objects
     FOR UPDATE USING (
@@ -401,6 +401,53 @@ DO $$ BEGIN
     );
 EXCEPTION WHEN OTHERS THEN
   RAISE NOTICE 'verification: storage update policy not created: %', SQLERRM;
-END $$;
+END $;
+
+-- Do not mark verification as installed if the private bucket or any required
+-- storage policy could not be created by the migration role. On managed
+-- Supabase projects these objects may be owned by supabase_storage_admin;
+-- provision them as that owner, then rerun the migration.
+DO $
+DECLARE
+  v_missing text[] := ARRAY[]::text[];
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM storage.buckets
+    WHERE id = 'verification-documents' AND public = false
+  ) THEN
+    v_missing := array_append(v_missing, 'private storage bucket verification-documents');
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'storage' AND tablename = 'objects'
+      AND policyname = 'verification_documents_storage_select'
+  ) THEN
+    v_missing := array_append(v_missing, 'verification_documents_storage_select policy');
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'storage' AND tablename = 'objects'
+      AND policyname = 'verification_documents_storage_insert'
+  ) THEN
+    v_missing := array_append(v_missing, 'verification_documents_storage_insert policy');
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'storage' AND tablename = 'objects'
+      AND policyname = 'verification_documents_storage_update'
+  ) THEN
+    v_missing := array_append(v_missing, 'verification_documents_storage_update policy');
+  END IF;
+
+  IF cardinality(v_missing) > 0 THEN
+    RAISE EXCEPTION
+      'Driver verification storage is incomplete. Required objects missing: %. Create them as the storage table owner, then rerun this migration.',
+      array_to_string(v_missing, ', ');
+  END IF;
+END
+$;
 
 COMMIT;
