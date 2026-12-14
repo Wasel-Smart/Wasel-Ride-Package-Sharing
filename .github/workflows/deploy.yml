@@ -122,6 +122,49 @@ jobs:
             echo "SUPABASE_DB_PASSWORD=$selected_password"
           } >> "$GITHUB_ENV"
           echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Link selected Supabase project
+        if: steps.creds.outputs.ready == 'true'
+        run: supabase link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+
+      # These are non-secret operational settings. Enforce the canonical callback
+      # and explicitly disable development OTP before any function deployment.
+      - name: Enforce safe Twilio callback and production OTP mode
+        if: steps.creds.outputs.ready == 'true'
+        run: |
+          supabase secrets set \
+            TWILIO_WEBHOOK_PUBLIC_URL=https://abkppuprydocccriuitk.supabase.co/functions/v1/webhooks/communications/webhooks/twilio \
+            PHONE_OTP_DEV_MODE=false
+
+      # The CLI output is captured and never printed. Only secret names are
+      # checked here; secret values must never appear in CI logs.
+      - name: Verify required Twilio Edge Function secrets
+        if: steps.creds.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          secret_list="$RUNNER_TEMP/wasel-edge-secret-names.txt"
+          supabase secrets list > "$secret_list"
+          required=(
+            TWILIO_ACCOUNT_SID
+            TWILIO_API_KEY_SID
+            TWILIO_API_KEY_SECRET
+            TWILIO_AUTH_TOKEN
+            TWILIO_VERIFY_SERVICE_SID
+          )
+          missing=()
+          for name in "${required[@]}"; do
+            if ! grep -Fq "$name" "$secret_list"; then
+              missing+=("$name")
+            fi
+          done
+          if ! grep -Eq 'TWILIO_MESSAGING_SERVICE_SID|TWILIO_SMS_FROM' "$secret_list"; then
+            missing+=("TWILIO_MESSAGING_SERVICE_SID or TWILIO_SMS_FROM")
+          fi
+          if [ "${#missing[@]}" -gt 0 ]; then
+            printf '::error::Refusing backend deployment; missing required Edge Function secret names: %s\\n' "${missing[*]}"
+            exit 1
+          fi
+
       - name: Preview database migrations
         if: steps.creds.outputs.ready == 'true'
         run: supabase db push --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --dry-run
@@ -134,6 +177,9 @@ jobs:
       - name: Deploy main edge function
         if: steps.creds.outputs.ready == 'true'
         run: supabase functions deploy make-server-0b1f4071 --project-ref "$SUPABASE_PROJECT_REF"
+      - name: Deploy Twilio webhook function
+        if: steps.creds.outputs.ready == 'true'
+        run: supabase functions deploy webhooks --project-ref "$SUPABASE_PROJECT_REF"
       - name: Deploy Stripe payments function
         if: steps.creds.outputs.ready == 'true'
         run: supabase functions deploy stripe-payments-v2 --project-ref "$SUPABASE_PROJECT_REF"
