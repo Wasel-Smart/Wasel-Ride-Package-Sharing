@@ -1,3 +1,5 @@
+BEGIN;
+
 -- Enable RLS on all public tables that were missing it.
 -- Tables with no end-user access path are covered by rls-allowlist.json;
 -- this migration enables RLS (which defaults to deny-all) and adds policies
@@ -235,3 +237,5 @@ DO $$ BEGIN
     END IF;
   END IF;
 END $$;
+
+COMMIT;

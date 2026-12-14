@@ -1,3 +1,5 @@
+BEGIN;
+
 -- Align canonical RLS policies with the app-facing direct Supabase contract.
 -- This migration replaces broad FOR ALL policies with explicit SELECT/INSERT/
 -- UPDATE/DELETE policies so fallback writes match the canonical schema.
@@ -368,3 +370,5 @@ for update using (user_id = public.current_user_id() or public.is_admin())
 with check (user_id = public.current_user_id() or public.is_admin());
 create policy notifications_delete_own on public.notifications
 for delete using (user_id = public.current_user_id() or public.is_admin());
+
+COMMIT;

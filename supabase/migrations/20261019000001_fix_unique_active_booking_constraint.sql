@@ -1,3 +1,5 @@
+BEGIN;
+
 -- ============================================================================
 -- FIX: unique_active_booking constraint — make it non-deferrable
 -- Migration: 20261019000001_fix_unique_active_booking_constraint.sql
@@ -15,3 +17,5 @@ ALTER TABLE public.bookings
 ALTER TABLE public.bookings
   ADD CONSTRAINT unique_active_booking
     UNIQUE (trip_id, passenger_id);
+
+COMMIT;

@@ -1,3 +1,5 @@
+BEGIN;
+
 -- ============================================================================
 -- FIX: Conflicting profiles RLS policies leaking soft-deleted users
 -- Migration: 20261018000000_fix_profiles_rls_soft_delete.sql
@@ -26,3 +28,5 @@ CREATE POLICY "Profiles visible to authenticated users (non-deleted)"
 -- Service role bypasses RLS entirely — no policy needed for it.
 -- Anon users have no legitimate reason to read profiles directly.
 REVOKE SELECT ON public.profiles FROM anon;
+
+COMMIT;
