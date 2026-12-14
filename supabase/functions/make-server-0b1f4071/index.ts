@@ -132,6 +132,7 @@ import {
 
 import {
   handleHealth,
+  handleInternalSecurityAlert,
 } from './_handlers/infrastructure.ts';
 
 import {
