@@ -365,7 +365,10 @@ $$;
 DO $$ BEGIN
   INSERT INTO storage.buckets (id, name, public, file_size_limit)
   VALUES ('verification-documents', 'verification-documents', false, 10485760)
-  ON CONFLICT (id) DO NOTHING;
+  ON CONFLICT (id) DO UPDATE
+    SET name = EXCLUDED.name,
+        public = false,
+        file_size_limit = EXCLUDED.file_size_limit;
 EXCEPTION WHEN OTHERS THEN
   RAISE NOTICE 'verification: storage bucket not created: %', SQLERRM;
 END $$;
