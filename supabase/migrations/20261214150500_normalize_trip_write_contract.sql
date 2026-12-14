@@ -15,6 +15,16 @@ BEGIN
      AND column_name = 'departure_time';
 
   IF departure_type = 'time without time zone' THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'public'
+         AND table_name = 'trips'
+         AND column_name = 'departure_date'
+         AND data_type = 'date'
+    ) THEN
+      RAISE EXCEPTION 'Cannot normalize trips.departure_time: legacy departure_date date column is missing';
+    END IF;
+
     ALTER TABLE public.trips
       ALTER COLUMN departure_time TYPE timestamptz
       USING ((departure_date + departure_time) AT TIME ZONE 'Asia/Amman');
@@ -54,6 +64,13 @@ BEGIN
   END IF;
   IF NEW.total_seats < NEW.available_seats THEN
     NEW.total_seats := NEW.available_seats;
+  END IF;
+
+  -- departure_date remains NOT NULL in the legacy schema. Derive it from the
+  -- canonical timestamptz in Jordan local time so new Edge Function inserts do
+  -- not fail while the legacy column is retained for compatibility.
+  IF NEW.departure_time IS NOT NULL THEN
+    NEW.departure_date := (NEW.departure_time AT TIME ZONE 'Asia/Amman')::date;
   END IF;
 
   RETURN NEW;
