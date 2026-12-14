@@ -106,9 +106,9 @@ const MapScreen = React.memo(function MapScreen() {
 
   return (
     <ScreenShell testID="map-screen">
-      <FlatList
+      <FlatList<LiveCorridor>
         data={activeCorridors}
-        keyExtractor={c => c.id}
+        keyExtractor={(c: LiveCorridor) => c.id}
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={
@@ -207,7 +207,7 @@ const MapScreen = React.memo(function MapScreen() {
             tone={colors.blue}
           />
         }
-        renderItem={({ item: c }) => (
+        renderItem={({ item: c }: { item: LiveCorridor }) => (
           <View style={styles.corridorRow}>
             <View style={styles.corridorLeft}>
               <Ionicons name="swap-horizontal" size={18} color={colors.teal} />

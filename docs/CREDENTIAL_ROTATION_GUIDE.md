@@ -66,19 +66,25 @@ and store them in a password manager, not in the repo or OneDrive.
 
 ## 2. Twilio
 
-### 2.1 Auth token (`TWILIO_AUTH_TOKEN`)
+### 2.1 Account Auth Token (`TWILIO_AUTH_TOKEN`)
 1. Open the [Twilio Console](https://console.twilio.com/), Account, API keys & tokens.
-2. Create a **secondary auth token**, deploy it, then **promote** it to primary. This avoids downtime.
-3. Update `TWILIO_AUTH_TOKEN` in Supabase secrets.
+2. Create a **secondary auth token**, deploy it to Vercel server env and Supabase Edge Function Secrets, then promote it to primary. This preserves continuity while rotating.
+3. Twilio uses this Account Auth Token to sign `X-Twilio-Signature` webhook requests. A Standard API Key secret cannot replace it.
+4. If `TWILIO_WEBHOOK_SIGNING_SECRET` is present, it is only a legacy alias and must be exactly equal to `TWILIO_AUTH_TOKEN`; preferably leave the alias unset.
 
-### 2.2 API key (`TWILIO_API_KEY_SID` / `TWILIO_API_KEY_SECRET`)
-1. **Create API key** (Standard), copy the SID and secret once (the secret is shown only once).
-2. Deploy both values, verify, then **delete the old (exposed) API key**.
+### 2.2 Standard API key (`TWILIO_API_KEY_SID` / `TWILIO_API_KEY_SECRET`)
+1. Create a **Standard** API Key under the same Twilio account/subaccount as Wasel's Verify and Messaging services.
+2. Copy the SID and secret once (the secret is shown only once).
+3. Deploy both values to Vercel server env and Supabase Edge Function Secrets. Keep the SID and secret as a pair.
+4. Run `node scripts/verify-twilio-config.mjs`; confirm Verify and Messaging service reads succeed before deleting an old exposed key.
 
-### 2.3 Service SIDs
-`TWILIO_MESSAGING_SERVICE_SID` and `TWILIO_VERIFY_SERVICE_SID` are identifiers, not secrets.
-Just confirm they were not shared alongside the auth token; no rotation needed unless you
-want to recreate the services.
+### 2.3 Verify, Messaging and callback configuration
+- `TWILIO_VERIFY_SERVICE_SID` identifies the primary Verify OTP service.
+- `TWILIO_MESSAGING_SERVICE_SID` is the preferred direct-SMS fallback sender pool. Alternatively, configure `TWILIO_SMS_FROM` with an SMS-capable Twilio-owned E.164 number.
+- `TWILIO_WHATSAPP_FROM` is optional for the separate WhatsApp messaging channel; it does not configure Verify's WhatsApp channel.
+- Set `TWILIO_WEBHOOK_PUBLIC_URL` to `https://<project-ref>.supabase.co/functions/v1/webhooks/communications/webhooks/twilio`.
+- Set `PHONE_OTP_DEV_MODE=false` in production.
+- Service SIDs are identifiers, not credentials. Confirm the services belong to the same account/subaccount as the Account SID and API Key.
 
 ---
 

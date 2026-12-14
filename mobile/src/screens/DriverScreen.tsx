@@ -245,9 +245,9 @@ const DriverScreen = React.memo(function DriverScreen() {
 
   return (
     <ScreenShell testID="driver-screen">
-      <FlatList
+      <FlatList<DriverTripRecord>
         data={trips}
-        keyExtractor={trip => trip.id}
+        keyExtractor={(trip: DriverTripRecord) => trip.id}
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={
@@ -342,7 +342,7 @@ const DriverScreen = React.memo(function DriverScreen() {
             tone={colors.muted}
           />
         }
-        renderItem={({ item: trip }) => (
+        renderItem={({ item: trip }: { item: DriverTripRecord }) => (
           <View style={styles.tripCard}>
             <View style={styles.itemRow}>
               <View style={{ flex: 1 }}>

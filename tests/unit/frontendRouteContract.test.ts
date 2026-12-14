@@ -31,6 +31,7 @@ const REVIEWS = readSource(
   'supabase/functions/make-server-0b1f4071/_handlers/reviews.ts',
 );
 const SHARED = readSource('supabase/functions/make-server-0b1f4071/_handlers/shared.ts');
+const REVIEW_POLICY = readSource('supabase/functions/make-server-0b1f4071/_shared/review-policy.ts');
 
 const ACTIVE_TRIP_API = readSource('src/services/activeTrip.ts');
 const NOTIFICATIONS_API = readSource('src/services/notifications.ts');
@@ -93,11 +94,12 @@ describe('/reviews honours the client contract, not the /ratings contract', () =
     }
   });
 
-  it('maps them onto the ratings columns instead of aliasing to /ratings', () => {
+  it('maps the client payload onto the immutable ratings record', () => {
     expect(REVIEWS).toContain("from( 'ratings' )");
-    expect(REVIEWS).toContain('rider_id: canonicalUser.id');
-    expect(REVIEWS).toContain('driver_id: reviewableDriver.driverId');
-    expect(REVIEWS).toContain('review: comment');
+    expect(REVIEWS).toContain('rider_id: input.riderId');
+    expect(REVIEWS).toContain('driver_id: input.driverId');
+    expect(REVIEWS).toContain('review: input.comment');
+    expect(REVIEWS).toContain(".eq( 'booking_id', input.bookingId )");
   });
 
   it('rejects out-of-range scores and empty reviewees', () => {
@@ -105,12 +107,13 @@ describe('/reviews honours the client contract, not the /ratings contract', () =
     expect(REVIEWS).toContain('reviewee_id is required');
   });
 
-  it('does not require a completed booking, which the client cannot satisfy', () => {
-    // The rating sheet fires the moment the ride ends, before the booking is
-    // flipped to `completed`. Requiring that status would 409 every real
-    // submission and silently drop the review.
-    expect(REVIEWS).toContain("'confirmed'");
-    expect(REVIEWS).not.toContain("status !== 'completed'");
+  it('requires server-persisted trip completion and tolerates booking sync lag', () => {
+    // Booking status may still be confirmed while the trip row is already
+    // completed; the persisted trip state, not client timing, proves eligibility.
+    expect(REVIEWS).toContain('isCompletedReviewBooking');
+    expect(REVIEW_POLICY).toContain("'confirmed'");
+    expect(REVIEW_POLICY).toContain("trip_status === 'completed'");
+    expect(REVIEWS).toContain('No completed trip was found to review');
   });
 
   it('only lets a rider review a driver they actually travelled with', () => {

@@ -122,7 +122,7 @@ function makeAdminStub ( userId: string, spies: Spies ) {
         data: { user: { id: userId, email: 'u@example.com', email_confirmed_at: '2024-01-01' } },
         error: null,
       } ),
-      getClaims: async () => ( { data: { claims: { aal: 'aal1' } }, error: null } ),
+      getClaims: async () => ( { data: { claims: { aal: 'aal2' } }, error: null } ),
     },
     from: ( table: string ) => makeQueryChain( table, spies, userId ),
     rpc: async ( name: string ) => {

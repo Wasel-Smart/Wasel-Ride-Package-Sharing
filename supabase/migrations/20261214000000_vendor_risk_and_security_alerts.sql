@@ -1,6 +1,6 @@
 -- Migration: 20261214000000_vendor_risk_and_security_alerts
 -- Creates persistence tables for vendor risk management (gap 4) and
--- security alerting (gap 5). Admin/operator read-only via RLS.
+-- security alerting (gap 5). Admin read-only via RLS.
 
 -- ── Vendor risk ───────────────────────────────────────────────────────────────
 
@@ -40,7 +40,7 @@ create policy vendor_risk_admin_select
     exists (
       select 1 from public.users
       where auth_user_id::text = auth.uid()::text
-        and role in ('admin', 'operator')
+        and role = 'admin'
     )
   );
 
@@ -77,7 +77,7 @@ create policy security_alerts_admin_select
     exists (
       select 1 from public.users
       where auth_user_id::text = auth.uid()::text
-        and role in ('admin', 'operator')
+        and role = 'admin'
     )
   );
 

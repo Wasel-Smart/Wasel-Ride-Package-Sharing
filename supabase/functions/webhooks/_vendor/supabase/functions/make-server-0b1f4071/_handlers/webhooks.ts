@@ -575,7 +575,8 @@ export async function handleTwilioWebhook ( request: Request ) {
   // query-string credentials can leak through access logs and referrers.
   // Behind a proxy, TWILIO_WEBHOOK_PUBLIC_URL must match Twilio's configured URL.
   const signature = request.headers.get( 'x-twilio-signature' );
-  const signingSecretConfigured = Boolean( deliveryEnv.twilioWebhookSigningSecret || deliveryEnv.twilioAuthToken );
+  // Twilio's X-Twilio-Signature is keyed with the Account Auth Token. A Standard API Key secret or an unrelated app secret cannot validate it.
+  const signingSecretConfigured = Boolean( deliveryEnv.twilioAuthToken );
   if ( !signingSecretConfigured ) {
     return json( { error: 'Twilio webhook signature verification is not configured.' }, 503 );
   }
