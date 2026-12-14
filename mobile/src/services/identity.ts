@@ -29,17 +29,16 @@ export async function getUserIdentity(): Promise<UserIdentity> {
 
   let publicId: string | null = null;
 
-  const viaRpc = await supabase.rpc('current_user_id');
-  if (!viaRpc.error && typeof viaRpc.data === 'string' && viaRpc.data) {
-    publicId = viaRpc.data;
-  }
+  const viaRpc = await supabase.rpc('app_ensure_canonical_user', {
+    p_full_name: typeof user.user_metadata?.full_name === 'string'
+      ? user.user_metadata.full_name
+      : null,
+  });
+  if (viaRpc.error) {throw viaRpc.error;}
+  const profile = viaRpc.data as { id?: unknown } | null;
+  publicId = typeof profile?.id === 'string' ? profile.id : null;
 
-  if (!publicId) {
-    const viaTable = await supabase.from('users').select('id').eq('auth_user_id', user.id).maybeSingle();
-    publicId = viaTable.data?.id ?? null;
-  }
-
-  if (!publicId) throw new Error('Profile not found for this account');
+  if (!publicId) throw new Error('Profile could not be created for this account');
 
   cached = { authId: user.id, publicId };
   return cached;
