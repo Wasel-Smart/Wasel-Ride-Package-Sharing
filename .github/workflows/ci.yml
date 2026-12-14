@@ -115,7 +115,7 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
       - run: npm ci --legacy-peer-deps
-      - run: npm run test:unit -- --run --coverage
+      - run: npm run test:coverage
       - name: Enforce coverage thresholds
         # Thresholds live in vitest.config.ts only; this script reads them.
         run: node scripts/check-coverage-thresholds.mjs
