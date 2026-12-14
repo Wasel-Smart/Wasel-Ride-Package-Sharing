@@ -393,6 +393,25 @@ export default function OperationsOverviewPage() {
   return (
     <PageShell maxWidth={1120} dir={ar ? 'rtl' : 'ltr'}>
       <div style={{ paddingInline: SPACE[4] }}>
+        {pathname !== '/app/services/corporate' && pathname !== '/app/services/school' ? (
+          <div
+            role="note"
+            style={{
+              marginBottom: SPACE[4],
+              padding: '10px 14px',
+              border: `1px solid ${'var(--border)'}`,
+              borderRadius: R.lg,
+              color: 'var(--foreground)',
+              fontFamily: F,
+              fontSize: TYPE.size.sm,
+              lineHeight: TYPE.lineHeight.relaxed,
+            }}
+          >
+            {ar
+              ? 'سطح معاينة: هذه نظرة تشغيلية مشتركة مؤقتة لهذا القسم، وسير العمل المخصص له لم يُبنَ بعد. المؤشرات المعروضة هي إشارات على مستوى الممرات وليست سجلات خاصة بهذا القسم.'
+              : 'Preview surface: this shared operations overview is the current placeholder for this section; its dedicated workflow is not built yet. Metrics shown are corridor-level signals, not section-specific records.'}
+          </div>
+        ) : null}
         <PageHero
           eyebrow={ar ? 'عمليات واصل' : 'Wasel Operations'}
           icon={displayConfig.icon}
