@@ -336,8 +336,8 @@ export interface Database {
         id: string;
         auth_user_id: string | null;
         full_name: string;
-        phone_number: string;
-        email: string;
+        phone_number: string | null;
+        email: string | null;
         national_id: string | null;
         national_id_hash: string | null;
         national_id_last4: string | null;
@@ -675,6 +675,10 @@ export interface Database {
 
       app_enable_driver_mode: {
         Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
+      app_ensure_canonical_user: {
+        Args: { p_full_name?: string | null };
         Returns: Json;
       };
 
