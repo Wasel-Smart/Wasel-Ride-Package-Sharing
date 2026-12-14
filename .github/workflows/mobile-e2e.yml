@@ -11,8 +11,9 @@ on:
     paths:
       - 'mobile/**'
 
+# Detox 20.x requires Node 18; Node 20 support requires Detox 21+.
 env:
-  NODE_VERSION: '20'
+  NODE_VERSION: '18'
 
 jobs:
   detox-ios:
