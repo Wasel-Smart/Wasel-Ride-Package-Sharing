@@ -18,6 +18,9 @@ concurrency:
 
 env:
   NODE_VERSION: '22'
+  # Selenium tests use Playwright-managed Chromium; do not download an unused
+  # ChromeDriver binary during npm ci (the Google Cloud Storage CDN can throttle CI).
+  CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
 
 jobs:
   lint:
