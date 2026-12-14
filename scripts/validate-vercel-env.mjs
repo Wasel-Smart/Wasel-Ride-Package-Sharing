@@ -340,6 +340,12 @@ const missing = [];
 for (const v of VARS) {
   const val = get(v.key);
   const label = v.serverOnly ? `${v.key} (server-only)` : v.key;
+  // SMS fallback accepts either a Messaging Service sender pool or a direct
+  // SMS-capable number; do not warn about the unused alternative.
+  const smsFallbackSatisfiedByAlternative =
+    (v.key === 'TWILIO_MESSAGING_SERVICE_SID' && Boolean(get('TWILIO_SMS_FROM')?.trim())) ||
+    (v.key === 'TWILIO_SMS_FROM' && Boolean(get('TWILIO_MESSAGING_SERVICE_SID')?.trim()));
+  if ((!val || val.trim() === '') && smsFallbackSatisfiedByAlternative) continue;
 
   if (!val || val.trim() === '') {
     const msg = `${label} — ${v.description}`;
