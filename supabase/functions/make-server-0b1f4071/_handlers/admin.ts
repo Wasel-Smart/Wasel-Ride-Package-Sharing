@@ -446,57 +446,17 @@ export async function handleAdminApproveDriver ( request: Request, driverId: str
   if ( 'error' in auth ) {return auth.error;}
 
   const role = resolveAccessRole ( auth.canonicalUser.role );
-  if ( !hasPermission ( role, 'users:impersonate' ) && !hasPermission ( role, 'config:write' ) ) {
+  if ( !hasPermission ( role, 'identity:review' ) ) {
     return json ( { error: 'Insufficient permissions' }, 403 );
   }
 
-  const admin = getAdminClient ();
-  const { data: submittedDriver, error: lookupError } = await admin
-    .from ( 'drivers' )
-    .select ( 'driver_id, user_id, license_number, driver_status' )
-    .eq ( 'driver_id', driverId )
-    .maybeSingle ();
-
-  if ( lookupError ) {return json ( { error: lookupError.message }, 500 );}
-  if ( !submittedDriver ) {return json ( { error: 'Driver record not found' }, 404 );}
-  if ( typeof submittedDriver.license_number !== 'string' || submittedDriver.license_number.trim().length < 4 ) {
-    return json ( { error: 'A valid driver license number must be submitted before approval.' }, 409 );
-  }
-  if ( submittedDriver.driver_status !== 'pending_approval' ) {
-    return json ( { error: 'Only drivers awaiting document review can be approved.' }, 409 );
-  }
-
-  const now = new Date ().toISOString ();
-  // Approval is the single operator decision that clears a submitted driver:
-  // the driver record, background review, and verification level move together.
-  const { data, error } = await admin
-    .from ( 'drivers' )
-    .update ( {
-      driver_status: 'approved',
-      background_check_status: 'verified',
-      verification_level: 'level_3',
-      updated_at: now,
-    } )
-    .eq ( 'driver_id', driverId )
-    .select ( '*' )
-    .single ();
-
-  if ( error ) {return json ( { error: error.message }, 500 );}
-
-  if ( data?.user_id ) {
-    const { error: userError } = await admin
-      .from ( 'users' )
-      .update ( { verification_level: 'level_3', updated_at: now } )
-      .eq ( 'id', data.user_id );
-    if ( userError ) {return json ( { error: userError.message }, 500 );}
-
-    await admin
-      .from ( 'verification_records' )
-      .update ( { document_status: 'verified', verification_level: 'level_3', failure_reason: null, updated_at: now } )
-      .eq ( 'user_id', data.user_id )
-      .eq ( 'provider_reference', 'driver_documents' )
-      .eq ( 'document_status', 'pending' );
-  }
-
-  return json ( { driver: data } );
+  // The legacy endpoint previously promoted a driver using only a typed
+  // licence number, bypassing identity, liveness, vehicle, insurance,
+  // inspection, watchlist, and risk checks. Approval now happens only through
+  // the atomic verification review workflow.
+  void driverId;
+  return json ( {
+    error: 'Legacy driver approval is disabled. Use the driver verification review queue.',
+    code: 'DRIVER_APPROVAL_REQUIRES_VERIFICATION',
+  }, 410 );
 }
