@@ -23,6 +23,7 @@ DECLARE
   v_reviewer uuid := 'd1000000-0000-4000-8000-000000000002';
   v_failed_user uuid := 'd1000000-0000-4000-8000-000000000003';
   v_review_run uuid := 'd2000000-0000-4000-8000-000000000001';
+  v_new_pending_run uuid := 'd2000000-0000-4000-8000-000000000007';
   v_failed_run uuid := 'd2000000-0000-4000-8000-000000000003';
   v_auto_user uuid := 'd1000000-0000-4000-8000-000000000004';
   v_auto_run uuid := 'd2000000-0000-4000-8000-000000000004';
@@ -40,6 +41,8 @@ DECLARE
   v_conflict boolean := false;
   v_blocked boolean := false;
   v_unnoted boolean := false;
+  v_gate_ok boolean;
+  v_gate_reason text;
 BEGIN
   INSERT INTO public.users (id, full_name, phone_number, email)
   VALUES
@@ -121,6 +124,23 @@ BEGIN
   IF v_status <> 'approved' OR v_level <> 'level_3' OR v_user_level <> 'level_3'
      OR v_record_status <> 'verified' OR v_check_status <> 'passed' OR v_audit_count <> 2 THEN
     RAISE EXCEPTION 'manual approval did not commit the whole review decision';
+  END IF;
+
+  SELECT may_publish, reason
+    INTO v_gate_ok, v_gate_reason
+    FROM public.driver_verification_gate(v_review_user);
+  IF v_gate_ok IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'fully approved verification run failed publishing gate: %', v_gate_reason;
+  END IF;
+
+  -- A later pending re-verification must supersede the earlier approval.
+  INSERT INTO public.verification_runs (run_id, user_id, status)
+  VALUES (v_new_pending_run, v_review_user, 'pending');
+  SELECT may_publish, reason
+    INTO v_gate_ok, v_gate_reason
+    FROM public.driver_verification_gate(v_review_user);
+  IF v_gate_ok IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'older approved verification bypassed a newer pending run';
   END IF;
 
   BEGIN
@@ -216,6 +236,15 @@ BEGIN
      OR has_function_privilege('authenticated', 'public.app_apply_driver_verification_decision(uuid,text,text,text,uuid,text,integer,text,jsonb,jsonb)', 'execute')
      OR NOT has_function_privilege('service_role', 'public.app_apply_driver_verification_decision(uuid,text,text,text,uuid,text,integer,text,jsonb,jsonb)', 'execute') THEN
     RAISE EXCEPTION 'verification mutation RPC grants are not service-role-only';
+  END IF;
+
+  IF has_function_privilege('anon', 'public.driver_verification_gate(uuid)', 'execute')
+     OR has_function_privilege('authenticated', 'public.driver_verification_gate(uuid)', 'execute')
+     OR NOT has_function_privilege('service_role', 'public.driver_verification_gate(uuid)', 'execute')
+     OR has_function_privilege('anon', 'public.purge_expired_verification_documents()', 'execute')
+     OR has_function_privilege('authenticated', 'public.purge_expired_verification_documents()', 'execute')
+     OR NOT has_function_privilege('service_role', 'public.purge_expired_verification_documents()', 'execute') THEN
+    RAISE EXCEPTION 'verification SECURITY DEFINER helpers are not service-role-only';
   END IF;
 
   RAISE NOTICE 'Atomic verification decision test passed.';
