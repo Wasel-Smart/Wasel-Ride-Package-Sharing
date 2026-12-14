@@ -32,6 +32,7 @@ const REVIEWS = readSource(
   'supabase/functions/make-server-0b1f4071/_handlers/reviews.ts',
 );
 const SHARED = readSource('supabase/functions/make-server-0b1f4071/_handlers/shared.ts');
+const REVIEW_POLICY = readSource('supabase/functions/make-server-0b1f4071/_shared/review-policy.ts');
 
 const ACTIVE_TRIP_API = readSource('src/services/activeTrip.ts');
 const NOTIFICATIONS_API = readSource('src/services/notifications.ts');
@@ -116,8 +117,10 @@ describe('/reviews honours the client contract, not the /ratings contract', () =
     // The rating sheet fires the moment the ride ends, before the booking is
     // flipped to `completed`. The booking may still be `confirmed` (or
     // `checked_in`); what must be completed is the trip. Asserted against the
-    // shared policy behaviourally, not by string-matching the handler.
+    // shared policy behaviourally and statically.
     expect(REVIEWS).toContain('isCompletedReviewBooking');
+    expect(REVIEW_POLICY).toContain("'confirmed'");
+    expect(REVIEW_POLICY).toContain("trip_status === 'completed'");
     expect(REVIEWS).toContain('No completed trip was found to review');
     expect(
       isCompletedReviewBooking({
