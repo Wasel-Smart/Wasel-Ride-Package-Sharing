@@ -47,7 +47,7 @@ const DOCUMENT_REQUIREMENTS: DocumentRequirement[] = [
     type: 'identity',
     label: 'National ID / Passport',
     description: 'Front and back of your government-issued ID',
-    accept: 'image/*,application/pdf',
+    accept: 'image/jpeg,image/png,image/webp,application/pdf',
     icon: <FileText className="h-5 w-5" />,
     why: 'We verify your legal identity to keep the platform safe for everyone.',
     captureMode: 'both',
@@ -57,7 +57,7 @@ const DOCUMENT_REQUIREMENTS: DocumentRequirement[] = [
     type: 'selfie',
     label: 'Live Selfie',
     description: 'A clear photo of your face for biometric matching',
-    accept: 'image/*',
+    accept: 'image/jpeg,image/png,image/webp',
     icon: <Camera className="h-5 w-5" />,
     why: 'We match your selfie to your ID photo to confirm it\'s really you.',
     captureMode: 'camera',
@@ -266,11 +266,25 @@ export function VerificationWizard({ onComplete, initialStep }: VerificationWiza
 
   const uploadDocument = async (type: DocType, file: File, userId: string): Promise<string> => {
     if (!supabase) {throw new Error('Document storage is not configured.');}
-    const ext = file.name.split('.').pop() ?? 'bin';
+    const mimeType = file.type.toLowerCase();
+    const extensionByMime: Record<string, string> = {
+      'image/jpeg': 'jpg',
+      'image/png': 'png',
+      'image/webp': 'webp',
+      'application/pdf': 'pdf',
+    };
+    const ext = extensionByMime[mimeType];
+    const allowedType = type === 'selfie' ? mimeType.startsWith('image/') : Boolean(ext);
+    if (!ext || !allowedType) {
+      throw new Error('Upload a JPG, PNG, WebP image, or PDF document. Selfies must be images.');
+    }
+    if (file.size <= 0 || file.size > 10 * 1024 * 1024) {
+      throw new Error('Each verification document must be between 1 byte and 10 MB.');
+    }
     const path = `${userId}/${crypto.randomUUID()}-${type}.${ext}`;
     const { error: uploadError } = await supabase.storage
       .from('verification-documents')
-      .upload(path, file, { upsert: false, contentType: file.type || undefined });
+      .upload(path, file, { upsert: false, contentType: mimeType });
     if (uploadError) {throw uploadError;}
     return path;
   };
