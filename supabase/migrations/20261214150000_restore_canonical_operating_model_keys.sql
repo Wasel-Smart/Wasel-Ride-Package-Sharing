@@ -163,6 +163,7 @@ $$;
 
 -- Replace the legacy profile-based relationships with canonical foreign keys.
 ALTER TABLE public.trips DROP CONSTRAINT IF EXISTS trips_driver_id_fkey;
+ALTER TABLE public.trips DROP CONSTRAINT IF EXISTS trips_driver_id_runtime_fkey;
 ALTER TABLE public.trips
   ADD CONSTRAINT trips_driver_id_runtime_fkey
   FOREIGN KEY (driver_id) REFERENCES public.drivers(driver_id)
@@ -170,6 +171,7 @@ ALTER TABLE public.trips
 ALTER TABLE public.trips VALIDATE CONSTRAINT trips_driver_id_runtime_fkey;
 
 ALTER TABLE public.bookings DROP CONSTRAINT IF EXISTS bookings_passenger_id_fkey;
+ALTER TABLE public.bookings DROP CONSTRAINT IF EXISTS bookings_passenger_id_runtime_fkey;
 ALTER TABLE public.bookings
   ADD CONSTRAINT bookings_passenger_id_runtime_fkey
   FOREIGN KEY (passenger_id) REFERENCES public.users(id)
@@ -177,6 +179,7 @@ ALTER TABLE public.bookings
 ALTER TABLE public.bookings VALIDATE CONSTRAINT bookings_passenger_id_runtime_fkey;
 
 ALTER TABLE public.bookings DROP CONSTRAINT IF EXISTS bookings_trip_id_fkey;
+ALTER TABLE public.bookings DROP CONSTRAINT IF EXISTS bookings_trip_id_runtime_fkey;
 ALTER TABLE public.bookings
   ADD CONSTRAINT bookings_trip_id_runtime_fkey
   FOREIGN KEY (trip_id) REFERENCES public.trips(trip_id)
@@ -187,4 +190,3 @@ REVOKE ALL ON FUNCTION public.sync_trip_runtime_id_alias() FROM PUBLIC, anon, au
 REVOKE ALL ON FUNCTION public.sync_booking_runtime_id_alias() FROM PUBLIC, anon, authenticated;
 
 NOTIFY pgrst, 'reload schema';
-COMMIT;
