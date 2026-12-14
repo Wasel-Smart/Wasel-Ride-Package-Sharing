@@ -52,7 +52,6 @@ begin
         and table_name = 'trips'
         and column_name = 'trip_status'
     )
-  )
   ) then
     if exists (
       select 1
@@ -86,7 +85,6 @@ begin
         and table_name = 'bookings'
         and column_name = 'booking_status'
     )
-  )
   ) then
     if exists (
       select 1
@@ -153,7 +151,6 @@ begin
         and table_name = 'vehicles'
         and column_name = 'driver_id'
     )
-  )
   ) then
     if exists (
       select 1
