@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [master, main]
+    # Temporary branch push validation for the migration-replay repair PR.
+    branches: [master, main, 'fix/sql-migration-syntax-and-notification-state']
   pull_request:
     branches: [master, main]
 
@@ -154,7 +155,7 @@ jobs:
           java-version: '21'
       - uses: android-actions/setup-android@v4
       - name: Install pinned Android build tools
-        run: sdkmanager "platforms;android-37" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+        run: sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic

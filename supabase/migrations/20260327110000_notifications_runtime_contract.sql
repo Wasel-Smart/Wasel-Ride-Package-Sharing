@@ -25,7 +25,7 @@ alter table public.notifications
   add column if not exists title_ar text,
   add column if not exists message_ar text,
   add column if not exists metadata jsonb not null default '{}'::jsonb,
-  add column if not exists is_read boolean not null default false,
+  add column if not exists is_read boolean,
   add column if not exists action_url text,
   add column if not exists updated_at timestamptz not null default timezone('utc', now());
 -- Older baseline variants created notifications without the canonical relation columns.
@@ -33,6 +33,26 @@ alter table public.notifications
 alter table public.notifications
   add column if not exists related_booking_id uuid,
   add column if not exists related_trip_id uuid;
+
+-- Preserve relation identifiers from the legacy notification contract,
+-- but only when the legacy columns exist on this schema variant.
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'notifications' and column_name = 'booking_id'
+  ) then
+    execute 'update public.notifications set related_booking_id = booking_id where related_booking_id is null and booking_id is not null';
+  end if;
+
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'notifications' and column_name = 'trip_id'
+  ) then
+    execute 'update public.notifications set related_trip_id = trip_id where related_trip_id is null and trip_id is not null';
+  end if;
+end $$;
+
 do $$
 begin
   if exists (
@@ -50,9 +70,15 @@ begin
     $sql$;
   end if;
 end $$;
+-- Backfill only NULL values: legacy tables may have a populated `read`
+-- column and a newly-added `is_read` column. Preserve existing canonical values.
 update public.notifications
-set is_read = coalesce(is_read, read, false)
-where is_read is distinct from coalesce(read, false);
+set is_read = coalesce(read, false)
+where is_read is null;
+
+alter table public.notifications
+  alter column is_read set default false,
+  alter column is_read set not null;
 do $$
 begin
   if not exists (
