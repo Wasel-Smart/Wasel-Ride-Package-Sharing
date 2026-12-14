@@ -84,11 +84,11 @@ function buildWalletPayload(
   };
 }
 
-export async function resolveCanonicalUserId(userKey: string): Promise<string> {
+export async function resolveCanonicalUserId(_userKey: string): Promise<string> {
   const db = getDb();
   const { data, error } = await db.rpc('app_ensure_canonical_user', { p_full_name: null });
   if (error) {throw error;}
-  const profile = data as { id?: unknown } | null;
+  const profile = data as unknown as { id?: unknown } | null;
   if (typeof profile?.id !== 'string') {
     throw new Error('Canonical user profile could not be resolved.');
   }
