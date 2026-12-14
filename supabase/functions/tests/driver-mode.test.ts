@@ -5,6 +5,7 @@ Deno.env.set('SUPABASE_SERVICE_ROLE_KEY', 'test-service-role-key');
 Deno.env.set('SUPABASE_ANON_KEY', 'test-anon-key');
 
 const { handleEnableDriverMode } = await import('../make-server-0b1f4071/_handlers/identity.ts');
+const { isApprovedDriver } = await import('../make-server-0b1f4071/_handlers/shared.ts');
 const originalFetch = globalThis.fetch;
 const userId = '11111111-1111-4111-8111-111111111111';
 
@@ -85,4 +86,27 @@ Deno.test('driver mode invokes the caller-authenticated RPC and rejects staff ac
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+
+Deno.test('ride publishing requires operator approval, verified background status, and level 3 clearance', () => {
+  const user = {
+    role: 'driver',
+    phone_verified_at: '2026-12-14T00:00:00.000Z',
+  };
+  const approved = {
+    driver_status: 'approved',
+    background_check_status: 'verified',
+    verification_level: 'level_3',
+    license_number: 'LIC-1234',
+  };
+
+  assertEquals(isApprovedDriver(user, approved, true), true);
+  assertEquals(isApprovedDriver(user, { ...approved, driver_status: 'pending_approval' }, true), false);
+  assertEquals(isApprovedDriver(user, { ...approved, background_check_status: 'pending' }, true), false);
+  assertEquals(isApprovedDriver(user, { ...approved, verification_level: 'level_2' }, true), false);
+  assertEquals(isApprovedDriver(user, { ...approved, license_number: '' }, true), false);
+  assertEquals(isApprovedDriver(user, { ...approved, driver_status: 'offline' }, true), true);
+  assertEquals(isApprovedDriver({ ...user, phone_verified_at: null }, approved, true), false);
+  assertEquals(isApprovedDriver(user, approved, false), false);
 });
