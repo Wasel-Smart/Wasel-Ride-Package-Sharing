@@ -18,6 +18,7 @@ concurrency:
 
 env:
   NODE_VERSION: '22'
+  CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
 
 jobs:
   # ── Dependency Scan ──────────────────────────────────────────────────────────
