@@ -203,12 +203,10 @@ export async function deletePaymentMethodDirect(userId: string, methodId: string
 export async function getTrustScoreDirect(userId: string) {
   const db = getDb();
   const canonicalUserId = await resolveCanonicalUserId(userId);
-  const [{ error: userError }, { data: wallet }, { data: driver }] = await Promise.all([
-    db.from('users').select('id, verification_level').eq('id', canonicalUserId).maybeSingle(),
+  const [{ data: wallet }, { data: driver }] = await Promise.all([
     db.from('wallets').select('balance').eq('user_id', canonicalUserId).maybeSingle(),
     db.from('drivers').select('driver_id').eq('user_id', canonicalUserId).maybeSingle(),
   ]);
-  if (userError) {throw userError;}
 
   let tripCount = 0;
   if (driver?.driver_id) {
