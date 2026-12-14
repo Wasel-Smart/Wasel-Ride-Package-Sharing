@@ -11,19 +11,59 @@ export interface QueuedMutation {
   retries: number;
 }
 
+function isQueuedMutation(value: unknown): value is QueuedMutation {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return false;
+  }
+
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.id === 'string' &&
+    candidate.id.length > 0 &&
+    Array.isArray(candidate.mutationKey) &&
+    typeof candidate.timestamp === 'number' &&
+    Number.isFinite(candidate.timestamp) &&
+    candidate.timestamp >= 0 &&
+    typeof candidate.retries === 'number' &&
+    Number.isInteger(candidate.retries) &&
+    candidate.retries >= 0
+  );
+}
+
+function parseStoredQueue(data: string | null): QueuedMutation[] {
+  if (!data) {
+    return [];
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(data);
+    return Array.isArray(parsed) ? parsed.filter(isQueuedMutation) : [];
+  } catch {
+    return [];
+  }
+}
+
 export function useMutationQueue() {
   const [queue, setQueue] = useState<QueuedMutation[]>([]);
 
   useEffect(() => {
-    AsyncStorage.getItem(OFFLINE_QUEUE_KEY).then(data => {
-      if (data) {
-        try {
-          setQueue(JSON.parse(data) as QueuedMutation[]);
-        } catch {
+    let mounted = true;
+
+    AsyncStorage.getItem(OFFLINE_QUEUE_KEY)
+      .then(data => {
+        if (mounted) {
+          setQueue(parseStoredQueue(data));
+        }
+      })
+      .catch(() => {
+        if (mounted) {
           setQueue([]);
         }
-      }
-    }).catch(() => undefined);
+      });
+
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   const persistQueue = useCallback(async (newQueue: QueuedMutation[]): Promise<void> => {
@@ -60,7 +100,11 @@ export function useMutationQueue() {
 
   const clearQueue = useCallback(async (): Promise<void> => {
     setQueue([]);
-    await AsyncStorage.removeItem(OFFLINE_QUEUE_KEY);
+    try {
+      await AsyncStorage.removeItem(OFFLINE_QUEUE_KEY);
+    } catch {
+      // Clearing the in-memory queue must still succeed when storage is unavailable.
+    }
   }, []);
 
   return {
