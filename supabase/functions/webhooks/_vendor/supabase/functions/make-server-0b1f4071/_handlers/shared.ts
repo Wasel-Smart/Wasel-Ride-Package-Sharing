@@ -351,6 +351,7 @@ export const deliveryEnv: DeliveryProcessorEnv = {
   communicationWebhookToken: Deno.env.get( 'COMMUNICATION_WEBHOOK_TOKEN' ) ?? undefined,
   resendWebhookSigningSecret: Deno.env.get( 'RESEND_WEBHOOK_SIGNING_SECRET' ) ?? undefined,
   twilioWebhookSigningSecret: Deno.env.get( 'TWILIO_WEBHOOK_SIGNING_SECRET' ) ?? undefined,
+  twilioWebhookPublicUrl: Deno.env.get( 'TWILIO_WEBHOOK_PUBLIC_URL' ) ?? undefined,
   maxDeliveryAttempts: Number( Deno.env.get( 'COMMUNICATION_MAX_ATTEMPTS' ) ?? '5' ),
 };
 
