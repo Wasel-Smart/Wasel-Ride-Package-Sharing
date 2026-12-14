@@ -7,6 +7,8 @@
  */
 
 import { logger } from './monitoring';
+import { getApiHeaders } from './api';
+import { supabase } from './supabase/client';
 import { sanitizeLogMessage } from './sanitization';
 
 export type AlertSeverity = 'info' | 'warning' | 'critical';
@@ -176,12 +178,13 @@ class SecurityAlertManager {
   private async persistAlert(alert: SecurityAlert): Promise<void> {
     const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
     const fnName = import.meta.env.VITE_EDGE_FUNCTION_NAME as string | undefined;
-    const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
-    if (!url || !fnName || !key) return;
+    if (!url || !fnName || !supabase) return;
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) return;
       await fetch(`${url}/functions/v1/${fnName}/v1/internal/security-alert`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'apikey': key },
+        headers: getApiHeaders(session.access_token, undefined, 'POST'),
         body: JSON.stringify({
           id: alert.id,
           severity: alert.severity,
