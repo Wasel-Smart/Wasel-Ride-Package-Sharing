@@ -1,0 +1,20 @@
+# Edge functions deployed by CI (deploy.yml loops over this file).
+# One function name per line; blank lines and #-comments are ignored.
+# Enforced by scripts/check-edge-deploy-allowlist.mjs (npm run edge:check):
+# every directory under supabase/functions/ must be listed here or in the
+# script's EXCLUDED map with a reason.
+#
+# Live runtime chain:
+#   make-server-0b1f4071     main API (all product HTTP traffic)
+#   stripe-payments-v2       retired stub; kept deployed so old clients get a
+#                            clear PAYMENT_ENDPOINT_RETIRED response
+#   outbox-worker            invoked by pg_cron (drain-event-outbox job)
+#   matching-worker          invoked by outbox-worker for rides.requested
+#   gdpr-deletion-scheduler  invoked by Vercel cron via api/cron/gdpr-deletion-scheduler.ts
+#   webhooks                invoked by Twilio status callbacks and provider webhook URLs
+make-server-0b1f4071
+stripe-payments-v2
+outbox-worker
+matching-worker
+gdpr-deletion-scheduler
+webhooks
