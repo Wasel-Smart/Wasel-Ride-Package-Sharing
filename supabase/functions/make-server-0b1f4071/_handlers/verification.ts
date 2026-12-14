@@ -8,7 +8,6 @@ import {
   constantTimeEqual,
   type AdminClient,
 } from './shared.ts';
-import { resolveAccessRole } from '../_shared/rbac.ts';
 import {
   decideVerification,
   scoreRisk,
@@ -124,15 +123,15 @@ const unavailable = (provider: string, reason: string): ProviderResult => ({
 });
 
 function asBool(value: unknown): boolean | null {
-  if (value === true || value === 'true' || value === 1 || value === '1') return true;
-  if (value === false || value === 'false' || value === 0 || value === '0') return false;
+  if (value === true || value === 'true' || value === 1 || value === '1') {return true;}
+  if (value === false || value === 'false' || value === 0 || value === '0') {return false;}
   return null;
 }
 
 function asConfidence(value: unknown): number | null {
   const n = Number(value);
-  if (!Number.isFinite(n)) return null;
-  if (n > 1) return Math.max(0, Math.min(1, n / 100));
+  if (!Number.isFinite(n)) {return null;}
+  if (n > 1) {return Math.max(0, Math.min(1, n / 100));}
   return Math.max(0, Math.min(1, n));
 }
 
@@ -161,14 +160,14 @@ function docFor(ctx: CheckContext, type: string) {
 async function resolveIdentityAuthenticity(ctx: CheckContext): Promise<ProviderResult> {
   const doc = docFor(ctx, 'identity');
   const cfg = PROVIDERS.ocr();
-  if (!doc) return { ...unavailable('ocr', 'identity_document_missing'), status: 'escalated' };
+  if (!doc) {return { ...unavailable('ocr', 'identity_document_missing'), status: 'escalated' };}
   const res = await callProvider(cfg, '/v1/identity/authenticate', {
     storage_path: doc.storage_path,
     checksum: doc.checksum,
   });
-  if (!res.ok) return unavailable('ocr', 'identity_provider_unavailable');
+  if (!res.ok) {return unavailable('ocr', 'identity_provider_unavailable');}
   const authentic = asBool(res.data.authentic);
-  if (authentic === null) return { ...unavailable('ocr', 'identity_response_invalid'), status: 'escalated' };
+  if (authentic === null) {return { ...unavailable('ocr', 'identity_response_invalid'), status: 'escalated' };}
   return {
     status: authentic ? 'passed' : 'failed',
     provider: 'ocr',
@@ -182,11 +181,11 @@ async function resolveIdentityAuthenticity(ctx: CheckContext): Promise<ProviderR
 async function resolveLiveness(ctx: CheckContext): Promise<ProviderResult> {
   const doc = docFor(ctx, 'selfie');
   const cfg = PROVIDERS.identity();
-  if (!doc) return { ...unavailable('identity', 'selfie_missing'), status: 'escalated' };
+  if (!doc) {return { ...unavailable('identity', 'selfie_missing'), status: 'escalated' };}
   const res = await callProvider(cfg, '/v1/liveness', { storage_path: doc.storage_path });
-  if (!res.ok) return unavailable('identity', 'liveness_provider_unavailable');
+  if (!res.ok) {return unavailable('identity', 'liveness_provider_unavailable');}
   const live = asBool(res.data.live);
-  if (live === null) return { ...unavailable('identity', 'liveness_response_invalid'), status: 'escalated' };
+  if (live === null) {return { ...unavailable('identity', 'liveness_response_invalid'), status: 'escalated' };}
   return {
     status: live ? 'passed' : 'failed',
     provider: 'identity',
@@ -201,14 +200,14 @@ async function resolveFacialMatch(ctx: CheckContext): Promise<ProviderResult> {
   const selfie = docFor(ctx, 'selfie');
   const identity = docFor(ctx, 'identity');
   const cfg = PROVIDERS.identity();
-  if (!selfie || !identity) return { ...unavailable('identity', 'face_match_inputs_missing'), status: 'escalated' };
+  if (!selfie || !identity) {return { ...unavailable('identity', 'face_match_inputs_missing'), status: 'escalated' };}
   const res = await callProvider(cfg, '/v1/face/match', {
     selfie_path: selfie.storage_path,
     identity_path: identity.storage_path,
   });
-  if (!res.ok) return unavailable('identity', 'face_match_provider_unavailable');
+  if (!res.ok) {return unavailable('identity', 'face_match_provider_unavailable');}
   const match = asBool(res.data.match);
-  if (match === null) return { ...unavailable('identity', 'face_match_response_invalid'), status: 'escalated' };
+  if (match === null) {return { ...unavailable('identity', 'face_match_response_invalid'), status: 'escalated' };}
   return {
     status: match ? 'passed' : 'failed',
     provider: 'identity',
@@ -225,16 +224,16 @@ async function resolveDrivingLicence(ctx: CheckContext): Promise<ProviderResult>
     licence_number: ctx.licence.number,
     document_checksum: docFor(ctx, 'driving_licence')?.checksum ?? null,
   });
-  if (!res.ok) return unavailable('government', 'licence_provider_unavailable');
+  if (!res.ok) {return unavailable('government', 'licence_provider_unavailable');}
   const expiry = res.data.expiry ?? null;
   const categories = Array.isArray(res.data.categories) ? (res.data.categories as string[]) : [];
   const required = Array.isArray(ctx.licence.requiredCategories) ? (ctx.licence.requiredCategories as string[]) : [];
   const reasons: string[] = [];
-  if (asBool(res.data.valid) === false) reasons.push('Licence number is not valid.');
+  if (asBool(res.data.valid) === false) {reasons.push('Licence number is not valid.');}
   if (required.some(c => !categories.map(x => String(x).toUpperCase()).includes(String(c).toUpperCase()))) {
     reasons.push('Licence is missing a required category.');
   }
-  if (expiry && new Date(String(expiry)).getTime() <= Date.now()) reasons.push('Licence has expired.');
+  if (expiry && new Date(String(expiry)).getTime() <= Date.now()) {reasons.push('Licence has expired.');}
   const status: VerificationCheckStatus = reasons.length === 0 ? 'passed' : 'failed';
   return {
     status,
@@ -252,12 +251,12 @@ async function resolveVehicleRegistration(ctx: CheckContext): Promise<ProviderRe
     plate_number: ctx.vehicle.plateNumber,
     document_checksum: docFor(ctx, 'vehicle_registration')?.checksum ?? null,
   });
-  if (!res.ok) return unavailable('government', 'vehicle_provider_unavailable');
+  if (!res.ok) {return unavailable('government', 'vehicle_provider_unavailable');}
   const ownerName = String(res.data.owner_name ?? '').trim().toLowerCase();
   const driverName = ctx.driverFullName.trim().toLowerCase();
   const authorized = asBool(res.data.authorized) === true;
   const reasons: string[] = [];
-  if (asBool(res.data.found) === false) reasons.push('Vehicle registration was not found.');
+  if (asBool(res.data.found) === false) {reasons.push('Vehicle registration was not found.');}
   if (ownerName && driverName && ownerName !== driverName && !authorized) {
     reasons.push('Driver is neither the owner nor authorized for this vehicle.');
   }
@@ -278,11 +277,11 @@ async function resolveInsurance(ctx: CheckContext): Promise<ProviderResult> {
     policy_number: ctx.vehicle.insurancePolicyNumber,
     document_checksum: docFor(ctx, 'insurance')?.checksum ?? null,
   });
-  if (!res.ok) return unavailable('government', 'insurance_provider_unavailable');
+  if (!res.ok) {return unavailable('government', 'insurance_provider_unavailable');}
   const reasons: string[] = [];
-  if (asBool(res.data.valid) === false) reasons.push('Insurance policy is not valid.');
+  if (asBool(res.data.valid) === false) {reasons.push('Insurance policy is not valid.');}
   const expiry = res.data.expiry ?? null;
-  if (expiry && new Date(String(expiry)).getTime() <= Date.now()) reasons.push('Insurance has expired.');
+  if (expiry && new Date(String(expiry)).getTime() <= Date.now()) {reasons.push('Insurance has expired.');}
   const status: VerificationCheckStatus = reasons.length === 0 ? 'passed' : 'failed';
   return {
     status,
@@ -300,7 +299,7 @@ async function resolveInspection(ctx: CheckContext): Promise<ProviderResult> {
     plate_number: ctx.vehicle.plateNumber,
     document_checksum: docFor(ctx, 'inspection')?.checksum ?? null,
   });
-  if (!res.ok) return unavailable('government', 'inspection_provider_unavailable');
+  if (!res.ok) {return unavailable('government', 'inspection_provider_unavailable');}
   const status = String(res.data.status ?? '').toLowerCase();
   const expiry = res.data.expiry ?? null;
   const expired = (status === 'expired') || (expiry && new Date(String(expiry)).getTime() <= Date.now());
@@ -325,9 +324,9 @@ async function resolveWatchlist(ctx: CheckContext): Promise<ProviderResult> {
     full_name: ctx.driverFullName,
     licence_number: ctx.licence.number,
   });
-  if (!res.ok) return unavailable('watchlist', 'watchlist_provider_unavailable');
+  if (!res.ok) {return unavailable('watchlist', 'watchlist_provider_unavailable');}
   const clear = asBool(res.data.clear);
-  if (clear === null) return { ...unavailable('watchlist', 'watchlist_response_invalid'), status: 'escalated' };
+  if (clear === null) {return { ...unavailable('watchlist', 'watchlist_response_invalid'), status: 'escalated' };}
   const matches = Array.isArray(res.data.matches) ? (res.data.matches as unknown[]) : [];
   return {
     status: clear ? 'passed' : 'escalated',
@@ -386,36 +385,6 @@ function toCheck(row: Record<string, unknown>): VerificationCheck {
   };
 }
 
-async function activateDriver(admin: AdminClient, userId: string, runId: string): Promise<void> {
-  const now = new Date().toISOString();
-  await admin.from('drivers').update({
-    driver_status: 'approved',
-    background_check_status: 'verified',
-    verification_level: 'level_3',
-    updated_at: now,
-  }).eq('user_id', userId);
-  await admin.from('users').update({ verification_level: 'level_3', updated_at: now }).eq('id', userId);
-  await admin.from('verification_records')
-    .update({ document_status: 'verified', verification_level: 'level_3', failure_reason: null, updated_at: now })
-    .eq('user_id', userId)
-    .eq('document_status', 'pending');
-  await audit(admin, runId, 'system', null, 'driver_activated', { userId });
-}
-
-async function rejectDriver(admin: AdminClient, userId: string, runId: string, reasons: string[]): Promise<void> {
-  const now = new Date().toISOString();
-  await admin.from('drivers').update({
-    driver_status: 'rejected',
-    background_check_status: 'rejected',
-    updated_at: now,
-  }).eq('user_id', userId);
-  await admin.from('verification_records')
-    .update({ document_status: 'rejected', failure_reason: reasons.join(' ') || 'Verification rejected.', updated_at: now })
-    .eq('user_id', userId)
-    .eq('document_status', 'pending');
-  await audit(admin, runId, 'system', null, 'driver_rejected', { reasons });
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 // Pipeline
 // ─────────────────────────────────────────────────────────────────────────────
@@ -431,8 +400,8 @@ export async function processRun(admin: AdminClient, runId: string): Promise<voi
     .select('run_id, user_id, status, decision')
     .eq('run_id', runId)
     .maybeSingle();
-  if (runError || !run) return;
-  if (run.status === 'approved' || run.status === 'rejected') return; // terminal + idempotent
+  if (runError || !run) {return;}
+  if (run.status !== 'pending' && run.status !== 'processing') {return;}
 
   const userId = String(run.user_id);
   const [{ data: docRows }, { data: checkRows }, { data: userRow }] = await Promise.all([
@@ -464,11 +433,18 @@ export async function processRun(admin: AdminClient, runId: string): Promise<voi
     },
   };
 
-  await admin.from('verification_runs').update({ status: 'processing' }).eq('run_id', runId);
+  const { data: claimedRun, error: claimError } = await admin.from('verification_runs')
+    .update({ status: 'processing' })
+    .eq('run_id', runId)
+    .in('status', ['pending', 'processing'])
+    .select('run_id')
+    .maybeSingle();
+  if (claimError) {throw new Error('Unable to claim verification run.');}
+  if (!claimedRun) {return;}
 
   const checks = (checkRows ?? []).map(toCheck);
   for (const check of checks) {
-    if (check.status === 'passed' || check.status === 'failed' || check.status === 'expired') continue;
+    if (check.status === 'passed' || check.status === 'failed' || check.status === 'expired') {continue;}
 
     const idemKey = `${runId}:${check.type}`;
     const { data: ledger } = await admin
@@ -503,20 +479,15 @@ export async function processRun(admin: AdminClient, runId: string): Promise<voi
   const risk = scoreRisk(signals);
   const decision = decideVerification(finalChecks, risk);
 
-  await admin.from('verification_risk_assessments').insert({
-    run_id: runId,
-    score: risk.score,
-    band: risk.band,
-    signals: risk.signals,
-  });
-  if (signals.length > 0) {
-    await admin.from('verification_fraud_signals').insert(
-      signals.map(s => ({ run_id: runId, code: s.code, label: s.label, category: s.category, weight: s.weight })),
-    );
-  }
-
   const failureReasons = decision.reasons;
-  await persistDecision(admin, runId, userId, decision.decision, risk.score, risk.band, failureReasons);
+  await persistDecision(admin, {
+    runId,
+    decision: decision.decision,
+    riskScore: risk.score,
+    riskBand: risk.band,
+    reasons: failureReasons,
+    riskSignals: risk.signals,
+  });
 }
 
 async function recordProviderAttempt(
@@ -576,32 +547,28 @@ async function applyCheckResult(
 
 async function persistDecision(
   admin: AdminClient,
-  runId: string,
-  userId: string,
-  decision: VerificationDecision,
-  riskScore: number,
-  riskBand: string,
-  reasons: string[],
+  input: {
+    runId: string;
+    decision: VerificationDecision;
+    riskScore: number;
+    riskBand: string;
+    reasons: string[];
+    riskSignals: RiskSignal[];
+  },
 ): Promise<void> {
-  const now = new Date().toISOString();
-  const status = decision === 'approved' ? 'approved' : decision === 'rejected' ? 'rejected' : 'needs_review';
-  await admin.from('verification_runs').update({
-    status,
-    decision,
-    risk_score: riskScore,
-    risk_band: riskBand,
-    failure_reasons: reasons,
-    decided_at: decision === 'escalated' ? null : now,
-    updated_at: now,
-  }).eq('run_id', runId);
-
-  if (decision === 'approved') {
-    await activateDriver(admin, userId, runId);
-  } else if (decision === 'rejected') {
-    await rejectDriver(admin, userId, runId, reasons);
-  } else {
-    await audit(admin, runId, 'system', null, 'verification_escalated', { reasons });
-  }
+  const { error } = await admin.rpc('app_apply_driver_verification_decision', {
+    p_run_id: input.runId,
+    p_expected_status: 'processing',
+    p_decision: input.decision,
+    p_actor_type: 'system',
+    p_actor_id: null,
+    p_note: null,
+    p_risk_score: input.riskScore,
+    p_risk_band: input.riskBand,
+    p_failure_reasons: input.reasons,
+    p_risk_signals: input.riskSignals,
+  });
+  if (error) {throw new Error(`Unable to persist verification decision (${error.code ?? 'database error'}).`);}
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -617,17 +584,17 @@ function requireDriverRole(role: string): Response | null {
 
 export async function handleSubmitVerification(request: Request) {
   const auth = await authenticateRequest(request);
-  if ('error' in auth) return auth.error;
+  if ('error' in auth) {return auth.error;}
 
   const role = String(auth.canonicalUser.role ?? 'passenger').toLowerCase();
   const roleError = requireDriverRole(role);
-  if (roleError) return roleError;
+  if (roleError) {return roleError;}
 
   const limited = await consumeRateLimit(auth.admin, `verification-submit:${auth.canonicalUser.id}`, 10, {
     windowSeconds: 3600,
     failClosed: true,
   });
-  if (limited) return limited;
+  if (limited) {return limited;}
 
   const body = await request.json().catch(() => ({})) as Record<string, unknown>;
   const documents = Array.isArray(body.documents) ? (body.documents as Array<Record<string, unknown>>) : [];
@@ -752,7 +719,7 @@ export async function handleSubmitVerification(request: Request) {
 
 export async function handleGetVerificationProgress(request: Request) {
   const auth = await authenticateRequest(request);
-  if ('error' in auth) return auth.error;
+  if ('error' in auth) {return auth.error;}
 
   const { data: run } = await auth.admin
     .from('verification_runs')
@@ -875,33 +842,33 @@ export async function handleVerificationWebhook(request: Request, provider: stri
 
 export async function handleAdminVerificationQueue(request: Request) {
   const auth = await authenticateRequest(request);
-  if ('error' in auth) return auth.error;
+  if ('error' in auth) {return auth.error;}
   const denied = enforcePermission(auth, 'identity:review');
-  if (denied) return denied;
+  if (denied) {return denied;}
 
   const { data, error } = await auth.admin
     .from('verification_runs')
     .select('run_id, user_id, status, decision, risk_score, risk_band, failure_reasons, created_at, updated_at')
-    .in('status', ['needs_review', 'pending', 'processing'])
+    .eq('status', 'needs_review')
     .order('created_at', { ascending: true })
     .limit(100);
-  if (error) return json({ error: 'Internal server error' }, 500);
+  if (error) {return json({ error: 'Internal server error' }, 500);}
   return json({ data: data ?? [] });
 }
 
 export async function handleAdminVerificationRun(request: Request, runId: string) {
   const auth = await authenticateRequest(request);
-  if ('error' in auth) return auth.error;
+  if ('error' in auth) {return auth.error;}
   const denied = enforcePermission(auth, 'identity:review');
-  if (denied) return denied;
-  if (!runId) return json({ error: 'runId is required.' }, 400);
+  if (denied) {return denied;}
+  if (!runId) {return json({ error: 'runId is required.' }, 400);}
 
   const { data: run } = await auth.admin
     .from('verification_runs')
     .select('*')
     .eq('run_id', runId)
     .maybeSingle();
-  if (!run) return json({ error: 'Verification run not found.' }, 404);
+  if (!run) {return json({ error: 'Verification run not found.' }, 404);}
 
   const [{ data: checks }, { data: documents }, { data: signals }] = await Promise.all([
     auth.admin.from('verification_checks').select('*').eq('run_id', runId),
@@ -913,10 +880,10 @@ export async function handleAdminVerificationRun(request: Request, runId: string
 
 export async function handleAdminVerificationReview(request: Request, runId: string) {
   const auth = await authenticateRequest(request);
-  if ('error' in auth) return auth.error;
+  if ('error' in auth) {return auth.error;}
   const denied = enforcePermission(auth, 'identity:review');
-  if (denied) return denied;
-  if (!runId) return json({ error: 'runId is required.' }, 400);
+  if (denied) {return denied;}
+  if (!runId) {return json({ error: 'runId is required.' }, 400);}
 
   const body = await request.json().catch(() => ({})) as Record<string, unknown>;
   const decision = String(body.decision ?? '').trim().toLowerCase();
@@ -925,35 +892,26 @@ export async function handleAdminVerificationReview(request: Request, runId: str
     return json({ error: 'decision must be "approved" or "rejected".' }, 400);
   }
 
-  const { data: run } = await auth.admin
-    .from('verification_runs')
-    .select('run_id, user_id, status')
-    .eq('run_id', runId)
-    .maybeSingle();
-  if (!run) return json({ error: 'Verification run not found.' }, 404);
-  if (run.status === 'approved' || run.status === 'rejected') {
-    return json({ error: `Run is already ${run.status}.` }, 409);
+  const reasons = decision === 'rejected' ? [note || 'Rejected by reviewer.'] : [];
+  const { error } = await auth.admin.rpc('app_apply_driver_verification_decision', {
+    p_run_id: runId,
+    p_expected_status: 'needs_review',
+    p_decision: decision,
+    p_actor_type: 'admin',
+    p_actor_id: auth.canonicalUser.id,
+    p_note: note || null,
+    p_risk_score: null,
+    p_risk_band: null,
+    p_failure_reasons: reasons,
+    p_risk_signals: [],
+  });
+  if (error) {
+    if (error.code === 'P0002') {return json({ error: 'Verification run not found.' }, 404);}
+    if (error.code === 'P0001') {return json({ error: 'This run has already moved out of the review queue.' }, 409);}
+    if (error.code === 'P0003') {return json({ error: 'The driver profile is incomplete and cannot be reviewed.' }, 409);}
+    if (error.code === '22023') {return json({ error: 'The requested review decision is invalid for this run.' }, 400);}
+    console.error('[verification] atomic admin review failed', { code: error.code ?? 'unknown' });
+    return json({ error: 'Unable to apply the verification decision.' }, 500);
   }
-
-  const now = new Date().toISOString();
-  if (decision === 'approved') {
-    await auth.admin.from('verification_checks')
-      .update({ status: 'passed', updated_at: now })
-      .eq('run_id', runId)
-      .in('status', ['pending', 'processing', 'escalated', 'unavailable']);
-    await auth.admin.from('verification_runs').update({
-      status: 'approved', decision: 'approved', decided_at: now, updated_at: now,
-      failure_reasons: [],
-    }).eq('run_id', runId);
-    await activateDriver(auth.admin, String(run.user_id), runId);
-  } else {
-    await auth.admin.from('verification_runs').update({
-      status: 'rejected', decision: 'rejected', decided_at: now, updated_at: now,
-      failure_reasons: [note || 'Rejected by reviewer.'],
-    }).eq('run_id', runId);
-    await rejectDriver(auth.admin, String(run.user_id), runId, [note || 'Rejected by reviewer.']);
-  }
-
-  await audit(auth.admin, runId, 'admin', auth.canonicalUser.id, `verification_${decision}`, { note });
   return json({ runId, status: decision });
 }

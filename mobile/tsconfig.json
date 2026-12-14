@@ -8,8 +8,6 @@
     "jsx": "react-native",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "baseUrl": ".",
-    "ignoreDeprecations": "5.0",
     "allowSyntheticDefaultImports": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
@@ -21,7 +19,7 @@
     "allowImportingTsExtensions": true,
     "paths": {
       "@/*": [
-        "src/*"
+        "./src/*"
       ]
     },
     "types": ["node", "jest"]

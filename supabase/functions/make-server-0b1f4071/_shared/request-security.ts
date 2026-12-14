@@ -53,6 +53,27 @@ function splitConfiguredOrigins(origins: string | null | undefined): string[] {
     .filter(Boolean);
 }
 
+/**
+ * www / bare-domain pair for the app base URL, keeping the base's scheme.
+ *
+ * The previous derivation stripped the first host label with a regex, so
+ * `https://wasel14.online` produced the nonexistent origin `https://online`
+ * and `https://app.example.com` silently allowed `https://example.com`.
+ * Hosts without a registrable domain (localhost, IPv4) get no variants.
+ */
+function deriveWwwVariants(normalizedBase: string): string[] {
+  try {
+    const parsed = new URL(normalizedBase);
+    const bareHost = parsed.host.startsWith('www.') ? parsed.host.slice(4) : parsed.host;
+    if (!bareHost.includes('.') || /^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/.test(bareHost)) {
+      return [];
+    }
+    return [`${parsed.protocol}//${bareHost}`, `${parsed.protocol}//www.${bareHost}`];
+  } catch {
+    return [];
+  }
+}
+
 export function buildAllowedOrigins(
   appBaseUrl: string,
   configuredOrigins?: string | null,
@@ -64,10 +85,7 @@ export function buildAllowedOrigins(
   // 'http://', which silently downgraded an https base URL (e.g.
   // https://www.wasel14.online) to an insecure http origin
   // (http://wasel14.online) that should never appear in an allow-list.
-  const baseWithoutWww = normalizedBase?.replace(/^(https?:\/\/)www\./, '$1');
-  const baseWithWww = normalizedBase?.startsWith('http://') || normalizedBase?.startsWith('https://')
-    ? normalizedBase.replace(/^https?:\/\//, 'https://www.')
-    : null;
+  const baseVariants = normalizedBase ? deriveWwwVariants(normalizedBase) : [];
 
   // Exact Wasel production origins are always allowed. Keep this list explicit:
   // do not replace it with a broad *.vercel.app or arbitrary subdomain wildcard.
@@ -80,8 +98,7 @@ export function buildAllowedOrigins(
 
   const candidates = [
     normalizedBase,
-    baseWithoutWww,
-    baseWithWww,
+    ...baseVariants,
     ...WASelProductionOrigins,
     ...(allowLocalOrigins ? DEFAULT_LOCAL_ORIGINS : []),
     ...splitConfiguredOrigins(configuredOrigins).map(value => normalizeOrigin(value)),
@@ -105,26 +122,10 @@ export function buildAllowedOrigins(
     }
   }
 
-  // Accept any Vercel preview URL only when explicitly enabled.
-  if (previewOriginsEnabled()) {
-    candidates.push('https://*.vercel.app');
-  }
+  // Preview deployments are matched in resolveAllowedOrigin() against
+  // isVercelPreviewUrl(); no wildcard pseudo-origin is ever added to this list.
 
   const unique = Array.from(new Set(candidates.filter((value): value is string => Boolean(value))));
-
-  // Always ensure both www and non-www variants of the app base are present.
-  if (normalizedBase) {
-    const wwwVariant = normalizedBase.replace(/^(https?:\/\/)([^.]+)\./, '$1');
-    const nonWwwVariant = normalizedBase.startsWith('https://www.')
-      ? `https://${normalizedBase.slice(12)}`
-      : `https://www.${normalizedBase.slice(8)}`;
-    const variants = [wwwVariant, nonWwwVariant];
-    for (const variant of variants) {
-      if (variant && !unique.includes(variant)) {
-        unique.push(variant);
-      }
-    }
-  }
 
   return unique;
 }
@@ -146,15 +147,18 @@ export function resolveAllowedOrigin(
     return normalizedOrigin;
   }
 
-  // Support wildcard origins (e.g. 'https://*.vercel.app') for preview deployments
-  if (allowLocalOrigins || previewOriginsEnabled()) {
-    for (const entry of allowed) {
-      if (entry.endsWith('*.vercel.app')) {
-        const prefix = entry.slice(0, -'*.vercel.app'.length);
-        if (normalizedOrigin.startsWith(prefix) && normalizedOrigin.endsWith('.vercel.app')) {
-          return normalizedOrigin;
-        }
+  // Preview deployments: only this project's own Vercel hosts, only over https,
+  // and only when explicitly enabled. The previous wildcard match accepted ANY
+  // *.vercel.app host once ALLOW_PREVIEW_ORIGINS was on, which made the
+  // project-prefix check in isVercelPreviewUrl() irrelevant.
+  if (previewOriginsEnabled()) {
+    try {
+      const parsed = new URL(normalizedOrigin);
+      if (parsed.protocol === 'https:' && isVercelPreviewUrl(parsed.hostname)) {
+        return normalizedOrigin;
       }
+    } catch {
+      // unparsable origin: fall through to rejection
     }
   }
 

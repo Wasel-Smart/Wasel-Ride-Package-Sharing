@@ -288,7 +288,7 @@ const SignUpScreen = ({ navigation }: SignUpScreenProps) => {
   );
 };
 
-import { touch } from '../../../packages/shared/src/design-tokens';
+import { touch } from '@wasel/shared/design-tokens';
 
 function makeStyles(isRTL: boolean) {
   return StyleSheet.create({

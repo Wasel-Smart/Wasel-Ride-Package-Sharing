@@ -52,6 +52,8 @@ function Harness() {
     inventoryErrorTitle: 'Could not load rides',
     inventoryErrorDescription: 'Temporary search issue',
     retryInventory: 'Try again',
+    activeBookings: (count: number) => `${count} active bookings`,
+    viewMyTrips: 'View my trips',
   };
   const t = {
     from: 'From',

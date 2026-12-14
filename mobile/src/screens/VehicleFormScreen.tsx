@@ -6,11 +6,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { apiClient } from '../lib/api';
 import { colors, spacing } from '../theme';
 import { useAuth } from '../providers/AuthProvider';
-
-// Types for navigation
-type RootStackParamList = {
-  VehicleForm: { vehicleId?: string }; // optional existing vehicle id for edit mode
-};
+import type { RootStackParamList } from '../navigation/types';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList, 'VehicleForm'>;
 
@@ -61,7 +57,6 @@ export default function VehicleFormScreen() {
       year: Number(year),
       color,
       plate,
-      registration_status: registrationStatus,
     };
     try {
       if (isEdit) {
@@ -69,8 +64,8 @@ export default function VehicleFormScreen() {
       } else {
         await apiClient.post('vehicles', { driver_id: user.id, ...payload });
       }
-      // Notify parent screen (DriverScreen) to refresh steps
-      navigation.navigate('DriverScreen' as any);
+      // Return to the driver flow so it can refresh the onboarding steps.
+      navigation.navigate('Driver');
     } catch (e) {
       Alert.alert('خطأ', 'فشل حفظ بيانات المركبة');
     }
@@ -101,7 +96,7 @@ export default function VehicleFormScreen() {
       </View>
       <View style={styles.field}>
         <Text style={styles.label}>حالة التسجيل</Text>
-        <TextInput style={styles.input} value={registrationStatus} onChangeText={setRegistrationStatus} placeholder="pending|approved|rejected" />
+        <Text style={styles.statusValue}>{registrationStatus}</Text>
       </View>
       <Text style={styles.saveButton} onPress={submit}>حفظ</Text>
     </ScrollView>
@@ -114,6 +109,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 22, fontWeight: '900', marginBottom: spacing.md, color: colors.ink },
   field: { marginBottom: spacing.md },
   label: { fontSize: 15, color: colors.muted, marginBottom: 4 },
+  statusValue: { fontSize: 15, color: colors.text, paddingVertical: spacing.sm },
   input: { borderWidth: 1, borderColor: colors.line, borderRadius: 6, padding: spacing.sm, fontSize: 15, color: colors.text },
   saveButton: { backgroundColor: colors.teal, color: '#FFFFFF', textAlign: 'center', padding: spacing.md, borderRadius: 6, marginTop: spacing.lg },
 });

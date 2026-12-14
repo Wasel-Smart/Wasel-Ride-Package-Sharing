@@ -1300,8 +1300,15 @@ export function joinProviderUrl ( baseUrl: string, endpoint: string ): string {
 }
 
 export function generateOtpCode (): string {
-  const random = crypto.getRandomValues( new Uint32Array( 1 ) )[ 0 ] % 900000;
-  return String( random + 100000 ).padStart( 6, '0' );
+  // Rejection sampling avoids modulo bias while keeping all six-digit codes
+  // equally likely. The unused range is < 900,000 out of 2^32 values.
+  const range = 0x1_0000_0000;
+  const acceptedRange = Math.floor( range / 900_000 ) * 900_000;
+  const sample = new Uint32Array( 1 );
+  do {
+    crypto.getRandomValues( sample );
+  } while ( sample[ 0 ] >= acceptedRange );
+  return String( ( sample[ 0 ] % 900_000 ) + 100_000 );
 }
 
 const TWILIO_REQUEST_TIMEOUT_MS = 10_000;
@@ -1488,7 +1495,24 @@ export async function checkTwilioPhoneVerification ( phoneNumber: string, code: 
 }
 
 export async function hashOtpCode ( code: string ): Promise<string> {
-  const digest = await crypto.subtle.digest( 'SHA-256', new TextEncoder().encode( code ) );
+  return hashSecretForRateLimit( code, 'phone-otp' );
+}
+
+export async function hashSecretForRateLimit ( value: string, namespace: string ): Promise<string> {
+  // A six-digit code is cheap to brute-force from an unkeyed SHA-256 digest.
+  // HMAC with a server-only pepper prevents a database-only leak from
+  // revealing live codes or exposing phone numbers in rate-limit bucket keys.
+  // The namespace is a domain tag so values cannot collide across purposes.
+  const pepper = Deno.env.get( 'PHONE_OTP_HASH_SECRET' ) || SUPABASE_SERVICE_ROLE_KEY;
+  if ( !pepper ) {throw new Error( 'PHONE_OTP_HASH_SECRET is not configured.' );}
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode( pepper ),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    [ 'sign' ],
+  );
+  const digest = await crypto.subtle.sign( 'HMAC', key, new TextEncoder().encode( `wasel:${ namespace }:v1:${ value }` ) );
   return Array.from( new Uint8Array( digest ) )
     .map( ( chunk ) => chunk.toString( 16 ).padStart( 2, '0' ) )
     .join( '' );

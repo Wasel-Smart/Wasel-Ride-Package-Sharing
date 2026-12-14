@@ -1,8 +1,6 @@
-# Wasel — work status and remaining items (2026-12-06)
+# Wasel — work status and remaining items (updated 2026-12-14)
 
-Nothing below has been compiled, linted, tested or run: edits were made with file access only.
-Run `npm run type-check && npm run test:unit` before merging. Do NOT run `supabase db push`
-from this checkout (see supabase/SUPABASE_BLOCKERS.md) — the migration goes through the DBA plan.
+Entries below include dated historical updates; use the latest update and the [9+ production-readiness gates](production-readiness/9-plus-release-gates.md) for current evidence. Do NOT run `supabase db push` from this checkout (see `supabase/SUPABASE_BLOCKERS.md`) — migrations must go through the reconciled DBA/staging plan.
 
 ## Changed in code
 - `src/platform/geo-stream-realtime.ts` — topic routing fixed (callbacks never fired before); reconnect timer cleared; `onConnectionState()`.
@@ -19,12 +17,28 @@ from this checkout (see supabase/SUPABASE_BLOCKERS.md) — the migration goes th
 - Service worker precache/offline fallback, push + notificationclick handlers.
 
 ## Open items — each needs a decision or a reviewed design, not blind code
-1. **Payouts (admin)** — `withdrawal_requests` table exists; there is NO admin handler or UI. Approving must debit the wallet atomically against the ledger (see migrations ledger_wallet_balance, wallet_runtime_contract, booking_money_flows). Needs a SECURITY DEFINER RPC with idempotency + reviewed by whoever owns the ledger.
-2. **Driver verification review (admin)** — `handleAdminListPendingDrivers/ApproveDriver` exist but are gated by a runtime worker secret, so the browser cannot call them. Needs a permission-based endpoint (e.g. `drivers:approve`) in `rbac.ts` + OpenAPI contract update (`npm run test:contracts`), then a UI page.
+1. **Wallet withdrawals (finance)** — local source now includes finance-only AAL2 list/transition routes and UI, an atomic wallet-ledger reservation/refund migration with idempotency, append-only request events, payout-reference capture, and customer-visible web/mobile status history. The database migration and SQL behavior test are not verified against a live/local Postgres instance; Docker is unavailable in this environment, production migration history is already drifted, and no payout-provider integration is configured. Keep withdrawals behind deployment until the migration is reconciled, the SQL test passes on staging, and finance validates the manual payout procedure.
+2. **Driver verification review (admin)** — the shipped review page uses `/verification/admin/*` handlers protected by the `identity:review` permission. The separate legacy `/admin/drivers/...` handlers remain behind the disabled runtime-admin/worker-secret gate and are not the page's data path. Automated and human decisions now use a service-role-only, row-locked database transaction for run/check/driver/user/record/audit changes; manual review is limited to escalated runs. The migration and injected-write-failure SQL test still need to pass on a reconciled local/staging database before release.
 3. **Driver matching / package operations** — no matching or dispatch code audited yet (`dispatchRide` exists in adminApi.ts only).
 4. **Wasel Plus / loyalty** — `src/features/plus`, `src/services/movementMembership.ts` not yet audited; `movementMembership` has a 20261206000002 migration.
 5. **Search & discovery** — `searchTrips` exists; corridors/popular not audited.
-6. **Ratings / verification flows** — `ratingsService.submitTripReview` is used by LiveTripTracking; server side not audited.
-7. **Email / push delivery** — `communication_deliveries` queue exists (`queueCommunicationDeliveries`); worker that sends them not audited.
-8. **i18n** — hardcoded Arabic in `LiveTripTracking.tsx` should move to `tx()`.
+6. **Ratings / verification flows** — the immediate post-ride review endpoint now verifies server-side `trip_status=completed`, only resolves the authenticated rider's own booking and actual assigned driver, and treats identical retries as success while rejecting rating edits. Policy tests pass; verify the live review table constraints and rider/driver completion journey on staging.
+7. **Email / push delivery** — queued email/SMS/WhatsApp delivery and provider callbacks audited. Intermediate Twilio states now remain `processing`, and terminal `delivered`/`failed` states cannot be downgraded by late callbacks. The worker still needs a configured live scheduler, provider credentials, staging delivery/retry evidence, and alerting validation; push and in-app remain separate delivery paths.
+8. **i18n** — fixed English strings that were incorrectly Arabic in the live-trip locale chunk and replaced duplicated bilingual inline labels/toasts with locale keys. Generated `en`/`ar` catalogs balance at 2,212 keys; continue the wider RTL and text-overflow audit on real device sizes.
 9. **Design 10/10** — needs rendered screenshots (`npm run test:visual`).
+
+### Mobile wallet retry safety — 2026-12-14
+
+Mobile wallet transfers now send the backend-required idempotency key. The shared mobile API client recognizes a valid body key (the wallet contract's format) as opt-in for bounded retries, while malformed or absent keys still disable mutation retries. Focused API and payment tests pass (2 suites, 26 tests), and the mobile TypeScript check passes. This makes same-request network retries safe; the idempotency guarantee still depends on the configured server/database RPC being deployed and healthy.
+
+### Driver verification review audit — 2026-12-14
+
+The current admin UI is wired to the session-authenticated verification queue and checks `identity:review` at the page route and each handler. The older driver approval endpoints are still disabled behind runtime admin access and should not be confused with the active review flow. The decision path now calls a service-role-only Postgres function that locks the run and commits the run/check/driver/user/verification-record/audit writes as one transaction. Automated decisions also persist risk assessments and fraud signals in the same transaction; only `needs_review` runs appear in the manual queue. A SQL behavior test covers manual success, stale-review conflict, automated escalation evidence, privilege grants, and rollback after an injected mid-transaction write failure. Edge bundle/type checks pass, the verification-engine suite passes (7 tests), and targeted lint has zero errors (4 complexity/parameter warnings). This workstation has no Docker or `psql`, so the SQL test has not run; staging reconciliation and execution remain required.
+
+### Ride review eligibility and immutability audit — 2026-12-14
+
+The `/reviews` path no longer uses scheduled departure plus a fixed delay as proof that a ride ended. It requires the persisted trip status to be `completed`, while accepting a still-confirmed booking only to tolerate booking-status synchronization lag. The reviewee is checked against that trip's driver. A repeated identical submission replays success; a changed score/comment conflicts instead of overwriting the original rating. Exact-trip lookup now avoids a 25-booking page limit, and database lookup failures return generic errors. Four policy tests cover completion, canceled/uncompleted bookings, PostgREST relation shapes, and replay versus overwrite. Database uniqueness and the real lifecycle remain staging gates.
+
+### Communications delivery status audit — 2026-12-14
+
+Provider callback mapping previously converted Twilio's intermediate `processing` events to `sent`; callback handlers also replaced any existing status without guarding terminal delivery states. The handlers now persist the mapped lifecycle state and condition updates on the row not already being `delivered`, `failed`, or `cancelled`, so late events cannot regress the final result. Focused mapping tests cover Twilio/Resend states and lifecycle patches. This does not prove live provider delivery: the worker schedule, sender credentials, callback URL/signature configuration, staging delivery/retry behavior, and operational alerts still need owner/live-system evidence.

@@ -5,6 +5,7 @@ import {
   isPlainObject,
   type AdminClient,
 } from './shared.ts';
+import { isCompletedReviewBooking, matchesExistingReview } from '../_shared/review-policy.ts';
 
 /**
  * `/reviews` — post-ride review submitted by the rider.
@@ -16,51 +17,51 @@ import {
  *             requires a booking that is already `completed`
  *
  *   /reviews  { reviewee_id, role, overall_rating, comment, trip_id }
- *             arrives from the live-trip rating sheet the moment the ride ends,
- *             which is *before* the booking has been flipped to `completed`
+ *             can arrive before the booking status sync finishes, but only
+ *             after the server has persisted the trip as `completed`
  *
- * So /reviews resolves the rider's booking for that trip itself and maps the
- * client field names onto the `ratings` columns. Requiring `completed` here
- * would reject nearly every real submission, so the guard is "this rider has a
- * booking on this trip with this driver" instead.
+ * So /reviews resolves the rider's own booking, verifies the completed trip
+ * and actual driver, then maps the client field names onto the `ratings` table.
  */
 
-const REVIEWABLE_BOOKING_STATUSES = [ 'confirmed', 'checked_in', 'completed' ];
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Find the booking this review belongs to. The client sends either the trip id
- * or the share code (the first 8 characters of the booking id, upper-cased),
- * so both are tried before falling back to the rider's most recent rideable
- * booking.
+ * or a share code (the first 8 characters of the booking id, upper-cased).
  */
 async function resolveBookingForReview (
   admin: AdminClient,
   userId: string,
   tripReference: string,
 ): Promise<Record<string, unknown> | null> {
+  const selection = 'booking_id, passenger_id, trip_id, booking_status, created_at, trips(trip_status)';
+  if ( UUID_PATTERN.test( tripReference ) ) {
+    const { data, error } = await admin
+      .from( 'bookings' )
+      .select( selection )
+      .eq( 'passenger_id', userId )
+      .eq( 'trip_id', tripReference )
+      .maybeSingle();
+    if ( error ) {throw error;}
+    return data && isCompletedReviewBooking( data as Record<string, unknown> )
+      ? data as Record<string, unknown>
+      : null;
+  }
+
   const { data, error } = await admin
     .from( 'bookings' )
-    .select( 'booking_id, passenger_id, trip_id, booking_status, created_at' )
+    .select( selection )
     .eq( 'passenger_id', userId )
     .order( 'created_at', { ascending: false } )
     .limit( 25 );
 
   if ( error ) {throw error;}
 
-  const candidates = ( Array.isArray( data ) ? data : [] ).filter( ( booking: Record<string, unknown> ) => {
-    const status = String( booking.booking_status ?? booking.status ?? '' );
-    return REVIEWABLE_BOOKING_STATUSES.includes( status );
-  } );
+  const candidates = ( Array.isArray( data ) ? data : [] )
+    .filter( ( booking: Record<string, unknown> ) => isCompletedReviewBooking( booking ) );
 
-  if ( tripReference && UUID_PATTERN.test( tripReference ) ) {
-    const byTrip = candidates.find( ( booking: Record<string, unknown> ) => (
-      String( booking.trip_id ?? '' ) === tripReference
-    ) );
-    if ( byTrip ) {return byTrip;}
-  }
-
-  if ( tripReference && !UUID_PATTERN.test( tripReference ) ) {
+  if ( tripReference ) {
     const shareCode = tripReference.slice( 0, 8 ).toUpperCase();
     const byShareCode = candidates.find( ( booking: Record<string, unknown> ) => (
       String( booking.booking_id ?? '' ).slice( 0, 8 ).toUpperCase() === shareCode
@@ -72,7 +73,7 @@ async function resolveBookingForReview (
 }
 
 /**
- * A review is only legitimate for the driver the rider actually travelled with.
+ * A review is only legitimate for the driver on a server-completed trip.
  * `trips.driver_id` points at the drivers table, but some read paths hand the
  * client the driver profile id instead, so both identifiers are accepted.
  */
@@ -81,28 +82,190 @@ async function resolveReviewableDriverId (
   tripId: string,
   revieweeId: string,
 ): Promise<{ driverId: string; userId: string } | null> {
-  const { data: trip } = await admin
+  const { data: trip, error: tripError } = await admin
     .from( 'trips' )
-    .select( 'driver_id, departure_time' )
+    .select( 'driver_id, trip_status' )
     .eq( 'trip_id', tripId )
     .maybeSingle();
+  if ( tripError ) {throw tripError;}
 
   const tripRow = trip as Record<string, unknown> | null;
   const driverId = String( tripRow?.driver_id ?? '' );
-  const departureTime = Date.parse( String( tripRow?.departure_time ?? '' ) );
-  const reviewEligibleAt = departureTime + 2 * 60 * 60 * 1000;
-  if ( !Number.isFinite( departureTime ) || Date.now() < reviewEligibleAt ) {return null;}
+  if ( tripRow?.trip_status !== 'completed' ) {return null;}
   if ( !driverId ) {return null;}
 
-  const { data: driver } = await admin
+  const { data: driver, error: driverError } = await admin
     .from( 'drivers' )
     .select( 'user_id' )
     .eq( 'driver_id', driverId )
     .maybeSingle();
+  if ( driverError ) {throw driverError;}
 
   const driverUserId = String( ( driver as Record<string, unknown> | null )?.user_id ?? '' );
   if ( !driverUserId || ( driverId !== revieweeId && driverUserId !== revieweeId ) ) {return null;}
   return { driverId, userId: driverUserId };
+}
+
+type ReviewWriteResult =
+  | { kind: 'created' | 'replayed'; row: Record<string, unknown> }
+  | { kind: 'conflict' }
+  | { kind: 'error'; stage: string; code: string };
+
+async function persistImmutableReview (
+  admin: AdminClient,
+  input: {
+    bookingId: string;
+    tripId: string;
+    riderId: string;
+    driverId: string;
+    rating: number;
+    comment: string | null;
+  },
+): Promise<ReviewWriteResult> {
+  const existingResult = await admin.from( 'ratings' )
+    .select( 'id, rating, review, tags, created_at' )
+    .eq( 'booking_id', input.bookingId )
+    .eq( 'rider_id', input.riderId )
+    .maybeSingle();
+  if ( existingResult.error ) {
+    return { kind: 'error', stage: 'existing-review-lookup', code: existingResult.error.code ?? 'unknown' };
+  }
+  if ( existingResult.data ) {
+    return matchesExistingReview( existingResult.data as Record<string, unknown>, input.rating, input.comment )
+      ? { kind: 'replayed', row: existingResult.data as Record<string, unknown> }
+      : { kind: 'conflict' };
+  }
+
+  const inserted = await admin.from( 'ratings' ).insert( {
+    booking_id: input.bookingId,
+    trip_id: input.tripId,
+    rider_id: input.riderId,
+    driver_id: input.driverId,
+    rating: input.rating,
+    review: input.comment,
+    tags: [],
+  } ).select( '*' ).single();
+  if ( !inserted.error && inserted.data ) {
+    return { kind: 'created', row: inserted.data as Record<string, unknown> };
+  }
+  if ( inserted.error?.code !== '23505' ) {
+    return { kind: 'error', stage: 'review-insert', code: inserted.error?.code ?? 'unknown' };
+  }
+
+  // Another request won the unique booking/rider insert race. Replay only the
+  // exact same payload, otherwise treat the stored review as immutable.
+  const raced = await admin.from( 'ratings' )
+    .select( 'id, rating, review, tags, created_at' )
+    .eq( 'booking_id', input.bookingId )
+    .eq( 'rider_id', input.riderId )
+    .maybeSingle();
+  if ( raced.error ) {
+    return { kind: 'error', stage: 'duplicate-review-lookup', code: raced.error.code ?? 'unknown' };
+  }
+  if ( !raced.data ) {return { kind: 'error', stage: 'duplicate-review-missing-row', code: 'unknown' };}
+  return matchesExistingReview( raced.data as Record<string, unknown>, input.rating, input.comment )
+    ? { kind: 'replayed', row: raced.data as Record<string, unknown> }
+    : { kind: 'conflict' };
+}
+
+function reviewPayload (
+  row: Record<string, unknown>,
+  input: { tripId: string; revieweeId: string; rating: number; comment: string | null },
+) {
+  return {
+    id: String( row.id ?? '' ),
+    trip_id: input.tripId,
+    reviewee_id: input.revieweeId,
+    overall_rating: input.rating,
+    comment: input.comment,
+    created_at: String( row.created_at ?? '' ),
+  };
+}
+
+async function notifyReviewee (
+  admin: AdminClient,
+  context: { tripId: string; driver: { userId: string } },
+  rating: number,
+) {
+  try {
+    const { error } = await admin.from( 'notifications' ).insert( {
+      user_id: context.driver.userId,
+      type: 'rating_received',
+      title: 'New Rating',
+      message: `You received a ${ rating }-star rating`,
+      metadata: { priority: 'medium', tripId: context.tripId, rating },
+      read: false,
+      is_read: false,
+    } );
+    if ( error ) {
+      console.warn( '[reviews] driver notification insert failed', { code: error.code ?? 'unknown' } );
+    }
+  } catch ( error ) {
+    console.warn( '[reviews] driver notification failed', {
+      code: typeof error === 'object' && error && 'code' in error ? String( error.code ) : 'unknown',
+    } );
+  }
+}
+
+type ParsedReviewData = { rating: number; revieweeId: string; tripReference: string; comment: string | null };
+type ParsedReviewInput = { ok: true; value: ParsedReviewData } | { ok: false; error: string };
+
+function parseReviewInput ( body: Record<string, unknown> ): ParsedReviewInput {
+  const overallRating = Number( body.overall_rating );
+  if ( !Number.isFinite( overallRating ) || overallRating < 1 || overallRating > 5 ) {
+    return { ok: false, error: 'overall_rating must be between 1 and 5' };
+  }
+  const revieweeId = String( body.reviewee_id ?? '' ).trim();
+  if ( !revieweeId ) {return { ok: false, error: 'reviewee_id is required' };}
+  return {
+    ok: true,
+    value: {
+      rating: Math.round( overallRating ),
+      revieweeId,
+      tripReference: String( body.trip_id ?? '' ).trim(),
+      comment: sanitizePlainText( body.comment ?? '', 2000 ) || null,
+    },
+  };
+}
+
+type ReviewContextResult =
+  | { kind: 'resolved'; bookingId: string; tripId: string; driver: { driverId: string; userId: string } }
+  | { kind: 'not_found' }
+  | { kind: 'driver_mismatch' }
+  | { kind: 'error'; stage: string; code: string };
+
+async function resolveReviewContext (
+  admin: AdminClient,
+  riderId: string,
+  tripReference: string,
+  revieweeId: string,
+): Promise<ReviewContextResult> {
+  let booking: Record<string, unknown> | null;
+  try {
+    booking = await resolveBookingForReview( admin, riderId, tripReference );
+  } catch ( error ) {
+    return {
+      kind: 'error',
+      stage: 'booking-resolution',
+      code: typeof error === 'object' && error && 'code' in error ? String( error.code ) : 'unknown',
+    };
+  }
+  if ( !booking ) {return { kind: 'not_found' };}
+
+  const tripId = String( booking.trip_id ?? '' );
+  if ( !UUID_PATTERN.test( tripId ) ) {return { kind: 'not_found' };}
+
+  try {
+    const driver = await resolveReviewableDriverId( admin, tripId, revieweeId );
+    return driver ? { kind: 'resolved', bookingId: String( booking.booking_id ), tripId, driver }
+      : { kind: 'driver_mismatch' };
+  } catch ( error ) {
+    return {
+      kind: 'error',
+      stage: 'driver-resolution',
+      code: typeof error === 'object' && error && 'code' in error ? String( error.code ) : 'unknown',
+    };
+  }
 }
 
 export async function handleSubmitReview ( request: Request ) {
@@ -111,92 +274,57 @@ export async function handleSubmitReview ( request: Request ) {
 
   const body = await request.json().catch( () => ( {} ) );
   if ( !isPlainObject( body ) ) {return json( { error: 'Invalid request body' }, 400 );}
-
-  const overallRating = Number( body.overall_rating );
-  if ( !Number.isFinite( overallRating ) || overallRating < 1 || overallRating > 5 ) {
-    return json( { error: 'overall_rating must be between 1 and 5' }, 400 );
-  }
-
-  const revieweeId = String( body.reviewee_id ?? '' ).trim();
-  if ( !revieweeId ) {return json( { error: 'reviewee_id is required' }, 400 );}
-
+  const input = parseReviewInput( body );
+  if ( !input.ok ) {return json( { error: input.error }, 400 );}
+  const review = input.value;
   const { admin, canonicalUser } = auth;
-
-  let booking: Record<string, unknown> | null;
-  try {
-    booking = await resolveBookingForReview(
-      admin,
-      canonicalUser.id,
-      String( body.trip_id ?? '' ).trim(),
-    );
-  } catch ( error ) {
-    return json( { error: ( error as Error ).message }, 500 );
+  const context = await resolveReviewContext( admin, canonicalUser.id, review.tripReference, review.revieweeId );
+  if ( context.kind === 'error' ) {
+    console.error( '[reviews] review eligibility lookup failed', { stage: context.stage, code: context.code } );
+    return json( { error: 'Unable to verify this completed trip for review.' }, 500 );
   }
-
-  if ( !booking ) {
-    return json( { error: 'No completed trip was found to review' }, 409 );
-  }
-
-  const tripId = String( booking.trip_id ?? '' );
-  if ( !tripId || !UUID_PATTERN.test( tripId ) ) {
-    return json( { error: 'This booking is not linked to a trip' }, 409 );
-  }
-
-  let reviewableDriver: { driverId: string; userId: string } | null;
-  try {
-    reviewableDriver = await resolveReviewableDriverId( admin, tripId, revieweeId );
-  } catch ( error ) {
-    return json( { error: ( error as Error ).message }, 500 );
-  }
-  if ( !reviewableDriver ) {
+  if ( context.kind === 'not_found' ) {return json( { error: 'No completed trip was found to review' }, 409 );}
+  if ( context.kind === 'driver_mismatch' ) {
     return json( { error: 'You can only review a driver you travelled with' }, 403 );
   }
 
-  const rating = Math.round( overallRating );
-  const comment = sanitizePlainText( body.comment ?? '', 2000 ) || null;
-
-  // ratings is unique on (booking_id, rider_id). Upserting instead of inserting
-  // keeps a double-tap on the rating sheet from failing with a constraint error,
-  // while still moving an existing review to the new score.
-  const { data, error } = await admin
-    .from( 'ratings' )
-    .upsert(
-      {
-        booking_id: String( booking.id ?? booking.booking_id ),
-        trip_id: tripId,
-        rider_id: canonicalUser.id,
-         driver_id: reviewableDriver.driverId,
-        rating,
-        review: comment,
-        tags: [],
-      },
-      { onConflict: 'booking_id,rider_id' },
-    )
-    .select( '*' )
-    .single();
-
-  if ( error ) {return json( { error: 'Internal server error' }, 500 );}
+  let write: ReviewWriteResult;
+  try {
+    write = await persistImmutableReview( admin, {
+      bookingId: context.bookingId,
+      tripId: context.tripId,
+      riderId: canonicalUser.id,
+      driverId: context.driver.driverId,
+      rating: review.rating,
+      comment: review.comment,
+    } );
+  } catch ( error ) {
+    console.error( '[reviews] persistence failed', {
+      code: typeof error === 'object' && error && 'code' in error ? String( error.code ) : 'unknown',
+    } );
+    return json( { error: 'Review could not be submitted. Please try again.' }, 500 );
+  }
+  if ( write.kind === 'conflict' ) {
+    return json( { error: 'A review has already been submitted for this trip and cannot be changed.' }, 409 );
+  }
+  if ( write.kind === 'error' ) {
+    console.error( '[reviews] database operation failed', { stage: write.stage, code: write.code } );
+    return json( { error: 'Review could not be submitted. Please try again.' }, 500 );
+  }
 
   // Best-effort: a failed notification must not fail the review.
-  await admin.from( 'notifications' ).insert( {
-    user_id: reviewableDriver.userId,
-    type: 'rating_received',
-    title: 'New Rating',
-    message: `You received a ${ rating }-star rating`,
-    metadata: { priority: 'medium', tripId, rating },
-    read: false,
-    is_read: false,
-  } );
+  if ( write.kind === 'created' ) {
+    await notifyReviewee( admin, context, review.rating );
+  }
 
   return json( {
     ok: true,
-    review: {
-      id: String( data.id ?? '' ),
-      trip_id: tripId,
-      reviewee_id: revieweeId,
-      overall_rating: rating,
-      comment,
-      created_at: String( data.created_at ?? new Date().toISOString() ),
-    },
-  }, 201 );
+    replayed: write.kind === 'replayed',
+    review: reviewPayload( write.row, {
+      tripId: context.tripId,
+      revieweeId: review.revieweeId,
+      rating: review.rating,
+      comment: review.comment,
+    } ),
+  }, write.kind === 'replayed' ? 200 : 201 );
 }

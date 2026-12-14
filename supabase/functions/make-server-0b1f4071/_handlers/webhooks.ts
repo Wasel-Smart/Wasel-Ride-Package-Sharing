@@ -30,6 +30,7 @@ import {
 import {
     mapResendEventToStatus,
     mapTwilioStatusToLifecycle,
+    buildProviderStatusPatch,
 } from '../_shared/communication-runtime.ts';
 
 // Stripe reports JOD in fils (1 JOD = 1000 fils) while wallets are credited in JOD.
@@ -544,17 +545,16 @@ export async function handleResendWebhook ( request: Request ) {
   const status = mapResendEventToStatus( eventType );
   const now = new Date().toISOString();
   const admin = getAdminClient();
-  const patch = status === 'failed'
-    ? { delivery_status: 'failed', failed_at: now, error_message: eventType, provider_response: payload, updated_at: now }
-    : status === 'delivered'
-      ? { delivery_status: 'delivered', delivered_at: now, provider_response: payload, updated_at: now }
-      : { delivery_status: 'sent', provider_response: payload, updated_at: now };
+  const patch = buildProviderStatusPatch( status, eventType, { ...payload }, now );
 
   const { error } = await admin
     .from( 'communication_deliveries' )
     .update( patch )
     .eq( 'external_reference', externalReference )
-    .eq( 'provider_name', 'resend' );
+    .eq( 'provider_name', 'resend' )
+    // Provider events can arrive out of order. Preserve terminal delivery state
+    // so a late "sent" callback cannot erase a delivered or failed result.
+    .not( 'delivery_status', 'in', '(delivered,failed,cancelled)' );
 
   if ( error ) {
     console.error( '[webhooks] resend delivery update failed', error.message );
@@ -602,17 +602,15 @@ export async function handleTwilioWebhook ( request: Request ) {
   const now = new Date().toISOString();
   const payload = Object.fromEntries( form.entries() );
   const admin = getAdminClient();
-  const patch = status === 'failed'
-    ? { delivery_status: 'failed', failed_at: now, error_message: rawStatus, provider_response: payload, updated_at: now }
-    : status === 'delivered'
-      ? { delivery_status: 'delivered', delivered_at: now, provider_response: payload, updated_at: now }
-      : { delivery_status: 'sent', provider_response: payload, updated_at: now };
+  const patch = buildProviderStatusPatch( status, rawStatus, payload, now );
 
   const { error } = await admin
     .from( 'communication_deliveries' )
     .update( patch )
     .eq( 'external_reference', externalReference )
-    .eq( 'provider_name', 'twilio' );
+    .eq( 'provider_name', 'twilio' )
+    // Provider events can arrive out of order; do not downgrade terminal state.
+    .not( 'delivery_status', 'in', '(delivered,failed,cancelled)' );
 
   if ( error ) {
     console.error( '[webhooks] twilio delivery update failed', error.message );

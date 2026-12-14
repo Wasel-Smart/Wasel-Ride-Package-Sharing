@@ -138,9 +138,9 @@ jobs:
           retention-days: 7
 
   mobile:
-    name: Mobile Type, Lint, and Unit Tests
+    name: Mobile Validation and Android Build
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: mobile
@@ -151,23 +151,39 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: mobile/package-lock.json
-      # Reconcile the mobile lockfile with the declared SDK and peer dependencies.
-      # The generated package.json/lockfile artifact is reviewed and committed separately.
-      - run: npm install --legacy-peer-deps
-      - run: npx expo install --fix
-      - uses: actions/upload-artifact@v4
-        with:
-          name: mobile-sdk-alignment-${{ github.sha }}
-          path: |
-            mobile/package.json
-            mobile/package-lock.json
-          retention-days: 1
-      - run: npm ci
+      # Validate exactly the dependency graph committed to this change.
+      - run: npm ci --legacy-peer-deps
+      - run: npm run check:expo
       - run: npm run type-check
       - run: npm run lint
       # Prints the real coverage over every source file (collectCoverageFrom in
       # jest.config.js). Thresholds apply only with COVERAGE_ENFORCE=1.
-      - run: npm run test:coverage -- --runInBand --coverageReporters=text-summary
+      - run: npm run test:coverage:ci
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+      - name: Install pinned Android build tools
+        run: sdkmanager "platforms;android-37" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+      # EAS builds this app with Continuous Native Generation. Recreate the
+      # native project from app config so the CI artifact checks the same path.
+      - name: Generate Android native project
+        run: npx expo prebuild --platform android --clean --no-install
+      - name: Assemble arm64 Android debug APK
+        working-directory: mobile/android
+        run: ./gradlew :app:assembleDebug -PreactNativeArchitectures=arm64-v8a --max-workers=2 --no-daemon --console=plain
+      - name: Verify Android package identity
+        run: "$ANDROID_HOME/build-tools/37.0.0/aapt dump badging android/app/build/outputs/apk/debug/app-debug.apk | grep -F \"package: name='online.wasel14.app'\""
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wasel-android-arm64-debug-${{ github.sha }}
+          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
 
   route-contract:
     name: Route Contract

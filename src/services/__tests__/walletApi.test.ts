@@ -72,7 +72,7 @@ function makeWallet(overrides: Partial<WalletData> = {}): WalletData {
 describe('walletApi — edge transport NOT configured (read-only/local tiers)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    getConfigMock.mockReturnValue({ allowDirectSupabaseFallback: false });
+    getConfigMock.mockReturnValue({ allowDirectSupabaseFallback: false, enableWaselPlusCheckout: true });
     walletLocalMocks.canUseLocalWalletStorage.mockReturnValue(true);
   });
 
@@ -318,7 +318,7 @@ describe('walletApi — edge transport NOT configured (read-only/local tiers)', 
 
   describe('subscribe', () => {
     it('throws when edge backend not configured', async () => {
-      await expect(walletApi.subscribe('user-123', 'pro', 20)).rejects.toThrow(
+      await expect(walletApi.subscribe('user-123', 'pro')).rejects.toThrow(
         'Secure subscription checkout is unavailable because the billing backend is not configured.',
       );
     });

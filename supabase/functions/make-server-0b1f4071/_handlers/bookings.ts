@@ -146,8 +146,10 @@ async function createBooking ( request: Request, auth: BookingAuth ): Promise<Re
     p_pickup: pickup,
     p_dropoff: dropoff,
     p_booking_status: status,
-    // Ignored by the function, which derives the fare from the locked trip
-    // row. The argument is retained only to keep the signature stable.
+    // 0 means "no override": the RPC prices the booking from the locked trip
+    // row's price_per_seat. Despite its name, a NON-ZERO value is treated by the
+    // RPC as a PER-SEAT price override (booking-service passes its surge-adjusted
+    // unit price this way), so never forward a client-supplied number here.
     p_total_price: 0,
   } );
 

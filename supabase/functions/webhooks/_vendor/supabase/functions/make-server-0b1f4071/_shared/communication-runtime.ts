@@ -277,6 +277,26 @@ export function mapTwilioStatusToLifecycle(status: string): DeliveryLifecycleSta
   return 'processing';
 }
 
+export function buildProviderStatusPatch(
+  status: DeliveryLifecycleStatus,
+  providerStatus: string,
+  providerPayload: Record<string, unknown>,
+  now: string,
+) {
+  const base = {
+    delivery_status: status,
+    provider_response: providerPayload,
+    updated_at: now,
+  };
+  if (status === 'failed') {
+    return { ...base, failed_at: now, error_message: providerStatus };
+  }
+  if (status === 'delivered') {
+    return { ...base, delivered_at: now };
+  }
+  return base;
+}
+
 function constantTimeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) {return false;}
   let result = 0;

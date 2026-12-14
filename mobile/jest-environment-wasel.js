@@ -47,6 +47,7 @@ class WaselTestEnvironment extends NodeEnvironment {
     await super.setup();
     this.global.localStorage = globalThis.localStorage;
     this.global.sessionStorage = globalThis.sessionStorage;
+    this.global.IS_REACT_ACT_ENVIRONMENT = true;
   }
 
   async teardown() {

@@ -27,4 +27,5 @@
   "system_alerts": "Internal system alerts are restricted to trusted monitoring and operations handlers.",
   "system_kv": "Internal service-role key/value state used for scheduled trust-score decay; anon and authenticated access are explicitly revoked and only trusted backend routines may read or write it.",
   "trip_analytics": "Trip-level analytics are service-role-only to protect user and operational data."
+  ,"withdrawal_request_events": "Append-only wallet withdrawal audit events are service-role-only; authenticated clients access request status only through authorized Edge Functions."
 }

@@ -2,7 +2,7 @@ export const liveTripTracking = {
   en: {
       m: 'm',
       live_tracking: 'Live tracking',
-      to_arrive: 'للوصول',
+      to_arrive: 'to arrive',
       eta: 'ETA:',
       km_total: 'km total •',
       loading_map: 'Loading map...',
@@ -10,12 +10,12 @@ export const liveTripTracking = {
       this_will_alert_wasel_s_safety_team_and_share_your_live_location_with_emergency_contacts:
         "This will alert Wasel's safety team and share your live location with emergency contacts.",
       send_emergency_alert: 'Send Emergency Alert',
-      cancel: 'إلغاء',
+      cancel: 'Cancel',
       sending_alert: 'Sending alert…',
       rate_your_ride: 'Rate your ride',
       with: 'with',
-      add_a_comment_optional: 'أضف تعليقاً (اختياري)',
-      skip: 'تخطى',
+      add_a_comment_optional: 'Add a comment (optional)',
+      skip: 'Skip',
       submit_rating: 'Submit Rating',
       ratings_earn_you: '⭐ Ratings earn you',
       '10_wasel_points': '10 Wasel Points',
@@ -39,15 +39,17 @@ export const liveTripTracking = {
       trip_progress: 'Trip progress',
       trips: 'trips',
       safety_code: 'Safety code:',
-      trip_details: 'تفاصيل الرحلة',
+      trip_details: 'Trip details',
       ai_tip: 'AI tip:',
       your_driver_heartbeat_is_fresh_and_this_trip_is_tracking_live_against_the_route_corridor:
         'Your driver heartbeat is fresh and this trip is tracking live against the route corridor.',
       telemetry_is_catching_up_we_will_refresh_the_route_state_as_soon_as_the_next_gps_heartbeat_lands:
         'Telemetry is catching up. We will refresh the route state as soon as the next GPS heartbeat lands.',
-      share_live_location: 'شارك موقعك الحي',
-      cancel_ride: 'إلغاء الرحلة',
-      emergency_sos_2: 'طوارئ',
+      share_live_location: 'Share live location',
+      cancel_ride: 'Cancel ride',
+      emergency_sos_2: 'Emergency',
+      rating_save_failed: 'We could not save your rating. Please try again.',
+      rating_thanks: 'Thanks for rating!',
   },
   ar: {
       m: 'م',
@@ -98,6 +100,8 @@ export const liveTripTracking = {
       share_live_location: 'شارك موقعك الحي',
       cancel_ride: 'إلغاء الرحلة',
       emergency_sos_2: 'طوارئ',
+      rating_save_failed: 'تعذر حفظ تقييمك، حاول مرة أخرى.',
+      rating_thanks: 'شكرًا على تقييمك!',
   }
 } as const;
 

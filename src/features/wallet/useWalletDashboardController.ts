@@ -6,7 +6,7 @@ import { useLocalAuth } from '../../contexts/LocalAuth';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useIframeSafeNavigate } from '../../hooks/useIframeSafeNavigate';
 import { getWalletCapabilities, walletApi } from '../../services/wallet/walletApi';
-import type { InsightsData, WalletData } from '../../services/wallet/walletTypes';
+import type { InsightsData, WalletData, WalletWithdrawalRequest } from '../../services/wallet/walletTypes';
 import { setWaselPlusActive } from '../../services/movementMembership';
 import { projectId, publicAnonKey } from '../../utils/supabase/info';
 import { walletText } from './walletText';
@@ -14,6 +14,10 @@ import { resolveWalletRuntimeMode } from './walletRuntime';
 
 const WALLET_BACKEND_READY = Boolean(projectId && publicAnonKey);
 const WALLET_LOCAL_FALLBACK_READY = typeof window !== 'undefined';
+const MIN_WALLET_ACTION_JOD = 1;
+const MAX_WALLET_TOPUP_JOD = 2000;
+const MAX_WALLET_WITHDRAW_JOD = 2000;
+const MAX_WALLET_TRANSFER_JOD = 1000;
 
 export const walletLocation = {
   assign: (url: string) => {
@@ -52,6 +56,8 @@ export function useWalletDashboardController() {
 
   const [tab, setTab] = useState('overview');
   const [walletData, setWalletData] = useState<WalletData | null>(null);
+  const [withdrawalRequests, setWithdrawalRequests] = useState<WalletWithdrawalRequest[]>([]);
+  const [withdrawalHistoryUnavailable, setWithdrawalHistoryUnavailable] = useState(false);
   const [insights, setInsights] = useState<InsightsData | null>(null);
   const [insightsError, setInsightsError] = useState(false);
   const [insightsLoading, setInsightsLoading] = useState(false);
@@ -80,6 +86,8 @@ export function useWalletDashboardController() {
   const fetchWallet = useCallback(async (): Promise<boolean> => {
     if (shouldRedirectToAuth) {
       setWalletData(null);
+      setWithdrawalRequests([]);
+      setWithdrawalHistoryUnavailable(false);
       setInsights(null);
       setInsightsError(false);
       setWalletError(null);
@@ -89,6 +97,8 @@ export function useWalletDashboardController() {
 
     if (!effectiveUserId) {
       setWalletData(null);
+      setWithdrawalRequests([]);
+      setWithdrawalHistoryUnavailable(false);
       setInsights(null);
       setInsightsError(false);
       setWalletError('unavailable');
@@ -101,6 +111,19 @@ export function useWalletDashboardController() {
       const data = await walletApi.getWallet(effectiveUserId);
       setWaselPlusActive(Boolean(data.subscription));
       setWalletData(data);
+      if (data.source === 'server' && WALLET_BACKEND_READY) {
+        try {
+          const history = await walletApi.getWithdrawalRequests(effectiveUserId);
+          setWithdrawalRequests(history.requests);
+          setWithdrawalHistoryUnavailable(false);
+        } catch {
+          setWithdrawalRequests([]);
+          setWithdrawalHistoryUnavailable(true);
+        }
+      } else {
+        setWithdrawalRequests([]);
+        setWithdrawalHistoryUnavailable(false);
+      }
       setAutoTopUpEnabled(data.wallet.autoTopUp || false);
       // `??` keeps a legitimately configured 0 instead of coercing it to a default.
       setAutoTopUpAmount(String(data.wallet.autoTopUpAmount ?? 20));
@@ -109,6 +132,8 @@ export function useWalletDashboardController() {
     } catch (err) {
       console.error('[Wallet] fetch error:', err);
       setWalletData(null);
+      setWithdrawalRequests([]);
+      setWithdrawalHistoryUnavailable(false);
       setInsights(null);
       setInsightsError(false);
       setWalletError('unavailable');
@@ -200,8 +225,10 @@ export function useWalletDashboardController() {
       return;
     }
 
-    const amt = parseFloat(topUpAmount);
-    if (!amt || amt <= 0) {return toast.error(t.invalidAmount);}
+    const amt = Number(topUpAmount);
+    if (!Number.isFinite(amt) || amt < MIN_WALLET_ACTION_JOD || amt > MAX_WALLET_TOPUP_JOD) {
+      return toast.error(t.invalidAmount);
+    }
 
     setActionLoading(true);
     try {
@@ -236,8 +263,8 @@ export function useWalletDashboardController() {
     if (!walletCapabilities.withdraw) {
       return toast.error(t.withdrawUnavailableHint ?? 'Withdrawals are temporarily unavailable.');
     }
-    const amt = parseFloat(withdrawAmount);
-    if (!amt || amt <= 0) {return toast.error(t.invalidAmount);}
+    const amt = Number(withdrawAmount);
+    if (!Number.isFinite(amt) || amt < MIN_WALLET_ACTION_JOD || amt > MAX_WALLET_WITHDRAW_JOD) {return toast.error(t.invalidAmount);}
     if (amt > (walletData?.balance ?? 0)) {return toast.error(t.insufficientBalance);}
     if (!withdrawBank.trim()) {return toast.error(t.enterBankAccount);}
     const pinRequired = Boolean(walletData?.pinSet);
@@ -268,8 +295,8 @@ export function useWalletDashboardController() {
   };
 
   const handleSend = async () => {
-    const amt = parseFloat(sendAmount);
-    if (!amt || amt <= 0) {return toast.error(t.invalidAmount);}
+    const amt = Number(sendAmount);
+    if (!Number.isFinite(amt) || amt < MIN_WALLET_ACTION_JOD || amt > MAX_WALLET_TRANSFER_JOD) {return toast.error(t.invalidAmount);}
     if (!sendRecipient.trim()) {return toast.error(t.enterRecipientId);}
     const pinRequired = Boolean(walletData?.pinSet);
     if (pinRequired && !/^\d{4}$/.test(pinValue)) {
@@ -375,8 +402,8 @@ export function useWalletDashboardController() {
 
     setActionLoading(true);
     try {
-      const result = (await walletApi.subscribe(effectiveUserId, 'Wasel Plus', 9.99)) as
-        | { subscription?: { checkoutUrl?: string | null; provider?: string } }
+      const result = (await walletApi.subscribe(effectiveUserId, 'Wasel Plus')) as
+        | { subscription?: { checkoutUrl?: string | null; provider?: string; status?: string } }
         | { payment?: { checkoutUrl?: string | null; provider?: string } };
 
       const checkoutUrl =
@@ -396,8 +423,17 @@ export function useWalletDashboardController() {
         return;
       }
 
-      toast.success(t.welcomeToPlus);
-      await fetchWallet();
+      const existingSubscription =
+        typeof result === 'object' && result && 'subscription' in result
+          ? result.subscription
+          : null;
+      if (existingSubscription && ['active', 'trialing'].includes(existingSubscription.status ?? '')) {
+        toast.success(t.welcomeToPlus);
+        await fetchWallet();
+        return;
+      }
+
+      throw new Error('Secure checkout did not return a payment destination. No new subscription was started.');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
@@ -461,6 +497,8 @@ export function useWalletDashboardController() {
     topUpAmount,
     topUpMethod,
     walletData,
+    withdrawalRequests,
+    withdrawalHistoryUnavailable,
     walletCapabilities,
     walletError,
     walletSubtitle: t.walletSubtitle,

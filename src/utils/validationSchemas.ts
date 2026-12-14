@@ -120,19 +120,19 @@ export const amountSchema = z
 export const currencySchema = z.enum(['JOD', 'USD', 'EUR']);
 
 export const topUpSchema = z.object({
-  amount: amountSchema,
-  currency: currencySchema.default('JOD'),
+  amount: amountSchema.min(1, 'Minimum top-up is JOD 1').max(2000, 'Maximum top-up is JOD 2,000 per transaction'),
+  currency: z.literal('JOD').default('JOD'),
   paymentMethod: z.enum(['card', 'cliq', 'wallet']),
 });
 
 export const withdrawSchema = z.object({
-  amount: amountSchema,
+  amount: amountSchema.min(1, 'Minimum withdrawal is JOD 1').max(2000, 'Maximum withdrawal is JOD 2,000 per request'),
   currency: currencySchema.default('JOD'),
   bankAccount: z.string().min(1, errorMessages.required),
 });
 
 export const transferSchema = z.object({
-  amount: amountSchema,
+  amount: amountSchema.min(1, 'Minimum transfer is JOD 1').max(1000, 'Maximum transfer is JOD 1,000 per request'),
   currency: currencySchema.default('JOD'),
   recipientId: z.string().uuid(),
   note: z.string().max(200, errorMessages.stringTooLong).optional(),

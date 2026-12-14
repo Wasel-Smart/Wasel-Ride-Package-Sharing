@@ -40,6 +40,7 @@ export function getConfig() {
   const enableSmsNotifications = getBooleanEnv('VITE_ENABLE_SMS_NOTIFICATIONS', true);
   const enableWhatsAppNotifications = getBooleanEnv('VITE_ENABLE_WHATSAPP_NOTIFICATIONS', true);
   const allowDirectSupabaseFallback = getBooleanEnv('VITE_ALLOW_DIRECT_SUPABASE_FALLBACK', false);
+  const enableWaselPlusCheckout = getBooleanEnv('VITE_ENABLE_WASEL_PLUS_CHECKOUT', false);
 
   return {
     appName: getEnv('VITE_APP_NAME', 'Wasel'),
@@ -57,6 +58,7 @@ export function getConfig() {
     enableSmsNotifications,
     enableWhatsAppNotifications,
     allowDirectSupabaseFallback,
+    enableWaselPlusCheckout,
     isProd,
     isDev: !isProd,
   };

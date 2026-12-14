@@ -114,9 +114,7 @@ const RouteErrorFallback = memo(() => {
   const error = useRouteError();
   const message = isRouteErrorResponse(error)
     ? `${error.status} ${error.statusText}`
-    : error instanceof Error
-      ? error.message
-      : copy.routeFallback_error_default_message;
+    : copy.routeFallback_error_default_message;
 
   const isHookError = isInvalidHookCallError(message);
 
@@ -329,6 +327,12 @@ const buildMainChildren = (): RouteObject[] => [
         path: 'admin/verification',
         lazy: lazy(() => import('./features/verification/AdminVerificationPage'), 'AdminVerificationPage'),
       },
+    ],
+  } as unknown as RouteObject,
+  {
+    // Finance-only withdrawal operations.
+    element: <ProtectedOutlet require="payments:payout" />,
+    children: [
       {
         path: 'admin/payouts',
         lazy: lazy(() => import('./features/admin/AdminPayoutsPage'), 'AdminPayoutsPage'),

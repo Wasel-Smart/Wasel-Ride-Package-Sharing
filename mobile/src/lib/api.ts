@@ -184,10 +184,17 @@ class ApiClient {
     const timeout = config.timeout ?? this.defaultTimeout;
     const method = config.method ?? 'GET';
     // Retrying a mutation without a durable idempotency key can duplicate a
-    // booking or payment after a network timeout. Callers may opt in only
-    // when they explicitly supply that key.
+    // booking or payment after a network timeout. Money-out wallet endpoints
+    // carry their key in the JSON body; other callers can use the header.
+    const bodyIdempotencyKey =
+      typeof config.body === 'object' && config.body !== null && 'idempotencyKey' in config.body
+        ? (config.body as { idempotencyKey?: unknown }).idempotencyKey
+        : undefined;
     const hasIdempotencyKey = Boolean(
-      config.headers?.['X-Idempotency-Key'] ?? config.headers?.['x-idempotency-key'],
+      config.headers?.['X-Idempotency-Key'] ?? config.headers?.['x-idempotency-key'] ??
+      (typeof bodyIdempotencyKey === 'string' && /^[A-Za-z0-9_-]{16,128}$/.test(bodyIdempotencyKey)
+        ? bodyIdempotencyKey
+        : undefined),
     );
     const retries = config.retries ?? (method === 'GET' || hasIdempotencyKey ? 2 : 0);
 

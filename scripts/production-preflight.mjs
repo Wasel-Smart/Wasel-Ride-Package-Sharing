@@ -161,8 +161,11 @@ if (appUrl && !appUrl.startsWith('https://')) {
 // ─── 7. Security checklist items ─────────────────────────────────────────────
 console.log('\n[7/8] Security checklist');
 const checklist = readFile(resolve(ROOT, 'SECURITY_CHECKLIST.md')) ?? '';
-const openItems = (checklist.match(/❌/g) ?? []).length;
-const warnItems = (checklist.match(/⚠️/g) ?? []).length;
+// Count status cells only. The checklist explains the ❌ marker in its intro,
+// which must not be mistaken for an unresolved credential-rotation row.
+const checklistRows = checklist.split(/\r?\n/).filter((line) => /^\|.*\|$/.test(line));
+const openItems = checklistRows.filter((line) => /^\|\s*[^|]+\s*\|\s*❌\s*\|/.test(line)).length;
+const warnItems = checklistRows.filter((line) => /^\|\s*[^|]+\s*\|\s*⚠️\s*\|/.test(line)).length;
 if (openItems > 0) {
   fail(`${openItems} credential rotation item(s) still marked ❌ in SECURITY_CHECKLIST.md`);
 } else {

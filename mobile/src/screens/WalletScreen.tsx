@@ -33,6 +33,7 @@ import { colors, radii, spacing } from '../theme';
 
 type WalletTx = Awaited<ReturnType<typeof paymentService.getTransactions>>[number];
 type WalletReward = Awaited<ReturnType<typeof paymentService.getRewards>>[number];
+type WalletWithdrawal = NonNullable<Awaited<ReturnType<typeof paymentService.getWithdrawalRequests>>>[number];
 type WalletModal = null | 'send' | 'withdraw' | 'pin';
 
 const WalletScreen = React.memo(function WalletScreen() {
@@ -45,6 +46,8 @@ const WalletScreen = React.memo(function WalletScreen() {
   const [balance, setBalance] = useState<number | null>(null);
   const [pendingBalance, setPendingBalance] = useState<number>(0);
   const [transactions, setTransactions] = useState<WalletTx[]>([]);
+  const [withdrawalRequests, setWithdrawalRequests] = useState<WalletWithdrawal[]>([]);
+  const [withdrawalHistoryUnavailable, setWithdrawalHistoryUnavailable] = useState(false);
   const [rewards, setRewards] = useState<WalletReward[]>([]);
   const [activeModal, setActiveModal] = useState<WalletModal>(null);
 
@@ -67,15 +70,18 @@ const WalletScreen = React.memo(function WalletScreen() {
 
   const loadWalletOverview = useCallback(async () => {
     if (!userId) return;
-    const [balRes, txRes, rewardRes] = await Promise.all([
+    const [balRes, txRes, rewardRes, withdrawalRes] = await Promise.all([
       paymentService.getWalletBalance(userId),
       paymentService.getTransactions(userId, 1, 15),
       paymentService.getRewards(userId),
+      paymentService.getWithdrawalRequests(userId, 1, 20),
     ]);
     setBalance(balRes.available);
     setPendingBalance(balRes.pending);
     setTransactions(txRes);
     setRewards(rewardRes);
+    setWithdrawalRequests(withdrawalRes ?? []);
+    setWithdrawalHistoryUnavailable(withdrawalRes === null);
   }, [userId]);
 
   useEffect(() => {
@@ -158,7 +164,7 @@ const WalletScreen = React.memo(function WalletScreen() {
       setWithdrawBank('');
       setPinInput('');
       await loadWalletOverview();
-      Alert.alert('تم تقديم الطلب', 'تم إرسال طلب السحب للمراجعة المالية.');
+      Alert.alert('تم تقديم الطلب', 'تم حجز المبلغ أثناء مراجعة الفريق المالي للطلب.');
     } catch (err) {
       Alert.alert('تعذر السحب', err instanceof Error ? err.message : 'حدث خطأ.');
     } finally {
@@ -299,6 +305,31 @@ const WalletScreen = React.memo(function WalletScreen() {
             ))}
           </PremiumPanel>
         )}
+
+        <PremiumPanel>
+          <Text style={styles.panelHeading}>طلبات السحب</Text>
+          {withdrawalHistoryUnavailable ? (
+            <InfoCard icon="alert-circle" title="حالة الطلب غير متاحة" body="حاول تحديث سجل السحب لاحقاً." tone={colors.amber} />
+          ) : withdrawalRequests.length === 0 ? (
+            <InfoCard icon="time-outline" title="لا توجد طلبات سحب" body="ستظهر حالة طلبات السحب هنا." tone={colors.muted} />
+          ) : withdrawalRequests.map(request => {
+            const statusLabels: Record<WalletWithdrawal['status'], string> = {
+              pending: 'قيد المراجعة', approved: 'تمت الموافقة', rejected: 'مرفوض ومسترد',
+              completed: 'تم الدفع', failed: 'فشل الدفع وتم الاسترداد',
+            };
+            return (
+              <View key={request.id} style={styles.txRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.txTitle}>{request.amountJod.toFixed(2)} JOD • {statusLabels[request.status]}</Text>
+                  <Text style={styles.txMeta}>{new Date(request.createdAt).toLocaleDateString()} • {request.method.replace(/_/g, ' ')}</Text>
+                  {request.payoutReference ? <Text style={styles.txMeta}>مرجع الدفع: {request.payoutReference}</Text> : null}
+                  {request.note ? <Text style={styles.txMeta}>{request.note}</Text> : null}
+                  {!request.fundsReserved && ['pending', 'approved'].includes(request.status) ? <Text style={styles.txMeta}>طلب قديم بانتظار مراجعة الفريق المالي؛ تم إيقاف عمليات الصرف مؤقتاً.</Text> : null}
+                </View>
+              </View>
+            );
+          })}
+        </PremiumPanel>
 
         <PremiumPanel>
           <Text style={styles.panelHeading}>آخر الحركات</Text>

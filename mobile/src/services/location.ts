@@ -13,8 +13,7 @@
  *  - REST polling fallback activates after reconnect_failed
  */
 
-import Geolocation from 'react-native-geolocation-service';
-import { PermissionsAndroid, Platform } from 'react-native';
+import * as Location from 'expo-location';
 import { io, Socket } from 'socket.io-client';
 import { mobileAuth } from './auth';
 import { isValidApiUrl, sanitizeLogValue } from '../utils/sanitize';
@@ -86,12 +85,13 @@ interface SubDescriptor {
 
 const HEARTBEAT_INTERVAL_MS = 25_000; // send ping every 25 s
 const HEARTBEAT_TIMEOUT_MS = 10_000; // if no pong within 10 s → dead connection
+const UNKNOWN_ACCURACY_METERS = 999_999;
 
 // ── Service ───────────────────────────────────────────────────────────────────
 
 export class LocationTrackingService {
   private socket: Socket | null = null;
-  private watchId: number | null = null;
+  private locationSubscription: Location.LocationSubscription | null = null;
   private isTracking = false;
   private destroyed = false;
 
@@ -133,21 +133,26 @@ export class LocationTrackingService {
 
   async startTracking(
     onLocationUpdate: (loc: LocationUpdate) => void,
-    options: { interval?: number; distanceFilter?: number } = {},
+    options: { interval?: number; distanceFilter?: number; background?: boolean } = {},
   ): Promise<void> {
     if (this.isTracking) return;
 
-    const hasPermission = await this.requestLocationPermission();
+    const hasPermission = await this.requestLocationPermission({ background: options.background });
     if (!hasPermission) throw new Error('Location permission denied');
 
     const { interval = 5_000, distanceFilter = 10 } = options;
 
-    this.watchId = Geolocation.watchPosition(
+    this.locationSubscription = await Location.watchPositionAsync(
+      {
+        accuracy: Location.Accuracy.High,
+        distanceInterval: distanceFilter,
+        timeInterval: interval,
+      },
       position => {
         const loc: LocationUpdate = {
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
-          accuracy: position.coords.accuracy,
+          accuracy: position.coords.accuracy ?? UNKNOWN_ACCURACY_METERS,
           speed: position.coords.speed,
           heading: position.coords.heading,
           timestamp: position.timestamp,
@@ -163,40 +168,31 @@ export class LocationTrackingService {
         }
       },
       err => console.error('[LocationTracking] watchPosition error:', sanitizeLogValue(err)),
-      {
-        enableHighAccuracy: true,
-        distanceFilter,
-        interval,
-        fastestInterval: Math.floor(interval / 2),
-        forceRequestLocation: true,
-        showLocationDialog: true,
-      },
     );
 
     this.isTracking = true;
   }
 
   stopTracking(): void {
-    if (this.watchId !== null) {
-      Geolocation.clearWatch(this.watchId);
-      this.watchId = null;
-    }
+    this.locationSubscription?.remove();
+    this.locationSubscription = null;
     this.isTracking = false;
     this.geoState = { lastAcceptedAt: null, lastPoint: null };
   }
 
   async getCurrentLocation(): Promise<LocationUpdate> {
-    return new Promise((resolve, reject) => {
-      Geolocation.getCurrentPosition(
-        p => resolve({
-          latitude: p.coords.latitude, longitude: p.coords.longitude,
-          accuracy: p.coords.accuracy, speed: p.coords.speed,
-          heading: p.coords.heading, timestamp: p.timestamp,
-        }),
-        reject,
-        { enableHighAccuracy: true, timeout: 15_000, maximumAge: 10_000 },
-      );
-    });
+    if (!(await this.requestLocationPermission())) throw new Error('Location permission denied');
+
+    const cachedLocation = await Location.getLastKnownPositionAsync({ maxAge: 10_000 });
+    const position = cachedLocation ?? await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+    return {
+      latitude: position.coords.latitude,
+      longitude: position.coords.longitude,
+      accuracy: position.coords.accuracy ?? UNKNOWN_ACCURACY_METERS,
+      speed: position.coords.speed,
+      heading: position.coords.heading,
+      timestamp: position.timestamp,
+    };
   }
 
   /** Subscribe to a specific driver's location updates. */
@@ -477,50 +473,16 @@ export class LocationTrackingService {
 
   private async requestLocationPermission(options?: { background?: boolean }): Promise<boolean> {
     try {
-      if (Platform.OS === 'android') {
-        const coarse = await PermissionsAndroid.request(
-          PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-          {
-            title: 'Wasel Location Permission',
-            message: 'Wasel needs your location to find nearby rides and track your trip.',
-            buttonNeutral: 'Ask Me Later',
-            buttonNegative: 'Cancel',
-            buttonPositive: 'OK',
-          },
-        );
-        if (coarse !== PermissionsAndroid.RESULTS.GRANTED) return false;
-
-        if (options?.background && Platform.Version >= 29) {
-          const bg = await PermissionsAndroid.request(
-            PermissionsAndroid.PERMISSIONS.ACCESS_BACKGROUND_LOCATION,
-            {
-              title: 'Background Location',
-              message: 'Allow Wasel to track your location while driving in the background.',
-              buttonNeutral: 'Ask Me Later',
-              buttonNegative: 'Cancel',
-              buttonPositive: 'Allow',
-            },
-          );
-          if (bg !== PermissionsAndroid.RESULTS.GRANTED) {
-            console.warn('[LocationTracking] Background location denied — foreground only');
-          }
-        }
-        return true;
+      const foreground = await Location.requestForegroundPermissionsAsync();
+      if (foreground.status !== 'granted' || !options?.background) {
+        return foreground.status === 'granted';
       }
 
-      // iOS — request 'always' for driver background tracking
-      // Falls back gracefully if react-native-permissions is not installed
-      try {
-        const { request, PERMISSIONS, RESULTS } = await import('react-native-permissions');
-        const status = await request(PERMISSIONS.IOS.LOCATION_ALWAYS);
-        if (status === RESULTS.GRANTED) return true;
-        // Fallback: try foreground-only
-        const fg = await request(PERMISSIONS.IOS.LOCATION_WHEN_IN_USE);
-        return fg === RESULTS.GRANTED;
-      } catch {
-        // react-native-permissions not installed — Geolocation will prompt natively
-        return true;
+      const background = await Location.requestBackgroundPermissionsAsync();
+      if (background.status !== 'granted') {
+        console.warn('[LocationTracking] Background location denied — foreground only');
       }
+      return background.status === 'granted';
     } catch (err) {
       console.error('[LocationTracking] Permission error:', sanitizeLogValue(err));
       return false;

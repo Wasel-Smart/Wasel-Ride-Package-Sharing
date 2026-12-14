@@ -10,17 +10,6 @@
     "runtimeVersion": {
       "policy": "appVersion"
     },
-    "splash": {
-      "image": "./assets/images/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#081D39",
-      "showLogo": true,
-      "logo": {
-        "image": "./assets/images/splash-logo.png",
-        "resizeMode": "contain",
-        "backgroundColor": "#081D39"
-      }
-    },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "online.wasel14.app",
@@ -148,7 +137,18 @@
       ],
       "expo-web-browser",
       "expo-secure-store",
-      "expo-font"
+      "expo-font",
+      "@react-native-community/datetimepicker",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#081D39",
+          "image": "./assets/images/icon.png",
+          "imageWidth": 220,
+          "resizeMode": "contain"
+        }
+      ],
+      "expo-status-bar"
     ],
     "extra": {
       "eas": {

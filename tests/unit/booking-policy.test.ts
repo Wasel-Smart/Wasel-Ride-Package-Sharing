@@ -157,7 +157,7 @@ describe('policy copies and money migration', () => {
   });
 
   it('the money migration enforces wallet debit, seat restore and cash completion', () => {
-    const sql = read('../../supabase/migrations/20261207000000_booking_money_integrity.sql');
+    const sql = read('../../supabase/migrations/20261206130000_booking_money_integrity.sql');
     expect(sql).toContain("v_debit  := p_debit_wallet OR p_payment_method = 'wallet_balance'");
     expect(sql).toContain('a provider payment reference is required');
     expect(sql).toContain('SET available_seats = available_seats + GREATEST');

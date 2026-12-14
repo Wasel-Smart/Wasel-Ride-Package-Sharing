@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { fireEvent, render } from '@testing-library/react-native';
 
 import HomeScreen from './HomeScreen';
 
@@ -37,6 +37,9 @@ jest.mock(
   },
   { virtual: true },
 );
+
+jest.mock('../services/ride', () => ({ rideLifecycle: { searchTrips: jest.fn().mockResolvedValue([]) } }));
+jest.mock('../lib/api', () => ({ apiClient: { get: jest.fn().mockResolvedValue({ data: null }) } }));
 
 const SAMPLE = {
   corridor: { seatsAvailable: 3, seatsTotal: 4, cargoKg: 120, pricePerSeatJod: 22, highDemand: true },
@@ -89,91 +92,60 @@ beforeEach(() => {
   mockData = SAMPLE;
 });
 
-describe('HomeScreen (dashboard)', () => {
-  it('renders every section with sample data', () => {
-    const r = render(<HomeScreen />);
+describe('HomeScreen', () => {
+  // Render tests in the node environment can be slow on first run.
+  jest.setTimeout(15_000);
+
+  it('renders the core ride, parcel, network and safety services', async () => {
+    const r = await render(<HomeScreen />);
     expect(r.getByTestId('home-screen')).toBeTruthy();
     for (const text of [
-      'Mobility Operating System',
-      'Corridor capacity exchange for',
-      'System Online',
-      'Network Yield',
-      '1058.42 JOD',
-      '+12% vs last week',
-      'Pressure Lane',
-      'Amman → Aqaba',
-      '2 corridors',
-      'CO₂ Savings',
-      '12.5 t',
-      '+18% this month',
-      'Seats Available',
-      '3/4',
-      '120 kg',
-      '22 JOD',
-      'High demand corridor',
-      'System Status',
-      'All Systems Operational',
-      'LN',
+      'Wasel services',
+      'Everything you need to travel and deliver',
+      'Trusted rides',
+      'Tracked parcel delivery',
+      'Shared routes and network',
+      'Safety first',
     ]) {
       expect(r.getAllByText(text).length).toBeGreaterThan(0);
     }
-    expect(r.getByTestId('dashboard-map')).toBeTruthy();
+    expect(r.getByTestId('home-safety-center')).toBeTruthy();
+    expect(r.getByText('Find a ride')).toBeTruthy();
+    expect(r.getByText('Send a parcel')).toBeTruthy();
   });
 
-  it('shows the loading state while auth is resolving', () => {
+  it('shows the loading state while auth is resolving', async () => {
     mockAuth = { loading: true, user: null };
-    const r = render(<HomeScreen />);
-    expect(r.getByTestId('home-loading')).toBeTruthy();
+    const r = await render(<HomeScreen />);
+    expect(r.getByLabelText('Loading your home screen')).toBeTruthy();
     expect(r.queryByTestId('home-screen')).toBeNull();
   });
 
-  it('shows offline copy when the device is offline', () => {
+  it('keeps service discovery available offline without attempting a ride search', async () => {
     mockOnline = false;
-    const r = render(<HomeScreen />);
-    expect(r.getByText('You are offline')).toBeTruthy();
-    expect(r.getAllByText('Showing saved data').length).toBeGreaterThan(0);
-    expect(r.queryByText('System Online')).toBeNull();
+    const r = await render(<HomeScreen />);
+    expect(r.getByText('Tracked parcel delivery')).toBeTruthy();
+    expect(r.getByText('Safety first')).toBeTruthy();
   });
 
-  it('never invents numbers: missing metrics render an em dash', () => {
-    mockData = EMPTY;
-    const r = render(<HomeScreen />);
-    expect(r.getAllByText('—').length).toBeGreaterThanOrEqual(5);
-    expect(r.queryByText('1058.42 JOD')).toBeNull();
-    expect(r.queryByText('High demand corridor')).toBeNull();
+  it('routes ride search and safety actions to their screens', async () => {
+    const r = await render(<HomeScreen />);
+    await fireEvent.press(r.getByText('Find a ride'));
+    await fireEvent.press(r.getByTestId('home-safety-center'));
+    expect(mockNavigate.mock.calls.map(c => c[0])).toEqual(['AdvancedSearch', 'Safety']);
   });
 
-  it('routes the bell, profile and corridor CTA to the right screens', () => {
-    const r = render(<HomeScreen />);
-    fireEvent.press(r.getByTestId('dashboard-bell'));
-    fireEvent.press(r.getByTestId('dashboard-profile'));
-    fireEvent.press(r.getByTestId('dashboard-view-corridor'));
-    expect(mockNavigate.mock.calls.map(c => c[0])).toEqual(['Notifications', 'Profile', 'AdvancedSearch']);
-  });
-
-  it('toggles the language', () => {
-    const r = render(<HomeScreen />);
-    expect(r.getByText('EN')).toBeTruthy();
-    fireEvent.press(r.getByTestId('dashboard-language'));
-    expect(mockSetLanguage).toHaveBeenCalledWith('ar');
-  });
-
-  it('renders Arabic copy in RTL mode', () => {
+  it('renders Arabic copy in RTL mode', async () => {
     mockLang = 'ar';
-    const r = render(<HomeScreen />);
-    expect(r.getByText('الأردن.')).toBeTruthy();
-    expect(r.getByText('النظام متصل')).toBeTruthy();
-    expect(r.getByText('AR')).toBeTruthy();
+    const r = await render(<HomeScreen />);
+    expect(r.getByText('توصيل طرود مع تتبع')).toBeTruthy();
+    expect(r.getByText('افتح مركز الأمان')).toBeTruthy();
+    expect(r.getByText('ابحث عن رحلة')).toBeTruthy();
+    expect(r.queryByText('Tracked parcel delivery')).toBeNull();
   });
 
-  it('refreshes the clock on an interval and cleans up on unmount', () => {
-    jest.useFakeTimers();
-    const r = render(<HomeScreen />);
-    act(() => {
-      jest.advanceTimersByTime(60_000);
-    });
-    expect(() => r.unmount()).not.toThrow();
-    expect(jest.getTimerCount()).toBe(0);
-    jest.useRealTimers();
+  it('unmounts cleanly after rendering', async () => {
+    const r = await render(<HomeScreen />);
+    await expect(r.unmount()).resolves.toBeUndefined();
   });
 });

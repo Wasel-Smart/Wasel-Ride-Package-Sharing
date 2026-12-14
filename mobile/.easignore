@@ -1,4 +1,8 @@
 # Mobile project EAS ignore rules
+# EAS uses Continuous Native Generation from app.json/app.config.js.
+# The checked-in native snapshot is incomplete and must not disable Prebuild.
+android/
+ios/
 node_modules/
 .expo/
 dist/

@@ -1,28 +1,18 @@
-const path = require('path');
 const { getDefaultConfig } = require('expo/metro-config');
 const path = require('path');
 
 const projectRoot = __dirname;
-const workspaceRoot = path.resolve(projectRoot, '..');
-const sharedPackageRoot = path.resolve(workspaceRoot, 'packages/shared');
+const sharedPackageRoot = path.resolve(projectRoot, '../packages/shared');
 
 const config = getDefaultConfig(projectRoot);
 
-// Watch monorepo shared package so Metro resolves ../../packages/shared/* imports
+// The shared tokens package lives outside the mobile app root. Keep only that
+// workspace visible to Metro and resolve its package name to the source.
 config.watchFolders = [sharedPackageRoot];
-config.resolver.nodeModulesPaths = [
-  path.resolve(projectRoot, 'node_modules'),
-  path.resolve(workspaceRoot, 'node_modules'),
-];
-
-// The mobile app imports shared design tokens from the repository workspace.
-// Metro only watches `mobile/` by default, so include the workspace root for
-// local development and production exports.
-const workspaceRoot = path.resolve(__dirname, '..');
-config.watchFolders = [workspaceRoot, path.join(workspaceRoot, 'packages', 'shared')];
-
-// Enable symlinks for monorepo support
-config.resolver.unstable_enableSymlinks = true;
+config.resolver.extraNodeModules = {
+  ...config.resolver.extraNodeModules,
+  '@wasel/shared': sharedPackageRoot,
+};
 
 // Add support for additional file extensions
 config.resolver.sourceExts = [...config.resolver.sourceExts, 'cjs', 'mjs'];

@@ -31,6 +31,23 @@ function isValidRecipient(value: string): boolean {
   return UUID_RE.test(v) || E164_RE.test(v) || EMAIL_RE.test(v);
 }
 
+type AmountLimits = {
+  minimum: number;
+  maximum: number;
+  minMessage: string;
+  maxMessage: string;
+  invalidMessage: string;
+};
+
+function amountError(value: string, limits: AmountLimits): string | undefined {
+  if (!value.trim()) {return undefined;}
+  const amount = Number(value);
+  if (!Number.isFinite(amount)) {return limits.invalidMessage;}
+  if (amount < limits.minimum) {return limits.minMessage;}
+  if (amount > limits.maximum) {return limits.maxMessage;}
+  return undefined;
+}
+
 type WalletActionModalsProps = {
   actionLoading: boolean;
   balance: number;
@@ -119,6 +136,39 @@ export function WalletActionModals({
   const sendMoneyLabel = t.sendMoney ?? 'Send money';
   const setPinLabel = t.setPin ?? 'Set PIN';
   const changePinLabel = t.changePin ?? 'Change PIN';
+  const topUpAmountError = amountError(
+    topUpAmount,
+    {
+      minimum: 1,
+      maximum: 2000,
+      minMessage: t.minTopUp ?? 'Minimum top-up is JOD 1',
+      maxMessage: t.maxTopUp ?? 'Maximum top-up is JOD 2,000',
+      invalidMessage: t.invalidAmount ?? 'Enter a valid amount',
+    },
+  );
+  const withdrawAmountError = amountError(
+    withdrawAmount,
+    {
+      minimum: 1,
+      maximum: 2000,
+      minMessage: t.minWithdraw ?? 'Minimum withdrawal is JOD 1',
+      maxMessage: t.maxWithdraw ?? 'Maximum withdrawal is JOD 2,000',
+      invalidMessage: t.invalidAmount ?? 'Enter a valid amount',
+    },
+  );
+  const sendAmountError = amountError(
+    sendAmount,
+    {
+      minimum: 1,
+      maximum: 1000,
+      minMessage: t.minTransfer ?? 'Minimum transfer is JOD 1',
+      maxMessage: t.maxTransfer ?? 'Maximum transfer is JOD 1,000',
+      invalidMessage: t.invalidAmount ?? 'Enter a valid amount',
+    },
+  );
+  const invalidTopUpAmount = Boolean(topUpAmountError);
+  const invalidWithdrawAmount = Boolean(withdrawAmountError);
+  const invalidSendAmount = Boolean(sendAmountError);
 
   return (
     <>
@@ -152,19 +202,17 @@ export function WalletActionModals({
               type="number"
               value={topUpAmount}
               min="1"
-              max="10000"
-              step="0.5"
+              max="2000"
+              step="0.01"
               onChange={e => setTopUpAmount(e.target.value)}
-              style={inputStyle(topUpAmount !== '' && (parseFloat(topUpAmount) < 1 || parseFloat(topUpAmount) > 10000))}
+              style={inputStyle(invalidTopUpAmount)}
               placeholder="0.00"
-              aria-invalid={topUpAmount !== '' && (parseFloat(topUpAmount) < 1 || parseFloat(topUpAmount) > 10000)}
+              aria-invalid={invalidTopUpAmount}
               aria-describedby="topup-amount-error"
             />
-            {topUpAmount !== '' && (parseFloat(topUpAmount) < 1 || parseFloat(topUpAmount) > 10000) && (
+            {invalidTopUpAmount && (
               <p id="topup-amount-error" role="alert" className="mt-1 text-xs text-destructive">
-                {parseFloat(topUpAmount) < 1
-                  ? (t.minTopUp ?? 'Minimum top-up is 1 JOD')
-                  : (t.maxTopUp ?? 'Maximum top-up is 10,000 JOD')}
+                {topUpAmountError}
               </p>
             )}
           </div>
@@ -191,7 +239,7 @@ export function WalletActionModals({
           </div>
           <WaselButton
             onClick={() => { void onTopUp(); }}
-            disabled={actionLoading || !topUpAmount || parseFloat(topUpAmount) < 1 || parseFloat(topUpAmount) > 10000}
+            disabled={actionLoading || !topUpAmount.trim() || invalidTopUpAmount}
             style={{ width: '100%', background: WaselColors.teal }}
           >
             {actionLoading
@@ -217,11 +265,21 @@ export function WalletActionModals({
             <input
               type="number"
               value={withdrawAmount}
+              min="1"
+              max="2000"
+              step="0.01"
               onChange={e => setWithdrawAmount(e.target.value)}
               disabled={!canWithdraw}
-              style={inputStyle()}
+              style={inputStyle(invalidWithdrawAmount)}
               placeholder="0.00"
+              aria-invalid={invalidWithdrawAmount}
+              aria-describedby="withdraw-amount-error"
             />
+            {invalidWithdrawAmount && (
+              <p id="withdraw-amount-error" role="alert" className="mt-1 text-xs text-destructive">
+                {withdrawAmountError}
+              </p>
+            )}
             <p className="mt-1 text-xs text-muted-foreground">
               {t.availableLabel}: {balance.toFixed(2)} {t.jod}
             </p>
@@ -255,7 +313,7 @@ export function WalletActionModals({
           </div>
           <WaselButton
             onClick={() => { void onWithdraw(); }}
-            disabled={actionLoading || !canWithdraw}
+            disabled={actionLoading || !canWithdraw || !withdrawAmount.trim() || invalidWithdrawAmount || !withdrawBank.trim()}
             style={{ width: '100%', background: WaselColors.bronze }}
           >
             {actionLoading ? t.processing : t.confirmWithdraw}
@@ -286,10 +344,20 @@ export function WalletActionModals({
             <input
               type="number"
               value={sendAmount}
+              min="1"
+              max="1000"
+              step="0.01"
               onChange={e => setSendAmount(e.target.value)}
-              style={inputStyle()}
+              style={inputStyle(invalidSendAmount)}
               placeholder="0.00"
+              aria-invalid={invalidSendAmount}
+              aria-describedby="send-amount-error"
             />
+            {invalidSendAmount && (
+              <p id="send-amount-error" role="alert" className="mt-1 text-xs text-destructive">
+                {sendAmountError}
+              </p>
+            )}
           </div>
           <div>
             <Label className="text-xs text-muted-foreground">{t.noteOptional}</Label>
@@ -302,7 +370,7 @@ export function WalletActionModals({
           </div>
           <WaselButton
             onClick={() => { void onSend(); }}
-            disabled={actionLoading || !sendRecipient.trim() || !isValidRecipient(sendRecipient) || !sendAmount || parseFloat(sendAmount) <= 0}
+            disabled={actionLoading || !sendRecipient.trim() || !isValidRecipient(sendRecipient) || !sendAmount.trim() || invalidSendAmount}
             style={{ width: '100%', background: WaselColors.teal }}
           >
             {actionLoading

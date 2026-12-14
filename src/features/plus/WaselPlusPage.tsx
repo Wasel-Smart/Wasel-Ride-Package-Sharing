@@ -9,6 +9,7 @@ import {
   type MovementMembershipSnapshot,
 } from '../../services/movementMembership';
 import { movementMembershipAPI } from '../../services/movementMembershipAPI';
+import { getWalletCapabilities, walletApi } from '../../services/wallet/walletApi';
 import {
   areRouteRemindersEqual,
   createReminderFromSuggestion,
@@ -29,8 +30,6 @@ function tierLabel(tier: MovementMembershipSnapshot['loyaltyTier']) {
   return 'Starter';
 }
 
-const PLUS_PRICE_JOD = 4.99;
-
 export default function WaselPlusPage() {
   const nav = useIframeSafeNavigate();
   const { user } = useLocalAuth();
@@ -41,6 +40,7 @@ export default function WaselPlusPage() {
   const [retentionMessage, setRetentionMessage] = useState<string | null>(null);
   const [membershipMessage, setMembershipMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const canStartCheckout = getWalletCapabilities().subscription;
 
   // Compute corridor objects from IDs (API returns IDs, not full objects)
   const dailyRoute = useMemo(
@@ -71,13 +71,19 @@ export default function WaselPlusPage() {
     async function load() {
       try {
         const { membership: apiMembership } = await movementMembershipAPI.getMembership();
+        const subscription = user?.id
+          ? (await walletApi.getSubscription(user.id)).subscription
+          : null;
+        const subscriptionActive = Boolean(
+          subscription && ['active', 'trialing'].includes(subscription.status),
+        );
         if (mounted) {
-          setMembership(apiMembership);
+          setMembership({ ...apiMembership, plusActive: subscriptionActive });
         }
       } catch (error) {
         console.warn('[WaselPlusPage] Failed to load membership from API, using localStorage fallback:', error);
         if (mounted) {
-          setMembership(getMovementMembershipSnapshot());
+          setMembership({ ...getMovementMembershipSnapshot(), plusActive: false });
         }
       } finally {
         if (mounted) {setLoading(false);}
@@ -108,42 +114,36 @@ export default function WaselPlusPage() {
   const [plusPending, setPlusPending] = useState(false);
 
   const handleActivatePlus = async () => {
-    setPlusPending(true);
-    try {
-      const { membership: updated } = await movementMembershipAPI.activatePlus();
-      setMembership(updated);
-      setMembershipMessage(tx('waselPlusPage.plus_activated'));
-    } catch (error) {
-      setMembershipMessage(tx('waselPlusPage.activation_failed'));
-      console.error('[WaselPlusPage] Activate Plus failed:', error);
-    } finally {
-      setPlusPending(false);
+    if (!user?.id || !canStartCheckout) {
+      setMembershipMessage(tx('waselPlusPage.checkout_unavailable'));
+      return;
     }
-  };
 
-  const handleCancelPlus = async () => {
     setPlusPending(true);
     try {
-      const { membership: updated } = await movementMembershipAPI.cancelPlus();
-      setMembership(updated);
-      setMembershipMessage(tx('waselPlusPage.plus_cancelled'));
-    } catch (error) {
-      setMembershipMessage(tx('waselPlusPage.cancellation_failed'));
-      console.error('[WaselPlusPage] Cancel Plus failed:', error);
-    } finally {
-      setPlusPending(false);
-    }
-  };
+      const result = await walletApi.subscribe(user.id, 'Wasel Plus') as {
+        subscription?: { checkoutUrl?: string | null; status?: string };
+      };
+      const checkoutUrl = result.subscription?.checkoutUrl;
+      if (checkoutUrl) {
+        const destination = new URL(checkoutUrl);
+        if (destination.protocol !== 'https:' || destination.hostname !== 'checkout.stripe.com') {
+          throw new Error('The secure payment destination is not valid.');
+        }
+        window.location.assign(destination.href);
+        return;
+      }
 
-  const handleStartPass = async (routeId: string) => {
-    setPlusPending(true);
-    try {
-      const { membership: updated } = await movementMembershipAPI.startPass(routeId);
-      setMembership(updated);
-      setMembershipMessage(tx('waselPlusPage.pass_started'));
+      if (result.subscription && ['active', 'trialing'].includes(result.subscription.status ?? '')) {
+        setMembership(previous => previous ? { ...previous, plusActive: true } : previous);
+                setMembershipMessage(tx('waselPlusPage.manage_subscription_support'));
+        return;
+      }
+
+      throw new Error(tx('waselPlusPage.subscription_checkout_failed'));
     } catch (error) {
-      setMembershipMessage(tx('waselPlusPage.pass_start_failed'));
-      console.error('[WaselPlusPage] Start pass failed:', error);
+      setMembershipMessage(error instanceof Error ? error.message : tx('waselPlusPage.subscription_checkout_failed'));
+      console.error('[WaselPlusPage] Secure subscription checkout failed:', error);
     } finally {
       setPlusPending(false);
     }
@@ -212,14 +212,14 @@ export default function WaselPlusPage() {
           {[
             {
               label: 'Membership',
-              value: membership?.plusActive ? 'Active' : `${PLUS_PRICE_JOD} JOD/mo`,
-              detail: membership?.plusActive ? 'Benefits are on' : 'Tap below to activate',
+              value: membership?.plusActive ? 'Active' : 'Not subscribed',
+              detail: membership?.plusActive ? 'Benefits are on' : tx('waselPlusPage.checkout_coming_soon'),
               color: DS.gold,
             },
             {
               label: 'Credits',
               value: String(membership?.movementCredits ?? 0),
-              detail: (membership?.movementCredits ?? 0) > 0 ? 'Earned from trips' : 'Earn on every ride',
+              detail: tx('waselPlusPage.activity_credits_preview'),
               color: DS.green,
             },
             {
@@ -287,6 +287,25 @@ export default function WaselPlusPage() {
             <div style={{ color: DS.sub, fontSize: '0.84rem', lineHeight: 1.65, marginBottom: 18 }}>
               {tx('waselPlusPage.built_for_cheaper_repeat_travel')}
             </div>
+            {!membership?.plusActive && (
+              <div
+                role="note"
+                style={{
+                  marginBottom: 16,
+                  borderRadius: r(12),
+                  border: `1px solid ${DS.gold}35`,
+                  background: `${DS.gold}12`,
+                  padding: '11px 12px',
+                  color: 'var(--foreground)',
+                  fontSize: '0.78rem',
+                  lineHeight: 1.55,
+                }}
+              >
+                {canStartCheckout
+                  ? tx('waselPlusPage.checkout_price_notice')
+                  : tx('waselPlusPage.checkout_unavailable')}
+              </div>
+            )}
             {membershipMessage && (
               <div
                 role="status"
@@ -307,9 +326,9 @@ export default function WaselPlusPage() {
               {[
                 membership?.plusActive
                   ? 'Wasel Plus is active.'
-                  : `Activate Wasel Plus for ${PLUS_PRICE_JOD} JOD/month.`,
+                  : tx('waselPlusPage.checkout_price_notice'),
                 commuterPassRoute
-                  ? `Pass: ${commuterPassRoute.label} · ${commuterPassRoute.subscriptionPriceJod} JOD/mo`
+                  ? `Pass: ${commuterPassRoute.label}`
                   : 'Choose a commuter route below.',
                 dailyRoute
                   ? `Daily route: ${dailyRoute.label} at ${dailySignal?.priceQuote.finalPriceJod ?? dailyRoute.sharedPriceJod} JOD`
@@ -334,12 +353,13 @@ export default function WaselPlusPage() {
             <button
               onClick={() => {
                 if (membership?.plusActive) {
-                  handleCancelPlus();
+                  nav('/app/support');
+                  setMembershipMessage(tx('waselPlusPage.manage_subscription_support'));
                 } else {
-                  handleActivatePlus();
+                  void handleActivatePlus();
                 }
               }}
-              disabled={plusPending}
+              disabled={plusPending || (!membership?.plusActive && !canStartCheckout)}
               style={{
                 width: '100%',
                 height: 50,
@@ -350,8 +370,8 @@ export default function WaselPlusPage() {
                 color: 'var(--foreground)',
                 fontWeight: 800,
                 fontFamily: DS.F,
-                cursor: plusPending ? 'not-allowed' : 'pointer',
-                opacity: plusPending ? 0.7 : 1,
+                cursor: plusPending || (!membership?.plusActive && !canStartCheckout) ? 'not-allowed' : 'pointer',
+                opacity: plusPending || (!membership?.plusActive && !canStartCheckout) ? 0.7 : 1,
                 boxShadow: `0 8px 24px ${DS.gold}35`,
                 display: 'flex',
                 alignItems: 'center',
@@ -364,7 +384,11 @@ export default function WaselPlusPage() {
               ) : membership?.plusActive ? (
                 <CheckCircle size={16} />
               ) : null}
-              {membership?.plusActive ? tx('waselPlusPage.cancel_plan') : `Activate Wasel Plus · ${PLUS_PRICE_JOD} JOD/mo`}
+              {membership?.plusActive
+                ? tx('waselPlusPage.manage_subscription')
+                : canStartCheckout
+                  ? tx('waselPlusPage.continue_secure_checkout')
+                  : tx('waselPlusPage.checkout_coming_soon')}
             </button>
           </div>
 
@@ -434,7 +458,6 @@ export default function WaselPlusPage() {
               const active = commuterPassRoute?.id === corridor.id;
               const liveSignal =
                 routeIntelligence.allSignals.find(s => s.id === corridor.id) ?? null;
-              const passPrice = corridor.subscriptionPriceJod;
               return (
                 <div
                   key={corridor.id}
@@ -484,7 +507,7 @@ export default function WaselPlusPage() {
                         label: 'Shared seat',
                         value: `${liveSignal?.priceQuote.finalPriceJod ?? corridor.sharedPriceJod} JOD`,
                       },
-                      { label: 'Monthly pass', value: `${passPrice} JOD` },
+                      { label: 'Monthly pass', value: tx('waselPlusPage.pass_checkout_coming_soon') },
                       {
                         label: 'Savings (est.)',
                         value: liveSignal
@@ -527,10 +550,9 @@ export default function WaselPlusPage() {
                     onClick={() => {
                       if (active) {
                         handleCancelPass();
-                      } else {
-                        handleStartPass(corridor.id);
                       }
                     }}
+                    disabled={!active}
                     style={{
                       width: '100%',
                       height: 42,
@@ -540,12 +562,13 @@ export default function WaselPlusPage() {
                       background: active ? 'var(--secondary)' : DS.gradC,
                       color: 'var(--foreground)',
                       fontWeight: 800,
-                      cursor: 'pointer',
+                      cursor: active ? 'pointer' : 'not-allowed',
+                      opacity: active ? 1 : 0.7,
                     }}
                   >
                     {active
                       ? tx('waselPlusPage.cancel_current_pass')
-                      : `Start ${corridor.from} pass · ${passPrice} JOD/mo`}
+                      : tx('waselPlusPage.pass_checkout_coming_soon')}
                   </button>
                 </div>
               );

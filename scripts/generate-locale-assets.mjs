@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { createRequire } from 'node:module';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -44,11 +44,23 @@ try {
       throw new Error(`The translation module has no "${language}" translations`);
     }
 
-    writeFileSync(
-      join(outputDirectory, `${language}.json`),
-      `${JSON.stringify(values, null, 2)}\n`,
-      'utf8',
-    );
+    const outputPath = join(outputDirectory, `${language}.json`);
+    const generated = `${JSON.stringify(values, null, 2)}\n`;
+    try {
+      if (readFileSync(outputPath, 'utf8') === generated) continue;
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code !== 'ENOENT') throw error;
+    }
+
+    // Replace locale files atomically. Directly truncating a OneDrive-synced
+    // file can fail during a sync or leave a partial JSON file for type-checks.
+    const temporaryPath = join(outputDirectory, `.${language}.${process.pid}.tmp`);
+    try {
+      writeFileSync(temporaryPath, generated, 'utf8');
+      renameSync(temporaryPath, outputPath);
+    } finally {
+      rmSync(temporaryPath, { force: true });
+    }
   }
 } finally {
   rmSync(temporaryDirectory, { recursive: true, force: true });

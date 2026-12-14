@@ -36,6 +36,7 @@ import type {
   WalletData,
   WalletSubscription,
   WalletTransaction,
+  WalletWithdrawalRequest,
 } from './walletTypes';
 
 // Re-export types so existing import sites keep working.
@@ -49,6 +50,7 @@ export type {
   WalletSubscription,
   WalletSummary,
   WalletTransaction,
+  WalletWithdrawalRequest,
   RewardItem,
 } from './walletTypes';
 
@@ -142,10 +144,17 @@ async function fetchSubscriptionViaBackend(userId: string): Promise<WalletSubscr
 
 export function getWalletCapabilities(): WalletCapabilities {
   const secureEdgeReady = canUseEdgeApi();
-  // Withdrawals are now enabled as an operator-reviewed request flow: the driver
-  // submits a request, the operator approves and processes the payout, and only
-  // then is the wallet debited. No money leaves without human confirmation.
-  return { topUp: secureEdgeReady, rewardClaim: secureEdgeReady, subscription: secureEdgeReady, pin: secureEdgeReady, send: secureEdgeReady, withdraw: secureEdgeReady, autoTopUp: secureEdgeReady };
+  // Withdrawals reserve funds on submission and require an authorized finance
+  // reviewer before an external payout is sent.
+  return {
+    topUp: secureEdgeReady,
+    rewardClaim: secureEdgeReady,
+    subscription: secureEdgeReady && getConfig().enableWaselPlusCheckout,
+    pin: secureEdgeReady,
+    send: secureEdgeReady,
+    withdraw: secureEdgeReady,
+    autoTopUp: secureEdgeReady,
+  };
 }
 
 export const walletApi = {
@@ -202,11 +211,20 @@ export const walletApi = {
     throw new Error('Secure wallet top-up is unavailable because the checkout backend is not configured. Deploy the wallet edge function and configure Stripe server secrets before adding funds.');
   },
 
-  async withdraw(userId: string, amount: number, bankAccount: string, opts: { method?: string; pin?: string } = {}) {
+  async getWithdrawalRequests(userId: string, page = 1, limit = 20) {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    const result = await requestWalletJson<{ requests: WalletWithdrawalRequest[]; page: number; limit: number; total: number }>(
+      userId, `/withdrawals?${params.toString()}`, 'Load wallet withdrawal requests',
+    );
+    return { ...result, requests: Array.isArray(result.requests) ? result.requests : [] };
+  },
+
+  async withdraw(userId: string, amount: number, bankAccount: string, opts: { method?: string; pin?: string; idempotencyKey?: string } = {}) {
+    const idempotencyKey = opts.idempotencyKey ?? crypto.randomUUID();
     return runSecureWalletOperation(
-      () => requestWalletJson<{ success: boolean; status: string; message: string; withdrawalRequest: { id: string; amount_jod: number; payout_method: string; status: string; created_at: string } }>(
+      () => requestWalletJson<{ success: boolean; replayed?: boolean; status: string; message: string; withdrawalRequest: { id: string; amount_jod: number; payout_method: string; status: string; created_at: string } }>(
         userId, '/withdraw', 'Request wallet withdrawal',
-        { method: 'POST', body: { amount, bankAccount, ...(opts.method ? { method: opts.method } : {}), ...(opts.pin ? { pin: opts.pin } : {}) } },
+        { method: 'POST', body: { amount, bankAccount, idempotencyKey, ...(opts.method ? { method: opts.method } : {}), ...(opts.pin ? { pin: opts.pin } : {}) } },
       ),
     );
   },
@@ -249,10 +267,10 @@ export const walletApi = {
     );
   },
 
-  async subscribe(userId: string, planName: string, price: number) {
+  async subscribe(userId: string, planName: string) {
     if (canUseEdgeApi()) {
       try {
-        return await requestWalletJson(userId, '/subscribe', 'Create wallet subscription checkout', { method: 'POST', body: { planName, price } });
+        return await requestWalletJson(userId, '/subscribe', 'Create wallet subscription checkout', { method: 'POST', body: { planName } });
       } catch (error) {
         if (isConnectivityError(error)) {throw new Error('Secure subscription checkout is unavailable because the billing backend is not configured. Deploy the wallet edge function and configure Stripe Billing before subscribing.', { cause: error });}
         throw error;

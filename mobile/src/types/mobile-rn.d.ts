@@ -100,12 +100,6 @@ declare module 'react-native-mmkv' {
   export const MMKV: any;
 }
 
-declare module 'react-native-permissions' {
-  export const request: any;
-  export const PERMISSIONS: any;
-  export const RESULTS: any;
-}
-
 declare module '@testing-library/react-native' {
   export const render: any;
   export const fireEvent: any;

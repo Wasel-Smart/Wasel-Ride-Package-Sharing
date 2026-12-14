@@ -70,7 +70,11 @@ create table if not exists public.movement_membership (
 
 alter table public.movement_membership enable row level security;
 revoke all on public.movement_membership from anon, authenticated;
-grant select, insert, update on public.movement_membership to authenticated;
+grant select on public.movement_membership to authenticated;
+grant insert (user_id, commuter_pass_route_id, streak_days, daily_route_id, last_activity_date)
+  on public.movement_membership to authenticated;
+grant update (commuter_pass_route_id, streak_days, daily_route_id, last_activity_date)
+  on public.movement_membership to authenticated;
 grant all on public.movement_membership to service_role;
 
 drop policy if exists movement_membership_select_own on public.movement_membership;

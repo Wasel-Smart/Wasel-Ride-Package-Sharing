@@ -41,23 +41,7 @@ export const movementMembershipAPI = {
     return callMovementMembership('/');
   },
 
-  async activatePlus(): Promise<{ membership: MovementMembershipSnapshot; activated: boolean }> {
-    return callMovementMembership('/activate-plus', { method: 'POST' });
-  },
-
-  async cancelPlus(): Promise<{ membership: MovementMembershipSnapshot; cancelled: boolean }> {
-    return callMovementMembership('/cancel-plus', { method: 'POST' });
-  },
-
-  async startPass(routeId: string): Promise<{ membership: MovementMembershipSnapshot; passStarted: boolean }> {
-    return callMovementMembership('/start-pass', { method: 'POST', body: { routeId } });
-  },
-
   async cancelPass(): Promise<{ membership: MovementMembershipSnapshot; passCancelled: boolean }> {
     return callMovementMembership('/cancel-pass', { method: 'POST' });
-  },
-
-  async recordActivity(activity: string, routeId?: string, points?: number): Promise<{ membership: MovementMembershipSnapshot; activityRecorded: boolean; pointsEarned: number }> {
-    return callMovementMembership('/record-activity', { method: 'POST', body: { activity, routeId, points } });
   },
 };

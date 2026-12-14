@@ -65,6 +65,7 @@ const PROTECTED_MUTATING_ROUTES: Array<{ method: string; path: string; id: strin
   { method: 'POST', path: '/mobility-os/booking/create', id: 'mobility-os-booking' },
   { method: 'POST', path: '/wallet/topup', id: 'wallet-topup' },
   { method: 'POST', path: '/wallet/withdraw', id: 'wallet-withdraw' },
+  { method: 'PATCH', path: '/admin/withdrawals/550e8400-e29b-41d4-a716-446655440000/status', id: 'admin-wallet-withdrawal-transition' },
   { method: 'POST', path: '/trust/phone/start', id: 'trust-phone-start' },
 ];
 

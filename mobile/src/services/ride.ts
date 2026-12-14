@@ -532,7 +532,9 @@ export class RideLifecycleService {
       if (error) return false;
       return Boolean(data?.canRate);
     } catch {
-      return true;
+      // Eligibility must fail closed when the service cannot confirm it.
+      // The rating endpoint must also enforce this independently server-side.
+      return false;
     }
   }
 

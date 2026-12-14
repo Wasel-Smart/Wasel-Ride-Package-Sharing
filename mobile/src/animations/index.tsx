@@ -1,7 +1,7 @@
 import React, { useRef, useEffect } from 'react';
 import { Animated, Easing, Dimensions, Platform } from 'react-native';
 
-import { motion } from '../../../packages/shared/src/design-tokens';
+import { motion } from '@wasel/shared/design-tokens';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 

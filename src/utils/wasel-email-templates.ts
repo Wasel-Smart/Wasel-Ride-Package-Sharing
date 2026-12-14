@@ -12,6 +12,35 @@ function getBaseUrl(): string {
   return 'https://wasel14.online';
 }
 
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, character => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[character] ?? character);
+}
+
+function htmlToText(html: string): string {
+  return html
+    .replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|h[1-6]|tr|td|table|div|li)>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 export const EMAIL_TOKENS = {
   colors: {
     ink: '#081D39',
@@ -92,7 +121,7 @@ export function wrapEmailTemplate(content: string, options: { title?: string; ct
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <title>${title}</title>
+  <title>${escapeHtml(title)}</title>
   <!--[if mso]>
   <noscript>
     <xml>
@@ -157,7 +186,7 @@ export function wrapEmailTemplate(content: string, options: { title?: string; ct
               <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 32px 0; text-align: center;">
                 <tr>
                   <td>
-                    <a href="${ctaUrl}" class="btn-primary">${ctaText}</a>
+                    <a href="${escapeHtml(ctaUrl)}" class="btn-primary">${escapeHtml(ctaText)}</a>
                   </td>
                 </tr>
               </table>
@@ -187,16 +216,21 @@ export function wrapEmailTemplate(content: string, options: { title?: string; ct
 
 export const templates = {
   rideConfirmed: (data: { userName: string; rideId: string; driverName: string; pickup: string; dropoff: string; time: string }) => {
+    const userName = escapeHtml(data.userName);
+    const driverName = escapeHtml(data.driverName);
+    const pickup = escapeHtml(data.pickup);
+    const dropoff = escapeHtml(data.dropoff);
+    const time = escapeHtml(data.time);
     const content = `
       <h1 style="margin: 0 0 16px 0; font-size: 24px; font-weight: 700; color: #F8FBFF;">Your ride is confirmed</h1>
-      <p style="margin: 0 0 24px 0; color: #95B2C9; font-size: 16px; line-height: 1.6;">Hi ${data.userName}, your ride has been booked successfully.</p>
+      <p style="margin: 0 0 24px 0; color: #95B2C9; font-size: 16px; line-height: 1.6;">Hi ${userName}, your ride has been booked successfully.</p>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: rgba(0,229,255,0.06); border: 1px solid rgba(0,229,255,0.16); border-radius: 12px; margin-bottom: 24px;">
         <tr><td style="padding: 20px;">
           <p style="margin: 0 0 12px 0; color: #95B2C9; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em;">Ride Details</p>
-          <p style="margin: 0 0 8px 0; color: #F8FBFF; font-size: 16px;"><strong>Driver:</strong> ${data.driverName}</p>
-          <p style="margin: 0 0 8px 0; color: #F8FBFF; font-size: 16px;"><strong>Pickup:</strong> ${data.pickup}</p>
-          <p style="margin: 0 0 8px 0; color: #F8FBFF; font-size: 16px;"><strong>Dropoff:</strong> ${data.dropoff}</p>
-          <p style="margin: 0; color: #F8FBFF; font-size: 16px;"><strong>Time:</strong> ${data.time}</p>
+          <p style="margin: 0 0 8px 0; color: #F8FBFF; font-size: 16px;"><strong>Driver:</strong> ${driverName}</p>
+          <p style="margin: 0 0 8px 0; color: #F8FBFF; font-size: 16px;"><strong>Pickup:</strong> ${pickup}</p>
+          <p style="margin: 0 0 8px 0; color: #F8FBFF; font-size: 16px;"><strong>Dropoff:</strong> ${dropoff}</p>
+          <p style="margin: 0; color: #F8FBFF; font-size: 16px;"><strong>Time:</strong> ${time}</p>
         </td></tr>
       </table>
       <p style="margin: 24px 0 0 0; color: #95B2C9; font-size: 14px;">Track your ride in the app or contact your driver directly.</p>
@@ -205,19 +239,21 @@ export const templates = {
     return wrapEmailTemplate(content, {
       title: 'Ride Confirmed',
       ctaText: 'Track Ride',
-      ctaUrl: `${getBaseUrl()}/app/track/${data.rideId}`,
+      ctaUrl: `${getBaseUrl()}/app/track/${encodeURIComponent(data.rideId)}`,
     });
   },
 
   packageDelivered: (data: { userName: string; packageId: string; trackingCode: string; deliveredAt: string }) => {
+    const trackingCode = escapeHtml(data.trackingCode);
+    const deliveredAt = escapeHtml(data.deliveredAt);
     const content = `
       <h1 style="margin: 0 0 16px 0; font-size: 24px; font-weight: 700; color: #72C70D;">Package Delivered</h1>
       <p style="margin: 0 0 24px 0; color: #95B2C9; font-size: 16px; line-height: 1.6;">Great news! Your package has been delivered safely.</p>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: rgba(114,199,13,0.06); border: 1px solid rgba(114,199,13,0.16); border-radius: 12px; margin-bottom: 24px;">
         <tr><td style="padding: 20px;">
           <p style="margin: 0 0 8px 0; color: #95B2C9; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em;">Tracking Info</p>
-          <p style="margin: 0 0 8px 0; color: #F8FBFF; font-size: 16px;"><strong>Tracking Code:</strong> ${data.trackingCode}</p>
-          <p style="margin: 0; color: #F8FBFF; font-size: 16px;"><strong>Delivered:</strong> ${data.deliveredAt}</p>
+          <p style="margin: 0 0 8px 0; color: #F8FBFF; font-size: 16px;"><strong>Tracking Code:</strong> ${trackingCode}</p>
+          <p style="margin: 0; color: #F8FBFF; font-size: 16px;"><strong>Delivered:</strong> ${deliveredAt}</p>
         </td></tr>
       </table>
       <p style="margin: 24px 0 0 0; color: #95B2C9; font-size: 14px;">Rate your delivery experience in the app.</p>
@@ -226,21 +262,27 @@ export const templates = {
     return wrapEmailTemplate(content, {
       title: 'Package Delivered',
       ctaText: 'View Details',
-      ctaUrl: `${getBaseUrl()}/app/packages/${data.packageId}`,
+      ctaUrl: `${getBaseUrl()}/app/packages/${encodeURIComponent(data.packageId)}`,
     });
   },
 
   paymentReceipt: (data: { userName: string; amount: string; currency: string; date: string; transactionId: string; method: string }) => {
+    const userName = escapeHtml(data.userName);
+    const amount = escapeHtml(data.amount);
+    const currency = escapeHtml(data.currency);
+    const date = escapeHtml(data.date);
+    const method = escapeHtml(data.method);
+    const transactionId = escapeHtml(data.transactionId);
     const content = `
       <h1 style="margin: 0 0 16px 0; font-size: 24px; font-weight: 700; color: #F8FBFF;">Payment Receipt</h1>
-      <p style="margin: 0 0 24px 0; color: #95B2C9; font-size: 16px; line-height: 1.6;">Thank you for your payment, ${data.userName}.</p>
+      <p style="margin: 0 0 24px 0; color: #95B2C9; font-size: 16px; line-height: 1.6;">Thank you for your payment, ${userName}.</p>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: rgba(0,229,255,0.06); border: 1px solid rgba(0,229,255,0.16); border-radius: 12px; margin-bottom: 24px;">
         <tr><td style="padding: 20px;">
           <p style="margin: 0 0 8px 0; color: #95B2C9; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em;">Amount</p>
-          <p style="margin: 0 0 16px 0; color: #00E5FF; font-size: 32px; font-weight: 800;">${data.currency} ${data.amount}</p>
-          <p style="margin: 0 0 8px 0; color: #F8FBFF; font-size: 14px;"><strong>Date:</strong> ${data.date}</p>
-          <p style="margin: 0 0 8px 0; color: #F8FBFF; font-size: 14px;"><strong>Method:</strong> ${data.method}</p>
-          <p style="margin: 0; color: #F8FBFF; font-size: 14px;"><strong>Transaction ID:</strong> ${data.transactionId}</p>
+          <p style="margin: 0 0 16px 0; color: #00E5FF; font-size: 32px; font-weight: 800;">${currency} ${amount}</p>
+          <p style="margin: 0 0 8px 0; color: #F8FBFF; font-size: 14px;"><strong>Date:</strong> ${date}</p>
+          <p style="margin: 0 0 8px 0; color: #F8FBFF; font-size: 14px;"><strong>Method:</strong> ${method}</p>
+          <p style="margin: 0; color: #F8FBFF; font-size: 14px;"><strong>Transaction ID:</strong> ${transactionId}</p>
         </td></tr>
       </table>
       <p style="margin: 24px 0 0 0; color: #95B2C9; font-size: 14px;">This receipt is also available in your Wasel wallet.</p>
@@ -254,9 +296,10 @@ export const templates = {
   },
 
   welcome: (data: { userName: string }) => {
+    const userName = escapeHtml(data.userName);
     const content = `
       <h1 style="margin: 0 0 16px 0; font-size: 28px; font-weight: 800; color: #F8FBFF; background: linear-gradient(135deg, #00E5FF 0%, #38BEFF 52%, #32D8A6 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">Welcome to Wasel</h1>
-      <p style="margin: 0 0 24px 0; color: #95B2C9; font-size: 16px; line-height: 1.6;">Hi ${data.userName}, get ready to move through Jordan like never before.</p>
+      <p style="margin: 0 0 24px 0; color: #95B2C9; font-size: 16px; line-height: 1.6;">Hi ${userName}, get ready to move through Jordan like never before.</p>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom: 24px;">
         <tr>
           <td width="25%" style="text-align: center; padding: 16px 8px;">
@@ -295,9 +338,11 @@ export const templates = {
   },
 
   verificationRequired: (data: { userName: string; verificationType: string }) => {
+    const userName = escapeHtml(data.userName);
+    const verificationType = escapeHtml(data.verificationType);
     const content = `
       <h1 style="margin: 0 0 16px 0; font-size: 24px; font-weight: 700; color: #F8FBFF;">Verification Required</h1>
-      <p style="margin: 0 0 24px 0; color: #95B2C9; font-size: 16px; line-height: 1.6;">Hi ${data.userName}, please complete your ${data.verificationType} verification to continue using Wasel.</p>
+      <p style="margin: 0 0 24px 0; color: #95B2C9; font-size: 16px; line-height: 1.6;">Hi ${userName}, please complete your ${verificationType} verification to continue using Wasel.</p>
       <p style="margin: 0 0 24px 0; color: #95B2C9; font-size: 14px; line-height: 1.6;">This helps us maintain a safe and trusted community for all users.</p>
     `;
 
@@ -315,10 +360,7 @@ export function renderTemplate<K extends keyof typeof templates>(name: K, data: 
   const render = templates[name] as (data: Parameters<(typeof templates)[K]>[0]) => string;
   const html = render(data);
 
-  const textContent = html
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const textContent = htmlToText(html);
 
   const subjectMap: Record<TemplateName, string> = {
     rideConfirmed: 'Your Wasel ride is confirmed',

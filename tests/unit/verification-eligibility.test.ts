@@ -14,10 +14,10 @@ const NOW = new Date('2026-06-01');
 
 describe('isExpired', () => {
   it('returns true for past date', () => {
-    expect(isExpired('2020-01-01', NOW)).toBe(true);
+    expect(isExpired(PAST.toISOString(), NOW)).toBe(true);
   });
   it('returns false for future date', () => {
-    expect(isExpired('2099-01-01', NOW)).toBe(false);
+    expect(isExpired(FUTURE.toISOString(), NOW)).toBe(false);
   });
   it('returns false for unparseable date', () => {
     expect(isExpired('not-a-date', NOW)).toBe(false);
@@ -26,11 +26,11 @@ describe('isExpired', () => {
 
 describe('daysUntilExpiry', () => {
   it('returns positive for future', () => {
-    const days = daysUntilExpiry('2099-01-01', NOW);
+    const days = daysUntilExpiry(FUTURE.toISOString(), NOW);
     expect(days).toBeGreaterThan(0);
   });
   it('returns negative for past', () => {
-    const days = daysUntilExpiry('2020-01-01', NOW);
+    const days = daysUntilExpiry(PAST.toISOString(), NOW);
     expect(days).toBeLessThan(0);
   });
   it('returns null for unparseable', () => {

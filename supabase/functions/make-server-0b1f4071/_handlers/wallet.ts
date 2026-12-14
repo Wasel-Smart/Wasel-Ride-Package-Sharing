@@ -34,6 +34,7 @@ import {
     updateTopUpTransactionMetadata,
     verifyWalletPinHash,
 } from './shared.ts';
+import { guardPlusCheckout } from './plusCheckoutPolicy.ts';
 
 import {
   toNumber,
@@ -113,7 +114,9 @@ export async function handleGetWalletInsights ( request: Request, requestedUserI
 const WALLET_INSIGHTS_MAX_ROWS = 5000;
 const MAX_WALLET_SEND_JOD = 1000;
 const MAX_WALLET_WITHDRAW_JOD = 2000;
+const MIN_WALLET_ACTION_JOD = 1;
 const MAX_WALLET_TOPUP_JOD = 2000;
+const MIN_WALLET_TOPUP_JOD = 1;
 const MAX_WALLET_AUTO_TOPUP_THRESHOLD_JOD = 1000;
 const PIN_MAX_ATTEMPTS = 5;
 const PIN_LOCKOUT_SECONDS = 15 * 60;
@@ -171,7 +174,11 @@ async function upgradeLegacyPinHash (
 
 function walletOperationFailed ( scope: string, error: unknown ): Response {
   // Log the detail server-side; never echo raw database/RPC text to the client.
-  console.error( `[wallet] ${ scope } failed`, error instanceof Error ? error.message : String( error ) );
+  const message = error instanceof Error ? error.message : String( error );
+  console.error( `[wallet] ${ scope } failed`, message );
+  if ( message.toLowerCase().includes( 'unresolved legacy withdrawal request' ) ) {
+    return json( { error: 'Your wallet has an older withdrawal request awaiting finance review. New wallet spending is paused until it is resolved.' }, 409 );
+  }
   return json( { error: 'Wallet operation failed. Please try again.' }, 500 );
 }
 
@@ -238,11 +245,15 @@ export async function handleWalletWithdraw ( request: Request, requestedUserId: 
   const bankAccount = String( body.bankAccount ?? '' ).trim();
   const method = String( body.method ?? 'bank_transfer' ).trim();
 
-  if ( amountJod <= 0 ) {return json( { error: 'Amount must be greater than zero.' }, 400 );}
-  if ( amountJod > MAX_WALLET_WITHDRAW_JOD ) {
+  const amountRangeError = walletAmountRangeError( amountJod, MIN_WALLET_ACTION_JOD, MAX_WALLET_WITHDRAW_JOD );
+  if ( amountRangeError === 'invalid' ) {return json( { error: 'Amount must be a valid number.' }, 400 );}
+  if ( amountRangeError === 'below-minimum' ) {
+    return json( { error: `Withdrawals must be at least JOD ${ MIN_WALLET_ACTION_JOD }.` }, 400 );
+  }
+  if ( amountRangeError === 'above-maximum' ) {
     return json( { error: `Withdrawals are limited to JOD ${ MAX_WALLET_WITHDRAW_JOD } per request.` }, 400 );
   }
-  if ( !bankAccount ) {return json( { error: 'A bank account or payout destination is required.' }, 400 );}
+  if ( !bankAccount || bankAccount.length > 200 ) {return json( { error: 'A valid payout destination is required.' }, 400 );}
 
   // Limit withdrawal requests to 5 per hour per user to prevent queue flooding.
   const throttled = await consumeRateLimit( auth.admin, `wallet-withdraw:${ auth.canonicalUser.id }`, 5, { windowSeconds: 3600, failClosed: true } );
@@ -256,50 +267,79 @@ export async function handleWalletWithdraw ( request: Request, requestedUserId: 
     const pinDenied = await enforceWalletPin( auth.admin, auth.canonicalUser.id, wallet, body.pin );
     if ( pinDenied ) {return pinDenied;}
 
-    // Check sufficient balance WITHOUT debiting — the wallet is only debited
-    // when the operator approves and processes the actual payout.
-    const { data: balanceData, error: balanceError } = await auth.admin
-      .rpc( 'get_authoritative_wallet_balance', { p_user_id: auth.canonicalUser.id } );
-    if ( balanceError ) {throw new Error( balanceError.message );}
-    const balance = Number( balanceData ?? 0 );
-    if ( amountJod > balance ) {
-      return json( { error: 'Insufficient wallet balance for this withdrawal request.' }, 400 );
+    // The RPC serializes on the active wallet row, creates the request, debits
+    // the active wallets/transactions ledger, and records its idempotency key
+    // in one database transaction. A retry cannot reserve the same funds twice.
+    const { data, error } = await auth.admin.rpc( 'app_create_wallet_withdrawal_request', {
+      p_user_id: auth.canonicalUser.id,
+      p_amount_jod: amountJod,
+      p_payout_method: method,
+      p_bank_account: bankAccount,
+      p_pin_verified: Boolean( wallet.pin_hash ),
+      p_idempotency_key: idempotency.key,
+    } );
+    if ( error ) {
+      const message = String( error.message ?? '' ).toLowerCase();
+      if ( message.includes( 'unresolved legacy withdrawal request' ) ) {
+        return json( { error: 'Your wallet has an older withdrawal request awaiting finance review. New requests are paused until it is resolved.' }, 409 );
+      }
+      if ( message.includes( 'insufficient wallet balance' ) ) {
+        return json( { error: 'Insufficient wallet balance for this withdrawal request.' }, 400 );
+      }
+      if ( message.includes( 'too many pending withdrawal requests' ) ) {
+        return json( { error: 'You already have 3 pending withdrawal requests. Please wait for them to be processed.' }, 429 );
+      }
+      if ( message.includes( 'idempotency key reused' ) ) {
+        return json( { error: 'This idempotency key was already used for a different withdrawal request.', code: 'IDEMPOTENCY_KEY_REUSED' }, 422 );
+      }
+      if ( message.includes( 'wallet is not active' ) ) {
+        return json( { error: 'This wallet is not available for withdrawals. Contact support for help.' }, 403 );
+      }
+      if ( message.includes( 'invalid withdrawal' ) || message.includes( 'invalid payout' ) || message.includes( 'invalid idempotency' ) ) {
+        return json( { error: 'The withdrawal request is invalid.' }, 422 );
+      }
+      throw new Error( error.message );
     }
-
-    // Prevent more than 3 pending requests at a time.
-    const { count: pendingCount } = await auth.admin
+    const withdrawalRow = Array.isArray( data ) ? data[ 0 ] : data;
+    if ( !withdrawalRow?.request_id ) {throw new Error( 'Withdrawal creation returned no request.' );}
+    const { data: withdrawalRequest, error: withdrawalError } = await auth.admin
       .from( 'withdrawal_requests' )
-      .select( 'id', { count: 'exact', head: true } )
+      .select( 'id, amount_jod, payout_method, status, funds_reserved, funds_refunded, created_at' )
+      .eq( 'id', withdrawalRow.request_id )
       .eq( 'user_id', auth.canonicalUser.id )
-      .eq( 'status', 'pending' );
-    if ( ( pendingCount ?? 0 ) >= 3 ) {
-      return json( { error: 'You already have 3 pending withdrawal requests. Please wait for them to be processed.' }, 429 );
-    }
-
-    const { data: withdrawalRequest, error: insertError } = await auth.admin
-      .from( 'withdrawal_requests' )
-      .insert( {
-        user_id: auth.canonicalUser.id,
-        amount_jod: amountJod,
-        payout_method: method,
-        bank_account: bankAccount,
-        pin_verified: Boolean( wallet.pin_hash ),
-        status: 'pending',
-      } )
-      .select( 'id, amount_jod, payout_method, status, created_at' )
       .single();
-
-    if ( insertError ) {throw new Error( insertError.message );}
+    if ( withdrawalError ) {throw new Error( withdrawalError.message );}
 
     return json( {
       success: true,
-      status: 'pending',
-      message: 'Withdrawal request submitted. An operator will review and process it within 1-2 business days.',
+      replayed: Boolean( withdrawalRow.replayed ),
+      status: withdrawalRequest.status,
+      message: withdrawalRow.replayed
+        ? 'Your existing withdrawal request is shown below.'
+        : 'Withdrawal request submitted. The amount is reserved while the finance team reviews and processes your payout.',
       withdrawalRequest,
-    }, 202 );
+    }, withdrawalRow.replayed ? 200 : 202 );
   } catch ( error ) {
     return walletOperationFailed( 'withdraw', error );
   }
+}
+
+export async function handleGetWalletWithdrawals ( request: Request, requestedUserId: string ) {
+  const auth = await authenticateWalletRequest( request, requestedUserId );
+  if ( 'error' in auth ) {return auth.error;}
+
+  const url = new URL( request.url );
+  const page = Math.max( 1, Number.parseInt( url.searchParams.get( 'page' ) ?? '1', 10 ) || 1 );
+  const limit = Math.min( 50, Math.max( 1, Number.parseInt( url.searchParams.get( 'limit' ) ?? '20', 10 ) || 20 ) );
+  const from = ( page - 1 ) * limit;
+  const { data, error, count } = await auth.admin
+    .from( 'withdrawal_requests' )
+    .select( 'id, amount_jod, payout_method, status, funds_reserved, funds_refunded, payout_reference, operator_note, created_at, updated_at, reviewed_at, processed_at', { count: 'exact' } )
+    .eq( 'user_id', auth.canonicalUser.id )
+    .order( 'created_at', { ascending: false } )
+    .range( from, from + limit - 1 );
+  if ( error ) {return walletOperationFailed( 'withdrawal-history', error );}
+  return json( { requests: data ?? [], page, limit, total: count ?? 0 } );
 }
 
 export async function handleWalletSend ( request: Request, requestedUserId: string ) {
@@ -314,8 +354,12 @@ export async function handleWalletSend ( request: Request, requestedUserId: stri
   const amountJod = toMoneyNumber( body.amount );
   const recipientId = String( body.recipientId ?? '' ).trim();
   const note = String( body.note ?? '' ).trim().slice( 0, 200 );
-  if ( amountJod <= 0 ) {return json( { error: 'Amount must be greater than zero.' }, 400 );}
-  if ( amountJod > MAX_WALLET_SEND_JOD ) {
+  const amountRangeError = walletAmountRangeError( amountJod, MIN_WALLET_ACTION_JOD, MAX_WALLET_SEND_JOD );
+  if ( amountRangeError === 'invalid' ) {return json( { error: 'Amount must be a valid number.' }, 400 );}
+  if ( amountRangeError === 'below-minimum' ) {
+    return json( { error: `Transfers must be at least JOD ${ MIN_WALLET_ACTION_JOD }.` }, 400 );
+  }
+  if ( amountRangeError === 'above-maximum' ) {
     return json( { error: `Transfers are limited to JOD ${ MAX_WALLET_SEND_JOD } per request.` }, 400 );
   }
   const idempotency = parseWalletIdempotencyKey( body.idempotencyKey, true );
@@ -705,6 +749,14 @@ export function isPaymentMethod ( value: unknown ): value is PaymentMethod {
   return value === 'cliq' || value === 'stripe';
 }
 
+export function walletAmountRangeError ( amountJod: number, minimum: number, maximum: number ):
+  'invalid' | 'below-minimum' | 'above-maximum' | null {
+  if ( !Number.isFinite( amountJod ) ) {return 'invalid';}
+  if ( amountJod < minimum ) {return 'below-minimum';}
+  if ( amountJod > maximum ) {return 'above-maximum';}
+  return null;
+}
+
 /** Injected provider dependencies for handleWalletTopUp — used in tests to avoid live API calls. */
 export interface TopUpProviderDeps {
   authenticate: typeof authenticateRequest;
@@ -741,10 +793,12 @@ export async function handleWalletTopUp ( request: Request, requestedUserId: str
   // the amount actually charged; before, 5.124 was charged as 5.120 but credited as 5.124.
   const amountJod = Math.round( toMoneyNumber( body.amount ) * 100 ) / 100;
 
-  if ( amountJod <= 0 ) {
-    return json( { error: 'Amount must be greater than zero.' }, 400 );
+  const amountRangeError = walletAmountRangeError( amountJod, MIN_WALLET_TOPUP_JOD, MAX_WALLET_TOPUP_JOD );
+  if ( amountRangeError === 'invalid' ) {return json( { error: 'Amount must be a valid number.' }, 400 );}
+  if ( amountRangeError === 'below-minimum' ) {
+    return json( { error: `Top-ups must be at least JOD ${ MIN_WALLET_TOPUP_JOD }.` }, 400 );
   }
-  if ( amountJod > MAX_WALLET_TOPUP_JOD ) {
+  if ( amountRangeError === 'above-maximum' ) {
     return json( { error: `Top-ups are limited to JOD ${ MAX_WALLET_TOPUP_JOD } per request.` }, 400 );
   }
 
@@ -878,8 +932,17 @@ export async function handleWalletSubscribe ( request: Request, requestedUserId:
     return json( { error: 'Wallet route is not authorized for this user.' }, 403 );
   }
 
+  const checkoutGate = guardPlusCheckout(
+    Deno.env.get( 'WASEL_PLUS_CHECKOUT_ENABLED' )?.trim().toLowerCase() === 'true',
+  );
+  if ( checkoutGate ) {return checkoutGate;}
+
   const body = await request.json().catch( () => ( {} ) );
-  const planName = String( body.planName ?? 'Wasel Plus' ).trim() || 'Wasel Plus';
+  const requestedPlan = String( body.planName ?? 'Wasel Plus' ).trim();
+  if ( requestedPlan !== 'Wasel Plus' ) {
+    return json( { error: 'Unsupported subscription plan.' }, 400 );
+  }
+  const planName = 'Wasel Plus';
 
   try {
     const existingSubscription = await getWalletSubscription( auth.admin, auth.canonicalUser.id );
@@ -1130,6 +1193,7 @@ export async function handleWalletDispatch ( request: Request, path: string ): P
 
   if ( method === 'GET' && action === '' ) {return handleGetWallet( request, userId );}
   if ( method === 'GET' && action === 'transactions' ) {return handleGetWalletTransactions( request, userId );}
+  if ( method === 'GET' && action === 'withdrawals' ) {return handleGetWalletWithdrawals( request, userId );}
   if ( method === 'GET' && action === 'insights' ) {return handleGetWalletInsights( request, userId );}
   if ( method === 'POST' && action === 'withdraw' ) {return handleWalletWithdraw( request, userId );}
   if ( method === 'POST' && action === 'send' ) {return handleWalletSend( request, userId );}

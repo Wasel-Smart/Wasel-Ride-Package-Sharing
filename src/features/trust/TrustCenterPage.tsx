@@ -22,6 +22,7 @@ import {
   SectionCard,
   StatusBadge,
 } from '../../components/wasel-ui/WaselPagePrimitives';
+import { OTPInput } from '../../components/verification/OTPInput';
 import {
   FailureNotice,
   ReviewTimeline,
@@ -168,7 +169,7 @@ export default function TrustCenterPage () {
   const [ initialLoading, setInitialLoading ] = useState( true );
   const [ actionKey, setActionKey ] = useState<string | null>( null );
   const [ phoneInput, setPhoneInput ] = useState( user?.phone ?? '' );
-  const [ phoneCode, setPhoneCode ] = useState( '' );
+  const [ phoneCodeCountdown, setPhoneCodeCountdown ] = useState( 0 );
   const [ licenseNumber, setLicenseNumber ] = useState( '' );
   const [ driverDocumentReference, setDriverDocumentReference ] = useState( '' );
   const [ confirmState, setConfirmState ] = useState<{
@@ -261,6 +262,12 @@ export default function TrustCenterPage () {
     user?.walletStatus,
     user?.role,
   ] );
+
+  useEffect(() => {
+    if (phoneCodeCountdown <= 0) { return undefined; }
+    const timer = window.setInterval(() => setPhoneCodeCountdown(previous => previous - 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [phoneCodeCountdown]);
 
   if ( !user ) {
     return <ProtectedPagePreview pathname="/app/trust" />;
@@ -382,37 +389,28 @@ export default function TrustCenterPage () {
 
     await runAction( 'phone-start', async () => {
       const result = await startTrustPhoneVerification( { phoneNumber: normalizedPhone } );
-      updateUser( { phone: result.phoneNumber, phoneVerified: false } );
       // Dev-mode: auto-fill the code so the user can confirm without an SMS.
       if ( result.devCode ) {
-        setPhoneCode( result.devCode );
-        toast.success( `[DEV] Code auto-filled: ${ result.devCode }` );
+        toast.success( `[DEV] Verification code: ${ result.devCode }` );
       } else {
         toast.success( t( 'trustCenterExpanded.sendCode' ) + ' ' + result.phoneNumber );
       }
-      await refreshProfile();
+      setPhoneCodeCountdown( 60 );
+      await safeRefreshProfile();
       await reloadTrustStatus( true );
-      window.setTimeout( () => {
-        document.getElementById( 'phone-code' )?.focus();
-      }, 150 );
     }, ( current ) => applyOptimisticStepUpdate( current, 'phone', 'in_progress' ) );
   };
 
-  const handleConfirmPhone = async () => {
-    if ( !phoneCode.trim() ) {
+  const handleConfirmPhone = async ( code: string ) => {
+    if ( !code.trim() ) {
       setValidationErrors( ( prev ) => ( { ...prev, phoneCode: t( 'trustCenterExpanded.validationRequired' ) } ) );
       return;
     }
     setValidationErrors( ( prev ) => ( { ...prev, phoneCode: null } ) );
 
     await runAction( 'phone-confirm', async () => {
-      const result = await confirmTrustPhoneVerification( { code: phoneCode.trim() } );
-      setPhoneCode( '' );
-      updateUser( {
-        phone: result.phoneNumber,
-        phoneVerified: true,
-      } );
-      await refreshProfile();
+      await confirmTrustPhoneVerification( { code: code.trim() } );
+      await safeRefreshProfile();
       await reloadTrustStatus( true );
       toast.success( t( 'trustCenterExpanded.confirmPhone' ) );
       window.setTimeout( () => {
@@ -1045,31 +1043,19 @@ export default function TrustCenterPage () {
                           />
                           { phoneStep?.state === 'in_progress' || phoneStep?.state === 'failed' ? (
                             <div style={ { display: 'grid', gap: 10 } }>
-                              <WaselInput
-                                id="phone-code"
-                                label={ t( 'trustCenterExpanded.enterVerificationCode' ) }
-                                value={ phoneCode }
-                                onChange={ ( val ) => setPhoneCode( val ) }
-                                type="text"
-                                dir="ltr"
-                                aria-invalid={ Boolean( validationErrors.phoneCode ) }
-                                aria-describedby="phone-code-error"
+                              <OTPInput
+                                length={6}
+                                onComplete={code => { void handleConfirmPhone( code ); }}
+                                autoFocus
+                                disabled={actionKey === 'phone-confirm'}
+                                resendCountdown={phoneCodeCountdown}
+                                onResend={handleStartPhone}
                               />
                               { validationErrors.phoneCode ? (
                                 <div id="phone-code-error" style={ { color: 'var(--destructive)', fontSize: TYPE.size.xs, fontFamily: F, marginTop: SPACE[ 1 ] } }>
                                   { validationErrors.phoneCode }
                                 </div>
                               ) : null }
-                              <WaselButton
-                                onClick={ () => {
-                                  void handleConfirmPhone();
-                                } }
-                                loading={ actionKey === 'phone-confirm' }
-                                disabled={ actionKey === 'phone-confirm' }
-                                variant="primary"
-                              >
-                                { t( 'trustCenterExpanded.confirmPhone' ) }
-                              </WaselButton>
                               { formatTimestamp( phoneStep?.meta.expiresAt ) ? (
                                 <div style={ { color: 'var(--muted-foreground)', fontSize: TYPE.size.xs, fontFamily: F } }>
                                   { t( 'trustCenterExpanded.codeExpires' ) }{ ' ' }
@@ -1324,6 +1310,3 @@ export default function TrustCenterPage () {
     </PageShell>
   );
 }
-
-
-

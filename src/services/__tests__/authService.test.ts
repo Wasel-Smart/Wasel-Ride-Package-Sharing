@@ -50,9 +50,10 @@ vi.mock('../../utils/env', () => ({
   resolveAuthRedirectOrigin: vi.fn(() => 'https://wasel14.online'),
 }));
 
-import { authAPI, redactAuthErrorText } from '../auth';
+import { authAPI, queueWelcomeEmail, redactAuthErrorText } from '../auth';
 import { getAuthDetails } from '../core';
-import { runBackendWorkflow } from '../backendWorkflow';
+import { requestEdgeJson, runBackendWorkflow } from '../backendWorkflow';
+import { getAuthCallbackUrl } from '../../utils/env';
 
 // ── redactAuthErrorText ──────────────────────────────────────────────────────
 
@@ -150,6 +151,61 @@ describe('authAPI.signUp', () => {
 
     const result = await authAPI.signUp({ email: 'new@wasel.jo', password: 'Str0ng!Pass', firstName: 'Ali', lastName: 'Hassan', phone: '+962791234567' });
     expect(result).toEqual(mockData);
+    expect(getAuthCallbackUrl).toHaveBeenCalledWith('https://wasel14.online', { welcome: '1' });
+  });
+
+  it('queues one personalized welcome email for a newly signed-in account', async () => {
+    const mockData = {
+      user: { id: 'u-welcome', email: 'ali@wasel.jo', identities: [{ id: 'i1' }] },
+      session: { access_token: 'signup-token' },
+    };
+    mocks.mockSignUp.mockResolvedValueOnce({ data: mockData, error: null });
+    vi.mocked(requestEdgeJson).mockResolvedValueOnce({ queued: 1 });
+
+    const result = await authAPI.signUp({
+      email: 'ali@wasel.jo',
+      password: 'Str0ng!Pass',
+      firstName: 'Ali',
+      lastName: 'Hassan',
+      phone: '',
+    });
+
+    expect(result).toEqual(mockData);
+    expect(requestEdgeJson).toHaveBeenCalledWith(expect.objectContaining({
+      path: '/v1/communications/deliver',
+      authMode: 'required',
+      context: { token: 'signup-token', userId: 'u-welcome' },
+      body: {
+        deliveries: [expect.objectContaining({
+          channel: 'email',
+          subject: 'Welcome to Wasel — Ride. Share. Move.',
+          idempotencyKey: 'welcome:u-welcome',
+        })],
+      },
+    }));
+    const requestCall = vi.mocked(requestEdgeJson).mock.calls[0];
+    expect(requestCall).toBeDefined();
+    const queuedBody = requestCall?.[0]?.body as {
+      deliveries: Array<{ body: string }>;
+    };
+    expect(queuedBody.deliveries[0]?.body).toContain('Hi Ali Hassan');
+  });
+
+  it('does not fail account creation when welcome-email queueing is unavailable', async () => {
+    const mockData = {
+      user: { id: 'u-welcome-offline', email: 'ali@wasel.jo', identities: [{ id: 'i1' }] },
+      session: { access_token: 'signup-token' },
+    };
+    mocks.mockSignUp.mockResolvedValueOnce({ data: mockData, error: null });
+    vi.mocked(requestEdgeJson).mockRejectedValueOnce(new Error('queue unavailable'));
+
+    await expect(authAPI.signUp({
+      email: 'ali@wasel.jo',
+      password: 'Str0ng!Pass',
+      firstName: 'Ali',
+      lastName: 'Hassan',
+      phone: '',
+    })).resolves.toEqual(mockData);
   });
 
   it('throws for already-registered email (empty identities anti-enumeration)', async () => {
@@ -164,6 +220,54 @@ describe('authAPI.signUp', () => {
     await expect(
       authAPI.signUp({ email: 'x@x.com', password: 'pass', firstName: 'A', lastName: 'B', phone: '' }),
     ).rejects.toThrow('Sign-up is not allowed');
+  });
+
+  it('defers welcome delivery until confirmation when signup has no session', async () => {
+    mocks.mockSignUp.mockResolvedValueOnce({
+      data: { user: { id: 'u-confirm', email: 'confirm@wasel.jo', identities: [{ id: 'i1' }] }, session: null },
+      error: null,
+    });
+
+    const result = await authAPI.signUp({
+      email: 'confirm@wasel.jo',
+      password: 'Str0ng!Pass',
+      firstName: 'Confirm',
+      lastName: 'User',
+      phone: '',
+    });
+
+    expect(result.session).toBeNull();
+    expect(requestEdgeJson).not.toHaveBeenCalled();
+  });
+});
+
+describe('queueWelcomeEmail', () => {
+  afterEach(() => vi.clearAllMocks());
+
+  it('queues the signed-in user’s welcome using a stable idempotency key', async () => {
+    vi.mocked(requestEdgeJson).mockResolvedValueOnce({ queued: 1 });
+
+    await queueWelcomeEmail({
+      accessToken: 'confirmed-token',
+      userId: 'confirmed-user',
+      email: 'welcome@wasel.jo',
+      fullName: 'Confirmed User',
+    });
+
+    expect(requestEdgeJson).toHaveBeenCalledWith(expect.objectContaining({
+      context: { token: 'confirmed-token', userId: 'confirmed-user' },
+      body: {
+        deliveries: [expect.objectContaining({
+          idempotencyKey: 'welcome:confirmed-user',
+          body: expect.stringContaining('Hi Confirmed User'),
+        })],
+      },
+    }));
+  });
+
+  it('does not make a request without a signed-in identity', async () => {
+    await queueWelcomeEmail({ accessToken: '', userId: '', email: '' });
+    expect(requestEdgeJson).not.toHaveBeenCalled();
   });
 });
 

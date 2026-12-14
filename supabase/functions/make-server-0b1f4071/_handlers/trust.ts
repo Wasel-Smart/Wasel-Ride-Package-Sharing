@@ -16,6 +16,7 @@ import {
   isPhoneNumberUniqueViolation,
   sendTwilioOtpSms,
   startTwilioPhoneVerification,
+  hashSecretForRateLimit,
 } from './shared.ts';
 
 import {
@@ -115,6 +116,18 @@ async function startPhoneVerification ( request: Request ) {
     { windowSeconds: 15 * 60, failClosed: true },
   );
   if ( rateLimited ) {return rateLimited;}
+
+  // Account-only throttling can be bypassed by creating multiple accounts.
+  // Enforce an additional distributed cap per destination, storing only a
+  // keyed hash in the rate-limit table so phone numbers never become bucket IDs.
+  const destinationKey = await hashSecretForRateLimit( phoneNumber, 'phone-verification-destination' );
+  const destinationLimited = await consumeRateLimit(
+    auth.admin,
+    `phone-verify-destination:${ destinationKey }`,
+    5,
+    { windowSeconds: 60 * 60, failClosed: true },
+  );
+  if ( destinationLimited ) {return destinationLimited;}
 
   const { data: existingPhoneOwner, error: phoneOwnerError } = await auth.admin
     .from( 'users' )

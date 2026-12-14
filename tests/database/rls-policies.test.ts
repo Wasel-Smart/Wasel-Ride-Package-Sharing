@@ -7,11 +7,10 @@
  * Run with: npm run test:unit -- tests/database/rls-policies.test.ts
  */
 
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || '';
-const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || '';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
 // Skip if running in CI without Supabase access
@@ -19,8 +18,6 @@ const skipIfNoSupabase = !SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY;
 
 describe.skipIf(skipIfNoSupabase)('RLS Policies', () => {
   let adminClient: SupabaseClient;
-  let userAClient: SupabaseClient;
-  let userBClient: SupabaseClient;
 
   let userAId: string;
   let userBId: string;
@@ -415,7 +412,7 @@ describe.skipIf(skipIfNoSupabase)('RLS Policies', () => {
   describe('RLS coverage verification', () => {
     it('All public tables have RLS enabled', async () => {
       // Query pg_class to verify RLS is enabled on all public base tables
-      const { data, error } = await adminClient.rpc('pg_catalog.pg_class', {});
+      const { error } = await adminClient.rpc('pg_catalog.pg_class', {});
 
       // This is a meta-check — actual verification done by migration
       // 20261110002438_close_remaining_public_table_rls_gaps.sql

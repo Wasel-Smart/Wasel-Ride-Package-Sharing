@@ -274,7 +274,6 @@ function SOSDialog({ open, onClose, tripId, driverPosition }: { open: boolean; o
             <h3 className="text-xl font-bold text-white mb-1">
               {tx('liveTripTracking.emergency_sos')}
             </h3>
-            <p className="text-red-400 font-semibold mb-1">طوارئ</p>
             <p className="text-[#95b2c9] text-sm mb-6">
               {tx(
                 'liveTripTracking.this_will_alert_wasel_s_safety_team_and_share_your_live_location_with_emergency_contacts',
@@ -545,9 +544,6 @@ function CancelConfirmDialog({
             <h3 className="text-lg font-bold text-white mb-1">
               {tx('liveTripTracking.cancel_this_ride')}
             </h3>
-            <p className="text-red-400 text-sm font-medium mb-1" dir="rtl">
-              إلغاء هذه الرحلة؟
-            </p>
             <p className="text-[#95b2c9] text-xs mb-6">
               {tx(
                 'liveTripTracking.the_driver_has_already_been_dispatched_a_cancellation_fee_may_apply',
@@ -691,10 +687,10 @@ export function LiveTripTracking() {
           trip_id: liveTrip?.tripId ?? trip.shareCode,
         });
       } catch {
-        toast.error('We could not save your rating. Please try again. · تعذر حفظ تقييمك، حاول مرة أخرى.');
+        toast.error(tx('liveTripTracking.rating_save_failed'));
         return;
       }
-      toast.success('Thanks for rating! · شكراً على تقييمك');
+      toast.success(tx('liveTripTracking.rating_thanks'));
       setShowRating(false);
       navigate('/app/my-trips');
     },
@@ -874,7 +870,6 @@ export function LiveTripTracking() {
                 <h2 className="text-2xl font-bold text-white">
                   {tx('liveTripTracking.you_ve_arrived')}
                 </h2>
-                <p className="text-primary font-semibold mt-1">وصلت إلى وجهتك</p>
               </motion.div>
             </motion.div>
           )}

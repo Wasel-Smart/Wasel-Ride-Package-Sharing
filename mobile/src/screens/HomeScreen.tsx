@@ -23,6 +23,7 @@ import {
 } from '../components/MobilePrimitives';
 import { RideCard, type RideCardProps } from '../components/domain/RideCard';
 import { useOffline } from '../hooks/useOffline';
+import { useLanguage } from '../contexts/LanguageContext';
 import { useAuth } from '../providers/AuthProvider';
 import { rideLifecycle, type AvailableTrip } from '../services/ride';
 import { apiClient } from '../lib/api';
@@ -32,20 +33,20 @@ import type { RootStackParamList } from '../navigation/types';
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
 // Helper for dynamic time-based greeting
-const getTimeBasedGreeting = (): string => {
+const getTimeBasedGreeting = (t: (key: string) => string): string => {
   const hour = new Date().getHours();
   if (hour >= 5 && hour < 12) {
-    return 'صباح الخير،';
+    return t('home.greetingMorning');
   } else if (hour >= 12 && hour < 18) {
-    return 'مساء الخير،';
+    return t('home.greetingEvening');
   } else {
-    return 'مساء الخير،';
+    return t('home.greetingNight');
   }
 };
 
 // --- Skeleton Loader ---
-const HomeSkeleton = React.memo(() => (
-  <View style={styles.skeletonContainer} accessible accessibilityLabel="جارٍ تحميل الشاشة الرئيسية">
+const HomeSkeleton = React.memo(({ label }: { label: string }) => (
+  <View style={styles.skeletonContainer} accessible accessibilityLabel={label}>
     <View style={styles.skeletonHeader}>
       <View style={styles.skeletonAvatar} />
       <View style={styles.skeletonTextBlock}>
@@ -73,6 +74,7 @@ const HomeHeader = React.memo(({
   trustScore,
   onNotificationsPress,
   onTrustPress,
+  t,
 }: {
   displayName: string;
   avatarUrl?: string | null;
@@ -81,8 +83,9 @@ const HomeHeader = React.memo(({
   trustScore: number | null | undefined;
   onNotificationsPress: () => void;
   onTrustPress: () => void;
+  t: (key: string, params?: Record<string, string | number>) => string;
 }) => {
-  const greeting = useMemo(() => getTimeBasedGreeting(), []);
+  const greeting = useMemo(() => getTimeBasedGreeting(t), [t]);
   const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
 
   useEffect(() => {
@@ -97,13 +100,13 @@ const HomeHeader = React.memo(({
           source={{ uri: avatarUrl }}
           onError={() => setAvatarLoadFailed(true)}
           accessible
-          accessibilityLabel={`صورة ${displayName}`}
+          accessibilityLabel={t('home.avatar', { name: displayName })}
         />
       ) : (
         <View
           style={[styles.avatar, styles.avatarPlaceholder]}
           accessible
-          accessibilityLabel={`صورة ${displayName}`}
+          accessibilityLabel={t('home.avatar', { name: displayName })}
         >
           <Ionicons name="person" size={24} color={colors.textSecondary} />
         </View>
@@ -118,14 +121,12 @@ const HomeHeader = React.memo(({
             accessible
             accessibilityRole="button"
             accessibilityLabel={
-              trustScore !== null
-                ? `مركز الثقة - موثوق ${trustScore}%`
-                : 'مركز الثقة'
+              typeof trustScore === 'number' ? `${t('home.trustCenter')} - ${t('home.trusted', { score: trustScore })}` : t('home.trustCenter')
             }
           >
             <Ionicons name="shield-checkmark" size={12} color={colors.teal} />
             <Text style={styles.trustBadgeText}>
-              {trustScore !== null ? `موثوق ${trustScore}%` : 'موثوق'}
+              {typeof trustScore === 'number' ? t('home.trusted', { score: trustScore }) : t('home.trustedShort')}
             </Text>
           </Pressable>
         </View>
@@ -135,7 +136,7 @@ const HomeHeader = React.memo(({
         onPress={onNotificationsPress}
         accessible
         accessibilityRole="button"
-        accessibilityLabel={unreadCount > 0 ? `${unreadCount} إشعارات غير مقروءة` : 'الإشعارات'}
+        accessibilityLabel={unreadCount > 0 ? t('home.unreadNotifications', { count: unreadCount }) : t('home.notifications')}
       >
         <Ionicons name="notifications-outline" size={24} color={colors.textSecondary} />
         {unreadCount > 0 && (
@@ -151,7 +152,7 @@ const HomeHeader = React.memo(({
 });
 
 // --- Smart Search Hero with Location Swap & Map Overlay ---
-const SmartSearch = React.memo(({ onPress }: { onPress: () => void }) => {
+const SmartSearch = React.memo(({ onPress, t }: { onPress: () => void; t: (key: string) => string }) => {
   const [swapped, setSwapped] = useState(false);
 
   const handleSwap = useCallback((e: any) => {
@@ -159,8 +160,8 @@ const SmartSearch = React.memo(({ onPress }: { onPress: () => void }) => {
     setSwapped(prev => !prev);
   }, []);
 
-  const originText = swapped ? 'ابحث عن وجهة...' : 'موقعي الحالي';
-  const destText = swapped ? 'موقعي الحالي' : 'ابحث عن وجهة...';
+  const originText = swapped ? t('home.chooseDestination') : t('home.currentLocation');
+  const destText = swapped ? t('home.currentLocation') : t('home.chooseDestination');
 
   return (
     <Pressable
@@ -168,7 +169,7 @@ const SmartSearch = React.memo(({ onPress }: { onPress: () => void }) => {
       onPress={onPress}
       accessible
       accessibilityRole="button"
-      accessibilityLabel="ابحث عن وجهة"
+      accessibilityLabel={t('home.searchDestination')}
     >
       {/* Visual Map Background Preview Overlay (Uber/Careem style) */}
       <View style={styles.mapBackgroundPreview} pointerEvents="none">
@@ -183,12 +184,12 @@ const SmartSearch = React.memo(({ onPress }: { onPress: () => void }) => {
       </View>
 
       <View style={styles.searchCardContent}>
-        <SectionHeader eyebrow="ابدأ رحلتك" title="إلى أين تريد أن تذهب؟" tone="dark" />
+        <SectionHeader eyebrow={t('home.startYourTrip')} title={t('home.whereTo')} tone="dark" />
         <View style={styles.searchInputs}>
           <View style={styles.inputGroup}>
             <View style={styles.inputDotOrigin} />
             <View style={styles.inputTextFields}>
-              <Text style={styles.inputLabel}>من</Text>
+              <Text style={styles.inputLabel}>{t('home.from')}</Text>
               <Text style={swapped ? [styles.inputField, styles.inputFieldPlaceholder] : styles.inputField}>
                 {originText}
               </Text>
@@ -202,7 +203,7 @@ const SmartSearch = React.memo(({ onPress }: { onPress: () => void }) => {
               onPress={handleSwap}
               accessible
               accessibilityRole="button"
-              accessibilityLabel="تبديل نقطة الانطلاق والوجهة"
+              accessibilityLabel={t('home.swapLocations')}
             >
               <Ionicons name="swap-vertical" size={16} color={colors.teal} />
             </Pressable>
@@ -211,7 +212,7 @@ const SmartSearch = React.memo(({ onPress }: { onPress: () => void }) => {
           <View style={styles.inputGroup}>
             <View style={styles.inputDotDestination} />
             <View style={styles.inputTextFields}>
-              <Text style={styles.inputLabel}>إلى</Text>
+              <Text style={styles.inputLabel}>{t('home.to')}</Text>
               <Text style={!swapped ? [styles.inputField, styles.inputFieldPlaceholder] : styles.inputField}>
                 {destText}
               </Text>
@@ -263,18 +264,20 @@ const quickActions: Array<{
   badge?: string;
   screen: keyof RootStackParamList;
 }> = [
-  { label: 'ابحث عن رحلة', icon: 'search-outline', badge: 'سريع', screen: 'AdvancedSearch' },
-  { label: 'أرسل طرد', icon: 'cube-outline', badge: 'تتبع 24/7', screen: 'Packages' },
-  { label: 'اعرض رحلة', icon: 'add-circle-outline', screen: 'Driver' },
+  { label: 'home.findRide', icon: 'search-outline', badge: 'home.quick', screen: 'AdvancedSearch' },
+  { label: 'home.sendParcel', icon: 'cube-outline', badge: 'home.tracking247', screen: 'Packages' },
+  { label: 'home.offerRide', icon: 'add-circle-outline', screen: 'Driver' },
 ];
 
 // --- Recommended Ride section with Live Demand Scarcity Tag ---
 const RecommendedRideSection = React.memo(({
   trip,
   onReserve,
+  t,
 }: {
   trip: AvailableTrip | null;
   onReserve: () => void;
+  t: (key: string) => string;
 }) => {
   if (!trip) return null;
 
@@ -298,14 +301,14 @@ const RecommendedRideSection = React.memo(({
       <View style={styles.recommendationHeaderRow}>
         <View style={styles.recommendationHeaderText}>
           <SectionHeader
-            eyebrow="اقتراح ذكي"
-            title="أفضل خيار لك الآن"
-            body="احجز الآن على هذا المسار قبل امتلاء المقاعد."
+            eyebrow={t('home.smartSuggestion')}
+            title={t('home.bestOption')}
+            body={t('home.bookBeforeFull')}
           />
         </View>
         <View style={styles.urgencyBadgePill}>
           <Ionicons name="flame" size={12} color="#ff6b6b" />
-          <Text style={styles.urgencyBadgeText}>طلب مرتفع</Text>
+          <Text style={styles.urgencyBadgeText}>{t('home.highDemand')}</Text>
         </View>
       </View>
       <RideCard {...rideCardProps} />
@@ -318,26 +321,27 @@ const RecommendedRideSection = React.memo(({
 const HomeScreen = React.memo(() => {
   const { user, loading } = useAuth();
   const { isOnline } = useOffline();
+  const { t, language } = useLanguage();
   const navigation = useNavigation<NavProp>();
   const [recommendedTrip, setRecommendedTrip] = useState<AvailableTrip | null>(null);
   const [trustScore, setTrustScore] = useState<number | null | undefined>(null);
 
   const displayName = useMemo(
-    () => user?.user_metadata?.name || user?.email?.split('@')[0] || 'صديق',
-    [user?.email, user?.user_metadata?.name],
+    () => user?.user_metadata?.name || user?.email?.split('@')[0] || t('home.fallbackName'),
+    [user?.email, user?.user_metadata?.name, t],
   );
 
   // Load a recommended trip from the API on mount
   useEffect(() => {
     if (!isOnline) return;
     let cancelled = false;
-    rideLifecycle.searchTrips('عمّان', 'العقبة', 1)
+    rideLifecycle.searchTrips(language === 'ar' ? 'عمّان' : 'Amman', language === 'ar' ? 'العقبة' : 'Aqaba', 1)
       .then(trips => {
         if (!cancelled && trips.length > 0) setRecommendedTrip(trips[0]);
       })
       .catch(() => { /* Silent fallback if offline or backend missing */ });
     return () => { cancelled = true; };
-  }, [isOnline]);
+  }, [isOnline, language]);
 
   // Fetch real trust score from the backend.
   useEffect(() => {
@@ -378,7 +382,7 @@ const HomeScreen = React.memo(() => {
   }, [navigation]);
 
   if (loading) {
-    return <HomeSkeleton />;
+    return <HomeSkeleton label={t('home.loading')} />;
   }
 
   return (
@@ -392,19 +396,20 @@ const HomeScreen = React.memo(() => {
           trustScore={trustScore}
           onNotificationsPress={handleNotificationsPress}
           onTrustPress={handleTrustPress}
+          t={t}
         />
 
         {/* Smart Search with Location Swap & Map Overlay */}
-        <SmartSearch onPress={handleSearchPress} />
+        <SmartSearch onPress={handleSearchPress} t={t} />
 
         {/* Quick Actions with Micro Badges */}
         <View style={styles.quickActionsContainer}>
           {quickActions.map(action => (
             <QuickActionCard
               key={action.screen}
-              label={action.label}
+              label={t(action.label)}
               icon={action.icon}
-              badge={action.badge}
+              badge={action.badge ? t(action.badge) : undefined}
               onPress={() => navigation.navigate(action.screen)}
             />
           ))}
@@ -414,45 +419,46 @@ const HomeScreen = React.memo(() => {
         <RecommendedRideSection
           trip={recommendedTrip}
           onReserve={handleReserveRecommended}
+          t={t}
         />
 
         {/* Services Section */}
         <SectionHeader
-          eyebrow="خدمات واصل"
-          title="كل ما تحتاجه للتنقل والتوصيل"
-          body="خدمات واضحة وآمنة ومصممة للاستخدام اليومي."
+          eyebrow={t('home.servicesEyebrow')}
+          title={t('home.servicesTitle')}
+          body={t('home.servicesBody')}
         />
 
         <View style={styles.infoCardsContainer}>
           <InfoCard
             icon="car-sport"
-            title="مشاوير موثوقة"
-            body="اعثر على مشوار مناسب، راجع تفاصيل السائق، وتابع الرحلة حتى الوصول."
+            title={t('home.trustedRides')}
+            body={t('home.trustedRidesBody')}
             tone={colors.teal}
           />
           <InfoCard
             icon="cube"
-            title="توصيل طرود مع تتبع"
-            body="أنشئ طلب توصيل واحتفظ بحالة الطرد وملاحظاته وسجل الاستلام والتسليم."
+            title={t('home.trackedParcels')}
+            body={t('home.trackedParcelsBody')}
             tone={colors.blue}
           />
           <InfoCard
             icon="git-network"
-            title="شبكة وخطوط مشتركة"
-            body="استعرض الخطوط والمجموعات النشطة للوصول إلى خيارات نقل أكثر."
+            title={t('home.sharedNetwork')}
+            body={t('home.sharedNetworkBody')}
             tone={colors.green}
           />
           <InfoCard
             icon="shield-checkmark"
-            title="الأمان أولاً"
-            body="الوصول السريع لمركز الأمان، مشاركة الرحلة، ومعلومات الحساب الموثوقة."
+            title={t('home.safetyFirst')}
+            body={t('home.safetyFirstBody')}
             tone={colors.lilac}
             style={styles.lastCard}
           />
         </View>
 
         <PrimaryButton
-          label="افتح مركز الأمان"
+          label={t('home.openSafety')}
           icon="shield-checkmark"
           tone={colors.navy}
           onPress={() => navigation.navigate('Safety')}

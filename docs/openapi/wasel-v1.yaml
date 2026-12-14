@@ -282,9 +282,59 @@ paths:
           application/json:
             schema:
               type: object
+              required: [amount, bankAccount, idempotencyKey]
+              properties:
+                amount:
+                  type: number
+                  minimum: 1
+                  maximum: 2000
+                  multipleOf: 0.01
+                bankAccount:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                method:
+                  type: string
+                  enum: [bank_transfer, cliq_alias, cash_pickup]
+                pin:
+                  type: string
+                  pattern: '^\d{4}(?:\d{2})?$'
+                idempotencyKey:
+                  type: string
+                  minLength: 16
+                  maxLength: 128
+                  pattern: '^[A-Za-z0-9_-]+$'
       responses:
         '200':
-          description: Withdrawal processed
+          description: Idempotent replay of an existing withdrawal request
+        '202':
+          description: Withdrawal request created and wallet funds reserved
+  /v1/wallet/{userId}/withdrawals:
+    get:
+      summary: List the caller's wallet withdrawal requests
+      operationId: listWalletWithdrawalRequests
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: Paginated withdrawal status history for the authenticated owner
   /v1/wallet/{userId}/send:
     post:
       summary: Send wallet funds
@@ -1010,6 +1060,68 @@ paths:
       responses:
         '200':
           description: Dashboard metrics
+  /v1/admin/withdrawals:
+    get:
+      summary: List wallet withdrawal requests for finance review
+      operationId: listAdminWalletWithdrawals
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, approved, rejected, completed, failed]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Paginated finance withdrawal queue (requires payments:payout and AAL2)
+  /v1/admin/withdrawals/{requestId}/status:
+    patch:
+      summary: Apply a finance decision to a wallet withdrawal request
+      operationId: transitionAdminWalletWithdrawal
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [approved, rejected, completed, failed]
+                note:
+                  type: string
+                  maxLength: 500
+                payoutReference:
+                  type: string
+                  maxLength: 120
+                  description: Required after the external payout has been sent.
+      responses:
+        '200':
+          description: Updated request with audited transition result
+        '403':
+          description: Finance payout permission or AAL2 is required
+        '409':
+          description: Request has already moved to an incompatible state
   /v1/auth/hooks/send-sms:
     post:
       summary: Send SMS via auth hook

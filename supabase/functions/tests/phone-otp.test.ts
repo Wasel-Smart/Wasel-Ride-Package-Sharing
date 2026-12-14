@@ -24,6 +24,7 @@ import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.t
 
 Deno.env.set('SUPABASE_URL', 'https://example.supabase.co');
 Deno.env.set('SUPABASE_SERVICE_ROLE_KEY', 'test-service-role-key');
+Deno.env.set('PHONE_OTP_HASH_SECRET', 'test-phone-otp-hash-secret');
 Deno.env.set('TWILIO_ACCOUNT_SID', `AC${'0'.repeat(32)}`);
 Deno.env.set('TWILIO_API_KEY_SID', `SK${'0'.repeat(32)}`);
 Deno.env.set('TWILIO_API_KEY_SECRET', 'test-api-key-secret');
@@ -34,7 +35,10 @@ Deno.env.set('TWILIO_VERIFY_SERVICE_SID', `VA${'0'.repeat(32)}`);
 const {
   callTwilioVerify,
   checkTwilioPhoneVerification,
+  generateOtpCode,
   getTwilioAuthPairs,
+  hashOtpCode,
+  hashSecretForRateLimit,
   sendTwilioOtpSms,
   startTwilioPhoneVerification,
 } = await import('../make-server-0b1f4071/_handlers/shared.ts');
@@ -55,6 +59,31 @@ function withStubbedFetch(stub: typeof globalThis.fetch, run: () => Promise<void
 const throwingFetch = () => {
   throw new TypeError('error sending request for url (https://api.twilio.com/...)');
 };
+
+Deno.test('generated OTPs are six-digit numeric codes', () => {
+  for (let index = 0; index < 1_000; index += 1) {
+    const code = generateOtpCode();
+    assertEquals(/^\d{6}$/.test(code), true);
+    assert(Number(code) >= 100_000 && Number(code) <= 999_999);
+  }
+});
+
+Deno.test('OTP hashes use a keyed, domain-separated digest', async () => {
+  const otpHash = await hashOtpCode('123456');
+  const phoneHash = await hashSecretForRateLimit('+962791234567', 'phone-verification-destination');
+  const otherPurposeHash = await hashSecretForRateLimit('123456', 'phone-verification-destination');
+  const unkeyedDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('123456'));
+  const unkeyedHash = Array.from(new Uint8Array(unkeyedDigest))
+    .map((chunk) => chunk.toString(16).padStart(2, '0'))
+    .join('');
+
+  assertEquals(otpHash.length, 64);
+  assertEquals(otpHash, await hashOtpCode('123456'));
+  assertEquals(otpHash === unkeyedHash, false);
+  assertEquals(otpHash === await hashSecretForRateLimit('123456', 'phone-otp'), true);
+  assertEquals(otpHash === otherPurposeHash, false);
+  assertEquals(phoneHash.includes('+962791234567'), false);
+});
 
 Deno.test('Twilio credential pairs stay correctly paired and API-key auth is preferred', () => {
   assertEquals(getTwilioAuthPairs(), [

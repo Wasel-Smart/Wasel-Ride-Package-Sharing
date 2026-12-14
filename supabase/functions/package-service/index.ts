@@ -105,6 +105,8 @@ type TripCandidate = {
   trip_id: string;
   driver_id: string;
   package_slots_remaining: number;
+  origin_city: string;
+  destination_city: string;
 };
 
 /**
@@ -120,14 +122,16 @@ async function findRouteMatchedTrip(
   const baseQuery = () =>
     admin
       .from('trips')
-      .select('trip_id, driver_id, package_slots_remaining')
+      .select('trip_id, driver_id, package_slots_remaining, origin_city, destination_city')
       .eq('allow_packages', true)
       .eq('trip_status', 'open')
       .gt('package_slots_remaining', 0);
 
   if (explicitTripId) {
     const { data: explicitTrip } = await baseQuery().eq('trip_id', explicitTripId).maybeSingle();
-    if (explicitTrip) {
+    if (explicitTrip &&
+      String(explicitTrip.origin_city ?? '').trim().toLocaleLowerCase() === originName.trim().toLocaleLowerCase() &&
+      String(explicitTrip.destination_city ?? '').trim().toLocaleLowerCase() === destName.trim().toLocaleLowerCase()) {
       return explicitTrip as TripCandidate;
     }
   }
@@ -137,19 +141,11 @@ async function findRouteMatchedTrip(
 
   if (cleanOrigin && cleanDest) {
     const { data: exact } = await baseQuery()
-      .ilike('origin_city', `%${escapeLike(cleanOrigin)}%`)
-      .ilike('destination_city', `%${escapeLike(cleanDest)}%`)
+      .ilike('origin_city', escapeLike(cleanOrigin))
+      .ilike('destination_city', escapeLike(cleanDest))
       .limit(1)
       .maybeSingle();
     if (exact) {return exact as TripCandidate;}
-  }
-
-  if (cleanDest) {
-    const { data: destOnly } = await baseQuery()
-      .ilike('destination_city', `%${escapeLike(cleanDest)}%`)
-      .limit(1)
-      .maybeSingle();
-    if (destOnly) {return destOnly as TripCandidate;}
   }
 
   return null;
@@ -165,6 +161,21 @@ async function claimTripSlotAndAssign(
   trip: TripCandidate,
   source: 'create' | 'outbox' | 'manual',
 ): Promise<{ assigned: boolean; tripId?: string; reason?: string }> {
+  const { data: pkg, error: packageLookupError } = await admin
+    .from('packages')
+    .select('origin_city, destination_city, status, trip_id')
+    .eq('package_id', packageId)
+    .maybeSingle();
+  if (packageLookupError) {throw new Error(packageLookupError.message);}
+  if (!pkg || pkg.status !== 'posted' || pkg.trip_id) {
+    return { assigned: false, reason: 'package_not_assignable' };
+  }
+  const normalizeCity = (value: unknown) => String(value ?? '').trim().toLocaleLowerCase();
+  if (normalizeCity(pkg.origin_city) !== normalizeCity(trip.origin_city) ||
+      normalizeCity(pkg.destination_city) !== normalizeCity(trip.destination_city)) {
+    return { assigned: false, reason: 'route_mismatch' };
+  }
+
   const remaining = toNumber(trip.package_slots_remaining, 0);
   if (remaining <= 0) {
     return { assigned: false, reason: 'slot_taken' };
@@ -175,6 +186,8 @@ async function claimTripSlotAndAssign(
     .update({ package_slots_remaining: remaining - 1 })
     .eq('trip_id', trip.trip_id)
     .eq('package_slots_remaining', remaining)
+    .eq('trip_status', 'open')
+    .eq('allow_packages', true)
     .gt('package_slots_remaining', 0)
     .select('trip_id, driver_id')
     .maybeSingle();
@@ -183,18 +196,25 @@ async function claimTripSlotAndAssign(
     return { assigned: false, reason: 'slot_taken' };
   }
 
-  const { error: assignError } = await admin
+  const { data: assigned, error: assignError } = await admin
     .from('packages')
     .update({ trip_id: claimed.trip_id, carrier_id: claimed.driver_id, status: 'assigned' })
-    .eq('package_id', packageId);
-  if (assignError) {
+    .eq('package_id', packageId)
+    .eq('status', 'posted')
+    .is('trip_id', null)
+    .eq('origin_city', pkg.origin_city)
+    .eq('destination_city', pkg.destination_city)
+    .select('package_id')
+    .maybeSingle();
+  if (assignError || !assigned) {
     // Restore the slot if updating the package failed so capacity does not leak.
     await admin
       .from('trips')
       .update({ package_slots_remaining: remaining })
       .eq('trip_id', claimed.trip_id)
       .eq('package_slots_remaining', remaining - 1);
-    throw new Error(assignError.message);
+    if (assignError) {throw new Error(assignError.message);}
+    return { assigned: false, reason: 'package_not_assignable' };
   }
 
   await admin.from('package_events').insert({
@@ -636,7 +656,7 @@ async function handlePackageRequest(request: Request, path: string) {
 
     const { data: trip, error: tripErr } = await auth.admin
       .from('trips')
-      .select('trip_id, driver_id, package_slots_remaining, trip_status, allow_packages')
+      .select('trip_id, driver_id, package_slots_remaining, trip_status, allow_packages, origin_city, destination_city')
       .eq('trip_id', parsedBody.data.tripId)
       .maybeSingle();
     if (tripErr) {return json({ error: 'Internal server error' }, 500);}

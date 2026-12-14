@@ -173,6 +173,17 @@ describe('topUpSchema', () => {
   it('accepts valid top-up', () => {
     expect(topUpSchema.safeParse({ amount: 10, paymentMethod: 'card' }).success).toBe(true);
   });
+  it('accepts the JOD 1 minimum and JOD 2,000 maximum', () => {
+    expect(topUpSchema.safeParse({ amount: 1, paymentMethod: 'card' }).success).toBe(true);
+    expect(topUpSchema.safeParse({ amount: 2000, paymentMethod: 'card' }).success).toBe(true);
+  });
+  it('rejects top-ups outside the server limits', () => {
+    expect(topUpSchema.safeParse({ amount: 0.99, paymentMethod: 'card' }).success).toBe(false);
+    expect(topUpSchema.safeParse({ amount: 2000.01, paymentMethod: 'card' }).success).toBe(false);
+  });
+  it('rejects non-JOD top-ups because wallet checkout is JOD-only', () => {
+    expect(topUpSchema.safeParse({ amount: 10, paymentMethod: 'card', currency: 'USD' }).success).toBe(false);
+  });
   it('rejects invalid payment method', () => {
     expect(topUpSchema.safeParse({ amount: 10, paymentMethod: 'crypto' }).success).toBe(false);
   });
@@ -181,6 +192,10 @@ describe('topUpSchema', () => {
 describe('withdrawSchema', () => {
   it('accepts valid withdrawal', () => {
     expect(withdrawSchema.safeParse({ amount: 10, bankAccount: 'JO12345' }).success).toBe(true);
+  });
+  it('rejects withdrawals outside the JOD 1–2,000 request limits', () => {
+    expect(withdrawSchema.safeParse({ amount: 0.99, bankAccount: 'JO12345' }).success).toBe(false);
+    expect(withdrawSchema.safeParse({ amount: 2000.01, bankAccount: 'JO12345' }).success).toBe(false);
   });
 });
 
@@ -195,6 +210,11 @@ describe('transferSchema', () => {
   });
   it('rejects invalid uuid', () => {
     expect(transferSchema.safeParse({ amount: 5, recipientId: 'not-a-uuid' }).success).toBe(false);
+  });
+  it('rejects transfers outside the JOD 1–1,000 request limits', () => {
+    const recipientId = '550e8400-e29b-41d4-a716-446655440000';
+    expect(transferSchema.safeParse({ amount: 0.99, recipientId }).success).toBe(false);
+    expect(transferSchema.safeParse({ amount: 1000.01, recipientId }).success).toBe(false);
   });
 });
 

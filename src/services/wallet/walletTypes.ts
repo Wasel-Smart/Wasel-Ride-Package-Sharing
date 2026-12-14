@@ -90,6 +90,20 @@ export interface WalletTransaction {
   status?: string;
 }
 
+export interface WalletWithdrawalRequest {
+  id: string;
+  amount_jod: number | string;
+  payout_method: string;
+  status: 'pending' | 'approved' | 'rejected' | 'completed' | 'failed';
+  funds_reserved?: boolean;
+  funds_refunded?: boolean;
+  payout_reference?: string | null;
+  operator_note?: string | null;
+  created_at: string;
+  reviewed_at?: string | null;
+  processed_at?: string | null;
+}
+
 export interface WalletSubscription {
   id: string;
   status: string;

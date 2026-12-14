@@ -35,6 +35,7 @@ export default function WaselAuthCallback() {
   const [formError, setFormError] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
   const callbackType = useMemo(() => readCallbackParam('type'), []);
+  const isWelcomeCallback = useMemo(() => readCallbackParam('welcome') === '1', []);
   const returnTo = useMemo(() => normalizeReturnToPath(readCallbackParam('returnTo')), []);
   const callbackError = useMemo(() => {
     // A cancelled social sign-in returns here with error=access_denied and a
@@ -148,6 +149,24 @@ export default function WaselAuthCallback() {
             return;
           }
 
+          if (isWelcomeCallback && eventSession.user.email) {
+            const fullName = String(eventSession.user.user_metadata?.full_name ?? '').trim();
+            // Do not await Supabase work inside its auth-state listener. The
+            // queue call uses the callback session token and runs independently.
+            void import('../services/auth').then(({ queueWelcomeEmail }) =>
+              queueWelcomeEmail({
+                accessToken: eventSession.access_token,
+                userId: eventSession.user.id,
+                email: eventSession.user.email ?? '',
+                fullName,
+              }),
+            ).catch((error: unknown) => {
+              if (import.meta.env?.DEV) {
+                console.warn('[auth.callback] Welcome email could not be queued', error);
+              }
+            });
+          }
+
           if (window.opener && !window.opener.closed) {
             setState('closing');
             setMessage(tx('waselAuthCallback.sign_in_complete_return'));
@@ -193,7 +212,7 @@ export default function WaselAuthCallback() {
       clearTimeout(cleanup.timer);
       cleanup.unsubscribe?.();
     };
-  }, [callbackError, callbackType, navigate, returnTo]);
+  }, [callbackError, callbackType, isWelcomeCallback, navigate, returnTo]);
 
   const handlePasswordUpdate = async () => {
     if (!supabase) {

@@ -237,6 +237,30 @@ describe('RideLifecycleService', () => {
     });
   });
 
+  describe('canRateRide', () => {
+    it('returns the server eligibility result', async () => {
+      const { apiClient } = require('../lib/api');
+      apiClient.get.mockResolvedValueOnce({ data: { canRate: true }, error: null, status: 200 });
+
+      await expect(service.canRateRide('booking / 1')).resolves.toBe(true);
+      expect(apiClient.get).toHaveBeenCalledWith('/ratings/bookings/booking%20%2F%201/eligibility');
+    });
+
+    it('fails closed when the eligibility request is rejected', async () => {
+      const { apiClient } = require('../lib/api');
+      apiClient.get.mockRejectedValueOnce(new Error('Network unavailable'));
+
+      await expect(service.canRateRide('booking-1')).resolves.toBe(false);
+    });
+
+    it('does not request eligibility for an empty booking id', async () => {
+      const { apiClient } = require('../lib/api');
+
+      await expect(service.canRateRide('')).resolves.toBe(false);
+      expect(apiClient.get).not.toHaveBeenCalled();
+    });
+  });
+
   describe('subscribe', () => {
     it('notifies listeners with current state', () => {
       const listener = jest.fn();

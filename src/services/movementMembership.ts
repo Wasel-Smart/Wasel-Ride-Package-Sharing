@@ -139,21 +139,17 @@ async function loadSnapshotFromDB(userId: string): Promise<MovementMembershipSna
 }
 
 /**
- * Writes the snapshot to Supabase (upsert) for the given user.
- * Errors are logged but never thrown — localStorage remains the source of truth
- * for the UI; Supabase is the durable store.
+ * Syncs non-entitlement preferences for the given user.
+ * Credits, tiers, and paid benefits are written only by verified server workflows.
  */
 async function saveSnapshotToDB(userId: string, snapshot: MovementMembershipSnapshot): Promise<void> {
   if (!supabase || !userId) { return; }
   try {
     await supabase.from('movement_membership').upsert({
       user_id: userId,
-      plus_active: snapshot.plusActive,
       commuter_pass_route_id: snapshot.commuterPassRouteId,
-      movement_credits: snapshot.movementCredits,
       streak_days: snapshot.streakDays,
       daily_route_id: snapshot.dailyRouteId,
-      loyalty_tier: snapshot.loyaltyTier,
       last_activity_date: snapshot.lastActivityDate,
     }, { onConflict: 'user_id' });
   } catch (err) {
@@ -194,16 +190,6 @@ export function getMovementMembershipSnapshot() {
       ? getCorridorOpportunityById(snapshot.commuterPassRouteId)
       : null,
   };
-}
-
-export function activateWaselPlus(userId?: string | null) {
-  const current = readSnapshot();
-  const next = {
-    ...current,
-    plusActive: true,
-    loyaltyTier: resolveTier(current.movementCredits),
-  };
-  return writeSnapshotWithSync(next, userId);
 }
 
 export function setWaselPlusActive(active: boolean, userId?: string | null) {
@@ -296,7 +282,7 @@ export async function redeemReferralCode(
   if (!supabase) { throw new Error('Referral redemption requires a Supabase connection.'); }
   // Normalize code
   const code = referralCode.trim().toUpperCase();
-  if (!/^WSL-[A-Z0-9]{8}$/.test(code)) {
+  if (!/^WSL-[A-F0-9]{8}$/.test(code)) {
     throw new Error('Invalid referral code format. Codes look like WSL-XXXXXXXX.');
   }
   const { error } = await supabase.rpc('redeem_referral_code', {
@@ -310,7 +296,6 @@ export async function redeemReferralCode(
   recordMovementActivity('referral_unlocked', null, DEFAULT_POINTS.referral_unlocked);
   return { creditsAwarded: DEFAULT_POINTS.referral_unlocked, referrerCode: code };
 }
-
 // ── Credit expiry ─────────────────────────────────────────────────────────────
 
 /**

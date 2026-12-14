@@ -6,6 +6,11 @@ import { Linking } from 'react-native';
 import { apiClient } from '../lib/api';
 import { mobileAuth } from './auth';
 
+function createIdempotencyKey(): string {
+  return globalThis.crypto?.randomUUID?.()
+    ?? `wd_${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`;
+}
+
 export interface WalletBalance {
   available: number;
   pending: number;
@@ -52,10 +57,24 @@ export interface SendMoneyResult {
 
 export interface WithdrawResult {
   success: boolean;
+  requestId?: string;
   error?: string;
 }
 
-const MIN_TOPUP_AMOUNT = 10;
+export interface WalletWithdrawalRequest {
+  id: string;
+  amountJod: number;
+  method: string;
+  status: 'pending' | 'approved' | 'rejected' | 'completed' | 'failed';
+  fundsReserved: boolean;
+  fundsRefunded: boolean;
+  payoutReference?: string | null;
+  note?: string | null;
+  createdAt: string;
+  processedAt?: string | null;
+}
+
+const MIN_TOPUP_AMOUNT = 1;
 const MAX_TOPUP_AMOUNT = 2000;
 const MIN_WITHDRAW_AMOUNT = 1;
 const MAX_WITHDRAW_AMOUNT = 2000;
@@ -122,8 +141,14 @@ class PaymentService {
     }
   }
 
-  async addFunds(userId: string, amount: number, _currency: string, paymentMethod: 'stripe' | 'cliq' = 'stripe'): Promise<PaymentResult> {
+  async addFunds(userId: string, amount: number, currency: string, paymentMethod: 'stripe' | 'cliq' = 'stripe'): Promise<PaymentResult> {
     try {
+      if (currency.trim().toUpperCase() !== 'JOD') {
+        return { success: false, error: 'Wallet top-ups are only supported in JOD' };
+      }
+      if (!Number.isFinite(amount)) {
+        return { success: false, error: 'Amount must be a valid number' };
+      }
       if (amount < MIN_TOPUP_AMOUNT || amount > MAX_TOPUP_AMOUNT) {
         return { success: false, error: `Amount must be between ${MIN_TOPUP_AMOUNT} and ${MAX_TOPUP_AMOUNT} JOD` };
       }
@@ -162,6 +187,9 @@ class PaymentService {
 
   async withdrawFunds(userId: string, amount: number, bankAccount: string, method = 'bank_transfer', pin?: string): Promise<WithdrawResult> {
     try {
+      if (!Number.isFinite(amount)) {
+        return { success: false, error: 'Amount must be a valid number' };
+      }
       if (amount <= 0) {
         return { success: false, error: 'Amount must be greater than zero' };
       }
@@ -172,15 +200,16 @@ class PaymentService {
         return { success: false, error: 'Bank account is required' };
       }
 
-      const response = await apiClient.post(
+      const idempotencyKey = createIdempotencyKey();
+      const response = await apiClient.post<{ withdrawalRequest?: { id?: string } }>(
         getWalletPath(userId, '/withdraw'),
-        { amount, bankAccount, method, ...(pin ? { pin } : {}) },
+        { amount, bankAccount, method, idempotencyKey, ...(pin ? { pin } : {}) },
       );
 
       if (response.error) {
         return { success: false, error: response.error };
       }
-      return { success: true };
+      return { success: true, requestId: response.data?.withdrawalRequest?.id };
     } catch (error) {
       console.error('[PaymentService] Withdraw error:', error);
       return { success: false, error: getErrorMessage(error) };
@@ -189,6 +218,9 @@ class PaymentService {
 
   async sendMoney(userId: string, recipientId: string, amount: number, note?: string, pin?: string): Promise<SendMoneyResult> {
     try {
+      if (!Number.isFinite(amount)) {
+        return { success: false, error: 'Amount must be a valid number' };
+      }
       if (!recipientId) {
         return { success: false, error: 'Recipient ID is required' };
       }
@@ -204,7 +236,7 @@ class PaymentService {
 
       const response = await apiClient.post<{ success?: boolean; note?: string } & Record<string, unknown>>(
         getWalletPath(userId, '/send'),
-        { recipientId, amount, note, ...(pin ? { pin } : {}) },
+        { recipientId, amount, note, idempotencyKey: createIdempotencyKey(), ...(pin ? { pin } : {}) },
       );
 
       if (response.error) {
@@ -299,6 +331,29 @@ class PaymentService {
       }));
     } catch {
       return [];
+    }
+  }
+
+  async getWithdrawalRequests(userId: string, page = 1, limit = 20): Promise<WalletWithdrawalRequest[] | null> {
+    try {
+      const response = await apiClient.get<{ requests?: Array<Record<string, unknown>> }>(
+        getWalletPath(userId, `/withdrawals?page=${page}&limit=${limit}`),
+      );
+      if (response.error || !response.data) return null;
+      return (Array.isArray(response.data.requests) ? response.data.requests : []).map(row => ({
+        id: String(row.id ?? ''),
+        amountJod: Number(row.amount_jod ?? 0),
+        method: String(row.payout_method ?? 'bank_transfer'),
+        status: String(row.status ?? 'pending') as WalletWithdrawalRequest['status'],
+        fundsReserved: Boolean(row.funds_reserved),
+        fundsRefunded: Boolean(row.funds_refunded),
+        payoutReference: row.payout_reference == null ? null : String(row.payout_reference),
+        note: row.operator_note == null ? null : String(row.operator_note),
+        createdAt: String(row.created_at ?? new Date().toISOString()),
+        processedAt: row.processed_at == null ? null : String(row.processed_at),
+      }));
+    } catch {
+      return null;
     }
   }
 

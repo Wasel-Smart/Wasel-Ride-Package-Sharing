@@ -194,7 +194,7 @@ export function AnimatedTabBar({
   );
 }
 
-import { touch } from '../../../packages/shared/src/design-tokens';
+import { touch } from '@wasel/shared/design-tokens';
 
 const styles = StyleSheet.create({
   tabBar: {

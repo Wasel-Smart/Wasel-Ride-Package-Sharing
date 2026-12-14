@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { offlineService } from '../services/offline';
 import { colors, spacing, typography } from '../theme';
 import { usePulse, FadeInView } from '../animations';
-import { touch } from '../../../packages/shared/src/design-tokens';
+import { touch } from '@wasel/shared/design-tokens';
 
 /**
  * Offline state for components.

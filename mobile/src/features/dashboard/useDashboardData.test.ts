@@ -43,15 +43,15 @@ describe('useDashboardData', () => {
     mockGet.mockResolvedValue({ data: {} });
   });
 
-  it('makes no network calls while offline', () => {
-    renderHook(() => useDashboardData(false));
+  it('makes no network calls while offline', async () => {
+    await renderHook(() => useDashboardData(false));
     expect(mockSearchTrips).not.toHaveBeenCalled();
     expect(mockGet).not.toHaveBeenCalled();
   });
 
   it('loads the live trip and derives corridor state', async () => {
     mockSearchTrips.mockResolvedValue([{ seats: 2, price: 25 }]);
-    const { result } = renderHook(() => useDashboardData(true));
+    const { result } = await renderHook(() => useDashboardData(true));
     await waitFor(() => expect(result.current.corridor.seatsAvailable).toBe(2));
     expect(result.current.corridor.pricePerSeatJod).toBe(25);
     expect(result.current.corridor.highDemand).toBe(true);
@@ -63,7 +63,7 @@ describe('useDashboardData', () => {
         ? { data: { notifications: [{ read: false }, { is_read: false }, { read: true }, { is_read: true }] } }
         : { data: { corridors: [{}, {}, {}, {}, {}] } },
     );
-    const { result } = renderHook(() => useDashboardData(true));
+    const { result } = await renderHook(() => useDashboardData(true));
     // sample value in dev is 3, so waiting for 2 proves the real count was applied
     await waitFor(() => expect(result.current.metrics.unreadNotifications).toBe(2));
     expect(result.current.metrics.pressureLane?.corridors).toBe(5);
@@ -73,14 +73,14 @@ describe('useDashboardData', () => {
     mockGet.mockImplementation(async (path: string) =>
       path === 'notifications' ? { data: { notifications: [{ read: true }] } } : { data: {} },
     );
-    const { result } = renderHook(() => useDashboardData(true));
+    const { result } = await renderHook(() => useDashboardData(true));
     await waitFor(() => expect(result.current.metrics.unreadNotifications).toBe(0));
   });
 
   it('survives failing endpoints without throwing', async () => {
     mockSearchTrips.mockRejectedValue(new Error('down'));
     mockGet.mockRejectedValue(new Error('down'));
-    const { result } = renderHook(() => useDashboardData(true));
+    const { result } = await renderHook(() => useDashboardData(true));
     await act(async () => {
       await Promise.resolve();
     });

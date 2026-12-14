@@ -88,6 +88,8 @@ export function WalletDashboard() {
     topUpAmount,
     topUpMethod,
     walletData,
+    withdrawalRequests,
+    withdrawalHistoryUnavailable,
     walletCapabilities,
     walletError,
     walletSubtitle,
@@ -334,6 +336,33 @@ export function WalletDashboard() {
             </TabsContent>
 
             <TabsContent value="transactions" className="mt-4">
+              <Card className="mb-4 rounded-xl">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm">{isRTL ? 'طلبات السحب' : 'Withdrawal requests'}</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {withdrawalHistoryUnavailable ? (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      {isRTL ? 'حالة طلبات السحب غير متاحة حالياً. حاول التحديث لاحقاً.' : 'Withdrawal request status is unavailable right now. Refresh and try again.'}
+                    </p>
+                  ) : withdrawalRequests.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">{isRTL ? 'لا توجد طلبات سحب.' : 'No withdrawal requests yet.'}</p>
+                  ) : withdrawalRequests.map(request => (
+                    <div key={request.id} className="flex flex-wrap items-start justify-between gap-3 border-b pb-3 last:border-0 last:pb-0">
+                      <div>
+                        <p className="font-medium">{Number(request.amount_jod).toFixed(2)} {jodLabel}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {new Date(request.created_at).toLocaleString(isRTL ? 'ar-JO' : 'en-GB')} · {request.payout_method.replaceAll('_', ' ')}
+                        </p>
+                        {request.payout_reference && <p className="mt-1 text-xs text-muted-foreground">{isRTL ? 'مرجع الدفع:' : 'Payout reference:'} {request.payout_reference}</p>}
+                        {request.operator_note && <p className="mt-1 text-xs text-muted-foreground">{request.operator_note}</p>}
+                        {request.funds_reserved === false && ['pending', 'approved'].includes(request.status) && <p className="mt-1 text-xs font-medium text-amber-600">{isRTL ? 'طلب سحب قديم ينتظر مراجعة الفريق المالي.' : 'Older withdrawal request awaits finance reconciliation.'}</p>}
+                      </div>
+                      <Badge variant="outline">{{pending: isRTL ? 'قيد المراجعة' : 'Pending review', approved: isRTL ? 'تمت الموافقة' : 'Approved', rejected: isRTL ? 'مرفوض ومسترد' : 'Rejected and refunded', completed: isRTL ? 'تم الدفع' : 'Paid', failed: isRTL ? 'فشل الدفع وتم الاسترداد' : 'Failed and refunded'}[request.status]}</Badge>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
               <Card className="rounded-xl">
                 <CardContent className="pt-4">
                   {/* Transaction search */}

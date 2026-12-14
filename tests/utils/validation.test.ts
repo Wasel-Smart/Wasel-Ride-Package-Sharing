@@ -209,8 +209,16 @@ describe('topUpSchema', () => {
     expect(isValid(topUpSchema, { amount: -10, paymentMethod: 'card' })).toBe(false);
   });
 
-  it('rejects amount > 500', () => {
-    expect(isValid(topUpSchema, { amount: 501, paymentMethod: 'card' })).toBe(false);
+  it('accepts the shared maximum top-up amount', () => {
+    expect(isValid(topUpSchema, { amount: 2000, paymentMethod: 'card' })).toBe(true);
+  });
+
+  it('rejects amount above the shared maximum', () => {
+    expect(isValid(topUpSchema, { amount: 2000.01, paymentMethod: 'card' })).toBe(false);
+  });
+
+  it('rejects top-ups below the shared minimum', () => {
+    expect(isValid(topUpSchema, { amount: 0.99, paymentMethod: 'card' })).toBe(false);
   });
 
   it('rejects unknown payment method', () => {
@@ -232,8 +240,14 @@ describe('transferSchema', () => {
     expect(isValid(transferSchema, valid)).toBe(true);
   });
 
-  it('rejects amount > 200', () => {
-    expect(isValid(transferSchema, { ...valid, amount: 201 })).toBe(false);
+  it('accepts the JOD 1 minimum and JOD 1,000 maximum', () => {
+    expect(isValid(transferSchema, { ...valid, amount: 1 })).toBe(true);
+    expect(isValid(transferSchema, { ...valid, amount: 1000 })).toBe(true);
+  });
+
+  it('rejects transfers outside the backend limits', () => {
+    expect(isValid(transferSchema, { ...valid, amount: 0.99 })).toBe(false);
+    expect(isValid(transferSchema, { ...valid, amount: 1000.01 })).toBe(false);
   });
 
   it('rejects an empty recipient phone', () => {

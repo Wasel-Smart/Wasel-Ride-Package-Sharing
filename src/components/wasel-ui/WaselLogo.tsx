@@ -1,5 +1,4 @@
-import { useSyncExternalStore } from 'react';
-import type { CSSProperties } from 'react';
+import { useSyncExternalStore, type CSSProperties } from 'react';
 import { C } from '@/utils/wasel-ds';
 
 /** Tracks <html data-theme> so the wordmark stays legible when the user switches theme. */

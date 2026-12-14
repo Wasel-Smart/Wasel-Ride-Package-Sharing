@@ -18,6 +18,8 @@ import {
   handleAdminListDisputes,
   handleAdminResolveDispute,
   handleAdminDashboardMetrics,
+  handleAdminListWalletWithdrawals,
+  handleAdminTransitionWalletWithdrawal,
 } from './_handlers/admin.ts';
 // Every handler module is imported for its named bindings further down; the
 // bare side-effect imports that used to sit here never registered anything and
@@ -611,6 +613,18 @@ const ROUTES: RouteDescriptor[] = [
     methods: [ 'GET' ],
     test: ( path ) => path === '/admin/dashboard/metrics',
     handle: ( request ) => handleAdminDashboardMetrics( request ),
+  },
+  {
+    id: 'admin-wallet-withdrawals',
+    methods: [ 'GET' ],
+    test: ( path ) => path === '/admin/withdrawals',
+    handle: ( request ) => handleAdminListWalletWithdrawals( request ),
+  },
+  {
+    id: 'admin-wallet-withdrawal-transition',
+    methods: [ 'PATCH' ],
+    test: ( path ) => /^\/admin\/withdrawals\/[^/]+\/status$/.test( path ),
+    handle: ( request, path ) => handleAdminTransitionWalletWithdrawal( request, decodeURIComponent( path.split( '/' )[ 3 ] ) ),
   },
   {
     id: 'auth-hook-send-sms',

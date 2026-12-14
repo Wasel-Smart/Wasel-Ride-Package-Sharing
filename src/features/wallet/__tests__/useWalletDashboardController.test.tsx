@@ -195,6 +195,20 @@ describe( 'useWalletDashboardController', () => {
       expect( walletApiMocks.topUp ).not.toHaveBeenCalled();
     } );
 
+    it.each( [ 'NaN', 'Infinity', '0.99', '2000.01' ] )(
+      'rejects out-of-range or non-finite amount %s before calling the API',
+      async amount => {
+        const { result } = renderController();
+        await waitFor( () => expect( result.current.loading ).toBe( false ) );
+
+        act( () => result.current.setTopUpAmount( amount ) );
+        await act( async () => { await result.current.handleTopUp(); } );
+
+        expect( toastMock.error ).toHaveBeenCalledWith( 'Enter a valid amount' );
+        expect( walletApiMocks.topUp ).not.toHaveBeenCalled();
+      },
+    );
+
     it( 'redirects to checkout and does NOT refetch the wallet when a checkoutUrl is returned', async () => {
       const assignSpy = vi.spyOn( walletLocation, 'assign' ).mockImplementation( () => { } );
       walletApiMocks.topUp.mockResolvedValue( { payment: { checkoutUrl: 'https://checkout.example/abc' } } );

@@ -6,6 +6,7 @@ import {
 } from './backendWorkflow';
 import { getAuthCallbackUrl, resolveAuthRedirectOrigin } from '../utils/env';
 import { isUsingLegacySupabaseKey, supabase } from '../utils/supabase/client';
+import { renderTemplate } from '../utils/wasel-email-templates';
 
 // Shapes that must never reach the UI, even when the upstream error text is
 // passed through verbatim instead of being replaced by a fixed message.
@@ -18,6 +19,34 @@ const AUTH_ERROR_SECRET_PATTERNS: Array<[RegExp, string]> = [
 ];
 
 const AUTH_ERROR_MAX_LENGTH = 200;
+
+export async function queueWelcomeEmail(input: {
+  accessToken: string;
+  userId: string;
+  email: string;
+  fullName?: string | null;
+}): Promise<void> {
+  if (!input.accessToken || !input.userId || !input.email) {return;}
+
+  const greetingName = input.fullName?.trim() || input.email.split('@')[0] || 'there';
+  const welcome = renderTemplate('welcome', { userName: greetingName });
+  await requestEdgeJson({
+    path: '/v1/communications/deliver',
+    method: 'POST',
+    authMode: 'required',
+    context: { token: input.accessToken, userId: input.userId },
+    body: {
+      deliveries: [{
+        channel: 'email',
+        subject: welcome.subject,
+        body: welcome.text,
+        idempotencyKey: `welcome:${input.userId}`,
+      }],
+    },
+    operation: 'Queue welcome email',
+    retries: 0,
+  });
+}
 
 /**
  * Make an upstream error string safe to render in the sign-in banner.
@@ -290,10 +319,12 @@ export const authAPI = {
   }) {
     const { email, password, firstName, lastName, phone, returnTo } = input;
     const client = await requireSupabase();
-    const redirectTo = getAuthCallbackUrl(
-      resolveAuthRedirectOrigin(),
-      returnTo ? { returnTo } : undefined,
-    );
+    const redirectTo = getAuthCallbackUrl(resolveAuthRedirectOrigin(), {
+      ...(returnTo ? { returnTo } : {}),
+      // This survives the confirmation email round trip, including when the
+      // user opens the link on a different device from the signup session.
+      welcome: '1',
+    });
 
     const { data, error } = await client.auth.signUp({
       email,
@@ -317,6 +348,30 @@ export const authAPI = {
     // "check your inbox" forever. Surface it as an explicit error instead.
     if (data?.user?.identities?.length === 0) {
       throw new Error('This email is already registered.');
+    }
+
+    // Queue the welcome message through the authenticated communications
+    // endpoint. That endpoint pins the destination to the caller's own email
+    // and deduplicates the stable key, so a repeated signup response cannot
+    // turn this into a general-purpose mail relay or send duplicate welcomes.
+    // With email confirmation enabled Supabase returns no session here; the
+    // callback page queues the welcome after confirmation establishes a session.
+    if (data?.session?.access_token && data.user?.id && data.user.email) {
+      try {
+        await queueWelcomeEmail({
+          accessToken: data.session.access_token,
+          userId: data.user.id,
+          email: data.user.email,
+          fullName: `${firstName} ${lastName}`,
+        });
+      } catch (welcomeError) {
+        // Account creation must not be rolled back when the non-critical
+        // welcome message is temporarily unavailable. The failure remains
+        // visible to development diagnostics without exposing addresses.
+        if (import.meta.env?.DEV) {
+          console.warn('[auth.signUp] Welcome email could not be queued', welcomeError);
+        }
+      }
     }
 
     return data;

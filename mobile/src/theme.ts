@@ -17,7 +17,7 @@ import {
   typography as sharedTypography,
   motion,
   touch,
-} from '../../packages/shared/src/design-tokens';
+} from '@wasel/shared/design-tokens';
 import { neon } from './styles/neon';
 
 // Re-export unified tokens so existing imports from '../theme' keep working.

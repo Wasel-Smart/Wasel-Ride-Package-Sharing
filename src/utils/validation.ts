@@ -211,15 +211,15 @@ export type ChangePasswordFields = z.infer<typeof changePasswordSchema>;
 export const topUpSchema = z.object({
   amount: z
     .number({ message: 'Amount is required' })
-    .positive('Amount must be positive')
-    .max(500, 'Maximum top-up is JOD 500 per transaction'),
+    .min(1, 'Minimum top-up is JOD 1')
+    .max(2000, 'Maximum top-up is JOD 2,000 per transaction'),
   paymentMethod: z.enum(['card', 'cliq', 'cash_agent']).default('card'),
 });
 export type TopUpFields = z.infer<typeof topUpSchema>;
 
 export const transferSchema = z.object({
   recipientPhone: phoneField.pipe(z.string().min(1, 'Recipient phone is required')),
-  amount: z.number().positive('Amount must be positive').max(200, 'Maximum transfer is JOD 200'),
+  amount: z.number().min(1, 'Minimum transfer is JOD 1').max(1000, 'Maximum transfer is JOD 1,000'),
   note: z.string().max(100).optional(),
 });
 export type TransferFields = z.infer<typeof transferSchema>;

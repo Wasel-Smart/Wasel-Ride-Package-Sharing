@@ -26,7 +26,7 @@ Deno.env.set( 'SUPABASE_URL', 'https://example.supabase.co' );
 Deno.env.set( 'SUPABASE_SERVICE_ROLE_KEY', 'test-service-role-key' );
 Deno.env.set( 'CLIQ_CHECKOUT_URL_TEMPLATE', 'https://cliq.test/pay?tx={transactionId}&amount={amount}' );
 
-const { isPaymentMethod, handleWalletTopUp } = await import( '../make-server-0b1f4071/_handlers/wallet.ts' );
+const { isPaymentMethod, handleWalletTopUp, walletAmountRangeError } = await import( '../make-server-0b1f4071/_handlers/wallet.ts' );
 import type { TopUpProviderDeps } from '../make-server-0b1f4071/_handlers/wallet.ts';
 import type { AuthResult } from '../make-server-0b1f4071/_handlers/shared.ts';
 
@@ -57,6 +57,21 @@ Deno.test( 'isPaymentMethod: narrows type to PaymentMethod union', () => {
   if ( !isPaymentMethod( value ) ) {throw new Error( 'should narrow' );}
   const _narrowed: 'cliq' | 'stripe' = value;
   assertEquals( _narrowed, 'stripe' );
+} );
+
+Deno.test( 'walletAmountRangeError: applies the shared JOD bounds to top-up, withdrawal, and transfer', () => {
+  const policies = [
+    { minimum: 1, maximum: 2000 },
+    { minimum: 1, maximum: 2000 },
+    { minimum: 1, maximum: 1000 },
+  ];
+  for ( const policy of policies ) {
+    assertEquals( walletAmountRangeError( policy.minimum, policy.minimum, policy.maximum ), null );
+    assertEquals( walletAmountRangeError( policy.maximum, policy.minimum, policy.maximum ), null );
+    assertEquals( walletAmountRangeError( policy.minimum - 0.01, policy.minimum, policy.maximum ), 'below-minimum' );
+    assertEquals( walletAmountRangeError( policy.maximum + 0.01, policy.minimum, policy.maximum ), 'above-maximum' );
+  }
+  assertEquals( walletAmountRangeError( Number.NaN, 1, 2000 ), 'invalid' );
 } );
 
 // ── Shared test infrastructure ────────────────────────────────────────────────
@@ -173,6 +188,22 @@ Deno.test( 'handleWalletTopUp: invalid paymentMethod returns 400, no provider ca
   assertEquals( spies.stripeCallCount, 0 );
   assertEquals( spies.cliqCallCount, 0 );
   assertEquals( spies.pendingTxCreated, false );
+} );
+
+Deno.test( 'handleWalletTopUp: enforces the 1–2000 JOD range before creating a transaction', async () => {
+  for ( const amount of [ 0.99, 2000.01 ] ) {
+    const USER_ID = 'user-1';
+    const spies: Spies = { pendingTxCreated: false, stripeCallCount: 0, cliqCallCount: 0 };
+    const admin = makeAdminStub( USER_ID, spies );
+    const deps = makeProviderDeps( spies, admin, USER_ID );
+
+    const res = await handleWalletTopUp( makeRequest( { paymentMethod: 'stripe', amount } ), USER_ID, deps );
+
+    assertEquals( res.status, 400 );
+    assertEquals( spies.stripeCallCount, 0 );
+    assertEquals( spies.cliqCallCount, 0 );
+    assertEquals( spies.pendingTxCreated, false );
+  }
 } );
 
 // ── 3. Routing: 'stripe' → Stripe only, 'cliq' → CliQ only ──────────────────

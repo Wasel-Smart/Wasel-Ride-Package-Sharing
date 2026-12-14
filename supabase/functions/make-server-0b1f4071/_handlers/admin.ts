@@ -4,6 +4,7 @@ import {
   enforcePermission,
   ensureRuntimeAdminAccess,
   getAdminClient,
+  requireAal2Token,
   type AdminClient,
   type CanonicalUserRow,
 } from './shared.ts';
@@ -285,6 +286,122 @@ export async function handleAdminDashboardMetrics ( request: Request ) {
       activeUsers: toCount ( users.count ),
     },
   } );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Wallet withdrawals — payments:payout, with AAL2 on every finance action
+// ─────────────────────────────────────────────────────────────────────────────
+
+const WITHDRAWAL_COLUMNS =
+  'id, user_id, amount_jod, payout_method, bank_account, status, funds_reserved, funds_refunded, reviewed_by, reviewed_at, processed_by, processed_at, payout_reference, operator_note, created_at, updated_at';
+
+async function attachWithdrawalEvents (
+  admin: AdminClient,
+  requests: Array<Record<string, unknown>>,
+): Promise<Array<Record<string, unknown>> | null> {
+  if ( requests.length === 0 ) {return requests;}
+  const ids = requests.map( request => String( request.id ) );
+  const { data: events, error } = await admin
+    .from( 'withdrawal_request_events' )
+    .select( 'withdrawal_request_id, event_type, from_status, to_status, note, created_at, actor_user_id' )
+    .in( 'withdrawal_request_id', ids )
+    .order( 'created_at', { ascending: true } );
+  if ( error ) {
+    console.error( '[admin.withdrawals] event history load failed', error.message );
+    return null;
+  }
+  const grouped = new Map<string, Array<Record<string, unknown>>>();
+  for ( const event of events ?? [] ) {
+    const requestId = String( event.withdrawal_request_id );
+    const list = grouped.get( requestId ) ?? [];
+    list.push( event );
+    grouped.set( requestId, list );
+  }
+  return requests.map( request => ({ ...request, events: grouped.get( String( request.id ) ) ?? [] }));
+}
+
+export async function handleAdminListWalletWithdrawals ( request: Request ) {
+  const auth = await authorize( request, 'payments:payout' );
+  if ( 'error' in auth ) {return auth.error;}
+  const aalError = await requireAal2Token( request, auth.admin );
+  if ( aalError ) {return aalError;}
+
+  const url = new URL( request.url );
+  const { page, limit, from, to } = parsePagination( url );
+  const status = url.searchParams.get( 'status' );
+  const validStatuses = new Set( [ 'pending', 'approved', 'rejected', 'completed', 'failed' ] );
+  if ( status && !validStatuses.has( status ) ) {return json( { error: 'Invalid withdrawal status filter.' }, 400 );}
+
+  let query = auth.admin
+    .from( 'withdrawal_requests' )
+    .select( WITHDRAWAL_COLUMNS, { count: 'exact' } )
+    .order( 'created_at', { ascending: false } )
+    .range( from, to );
+  if ( status ) {query = query.eq( 'status', status );}
+  const { data, error, count } = await query;
+  if ( error ) {return json( { error: 'Unable to load withdrawal requests.' }, 500 );}
+  const withEvents = await attachWithdrawalEvents( auth.admin, ( data ?? [] ) as unknown as Array<Record<string, unknown>> );
+  if ( !withEvents ) {return json( { error: 'Unable to load withdrawal audit history.' }, 500 );}
+  return json( { data: withEvents, meta: { total: toCount( count ), page, limit } } );
+}
+
+export async function handleAdminTransitionWalletWithdrawal ( request: Request, requestId: string ) {
+  const auth = await authorize( request, 'payments:payout' );
+  if ( 'error' in auth ) {return auth.error;}
+  const aalError = await requireAal2Token( request, auth.admin );
+  if ( aalError ) {return aalError;}
+  if ( !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test( requestId ) ) {
+    return json( { error: 'Invalid withdrawal request ID.' }, 400 );
+  }
+
+  const body = await readJsonBody( request );
+  if ( body instanceof Response ) {return body;}
+  const nextStatus = String( body.status ?? '' );
+  if ( ![ 'approved', 'rejected', 'completed', 'failed' ].includes( nextStatus ) ) {
+    return json( { error: 'Unsupported withdrawal status transition.' }, 400 );
+  }
+  const note = String( body.note ?? '' ).trim();
+  const payoutReference = String( body.payoutReference ?? '' ).trim();
+  if ( note.length > 500 ) {return json( { error: 'Operator note must be 500 characters or fewer.' }, 400 );}
+  if ( payoutReference.length > 120 || ( nextStatus === 'completed' && !payoutReference ) ) {
+    return json( { error: 'A payout reference of 120 characters or fewer is required to complete a withdrawal.' }, 400 );
+  }
+  if ( [ 'rejected', 'failed' ].includes( nextStatus ) && !note ) {
+    return json( { error: 'A reason is required when rejecting or refunding a payout.' }, 400 );
+  }
+
+  const { data: transition, error: transitionError } = await auth.admin.rpc( 'app_transition_wallet_withdrawal_request', {
+    p_request_id: requestId,
+    p_actor_user_id: auth.canonicalUser.id,
+    p_next_status: nextStatus,
+    p_note: note || null,
+    p_payout_reference: payoutReference || null,
+  } );
+  if ( transitionError ) {
+    const message = String( transitionError.message ?? '' ).toLowerCase();
+    if ( message.includes( 'not found' ) ) {return json( { error: 'Withdrawal request not found.' }, 404 );}
+    if ( message.includes( 'invalid withdrawal state transition' ) ) {
+      return json( { error: 'This withdrawal request has already moved to another state.' }, 409 );
+    }
+    if ( message.includes( 'insufficient wallet balance to reserve legacy withdrawal' ) || message.includes( 'withdrawal funds were not reserved' ) ) {
+      return json( { error: 'This legacy request needs finance reconciliation before a payout can be sent.' }, 409 );
+    }
+    if ( message.includes( 'invalid withdrawal transition' ) || message.includes( 'note is too long' ) || message.includes( 'payout reference' ) || message.includes( 'reason is required' ) ) {
+      return json( { error: 'The requested withdrawal update is invalid.' }, 400 );
+    }
+    console.error( '[admin.withdrawals] state transition failed', transitionError.message );
+    return json( { error: 'Unable to update the withdrawal request.' }, 500 );
+  }
+  const transitionRow = Array.isArray( transition ) ? transition[ 0 ] : transition;
+  const { data, error } = await auth.admin
+    .from( 'withdrawal_requests' )
+    .select( WITHDRAWAL_COLUMNS )
+    .eq( 'id', requestId )
+    .single();
+  if ( error || !data ) {return json( { error: 'Withdrawal changed, but its updated record could not be loaded.' }, 500 );}
+  const withEvents = await attachWithdrawalEvents( auth.admin, [ data as unknown as Record<string, unknown> ] );
+  if ( !withEvents ) {return json( { error: 'Withdrawal changed, but its audit history could not be loaded.' }, 500 );}
+  return json( { data: withEvents[ 0 ], replayed: Boolean( transitionRow?.replayed ) } );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

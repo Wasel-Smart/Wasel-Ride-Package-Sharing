@@ -57,7 +57,7 @@ test( 'auth page renders email and password fields @smoke', async ( { page } ) =
 test( 'submitting empty auth form shows validation feedback', async ( { page } ) => {
   await page.goto( '/app/auth' );
   await page.getByRole( 'button', { name: /submit sign in/i } ).click();
-  await expect( page.getByText( /please enter/i ).first() ).toBeVisible();
+  await expect( page.getByText( /email is required/i ) ).toBeVisible();
 } );
 
 test( 'register tab renders create account button', async ( { page } ) => {

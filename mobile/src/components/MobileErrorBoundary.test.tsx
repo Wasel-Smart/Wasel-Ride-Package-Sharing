@@ -1,5 +1,5 @@
-import React from 'react';
 import { render } from '@testing-library/react-native';
+import { Text as NativeText } from 'react-native';
 import { MobileErrorBoundary } from '../components/MobileErrorBoundary';
 
 const originalConsoleError = console.error;
@@ -17,38 +17,38 @@ describe('MobileErrorBoundary', () => {
     process.env.NODE_ENV = originalDev;
   });
 
-  it('renders children when there is no error', () => {
-    const { toJSON } = render(
+  it('renders children when there is no error', async () => {
+    const { toJSON } = await render(
       <MobileErrorBoundary>
-        <React.Fragment>Child content</React.Fragment>
+        <NativeText>Child content</NativeText>
       </MobileErrorBoundary>,
     );
     expect(JSON.stringify(toJSON())).toContain('Child content');
   });
 
-  it('renders custom fallback when provided', () => {
-    const { toJSON } = render(
-      <MobileErrorBoundary fallback={<React.Fragment>Custom fallback</React.Fragment>}>
-        <React.Fragment>Child content</React.Fragment>
+  it('renders custom fallback when provided', async () => {
+    const { toJSON } = await render(
+      <MobileErrorBoundary fallback={<NativeText>Custom fallback</NativeText>}>
+        <NativeText>Child content</NativeText>
       </MobileErrorBoundary>,
     );
     expect(JSON.stringify(toJSON())).toContain('Child content');
   });
 
-  it('calls onError callback when provided', () => {
+  it('calls onError callback when provided', async () => {
     const onError = jest.fn();
-    render(
+    await render(
       <MobileErrorBoundary onError={onError}>
-        <React.Fragment>Child content</React.Fragment>
+        <NativeText>Child content</NativeText>
       </MobileErrorBoundary>,
     );
     expect(onError).not.toHaveBeenCalled();
   });
 
-  it('renders retry and support buttons in normal state', () => {
-    const { toJSON } = render(
+  it('renders retry and support buttons in normal state', async () => {
+    const { toJSON } = await render(
       <MobileErrorBoundary>
-        <React.Fragment>Child content</React.Fragment>
+        <NativeText>Child content</NativeText>
       </MobileErrorBoundary>,
     );
     expect(JSON.stringify(toJSON())).toContain('Child content');

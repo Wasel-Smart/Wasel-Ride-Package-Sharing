@@ -18,6 +18,11 @@ describe('routeFallback copy', () => {
     }
   });
 
+  it('provides a generic localized message for unexpected route failures', () => {
+    expect(routeFallback.en.routeFallback_error_default_message).toBe('This page could not be loaded.');
+    expect(routeFallback.ar.routeFallback_error_default_message).toBe('تعذر تحميل هذه الصفحة.');
+  });
+
   it('Arabic values are actually Arabic (no untranslated English copy)', () => {
     const arabic = /[\u0600-\u06FF]/;
     for (const [key, value] of Object.entries(routeFallback.ar)) {

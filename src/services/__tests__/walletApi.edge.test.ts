@@ -80,7 +80,7 @@ function makeWallet ( overrides: Partial<WalletData> = {} ): WalletData {
 describe( 'walletApi — edge transport configured', () => {
   beforeEach( () => {
     vi.clearAllMocks();
-    getConfigMock.mockReturnValue( { allowDirectSupabaseFallback: false } );
+    getConfigMock.mockReturnValue( { allowDirectSupabaseFallback: false, enableWaselPlusCheckout: true } );
   } );
 
   describe( 'getWalletCapabilities', () => {
@@ -162,14 +162,14 @@ describe( 'walletApi — edge transport configured', () => {
     it( 'converts a connectivity error into a friendly billing-configuration message', async () => {
       requestEdgeJsonMock.mockRejectedValue( new MockBackendRequestError( 'not found', 404 ) );
 
-      await expect( walletApi.subscribe( 'user-123', 'Wasel Plus', 9.99 ) ).rejects.toThrow(
+      await expect( walletApi.subscribe( 'user-123', 'Wasel Plus' ) ).rejects.toThrow(
         'Secure subscription checkout is unavailable because the billing backend is not configured. Deploy the wallet edge function and configure Stripe Billing before subscribing.',
       );
     } );
 
     it( 'rethrows non-connectivity errors unchanged', async () => {
       requestEdgeJsonMock.mockRejectedValue( new Error( 'Card declined' ) );
-      await expect( walletApi.subscribe( 'user-123', 'Wasel Plus', 9.99 ) ).rejects.toThrow( 'Card declined' );
+      await expect( walletApi.subscribe( 'user-123', 'Wasel Plus' ) ).rejects.toThrow( 'Card declined' );
     } );
   } );
 
@@ -183,7 +183,24 @@ describe( 'walletApi — edge transport configured', () => {
       expect( requestEdgeJsonMock ).toHaveBeenCalledWith( expect.objectContaining( {
         path: '/v1/wallet/user-123/withdraw',
         method: 'POST',
+        body: expect.objectContaining( { amount: 25, bankAccount: 'JO00BANK123', method: 'bank_transfer', idempotencyKey: expect.stringMatching( /^[A-Za-z0-9_-]{16,128}$/ ) } ),
       } ) );
+    } );
+
+    it( 'loads server-owned withdrawal history through the authenticated edge API', async () => {
+      requestEdgeJsonMock.mockResolvedValue( {
+        requests: [{ id: 'wr-1', amount_jod: 25, payout_method: 'bank_transfer', status: 'pending', funds_reserved: true }],
+        page: 1, limit: 20, total: 1,
+      } );
+
+      const result = await walletApi.getWithdrawalRequests( 'user-123' );
+
+      expect( result.requests ).toHaveLength( 1 );
+      expect( requestEdgeJsonMock ).toHaveBeenCalledWith( expect.objectContaining( {
+        path: '/v1/wallet/user-123/withdrawals?page=1&limit=20',
+        authMode: 'required',
+      } ) );
+      expect( walletDirectMocks.fetchWalletDirect ).not.toHaveBeenCalled();
     } );
 
     it( 'sendMoney returns the edge response as-is (no re-wrapping)', async () => {

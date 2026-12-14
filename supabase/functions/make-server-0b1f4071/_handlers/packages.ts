@@ -11,6 +11,7 @@ import {
 import { hasPermission, resolveAccessRole } from '../_shared/rbac.ts';
 import { toNumber } from '../_shared/pricing.ts';
 import { calculatePackageCommission, calculatePackageDeliveryFee } from '../_shared/package-pricing.ts';
+import { canUpdatePackageStatus } from '../_shared/package-status-policy.ts';
 
 
 /** Single-use 6-digit hand-off code. Rejection sampling avoids modulo bias. */
@@ -135,11 +136,8 @@ export async function handlePackageRequest ( request: Request, path: string ) {
 
     const packageId = String( data.package_id ?? data.id ?? '' );
 
-    // Route-matched carrier search. Priority: exact origin+destination, then
-    // destination-only, then any open trip that accepts packages. Each attempt is
-    // a fresh query so filters never bleed between lookups. This stops the old
-    // "first open trip" choice from handing an Amman->Aqaba package to a trip
-    // going the opposite direction.
+    // Assign only to a trip with the same origin and destination. Destination-
+    // only matches can send a package along an unrelated corridor.
     const findOpenTrips = () =>
       auth.admin
         .from( 'trips' )
@@ -156,20 +154,13 @@ export async function handlePackageRequest ( request: Request, path: string ) {
     let candidate: CarrierCandidate | null = null;
     if ( originName && destName ) {
       const { data: exact } = await findOpenTrips()
-        .ilike( 'origin_city', `%${ escapeLike( originName ) }%` )
-        .ilike( 'destination_city', `%${ escapeLike( destName ) }%` )
+        .ilike( 'origin_city', escapeLike( originName.trim() ) )
+        .ilike( 'destination_city', escapeLike( destName.trim() ) )
         .limit( 1 )
         .maybeSingle();
       candidate = ( exact as CarrierCandidate | null ) ?? null;
     }
-    if ( !candidate && destName ) {
-      const { data: dest } = await findOpenTrips()
-        .ilike( 'destination_city', `%${ escapeLike( destName ) }%` )
-        .limit( 1 )
-        .maybeSingle();
-      candidate = ( dest as CarrierCandidate | null ) ?? null;
-    }
-
+    let assignedPackage: Record<string, unknown> | null = null;
     if ( candidate ) {
       // Optimistic-lock the slot: only decrement if no concurrent request changed
       // it between read and write. Two concurrent requests can never both claim
@@ -184,21 +175,33 @@ export async function handlePackageRequest ( request: Request, path: string ) {
         .maybeSingle();
 
       if ( claimed && !claimError ) {
-        await auth.admin
+        const { data: assigned, error: assignError } = await auth.admin
           .from( 'packages' )
           .update( {
             trip_id: claimed.trip_id,
             carrier_id: claimed.driver_id,
             status: 'assigned',
           } )
-          .eq( 'package_id', packageId );
+          .eq( 'package_id', packageId )
+          .eq( 'status', 'posted' )
+          .is( 'trip_id', null )
+          .select( '*' )
+          .maybeSingle();
 
-        await auth.admin.from( 'package_events' ).insert( {
-          package_id: packageId,
-          event_type: 'assignment',
-          event_status: 'assigned',
-          notes: JSON.stringify( { trip_id: claimed.trip_id, driver_id: claimed.driver_id } ),
-        } );
+        if ( assignError || !assigned ) {
+          await auth.admin.from( 'trips' )
+            .update( { package_slots_remaining: remaining } )
+            .eq( 'trip_id', claimed.trip_id )
+            .eq( 'package_slots_remaining', remaining - 1 );
+        } else {
+          assignedPackage = assigned as Record<string, unknown>;
+          await auth.admin.from( 'package_events' ).insert( {
+            package_id: packageId,
+            event_type: 'assignment',
+            event_status: 'assigned',
+            notes: JSON.stringify( { trip_id: claimed.trip_id, driver_id: claimed.driver_id } ),
+          } );
+        }
       }
       // If `claimed` is null the slot was taken by a concurrent request; the
       // package stays 'posted' and the matching worker retries — never assigned
@@ -210,7 +213,7 @@ export async function handlePackageRequest ( request: Request, path: string ) {
     // again — list/get responses strip them (see mapPackageRow) so the carrier
     // cannot read the delivery code and fake a hand-off.
     return json( {
-      package: mapPackageRow( data ),
+      package: mapPackageRow( assignedPackage ?? data ),
       pickup_verification_code: pickupCode,
       delivery_verification_code: deliveryCode,
     } );
@@ -275,7 +278,7 @@ export async function handlePackageRequest ( request: Request, path: string ) {
   if ( request.method === 'POST' && packageRoute?.id && packageRoute.action === 'deliver' ) {
     const { data: pkg, error: pkgErr } = await auth.admin
       .from( 'packages' )
-      .select( 'package_id, sender_id, carrier_id, delivery_verification_code, status' )
+      .select( 'package_id, carrier_id, delivery_verification_code, delivery_verified, pickup_verified, status' )
       .eq( 'package_id', packageRoute.id )
       .maybeSingle();
     if ( pkgErr ) {return packageServerError( 'deliver-lookup', pkgErr );}
@@ -290,9 +293,19 @@ export async function handlePackageRequest ( request: Request, path: string ) {
     if ( !isCarrier && !isStaff ) {
       return json( { error: 'Not authorized to deliver this package.' }, 403 );
     }
-    if ( [ 'delivered', 'cancelled', 'returned' ].includes( String( pkg.status ) ) ) {
-      return json( { error: 'Package is already in a terminal state.' }, 409 );
+    if ( pkg.delivery_verified ) {
+      return json( { error: 'Delivery was already verified.' }, 409 );
     }
+    if ( pkg.status !== 'in_transit' || !pkg.pickup_verified ) {
+      return json( { error: 'Package pickup must be verified before delivery.' }, 409 );
+    }
+    const limited = await consumeRateLimit(
+      auth.admin,
+      `package-deliver:${ packageRoute.id }`,
+      10,
+      { windowSeconds: 600, failClosed: true },
+    );
+    if ( limited ) {return limited;}
 
     // Staff bypass the code check (admin override / dispute resolution).
     if ( !isStaff ) {
@@ -309,13 +322,29 @@ export async function handlePackageRequest ( request: Request, path: string ) {
       }
     }
 
+    const now = new Date().toISOString();
     const { data, error } = await auth.admin
       .from( 'packages' )
-      .update( { status: 'delivered', delivered_at: new Date().toISOString() } )
+      .update( {
+        status: 'delivered',
+        delivery_verified: true,
+        delivery_verified_at: now,
+        delivered_at: now,
+      } )
       .eq( 'package_id', packageRoute.id )
+      .eq( 'status', 'in_transit' )
+      .eq( 'pickup_verified', true )
+      .eq( 'delivery_verified', false )
       .select( '*' )
-      .single();
+      .maybeSingle();
     if ( error ) {return packageServerError( 'deliver-update', error );}
+    if ( !data ) {return json( { error: 'Package changed while delivery was being confirmed.', code: 'package_status_conflict' }, 409 );}
+    await auth.admin.from( 'package_events' ).insert( {
+      package_id: packageRoute.id,
+      event_type: 'delivery_verified',
+      event_status: 'delivered',
+      notes: JSON.stringify( { source: 'legacy-deliver-route' } ),
+    } );
     return json( mapPackageRow( data ) );
   }
 
@@ -333,34 +362,37 @@ export async function handlePackageRequest ( request: Request, path: string ) {
       ( Boolean( driver?.driver_id ) && pkg.carrier_id === driver.driver_id );
     const isSender = pkg.sender_id === auth.canonicalUser.id;
     const isStaff = hasPermission( resolveAccessRole( auth.canonicalUser.role ), 'packages:write' );
-    if ( !isCarrier && !isSender && !isStaff ) {
+    const actor = isStaff ? 'staff' : isCarrier ? 'carrier' : isSender ? 'sender' : 'unrelated';
+    if ( actor === 'unrelated' ) {
       return json( { error: 'Not authorized to update this package.' }, 403 );
     }
     const body = await request.json().catch( () => ( {} ) );
     const newStatus = String( body.status ?? '' ).trim();
-    // Carrier ID reassignment is only allowed for staff with packages:assign.
-    const rawCarrierId = body.carrierId ? String( body.carrierId ).trim() : null;
-    const canReassign = hasPermission( resolveAccessRole( auth.canonicalUser.role ), 'packages:assign' );
-    const carrierId = rawCarrierId && canReassign ? rawCarrierId : null;
-    const validStatuses = [ 'posted', 'assigned', 'in_transit', 'out_for_delivery', 'delivered', 'returned', 'cancelled' ];
-    if ( !validStatuses.includes( newStatus ) ) {
-      return json( { error: 'Invalid package status.' }, 400 );
+    if ( body.carrierId ) {
+      return json( { error: 'Use the trip assignment action to change a package carrier.' }, 400 );
     }
-    const updateData: Record<string, unknown> = { status: newStatus };
-    if ( newStatus === 'delivered' ) {updateData.delivered_at = new Date().toISOString();}
-    if ( carrierId ) {updateData.carrier_id = carrierId;}
+    if ( !canUpdatePackageStatus( actor, String( pkg.status ?? '' ), newStatus ) ) {
+      return json( {
+        error: 'This package status change is not allowed. Use the assignment or handoff verification action for those steps.',
+        code: 'invalid_package_transition',
+      }, 409 );
+    }
     const { data, error } = await auth.admin
       .from( 'packages' )
-      .update( updateData )
+      .update( { status: newStatus } )
       .eq( 'package_id', packageRoute.id )
+      .eq( 'status', pkg.status )
       .select( '*' )
-      .single();
+      .maybeSingle();
     if ( error ) {return packageServerError( 'status-update', error );}
+    if ( !data ) {
+      return json( { error: 'Package status changed. Refresh and try again.', code: 'package_status_conflict' }, 409 );
+    }
     await auth.admin.from( 'package_events' ).insert( {
       package_id: packageRoute.id,
       event_type: 'status_change',
       event_status: newStatus,
-      notes: JSON.stringify( { carrierId } ),
+      notes: JSON.stringify( { actor } ),
     } );
     return json( mapPackageRow( data ) );
   }
@@ -368,11 +400,14 @@ export async function handlePackageRequest ( request: Request, path: string ) {
   if ( request.method === 'POST' && packageRoute?.id && packageRoute.action === 'assign-to-trip' ) {
     const { data: pkg, error: pkgErr } = await auth.admin
       .from( 'packages' )
-      .select( 'package_id, sender_id, carrier_id, status, trip_id' )
+      .select( 'package_id, sender_id, carrier_id, status, trip_id, origin_city, destination_city' )
       .eq( 'package_id', packageRoute.id )
       .maybeSingle();
     if ( pkgErr ) {return packageServerError( 'lookup', pkgErr );}
     if ( !pkg ) {return json( { error: 'Package not found' }, 404 );}
+    if ( pkg.status !== 'posted' || pkg.trip_id ) {
+      return json( { error: 'Only an unassigned posted package can be assigned.' }, 409 );
+    }
     const driver = await getDriverForUser( auth.admin, auth.canonicalUser.id );
     const isCarrier =
       pkg.carrier_id === auth.canonicalUser.id ||
@@ -387,13 +422,18 @@ export async function handlePackageRequest ( request: Request, path: string ) {
     if ( !tripId ) {return json( { error: 'tripId is required' }, 400 );}
     const { data: trip, error: tripErr } = await auth.admin
       .from( 'trips' )
-      .select( 'trip_id, driver_id, available_seats, package_slots_remaining, trip_status, allow_packages' )
+      .select( 'trip_id, driver_id, available_seats, package_slots_remaining, trip_status, allow_packages, origin_city, destination_city' )
       .eq( 'trip_id', tripId )
       .maybeSingle();
     if ( tripErr ) {return json( { error: tripErr.message }, 500 );}
     if ( !trip ) {return json( { error: 'Trip not found' }, 404 );}
     if ( !trip.allow_packages ) {return json( { error: 'Trip does not accept packages' }, 400 );}
     if ( trip.trip_status !== 'open' ) {return json( { error: 'Trip is not open for packages' }, 400 );}
+    const normalizeCity = ( value: unknown ) => String( value ?? '' ).trim().toLocaleLowerCase();
+    if ( normalizeCity( trip.origin_city ) !== normalizeCity( pkg.origin_city ) ||
+      normalizeCity( trip.destination_city ) !== normalizeCity( pkg.destination_city ) ) {
+      return json( { error: 'Trip route must match the package origin and destination.' }, 409 );
+    }
     if ( toNumber( trip.package_slots_remaining, 0 ) <= 0 ) {return json( { error: 'No package slots remaining on this trip' }, 400 );}
 
     // Atomically claim the slot with optimistic locking: only decrement if the
@@ -407,6 +447,9 @@ export async function handlePackageRequest ( request: Request, path: string ) {
       .update( { package_slots_remaining: Math.max( 0, remaining - 1 ) } )
       .eq( 'trip_id', tripId )
       .eq( 'package_slots_remaining', remaining )
+      .eq( 'trip_status', 'open' )
+      .eq( 'allow_packages', true )
+      .gt( 'package_slots_remaining', 0 )
       .select( 'trip_id, driver_id' )
       .maybeSingle();
     if ( claimError ) {return packageServerError( 'assign-to-trip-claim', claimError );}
@@ -420,9 +463,11 @@ export async function handlePackageRequest ( request: Request, path: string ) {
         status: 'assigned',
       } )
       .eq( 'package_id', packageRoute.id )
+      .eq( 'status', 'posted' )
+      .is( 'trip_id', null )
       .select( '*' )
-      .single();
-    if ( error ) {
+      .maybeSingle();
+    if ( error || !data ) {
       // Restore the slot we optimistically claimed so a package-row failure does
       // not leak capacity.
       await auth.admin
@@ -430,7 +475,8 @@ export async function handlePackageRequest ( request: Request, path: string ) {
         .update( { package_slots_remaining: remaining } )
         .eq( 'trip_id', tripId )
         .eq( 'package_slots_remaining', Math.max( 0, remaining - 1 ) );
-      return packageServerError( 'assign-to-trip-package-update', error );
+      if ( error ) {return packageServerError( 'assign-to-trip-package-update', error );}
+      return json( { error: 'Package was assigned while this request was in progress.', code: 'package_status_conflict' }, 409 );
     }
     await auth.admin.from( 'package_events' ).insert( {
       package_id: packageRoute.id,
@@ -444,7 +490,7 @@ export async function handlePackageRequest ( request: Request, path: string ) {
   if ( request.method === 'POST' && packageRoute?.id && packageRoute.action === 'verify-pickup' ) {
     const { data: pkg, error: pkgErr } = await auth.admin
       .from( 'packages' )
-      .select( 'package_id, sender_id, carrier_id, status, pickup_verification_code, pickup_verified' )
+      .select( 'package_id, carrier_id, status, pickup_verification_code, pickup_verified' )
       .eq( 'package_id', packageRoute.id )
       .maybeSingle();
     if ( pkgErr ) {return packageServerError( 'verify-pickup-lookup', pkgErr );}
@@ -491,9 +537,12 @@ export async function handlePackageRequest ( request: Request, path: string ) {
         status: 'in_transit',
       } )
       .eq( 'package_id', packageRoute.id )
+      .eq( 'status', 'assigned' )
+      .eq( 'pickup_verified', false )
       .select( '*' )
-      .single();
+      .maybeSingle();
     if ( error ) {return packageServerError( 'verify-pickup-update', error );}
+    if ( !data ) {return json( { error: 'Package changed while pickup was being confirmed.', code: 'package_status_conflict' }, 409 );}
     await auth.admin.from( 'package_events' ).insert( {
       package_id: packageRoute.id,
       event_type: 'pickup_verified',
@@ -506,29 +555,27 @@ export async function handlePackageRequest ( request: Request, path: string ) {
   if ( request.method === 'POST' && packageRoute?.id && packageRoute.action === 'verify-delivery' ) {
     const { data: pkg, error: pkgErr } = await auth.admin
       .from( 'packages' )
-      .select( 'package_id, sender_id, carrier_id, status, delivery_verification_code, delivery_verified' )
+      .select( 'package_id, carrier_id, status, pickup_verified, delivery_verification_code, delivery_verified' )
       .eq( 'package_id', packageRoute.id )
       .maybeSingle();
     if ( pkgErr ) {return packageServerError( 'lookup', pkgErr );}
     if ( !pkg ) {return json( { error: 'Package not found' }, 404 );}
     // The receiver is not always an app user, so the assigned carrier (who matches
-    // the code the receiver physically presents) or the sender may confirm
-    // delivery; staff may also confirm. The delivery code is NOT readable by the
-    // carrier through the API, so a carrier can only confirm with the code the
-    // receiver shows in person.
+    // the code the receiver physically presents) or staff may confirm delivery.
+    // The sender receives the one-time code at booking, so sender authorization
+    // here would let them self-assert delivery without a physical handoff.
     const driver = await getDriverForUser( auth.admin, auth.canonicalUser.id );
     const isCarrier =
       pkg.carrier_id === auth.canonicalUser.id ||
       ( Boolean( driver?.driver_id ) && pkg.carrier_id === driver.driver_id );
-    const isSender = pkg.sender_id === auth.canonicalUser.id;
     const isStaff = hasPermission( resolveAccessRole( auth.canonicalUser.role ), 'packages:write' );
-    if ( !isCarrier && !isSender && !isStaff ) {
+    if ( !isCarrier && !isStaff ) {
       return json( { error: 'Not authorized to verify delivery for this package.' }, 403 );
     }
     if ( pkg.delivery_verified ) {
       return json( { error: 'Delivery was already verified.' }, 409 );
     }
-    if ( pkg.status !== 'in_transit' ) {
+    if ( pkg.status !== 'in_transit' || !pkg.pickup_verified ) {
       return json( { error: 'Package must be in transit before delivery.' }, 409 );
     }
     const body = await request.json().catch( () => ( {} ) );
@@ -559,9 +606,13 @@ export async function handlePackageRequest ( request: Request, path: string ) {
         delivered_at: new Date().toISOString(),
       } )
       .eq( 'package_id', packageRoute.id )
+      .eq( 'status', 'in_transit' )
+      .eq( 'pickup_verified', true )
+      .eq( 'delivery_verified', false )
       .select( '*' )
-      .single();
+      .maybeSingle();
     if ( error ) {return packageServerError( 'verify-delivery-update', error );}
+    if ( !data ) {return json( { error: 'Package changed while delivery was being confirmed.', code: 'package_status_conflict' }, 409 );}
     await auth.admin.from( 'package_events' ).insert( {
       package_id: packageRoute.id,
       event_type: 'delivery_verified',

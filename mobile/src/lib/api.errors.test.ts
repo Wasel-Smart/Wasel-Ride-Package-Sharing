@@ -50,6 +50,24 @@ describe('ApiClient error handling', () => {
     expect(result).toMatchObject({ status: 502, code: 'server_error' });
   });
 
+  it('retries an idempotent wallet mutation when its body key is valid', async () => {
+    fetchMock.mockResolvedValueOnce(reply(503)).mockResolvedValueOnce(reply(200, { success: true }));
+    const result = await apiClient.post('/v1/wallet/user-1/send', {
+      recipientId: 'user-2', amount: 10, idempotencyKey: '0123456789abcdef',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result).toMatchObject({ status: 200, error: null, data: { success: true } });
+  });
+
+  it('does not retry a mutation with a malformed body idempotency key', async () => {
+    fetchMock.mockResolvedValue(reply(502));
+    const result = await apiClient.post('/v1/wallet/user-1/send', {
+      recipientId: 'user-2', amount: 10, idempotencyKey: 'short',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ status: 502, code: 'server_error' });
+  });
+
   it('does not retry 4xx and tags the code', async () => {
     fetchMock.mockResolvedValue(reply(401, { error: 'expired' }));
     const result = await apiClient.get('/v1/needs-auth');

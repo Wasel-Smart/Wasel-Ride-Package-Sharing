@@ -57,33 +57,44 @@ export async function dispatchRide(rideId: string, driverId: string) {
   return response as { data: unknown };
 }
 
-export type PayoutStatus = 'pending' | 'approved' | 'paid' | 'rejected';
+export type WalletWithdrawalStatus = 'pending' | 'approved' | 'rejected' | 'completed' | 'failed';
 
-export interface AdminPayout {
+export interface AdminWalletWithdrawal {
   id: string;
-  driverId: string;
-  driverName?: string;
-  amountJOD: number;
-  method: string;
-  reference?: string;
-  status: PayoutStatus;
-  requestedAt: string;
-  processedAt?: string;
-  note?: string;
+  user_id: string;
+  amount_jod: number | string;
+  payout_method: string;
+  bank_account: string;
+  status: WalletWithdrawalStatus;
+  funds_reserved: boolean;
+  funds_refunded: boolean;
+  payout_reference?: string | null;
+  operator_note?: string | null;
+  created_at: string;
+  reviewed_at?: string | null;
+  processed_at?: string | null;
+  events?: Array<{
+    event_type: string;
+    from_status: string | null;
+    to_status: string;
+    note: string | null;
+    created_at: string;
+    actor_user_id: string | null;
+  }>;
 }
 
-export async function getPayouts(status?: PayoutStatus, page = 1, limit = 20) {
+export async function getWalletWithdrawals(status?: WalletWithdrawalStatus, page = 1, limit = 20) {
   const params = new URLSearchParams({ page: String(page), limit: String(limit) });
   if (status) { params.set('status', status); }
-  const response = await api.get(`/v1/admin/payouts?${params.toString()}`);
-  return response as { data: AdminPayout[]; meta: { total: number; page: number; limit: number } };
+  const response = await api.get(`/v1/admin/withdrawals?${params.toString()}`);
+  return response as { data: AdminWalletWithdrawal[]; meta: { total: number; page: number; limit: number } };
 }
 
-export async function updatePayoutStatus(
-  payoutId: string,
-  status: Exclude<PayoutStatus, 'pending'>,
-  note?: string,
+export async function transitionWalletWithdrawal(
+  requestId: string,
+  status: Exclude<WalletWithdrawalStatus, 'pending'>,
+  options: { note?: string; payoutReference?: string } = {},
 ) {
-  const response = await api.patch(`/v1/admin/payouts/${payoutId}/status`, { status, note });
-  return response as { data: AdminPayout };
+  const response = await api.patch(`/v1/admin/withdrawals/${requestId}/status`, { status, ...options });
+  return response as { data: AdminWalletWithdrawal; replayed?: boolean };
 }

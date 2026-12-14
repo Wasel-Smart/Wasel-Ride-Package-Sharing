@@ -1,35 +1,14 @@
--keep class com.wasel.** { *; }
--keep class expo.modules.** { *; }
--dontwarn com.wasel.**
--dontwarn expo.modules.**
--keepclassmembers class * {
-    @expo.modules.kotlin.ExpoModule *;
-}
--keepattributes *Annotation*
--keepattributes Signature
--keepattributes SourceFile,LineNumberTable
--keep class com.bumptech.glide.** { *; }
--keep class com.sentry.** { *; }
--dontwarn com.bumptech.glide.**
--dontwarn com.sentry.**
--keep class kotlin.** { *; }
--keep class kotlinx.** { *; }
--dontnote kotlin.**
--dontnote kotlinx.**
--keep class com.facebook.react.** { *; }
+# Add project specific ProGuard rules here.
+# By default, the flags in this file are appended to flags specified
+# in /usr/local/Cellar/android-sdk/24.3.3/tools/proguard/proguard-android.txt
+# You can edit the include path and order by changing the proguardFiles
+# directive in build.gradle.
+#
+# For more details, see
+#   http://developer.android.com/guide/developing/tools/proguard.html
+
+# react-native-reanimated
 -keep class com.swmansion.reanimated.** { *; }
--keep class com.facebook.fresco.** { *; }
--keep class javax.annotation.** { *; }
--dontwarn com.facebook.react.**
--dontwarn com.swmansion.reanimated.**
--dontwarn com.facebook.fresco.**
--dontwarn javax.annotation.**
--keep class com.google.firebase.** { *; }
--keep class com.google.android.gms.** { *; }
--dontwarn com.google.firebase.**
--dontwarn com.google.android.gms.**
--keep class com.stripe.android.** { *; }
--dontwarn com.stripe.android.**
--optimizations !code/simplification/arithmetic
--allowaccessmodification
--repackageclasses
+-keep class com.facebook.react.turbomodule.** { *; }
+
+# Add any project specific keep options here:
