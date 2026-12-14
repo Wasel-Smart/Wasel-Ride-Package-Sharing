@@ -76,13 +76,27 @@ BEGIN
 END
 $$;
 
-COMMENT ON TABLE public.legacy_drivers IS
-  'Legacy driver records preserved before canonical operating-model table creation.';
-COMMENT ON TABLE public.legacy_catalog_trips IS
-  'Legacy trip records preserved before canonical operating-model table creation.';
-COMMENT ON TABLE public.legacy_catalog_bookings IS
-  'Legacy booking records preserved before canonical operating-model table creation.';
-COMMENT ON TABLE public.legacy_wallets IS
-  'Legacy wallet records preserved before canonical operating-model table creation.';
-COMMENT ON TABLE public.legacy_transactions IS
-  'Legacy transaction records preserved before canonical operating-model table creation.';
+DO $
+BEGIN
+  IF to_regclass('public.legacy_drivers') IS NOT NULL THEN
+    COMMENT ON TABLE public.legacy_drivers IS
+      'Legacy driver records preserved before canonical operating-model table creation.';
+  END IF;
+  IF to_regclass('public.legacy_catalog_trips') IS NOT NULL THEN
+    COMMENT ON TABLE public.legacy_catalog_trips IS
+      'Legacy trip records preserved before canonical operating-model table creation.';
+  END IF;
+  IF to_regclass('public.legacy_catalog_bookings') IS NOT NULL THEN
+    COMMENT ON TABLE public.legacy_catalog_bookings IS
+      'Legacy booking records preserved before canonical operating-model table creation.';
+  END IF;
+  IF to_regclass('public.legacy_wallets') IS NOT NULL THEN
+    COMMENT ON TABLE public.legacy_wallets IS
+      'Legacy wallet records preserved before canonical operating-model table creation.';
+  END IF;
+  IF to_regclass('public.legacy_transactions') IS NOT NULL THEN
+    COMMENT ON TABLE public.legacy_transactions IS
+      'Legacy transaction records preserved before canonical operating-model table creation.';
+  END IF;
+END
+$;
