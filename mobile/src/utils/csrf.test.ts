@@ -18,4 +18,30 @@ describe('mobile csrf header helper', () => {
     resetCsrfTokenForTests();
     expect(getCsrfToken()).not.toBe(first);
   });
+  it('uses the documented fallback when Web Crypto is unavailable', () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+    try {
+      Object.defineProperty(globalThis, 'crypto', { configurable: true, value: undefined });
+      const token = getCsrfToken();
+      expect(token).toMatch(/^m_fb_/);
+    } finally {
+      if (original) Object.defineProperty(globalThis, 'crypto', original);
+      else Reflect.deleteProperty(globalThis, 'crypto');
+    }
+  });
+
+  it('uses the fallback when the secure random source throws', () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+    try {
+      Object.defineProperty(globalThis, 'crypto', {
+        configurable: true,
+        value: { getRandomValues: () => { throw new Error('entropy unavailable'); } },
+      });
+      expect(getCsrfToken()).toMatch(/^m_fb_/);
+    } finally {
+      if (original) Object.defineProperty(globalThis, 'crypto', original);
+      else Reflect.deleteProperty(globalThis, 'crypto');
+    }
+  });
+
 });
