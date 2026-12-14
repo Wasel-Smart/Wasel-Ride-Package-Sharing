@@ -6,7 +6,6 @@ import path from 'node:path';
 const PROJECT_ROOT = path.resolve(process.cwd());
 const env = { ...process.env };
 const ENV_FILES = ['.env', '.env.local', '.env.production', '.env.production.local'];
-const isProduction = env.APP_ENV === 'production' || env.NODE_ENV === 'production';
 
 function expandHome(value) {
   if (value === '~') return os.homedir();
@@ -52,10 +51,21 @@ function loadEnvFile(filePath, { allowExternal = false } = {}) {
 
 // Process environment wins; the external secrets directory wins over repository .env files.
 const secretsDir = expandHome(env.WASEL_ENV_DIR || path.join(os.homedir(), '.wasel-secrets'));
-loadEnvFile(path.join(secretsDir, '.env'), { allowExternal: true });
+const configuredSecretsFile = env.WASEL_ENV_FILE?.trim()
+  ? expandHome(env.WASEL_ENV_FILE.trim())
+  : path.join(secretsDir, 'edge-secrets.env');
+loadEnvFile(configuredSecretsFile, { allowExternal: true });
+
+// Backward-compatible fallback for older local secret directories.
+const legacySecretsFile = path.join(secretsDir, '.env');
+if (path.resolve(legacySecretsFile) !== path.resolve(configuredSecretsFile)) {
+  loadEnvFile(legacySecretsFile, { allowExternal: true });
+}
 for (const fileName of ENV_FILES) {
   loadEnvFile(path.join(PROJECT_ROOT, fileName));
 }
+
+const isProduction = env.APP_ENV === 'production' || env.NODE_ENV === 'production';
 
 const accountSid = env.TWILIO_ACCOUNT_SID?.trim() || '';
 const authToken = env.TWILIO_AUTH_TOKEN?.trim() || '';
@@ -67,7 +77,7 @@ const smsFrom = env.TWILIO_SMS_FROM?.trim() || '';
 const whatsappFrom = env.TWILIO_WHATSAPP_FROM?.trim() || '';
 const webhookSigningSecret = env.TWILIO_WEBHOOK_SIGNING_SECRET?.trim() || '';
 const webhookPublicUrl = env.TWILIO_WEBHOOK_PUBLIC_URL?.trim() || '';
-const devMode = (env.PHONE_OTP_DEV_MODE || 'false').trim().toLowerCase();
+const devMode = (env.PHONE_OTP_DEV_MODE || '').trim().toLowerCase();
 const hasApiKey = Boolean(apiKeySid && apiKeySecret);
 const hasAccountToken = Boolean(authToken);
 const hasDirectSmsSender = Boolean(messagingServiceSid || smsFrom);
