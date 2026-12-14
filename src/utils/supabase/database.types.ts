@@ -338,6 +338,7 @@ export interface Database {
         full_name: string;
         phone_number: string | null;
         email: string | null;
+        email_verified_at: string | null;
         national_id: string | null;
         national_id_hash: string | null;
         national_id_last4: string | null;
