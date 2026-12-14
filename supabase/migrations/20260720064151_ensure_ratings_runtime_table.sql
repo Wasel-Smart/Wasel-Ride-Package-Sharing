@@ -1,3 +1,28 @@
+-- The baseline ratings table is a legacy two-sided model (from_user_id/to_user_id).
+-- Preserve it under a legacy name instead of pretending it already has the
+-- canonical rider_id/driver_id contract used by the current application.
+DO $$
+BEGIN
+  IF to_regclass('public.ratings') IS NOT NULL AND (
+    NOT EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'ratings' AND column_name = 'rider_id'
+    )
+    OR NOT EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'ratings' AND column_name = 'driver_id'
+    )
+  ) THEN
+    IF to_regclass('public.legacy_ratings') IS NOT NULL THEN
+      RAISE EXCEPTION 'public.legacy_ratings already exists; manual review required before ratings cutover';
+    END IF;
+    ALTER TABLE public.ratings RENAME TO legacy_ratings;
+    ALTER TABLE public.legacy_ratings ENABLE ROW LEVEL SECURITY;
+    REVOKE ALL ON TABLE public.legacy_ratings FROM PUBLIC, anon, authenticated;
+  END IF;
+END
+$$;
+
 create table if not exists public.ratings (
   id uuid primary key default gen_random_uuid(),
   booking_id uuid not null,
