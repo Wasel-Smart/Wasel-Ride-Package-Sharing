@@ -1,6 +1,7 @@
 import type { Driver } from '../services/ride';
 
 export type RootStackParamList = {
+  Onboarding: undefined;
   VehicleForm: { vehicleId?: string };
 
   SignIn: undefined;
