@@ -33,7 +33,19 @@ alter table public.notifications
 alter table public.notifications
   add column if not exists related_booking_id uuid,
   add column if not exists related_trip_id uuid;
-do $$
+
+-- Preserve relation identifiers from the legacy notification contract.
+update public.notifications
+set related_booking_id = booking_id
+where related_booking_id is null
+  and booking_id is not null;
+
+update public.notifications
+set related_trip_id = trip_id
+where related_trip_id is null
+  and trip_id is not null;
+
+do $
 begin
   if exists (
     select 1
