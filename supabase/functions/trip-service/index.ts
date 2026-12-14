@@ -158,11 +158,12 @@ async function ensureDriverForUser ( admin: ReturnType<typeof getAdminClient>, u
   } as Record<string, unknown>;
 }
 
-function isApprovedDriver (
+async function isApprovedDriver (
+  admin: ReturnType<typeof getAdminClient>,
   user: Record<string, unknown>,
   driver: Record<string, unknown>,
   emailConfirmed: boolean,
-): boolean {
+): Promise<boolean> {
   const role = String( user.role ?? 'passenger' );
   const verificationLevel = String( driver.verification_level ?? user.verification_level ?? 'level_0' );
   const driverStatus = String( driver.driver_status ?? 'draft' );
@@ -170,15 +171,25 @@ function isApprovedDriver (
   const hasLicense =
     typeof driver.license_number === 'string' && driver.license_number.trim().length >= 4;
 
-  return (
+  const profileApproved =
     ( role === 'driver' || role === 'both' ) &&
     Boolean( user.phone_verified_at ) &&
     emailConfirmed &&
     verificationLevel === 'level_3' &&
     [ 'approved', 'online', 'offline', 'busy' ].includes( driverStatus.toLowerCase() ) &&
     hasLicense &&
-    ( backgroundStatus === 'approved' || backgroundStatus === 'verified' )
-  );
+    [ 'approved', 'verified' ].includes( backgroundStatus.toLowerCase() );
+
+  if ( !profileApproved || !driver.user_id ) {return false;}
+
+  // Do not rely only on mutable profile flags. The database gate verifies the
+  // latest review run, all six documents, all eight mandatory checks, and expiry.
+  const { data, error } = await admin.rpc( 'driver_verification_gate', {
+    p_user_id: String( driver.user_id ),
+  } );
+  if ( error || !data ) {return false;}
+  const gate = Array.isArray( data ) ? data[ 0 ] : data;
+  return Boolean( gate && typeof gate === 'object' && ( gate as Record<string, unknown> ).may_publish === true );
 }
 
 async function authorizeTripOwner (
@@ -204,7 +215,7 @@ async function authorizeTripOwner (
   if ( !driver || String( trip.driver_id ) !== String( driver.driver_id ) ) {
     return { error: json( { error: 'You do not own this trip' }, 403 ) };
   }
-  if ( !isApprovedDriver( auth.canonicalUser, driver, Boolean( auth.authUser.email_confirmed_at ) ) ) {
+  if ( !await isApprovedDriver( auth.admin, auth.canonicalUser, driver, Boolean( auth.authUser.email_confirmed_at ) ) ) {
     return { error: json( { error: 'Driver approval is required before publishing rides' }, 403 ) };
   }
 
@@ -274,7 +285,7 @@ async function handleTripRequest ( request: Request, path: string ) {
     if ( 'error' in auth ) {return auth.error;}
     const body = await request.json().catch( () => ( {} ) );
     const driver = await ensureDriverForUser( auth.admin, auth.canonicalUser );
-    if ( !isApprovedDriver( auth.canonicalUser, driver, Boolean( auth.authUser.email_confirmed_at ) ) ) {
+    if ( !await isApprovedDriver( auth.admin, auth.canonicalUser, driver, Boolean( auth.authUser.email_confirmed_at ) ) ) {
       return json( { error: 'Driver approval is required before publishing rides' }, 403 );
     }
     const departureTime = new Date( `${ body.date }T${ body.time }:00` ).toISOString();
