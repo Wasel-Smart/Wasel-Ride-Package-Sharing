@@ -395,7 +395,7 @@ EXCEPTION WHEN OTHERS THEN
   RAISE NOTICE 'verification: storage insert policy not created: %', SQLERRM;
 END $$;
 
-DO $ BEGIN
+DO $policy_update$ BEGIN
   DROP POLICY IF EXISTS verification_documents_storage_update ON storage.objects;
   CREATE POLICY verification_documents_storage_update ON storage.objects
     FOR UPDATE USING (
@@ -404,13 +404,13 @@ DO $ BEGIN
     );
 EXCEPTION WHEN OTHERS THEN
   RAISE NOTICE 'verification: storage update policy not created: %', SQLERRM;
-END $;
+END $policy_update$;
 
 -- Do not mark verification as installed if the private bucket or any required
 -- storage policy could not be created by the migration role. On managed
 -- Supabase projects these objects may be owned by supabase_storage_admin;
 -- provision them as that owner, then rerun the migration.
-DO $
+DO $verify_storage$
 DECLARE
   v_missing text[] := ARRAY[]::text[];
 BEGIN
@@ -451,6 +451,6 @@ BEGIN
       array_to_string(v_missing, ', ');
   END IF;
 END
-$;
+$verify_storage$;
 
 COMMIT;
