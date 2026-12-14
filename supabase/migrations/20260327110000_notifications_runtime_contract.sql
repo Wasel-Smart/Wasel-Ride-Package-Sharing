@@ -34,16 +34,24 @@ alter table public.notifications
   add column if not exists related_booking_id uuid,
   add column if not exists related_trip_id uuid;
 
--- Preserve relation identifiers from the legacy notification contract.
-update public.notifications
-set related_booking_id = booking_id
-where related_booking_id is null
-  and booking_id is not null;
+-- Preserve relation identifiers from the legacy notification contract,
+-- but only when the legacy columns exist on this schema variant.
+do $
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'notifications' and column_name = 'booking_id'
+  ) then
+    execute 'update public.notifications set related_booking_id = booking_id where related_booking_id is null and booking_id is not null';
+  end if;
 
-update public.notifications
-set related_trip_id = trip_id
-where related_trip_id is null
-  and trip_id is not null;
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'notifications' and column_name = 'trip_id'
+  ) then
+    execute 'update public.notifications set related_trip_id = trip_id where related_trip_id is null and trip_id is not null';
+  end if;
+end $;
 
 do $
 begin
