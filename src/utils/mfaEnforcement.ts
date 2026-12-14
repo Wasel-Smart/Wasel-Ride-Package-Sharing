@@ -22,7 +22,7 @@ export interface MFAStatus {
 function getSupabase() {
   const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
   const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
-  if (!url || !key) return null;
+    if (!url || !key) { return null; }
   return createClient(url, key);
 }
 
@@ -32,13 +32,13 @@ function getSupabase() {
  */
 export async function getCurrentAAL(): Promise<'aal1' | 'aal2' | null> {
   const sb = getSupabase();
-  if (!sb) return null;
+    if (!sb) { return null; }
   try {
     const { data, error } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (error) throw error;
+        if (error) { throw error; }
     const level = String(data.currentLevel ?? '');
-    if (level === 'aal1') return 'aal1';
-    if (level === 'aal2') return 'aal2';
+        if (level === 'aal1') { return 'aal1'; }
+        if (level === 'aal2') { return 'aal2'; }
     return null;
   } catch (err) {
     logger.warning('MFA: AAL check failed', { error: sanitizeLogMessage(String(err)) });
@@ -64,10 +64,10 @@ export async function isAAL2Satisfied(): Promise<boolean> {
  */
 export async function isMFAEnrolled(): Promise<boolean> {
   const sb = getSupabase();
-  if (!sb) return false;
+    if (!sb) { return false; }
   try {
     const { data, error } = await sb.auth.mfa.listFactors();
-    if (error) throw error;
+        if (error) { throw error; }
     return (data.totp?.length ?? 0) > 0 || (data.phone?.length ?? 0) > 0;
   } catch (err) {
     logger.warning('MFA: factor list failed', { error: sanitizeLogMessage(String(err)) });
@@ -82,21 +82,21 @@ export async function isMFAEnrolled(): Promise<boolean> {
  */
 export async function verifyTOTPChallenge(code: string): Promise<boolean> {
   const sb = getSupabase();
-  if (!sb) return false;
+    if (!sb) { return false; }
 
-  if (!/^\d{6}$/.test(code.trim())) return false;
+    if (!/^\d{6}$/.test(code.trim())) { return false; }
 
   try {
     const { data: factors, error: listErr } = await sb.auth.mfa.listFactors();
-    if (listErr) throw listErr;
+        if (listErr) { throw listErr; }
 
     const totpFactor = factors.totp?.[0];
-    if (!totpFactor) return false;
+        if (!totpFactor) { return false; }
 
     const { data: challenge, error: challengeErr } = await sb.auth.mfa.challenge({
       factorId: totpFactor.id,
     });
-    if (challengeErr) throw challengeErr;
+        if (challengeErr) { throw challengeErr; }
 
     const { error: verifyErr } = await sb.auth.mfa.verify({
       factorId: totpFactor.id,
