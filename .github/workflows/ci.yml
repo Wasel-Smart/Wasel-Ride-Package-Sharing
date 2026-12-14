@@ -116,23 +116,10 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
       - run: npm ci --legacy-peer-deps
-      - run: npm run test:unit -- --run --coverage
+      - run: npm run test:coverage
       - name: Enforce coverage thresholds
-        run: |
-          node -e "
-            const fs = require('fs');
-            const summary = JSON.parse(fs.readFileSync('coverage/coverage-summary.json', 'utf8'));
-            const t = summary.total;
-            // Keep this gate aligned with the explicit Vitest baseline in vitest.config.ts.
-            // The 85% target is tracked separately; this gate must not invent a higher floor.
-            const fail = [];
-            if (t.branches.pct < 20)  fail.push('branches ' + t.branches.pct + '% < 20%');
-            if (t.functions.pct < 25) fail.push('functions ' + t.functions.pct + '% < 25%');
-            if (t.lines.pct < 30)     fail.push('lines ' + t.lines.pct + '% < 30%');
-            if (t.statements.pct < 28) fail.push('statements ' + t.statements.pct + '% < 28%');
-            if (fail.length) { console.error('Coverage gate failed:', fail.join(', ')); process.exit(1); }
-            console.log('Coverage gate passed');
-          "
+        # Thresholds live in vitest.config.ts only; this script reads them.
+        run: node scripts/check-coverage-thresholds.mjs
       - uses: actions/upload-artifact@v7
         if: always()
         with:
