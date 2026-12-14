@@ -778,6 +778,10 @@ export async function handleWalletTopUp ( request: Request, requestedUserId: str
     return json( { error: 'Wallet route is not authorized for this user.' }, 403 );
   }
 
+  // Funding the wallet is a money-movement operation — require AAL2.
+  const aalError = await requireAal2Token( request, auth.admin );
+  if ( aalError ) {return aalError;}
+
   const body = await request.json().catch( () => ( {} ) );
 
   const paymentMethod = body.paymentMethod;
@@ -1119,6 +1123,10 @@ function isOwnedByCaller ( row: Record<string, unknown>, callerUserId: string ):
 export async function handleWalletPay ( request: Request, requestedUserId: string ) {
   const auth = await authenticateWalletRequest( request, requestedUserId );
   if ( 'error' in auth ) {return auth.error;}
+
+  // Paying from the wallet is a money-movement operation — require AAL2.
+  const aalError = await requireAal2Token( request, auth.admin );
+  if ( aalError ) {return aalError;}
 
   const body = await request.json().catch( () => ( {} ) );
   const referenceType = String( body.referenceType ?? body.reference_type ?? 'ride_booking' ).trim();

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  FlatList,
   Modal,
   Pressable,
   ScrollView,
@@ -244,116 +245,121 @@ const DriverScreen = React.memo(function DriverScreen() {
 
   return (
     <ScreenShell testID="driver-screen">
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={styles.statusRow}>
-          <StatusPill
-            label={driverApproved ? t('driver.approved') : t('driver.readiness', { percent: readinessPercent })}
-            tone={statusTone}
-            icon="shield-checkmark"
-          />
-          <StatusPill label={t('driver.vehiclesCount', { count: vehicles.length })} tone={colors.teal} icon="car" />
-        </View>
+      <FlatList
+        data={trips}
+        keyExtractor={trip => trip.id}
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        ListHeaderComponent={
+          <>
+            <View style={styles.statusRow}>
+              <StatusPill
+                label={driverApproved ? t('driver.approved') : t('driver.readiness', { percent: readinessPercent })}
+                tone={statusTone}
+                icon="shield-checkmark"
+              />
+              <StatusPill label={t('driver.vehiclesCount', { count: vehicles.length })} tone={colors.teal} icon="car" />
+            </View>
 
-        <SectionHeader
-          eyebrow={t('driver.eyebrow')}
-          title={t('driver.title')}
-          body={t('driver.body')}
-        />
-
-        <View style={styles.metricRow}>
-          <MetricTile label={t('driver.trustSteps')} value={`${trustCompleted}/${trustTotal}`} tone={statusTone} />
-          <MetricTile label={t('driver.myTrips')} value={String(trips.length)} tone={colors.blue} />
-        </View>
-
-        <View style={styles.actionStack}>
-          <PrimaryButton
-            label={t('driver.publishTrip')}
-            icon="add-circle"
-            tone={colors.teal}
-            onPress={() => setShowPublishModal(true)}
-            testID="driver-publish-ride-button"
-          />
-          <PrimaryButton
-            label={t('driver.trustCta')}
-            icon="shield"
-            variant="outline"
-            tone={colors.blue}
-            onPress={() => navigation.navigate('TrustCenter')}
-          />
-        </View>
-
-        <PremiumPanel>
-          <View style={styles.sectionHeaderRow}>
-            <Text style={styles.panelTitle}>{t('driver.myVehicles')}</Text>
-            <PrimaryButton
-              label={t('driver.addVehicle')}
-              variant="outline"
-              tone={colors.teal}
-              onPress={() => navigation.navigate('VehicleForm', {})}
-              testID="driver-add-vehicle-btn"
+            <SectionHeader
+              eyebrow={t('driver.eyebrow')}
+              title={t('driver.title')}
+              body={t('driver.body')}
             />
-          </View>
-          {loading ? (
-            <ActivityIndicator color={colors.teal} />
-          ) : vehicles.length === 0 ? (
-            <InfoCard
-              icon="car-sport"
-              title={t('driver.noVehicleTitle')}
-              body={t('driver.noVehicleBody')}
-              tone={colors.amber}
-            />
-          ) : (
-            vehicles.map(v => (
-              <Pressable
-                key={v.vehicle_id}
-                style={styles.itemRow}
-                onPress={() => navigation.navigate('VehicleForm', { vehicleId: v.vehicle_id })}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.itemTitle}>
-                    {[v.make, v.model].filter(Boolean).join(' ') || v.vehicle_type}
-                  </Text>
-                  <Text style={styles.itemSub}>{t('driver.plateLine', { plate: v.plate_number, capacity: v.capacity })}</Text>
-                </View>
-                <StatusBadge
-                  label={v.registration_status}
-                  tone={v.registration_status === 'approved' ? colors.green : colors.amber}
+
+            <View style={styles.metricRow}>
+              <MetricTile label={t('driver.trustSteps')} value={`${trustCompleted}/${trustTotal}`} tone={statusTone} />
+              <MetricTile label={t('driver.myTrips')} value={String(trips.length)} tone={colors.blue} />
+            </View>
+
+            <View style={styles.actionStack}>
+              <PrimaryButton
+                label={t('driver.publishTrip')}
+                icon="add-circle"
+                tone={colors.teal}
+                onPress={() => setShowPublishModal(true)}
+                testID="driver-publish-ride-button"
+              />
+              <PrimaryButton
+                label={t('driver.trustCta')}
+                icon="shield"
+                variant="outline"
+                tone={colors.blue}
+                onPress={() => navigation.navigate('TrustCenter')}
+              />
+            </View>
+
+            <PremiumPanel>
+              <View style={styles.sectionHeaderRow}>
+                <Text style={styles.panelTitle}>{t('driver.myVehicles')}</Text>
+                <PrimaryButton
+                  label={t('driver.addVehicle')}
+                  variant="outline"
+                  tone={colors.teal}
+                  onPress={() => navigation.navigate('VehicleForm', {})}
+                  testID="driver-add-vehicle-btn"
                 />
-              </Pressable>
-            ))
-          )}
-        </PremiumPanel>
-
-        <PremiumPanel>
-          <Text style={styles.panelTitle}>{t('driver.publishedTrips', { count: trips.length })}</Text>
-          {trips.length === 0 ? (
-            <InfoCard
-              icon="navigate"
-              title={t('driver.noTripsTitle')}
-              body={t('driver.noTripsBody')}
-              tone={colors.muted}
-            />
-          ) : (
-            trips.map(trip => (
-              <View key={trip.id} style={styles.tripCard}>
-                <View style={styles.itemRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.itemTitle}>{trip.from} ← {trip.to}</Text>
-                    <Text style={styles.itemSub}>{t('driver.tripLine', { date: trip.date, time: trip.time, seats: trip.seats, price: trip.price })}</Text>
-                  </View>
-                  <StatusBadge label={trip.trip_status ?? 'open'} tone={colors.teal} />
-                </View>
-                <View style={styles.tripActions}>
-                  <PrimaryButton label={t('driver.requests')} variant="outline" tone={colors.blue} loading={busyAction === trip.id} onPress={() => void openTripBookings(trip.id)} />
-                  <PrimaryButton label={t('driver.start')} variant="outline" tone={colors.teal} loading={busyAction === trip.id} onPress={() => handleTripLifecycle(trip.id, 'start')} />
-                  <PrimaryButton label={t('driver.finish')} variant="outline" tone={colors.green} loading={busyAction === trip.id} onPress={() => handleTripLifecycle(trip.id, 'complete')} />
-                  <PrimaryButton label={t('driver.cancel')} variant="outline" tone={colors.red} loading={busyAction === trip.id} onPress={() => handleTripLifecycle(trip.id, 'cancel')} />
-                </View>
               </View>
-            ))
-          )}
-        </PremiumPanel>
-      </ScrollView>
+              {loading ? (
+                <ActivityIndicator color={colors.teal} />
+              ) : vehicles.length === 0 ? (
+                <InfoCard
+                  icon="car-sport"
+                  title={t('driver.noVehicleTitle')}
+                  body={t('driver.noVehicleBody')}
+                  tone={colors.amber}
+                />
+              ) : (
+                vehicles.map(v => (
+                  <Pressable
+                    key={v.vehicle_id}
+                    style={styles.itemRow}
+                    onPress={() => navigation.navigate('VehicleForm', { vehicleId: v.vehicle_id })}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.itemTitle}>
+                        {[v.make, v.model].filter(Boolean).join(' ') || v.vehicle_type}
+                      </Text>
+                      <Text style={styles.itemSub}>{t('driver.plateLine', { plate: v.plate_number, capacity: v.capacity })}</Text>
+                    </View>
+                    <StatusBadge
+                      label={v.registration_status}
+                      tone={v.registration_status === 'approved' ? colors.green : colors.amber}
+                    />
+                  </Pressable>
+                ))
+              )}
+            </PremiumPanel>
+
+            <Text style={styles.panelTitle}>{t('driver.publishedTrips', { count: trips.length })}</Text>
+          </>
+        }
+        ListEmptyComponent={
+          <InfoCard
+            icon="navigate"
+            title={t('driver.noTripsTitle')}
+            body={t('driver.noTripsBody')}
+            tone={colors.muted}
+          />
+        }
+        renderItem={({ item: trip }) => (
+          <View style={styles.tripCard}>
+            <View style={styles.itemRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.itemTitle}>{trip.from} ← {trip.to}</Text>
+                <Text style={styles.itemSub}>{t('driver.tripLine', { date: trip.date, time: trip.time, seats: trip.seats, price: trip.price })}</Text>
+              </View>
+              <StatusBadge label={trip.trip_status ?? 'open'} tone={colors.teal} />
+            </View>
+            <View style={styles.tripActions}>
+              <PrimaryButton label={t('driver.requests')} variant="outline" tone={colors.blue} loading={busyAction === trip.id} onPress={() => void openTripBookings(trip.id)} />
+              <PrimaryButton label={t('driver.start')} variant="outline" tone={colors.teal} loading={busyAction === trip.id} onPress={() => handleTripLifecycle(trip.id, 'start')} />
+              <PrimaryButton label={t('driver.finish')} variant="outline" tone={colors.green} loading={busyAction === trip.id} onPress={() => handleTripLifecycle(trip.id, 'complete')} />
+              <PrimaryButton label={t('driver.cancel')} variant="outline" tone={colors.red} loading={busyAction === trip.id} onPress={() => handleTripLifecycle(trip.id, 'cancel')} />
+            </View>
+          </View>
+        )}
+      />
 
       <Modal visible={showPublishModal} transparent animationType="slide" onRequestClose={() => setShowPublishModal(false)}>
         <View style={styles.modalBackdrop}>

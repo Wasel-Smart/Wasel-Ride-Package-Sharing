@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, Polyline, PROVIDER_DEFAULT } from 'react-native-maps';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -106,115 +106,120 @@ const MapScreen = React.memo(function MapScreen() {
 
   return (
     <ScreenShell testID="map-screen">
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={styles.headerRow}>
-          <StatusPill label={loading ? 'جاري التحديث...' : `${corridors.length} محور نشط`} tone={colors.teal} icon="git-network" />
-          <StatusPill label={`${openTripCount} رحلة مفتوحة`} tone={colors.blue} icon="car" />
-        </View>
-
-        <SectionHeader
-          eyebrow="خريطة الأردن الحية"
-          title="شبكة النقل والمحاور"
-          body="استعرض خطوط التنقل المشتركة مباشرة واختر المدينة لعرض الرحلات المتاحة."
-        />
-
-        <PremiumPanel style={styles.mapPanel}>
-          <View style={styles.mapContainer}>
-            <MapView
-              provider={PROVIDER_DEFAULT}
-              style={styles.map}
-              initialRegion={INITIAL_REGION}
-              testID="jordan-native-map"
-            >
-              {corridors.map(corridor => {
-                const fromCoord = findCityCoord(corridor.from);
-                const toCoord = findCityCoord(corridor.to);
-                if (!fromCoord || !toCoord) return null;
-                return (
-                  <Polyline
-                    key={corridor.id}
-                    coordinates={[
-                      { latitude: fromCoord.latitude, longitude: fromCoord.longitude },
-                      { latitude: toCoord.latitude, longitude: toCoord.longitude },
-                    ]}
-                    strokeColor={corridor.demand >= 70 ? colors.amber : colors.teal}
-                    strokeWidth={corridor.demand >= 70 ? 4 : 2.5}
-                  />
-                );
-              })}
-
-              {JORDAN_CITIES.map(city => (
-                <Marker
-                  key={city.id}
-                  coordinate={{ latitude: city.latitude, longitude: city.longitude }}
-                  title={city.name}
-                  description={`${city.shortName} • ${city.region}`}
-                  pinColor={selectedCity.id === city.id ? colors.gold : city.isCapital ? colors.teal : colors.blue}
-                  onPress={() => setSelectedCity(city)}
-                />
-              ))}
-            </MapView>
-            {loading && (
-              <View style={styles.mapOverlayBadge}>
-                <ActivityIndicator size="small" color={colors.teal} />
-              </View>
-            )}
-          </View>
-
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cityChips}>
-            {JORDAN_CITIES.map(city => {
-              const active = city.id === selectedCity.id;
-              return (
-                <Pressable
-                  key={city.id}
-                  onPress={() => setSelectedCity(city)}
-                  style={[styles.cityChip, active && styles.cityChipActive]}
-                >
-                  <Text style={[styles.cityChipText, active && styles.cityChipTextActive]}>
-                    {city.name}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </PremiumPanel>
-
-        <PremiumPanel>
-          <View style={styles.cityHeader}>
-            <View>
-              <Text style={styles.cityTitle}>{selectedCity.name} ({selectedCity.shortName})</Text>
-              <Text style={styles.citySubtitle}>{activeCorridors.length} محاور مرتبطة من الشبكة المباشرة</Text>
+      <FlatList
+        data={activeCorridors}
+        keyExtractor={c => c.id}
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        ListHeaderComponent={
+          <>
+            <View style={styles.headerRow}>
+              <StatusPill label={loading ? 'جاري التحديث...' : `${corridors.length} محور نشط`} tone={colors.teal} icon="git-network" />
+              <StatusPill label={`${openTripCount} رحلة مفتوحة`} tone={colors.blue} icon="car" />
             </View>
-            <PrimaryButton
-              label="تحديث"
-              variant="outline"
-              tone={colors.teal}
-              onPress={() => void loadNetworkData()}
-            />
-          </View>
 
-          {activeCorridors.length === 0 ? (
-            <InfoCard
-              icon="navigate"
-              title="استكشف الرحلات المتاحة"
-              body={`ابحث مباشرة عن رحلات الركاب أو الطرود المتجهة من وإلى ${selectedCity.name}.`}
-              tone={colors.blue}
+            <SectionHeader
+              eyebrow="خريطة الأردن الحية"
+              title="شبكة النقل والمحاور"
+              body="استعرض خطوط التنقل المشتركة مباشرة واختر المدينة لعرض الرحلات المتاحة."
             />
-          ) : (
-            activeCorridors.map(c => (
-              <View key={c.id} style={styles.corridorRow}>
-                <View style={styles.corridorLeft}>
-                  <Ionicons name="swap-horizontal" size={18} color={colors.teal} />
-                  <View>
-                    <Text style={styles.corridorTitle}>{c.from} ↔ {c.to}</Text>
-                    <Text style={styles.corridorMeta}>الطلب {c.demand}% • المقاعد المحجوزة {c.seatsBooked}/{c.seatsTotal}</Text>
+
+            <PremiumPanel style={styles.mapPanel}>
+              <View style={styles.mapContainer}>
+                <MapView
+                  provider={PROVIDER_DEFAULT}
+                  style={styles.map}
+                  initialRegion={INITIAL_REGION}
+                  testID="jordan-native-map"
+                >
+                  {corridors.map(corridor => {
+                    const fromCoord = findCityCoord(corridor.from);
+                    const toCoord = findCityCoord(corridor.to);
+                    if (!fromCoord || !toCoord) return null;
+                    return (
+                      <Polyline
+                        key={corridor.id}
+                        coordinates={[
+                          { latitude: fromCoord.latitude, longitude: fromCoord.longitude },
+                          { latitude: toCoord.latitude, longitude: toCoord.longitude },
+                        ]}
+                        strokeColor={corridor.demand >= 70 ? colors.amber : colors.teal}
+                        strokeWidth={corridor.demand >= 70 ? 4 : 2.5}
+                      />
+                    );
+                  })}
+
+                  {JORDAN_CITIES.map(city => (
+                    <Marker
+                      key={city.id}
+                      coordinate={{ latitude: city.latitude, longitude: city.longitude }}
+                      title={city.name}
+                      description={`${city.shortName} • ${city.region}`}
+                      pinColor={selectedCity.id === city.id ? colors.gold : city.isCapital ? colors.teal : colors.blue}
+                      onPress={() => setSelectedCity(city)}
+                    />
+                  ))}
+                </MapView>
+                {loading && (
+                  <View style={styles.mapOverlayBadge}>
+                    <ActivityIndicator size="small" color={colors.teal} />
                   </View>
-                </View>
-                <Text style={styles.corridorPrice}>{c.priceJod.toFixed(1)} JOD</Text>
+                )}
               </View>
-            ))
-          )}
 
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cityChips}>
+                {JORDAN_CITIES.map(city => {
+                  const active = city.id === selectedCity.id;
+                  return (
+                    <Pressable
+                      key={city.id}
+                      onPress={() => setSelectedCity(city)}
+                      style={[styles.cityChip, active && styles.cityChipActive]}
+                    >
+                      <Text style={[styles.cityChipText, active && styles.cityChipTextActive]}>
+                        {city.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </PremiumPanel>
+
+            <View style={styles.cityHeader}>
+              <View>
+                <Text style={styles.cityTitle}>{selectedCity.name} ({selectedCity.shortName})</Text>
+                <Text style={styles.citySubtitle}>{activeCorridors.length} محاور مرتبطة من الشبكة المباشرة</Text>
+              </View>
+              <PrimaryButton
+                label="تحديث"
+                variant="outline"
+                tone={colors.teal}
+                onPress={() => void loadNetworkData()}
+              />
+            </View>
+          </>
+        }
+        ListEmptyComponent={
+          <InfoCard
+            icon="navigate"
+            title="استكشف الرحلات المتاحة"
+            body={`ابحث مباشرة عن رحلات الركاب أو الطرود المتجهة من وإلى ${selectedCity.name}.`}
+            tone={colors.blue}
+          />
+        }
+        renderItem={({ item: c }) => (
+          <View style={styles.corridorRow}>
+            <View style={styles.corridorLeft}>
+              <Ionicons name="swap-horizontal" size={18} color={colors.teal} />
+              <View>
+                <Text style={styles.corridorTitle}>{c.from} ↔ {c.to}</Text>
+                <Text style={styles.corridorMeta}>الطلب {c.demand}% • المقاعد المحجوزة {c.seatsBooked}/{c.seatsTotal}</Text>
+              </View>
+            </View>
+            <Text style={styles.corridorPrice}>{c.priceJod.toFixed(1)} JOD</Text>
+          </View>
+        )}
+        ListFooterComponent={
           <PrimaryButton
             label={`البحث والحجز في ${selectedCity.name}`}
             icon="search"
@@ -222,8 +227,8 @@ const MapScreen = React.memo(function MapScreen() {
             onPress={() => navigation.navigate('AdvancedSearch')}
             testID="map-search-corridor-btn"
           />
-        </PremiumPanel>
-      </ScrollView>
+        }
+      />
     </ScreenShell>
   );
 });

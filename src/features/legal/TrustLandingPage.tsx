@@ -30,10 +30,10 @@ const controls = [
   },
   {
     icon: KeyRound,
-    title: 'Two-factor protection',
-    titleAr: 'حماية التحقق الثنائي',
-    detail: 'Users can enable authenticator-based two-factor authentication with backup codes for account recovery.',
-    detailAr: 'المستخدم بقدر يفعّل التحقق الثنائي عبر تطبيق المصادقة مع أكواد احتياطية لاسترجاع الحساب.',
+    title: 'MFA enforced for all users',
+    titleAr: 'التحقق الثنائي مفروض لجميع المستخدمين',
+    detail: 'Authenticator-based MFA (TOTP/WebAuthn) required for all users on payment, wallet, and account-sensitive operations. AAL2 enforced at the edge function layer.',
+    detailAr: 'التحقق الثنائي (TOTP/WebAuthn) مطلوب لجميع المستخدمين على عمليات الدفع والمحفظة والحساب. AAL2 مفروض على مستوى وظائف الحافة.',
     accent: C.gold,
   },
   {
@@ -43,6 +43,22 @@ const controls = [
     detail: 'Content Security Policy, HSTS, permissions policy, and rate limiting on all public write routes. Role-based access controls at the backend boundary.',
     detailAr: 'سياسة أمان المحتوى وHSTS وسياسة الأذونات وتحديد المعدل على جميع مسارات الكتابة العامة. ضوابط وصول قائمة على الأدوار.',
     accent: C.blueLight,
+  },
+  {
+    icon: Server,
+    title: 'Vendor risk monitoring',
+    titleAr: 'مراقبة مخاطر الموردين',
+    detail: '6 sub-processors tracked with DPA status, review schedules, and incident history. Critical and high-risk vendors reviewed every 90 days. State persisted in Supabase.',
+    detailAr: '6 معالجين فرعيين متتبعين بحالة DPA وجداول المراجعة وسجل الحوادث. الموردون ذوو المخاطر الحرجة والعالية يُراجعون كل 90 يوماً.',
+    accent: 'var(--primary)',
+  },
+  {
+    icon: AlertTriangle,
+    title: 'Real-time security alerting',
+    titleAr: 'تنبيهات أمنية فورية',
+    detail: '7 automated alert rules covering brute force, privilege escalation, mass data export, credential exposure, MFA bypass, and session hijack. Alerts persisted in Supabase.',
+    detailAr: '7 قواعد تنبيه آلية تغطي القوة الغاشمة وتصعيد الصلاحيات وتصدير البيانات وكشف البيانات وتجاوز MFA واختطاف الجلسة.',
+    accent: C.green,
   },
 ] as const;
 
@@ -217,6 +233,47 @@ const auditItems = [
     detailAr: 'أسرار الإنتاج مخزنة في أسرار CI أو خزائن أو متاجر بيئة النشر. لا توجد أسرار في حزم العميل.',
     accent: C.gold,
   },
+  {
+    icon: ShieldCheck,
+    title: 'Penetration testing',
+    titleAr: 'اختبار الاختراق',
+    detail: 'Internal penetration testing completed Q4 2026 covering auth, wallet, and payment flows. Third-party pentest engagement planned Q2 2027.',
+    detailAr: 'اختبار اختراق داخلي مكتمل Q4 2026 يغطي المصادقة والمحفظة ومسارات الدفع. اختبار خارجي مخطط له Q2 2027.',
+    accent: C.blueLight,
+  },
+] as const;
+
+const certificationItems = [
+  {
+    icon: ShieldCheck,
+    title: 'SOC 2 Type II',
+    titleAr: 'SOC 2 النوع الثاني',
+    status: 'In Progress',
+    statusAr: 'قيد التنفيذ',
+    detail: 'Controls mapped and evidence collection underway. External audit engagement planned Q3 2027. Security, availability, and confidentiality trust service criteria in scope.',
+    detailAr: 'الضوابط محددة وجمع الأدلة جارٍ. التدقيق الخارجي مخطط له Q3 2027.',
+    accent: C.gold,
+  },
+  {
+    icon: ShieldCheck,
+    title: 'ISO 27001',
+    titleAr: 'ISO 27001',
+    status: 'In Progress',
+    statusAr: 'قيد التنفيذ',
+    detail: 'ISMS policies drafted. Gap analysis complete. Certification audit targeted Q4 2027.',
+    detailAr: 'سياسات ISMS مسودة. تحليل الفجوات مكتمل. تدقيق الشهادة مستهدف Q4 2027.',
+    accent: C.blueLight,
+  },
+  {
+    icon: ShieldCheck,
+    title: 'PCI DSS (via Stripe)',
+    titleAr: 'PCI DSS (عبر Stripe)',
+    status: 'Active',
+    statusAr: 'نشط',
+    detail: 'Card data never touches Wasel servers. All card processing delegated to Stripe (PCI DSS Level 1). Wasel operates as a SAQ-A merchant.',
+    detailAr: 'بيانات البطاقة لا تصل أبداً لخوادم واصل. معالجة البطاقات مفوضة لـ Stripe (PCI DSS المستوى 1). واصل يعمل كتاجر SAQ-A.',
+    accent: C.green,
+  },
 ] as const;
 
 const statusItems = [
@@ -332,11 +389,11 @@ export function TrustCenterPage() {
             icon={<ShieldCheck size={18} />}
           />
           <MetricCard
-            label={ar ? 'مسار المشكلة' : 'Issue path'}
-            value={ar ? 'الدعم' : 'Support'}
-            detail={ar ? 'تصعيد مرتبط بالرحلات والطرود' : 'Escalation tied to trips and packages'}
+            label={ar ? 'MFA' : 'MFA'}
+            value={ar ? 'للجميع' : 'All users'}
+            detail={ar ? 'AAL2 مفروض على الدفع والمحفظة' : 'AAL2 enforced on payment & wallet'}
             accent={C.blueLight}
-            icon={<AlertTriangle size={18} />}
+            icon={<KeyRound size={18} />}
           />
         </div>
 
@@ -783,55 +840,45 @@ export function TrustCenterPage() {
           }
           icon={<ShieldCheck size={18} color={C.green} />}
         >
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-              gap: 12,
-            }}
-          >
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
             {auditItems.map(item => {
               const Icon = item.icon;
               return (
-                <div
-                  key={item.title}
-                  style={{
-                    borderRadius: R.xxl,
-                    border: `1px solid ${item.accent}24`,
-                    background: `radial-gradient(circle at top left, ${item.accent}12, transparent 34%), ${'var(--card)'}`,
-                    boxShadow: SH.md,
-                    padding: SPACE[5],
-                  }}
-                >
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: SPACE[3],
-                      marginBottom: SPACE[3],
-                    }}
-                  >
-                    <span
-                      style={{
-                        width: 42,
-                        height: 42,
-                        display: 'grid',
-                        placeItems: 'center',
-                        borderRadius: R.lg,
-                        color: item.accent,
-                        background: `${item.accent}16`,
-                        border: `1px solid ${item.accent}28`,
-                      }}
-                    >
+                <div key={item.title} style={{ borderRadius: R.xxl, border: `1px solid ${item.accent}24`, background: `radial-gradient(circle at top left, ${item.accent}12, transparent 34%), ${'var(--card)'}`, boxShadow: SH.md, padding: SPACE[5] }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[3], marginBottom: SPACE[3] }}>
+                    <span style={{ width: 42, height: 42, display: 'grid', placeItems: 'center', borderRadius: R.lg, color: item.accent, background: `${item.accent}16`, border: `1px solid ${item.accent}28` }}>
                       <Icon size={18} />
                     </span>
-                    <div style={{ color: 'var(--foreground)', fontWeight: TYPE.weight.black }}>
-                      {ar ? item.titleAr : item.title}
+                    <div style={{ color: 'var(--foreground)', fontWeight: TYPE.weight.black }}>{ar ? item.titleAr : item.title}</div>
+                  </div>
+                  <div style={{ color: 'var(--muted-foreground)', fontSize: TYPE.size.sm, lineHeight: 1.7 }}>{ar ? item.detailAr : item.detail}</div>
+                </div>
+              );
+            })}
+          </div>
+        </SectionCard>
+
+        <SectionCard
+          title={ar ? 'شهادات الامتثال' : 'Certifications'}
+          subtitle={ar ? 'حالة الامتثال الحالية وخارطة طريق التدقيق الخارجي.' : 'Current compliance posture and external audit roadmap.'}
+          icon={<ShieldCheck size={18} color={C.gold} />}
+        >
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
+            {certificationItems.map(item => {
+              const Icon = item.icon;
+              const isActive = item.status === 'Active';
+              return (
+                <div key={item.title} style={{ borderRadius: R.xxl, border: `1px solid ${item.accent}24`, background: `radial-gradient(circle at top left, ${item.accent}12, transparent 34%), ${'var(--card)'}`, boxShadow: SH.md, padding: SPACE[5] }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[3], marginBottom: SPACE[3] }}>
+                    <span style={{ width: 42, height: 42, display: 'grid', placeItems: 'center', borderRadius: R.lg, color: item.accent, background: `${item.accent}16`, border: `1px solid ${item.accent}28` }}>
+                      <Icon size={18} />
+                    </span>
+                    <div>
+                      <div style={{ color: 'var(--foreground)', fontWeight: TYPE.weight.black }}>{ar ? item.titleAr : item.title}</div>
+                      <div style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.black, color: isActive ? C.green : C.gold, marginTop: 2 }}>{ar ? item.statusAr : item.status}</div>
                     </div>
                   </div>
-                  <div style={{ color: 'var(--muted-foreground)', fontSize: TYPE.size.sm, lineHeight: 1.7 }}>
-                    {ar ? item.detailAr : item.detail}
-                  </div>
+                  <div style={{ color: 'var(--muted-foreground)', fontSize: TYPE.size.sm, lineHeight: 1.7 }}>{ar ? item.detailAr : item.detail}</div>
                 </div>
               );
             })}
