@@ -2,7 +2,9 @@ import { getDb, getWalletByCanonicalUserId } from './helpers';
 import type { DriverRow, RawVerificationRecord, UserContext, UserRow } from './types';
 
 type UserSeed = {
+  email?: string | null;
   full_name?: string | null;
+  phone_number?: string | null;
 };
 
 async function requestCanonicalUser(fullName?: string | null): Promise<UserRow> {
