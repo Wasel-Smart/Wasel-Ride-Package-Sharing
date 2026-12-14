@@ -266,6 +266,12 @@ describe('PaymentService', () => {
 
 describe('PaymentService remaining wallet paths', () => {
   beforeEach(() => {
+    // This suite is separate from the main PaymentService describe block.
+    // Reset the module-level React Native Linking mock between tests.
+    jest.clearAllMocks();
+  });
+
+  beforeEach(() => {
     jest.restoreAllMocks();
     jest.spyOn(apiClient, 'get').mockResolvedValue({ data: null, error: null, status: 200 });
     jest.spyOn(apiClient, 'post').mockResolvedValue({ data: { success: true }, error: null, status: 200 });
