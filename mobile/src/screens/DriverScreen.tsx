@@ -245,7 +245,7 @@ const DriverScreen = React.memo(function DriverScreen() {
 
   return (
     <ScreenShell testID="driver-screen">
-      <FlatList
+      <FlatList<DriverTripRecord>
         data={trips}
         keyExtractor={trip => trip.id}
         contentContainerStyle={styles.scroll}
