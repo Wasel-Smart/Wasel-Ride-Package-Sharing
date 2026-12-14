@@ -34,16 +34,25 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
-  affected_driver_id uuid := coalesce(new.driver_id, old.driver_id);
+  affected_driver_ids uuid[];
+  affected_driver_id uuid;
 begin
-  if affected_driver_id is null then
-    if tg_op = 'DELETE' then
-      return old;
-    end if;
-    return new;
+  if tg_op = 'DELETE' then
+    affected_driver_ids := array[old.driver_id];
+  elsif tg_op = 'UPDATE' then
+    affected_driver_ids := array[old.driver_id, new.driver_id];
+  else
+    affected_driver_ids := array[new.driver_id];
   end if;
 
   if to_regclass('public.profiles') is not null
+    and exists (
+      select 1
+      from information_schema.columns
+      where table_schema = 'public'
+        and table_name = 'profiles'
+        and column_name = 'id'
+    )
     and exists (
       select 1
       from information_schema.columns
@@ -59,18 +68,24 @@ begin
         and column_name = 'total_ratings'
     )
   then
-    execute
-      'update public.profiles
-         set average_rating = summary.average_rating,
-             total_ratings = summary.total_ratings
-        from (
-          select coalesce(round(avg(rating)::numeric, 2), 0) as average_rating,
-                 count(*)::integer as total_ratings
-            from public.ratings
-           where driver_id = $1
-        ) summary
-       where profiles.id = $1'
-    using affected_driver_id;
+    foreach affected_driver_id in array affected_driver_ids loop
+      if affected_driver_id is null then
+        continue;
+      end if;
+
+      execute
+        'update public.profiles
+           set average_rating = summary.average_rating,
+               total_ratings = summary.total_ratings
+          from (
+            select coalesce(round(avg(rating)::numeric, 2), 0) as average_rating,
+                   count(*)::integer as total_ratings
+              from public.ratings
+             where driver_id = $1
+          ) summary
+         where profiles.id = $1'
+      using affected_driver_id;
+    end loop;
   end if;
 
   if tg_op = 'DELETE' then
