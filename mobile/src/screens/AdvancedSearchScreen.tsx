@@ -329,7 +329,7 @@ const AdvancedSearchScreen = React.memo(function AdvancedSearchScreen() {
             </View>
 
             {/* Min Rating */}
-            <Text style={styles.filterLabel}>Minimum rating: {minRating.toFixed(1)} ⭐</Text>
+            <Text style={styles.filterLabel}>الحد الأدنى للتقييم: {minRating.toFixed(1)} ⭐</Text>
             <View style={styles.ratingButtons}>
               {[4.0, 4.5, 4.7, 4.9].map(rating => (
                 <Pressable

@@ -1,10 +1,17 @@
-import { device, element, by, expect } from 'detox';
+import { device, element, by, expect, waitFor } from 'detox';
 
-// NOTE: Previously asserted `packages-tab`, `new-package-button`,
-// `package-form-screen`, and `package-size-selector` — none of which exist.
-// PackagesScreen is a single screen with an inline form (no separate
-// "new package" step, no size selector — pickup/dropoff/weight/note fields
-// directly on the tab). Rewritten to match the real component.
+// testIDs match the real screens:
+//   SignInScreen:   signin-email, signin-password, signin-submit
+//   PackagesScreen: packages-screen, package-pickup-input, package-dropoff-input,
+//                   package-weight-input, submit-package-button, package-request-result
+
+async function signIn() {
+  await waitFor(element(by.id('signin-email'))).toBeVisible().withTimeout(8000);
+  await element(by.id('signin-email')).typeText('test@example.com');
+  await element(by.id('signin-password')).typeText('password123');
+  await element(by.id('signin-submit')).tap();
+  await waitFor(element(by.id('home-screen'))).toBeVisible().withTimeout(10000);
+}
 
 describe('Wasel Package Flow', () => {
   beforeAll(async () => {
@@ -19,11 +26,7 @@ describe('Wasel Package Flow', () => {
   });
 
   it('logs in and opens packages tab', async () => {
-    await element(by.id('email-input')).typeText('test@example.com');
-    await element(by.id('password-input')).typeText('password123');
-    await element(by.id('sign-in-button')).tap();
-    await waitFor(element(by.id('home-screen'))).toBeVisible().withTimeout(10000);
-
+    await signIn();
     await element(by.id('packages-tab')).tap();
     await waitFor(element(by.id('packages-screen'))).toBeVisible().withTimeout(5000);
     await expect(element(by.id('package-pickup-input'))).toBeVisible();
@@ -32,11 +35,7 @@ describe('Wasel Package Flow', () => {
   });
 
   it('fills the package form and submits', async () => {
-    await element(by.id('email-input')).typeText('test@example.com');
-    await element(by.id('password-input')).typeText('password123');
-    await element(by.id('sign-in-button')).tap();
-    await waitFor(element(by.id('home-screen'))).toBeVisible().withTimeout(10000);
-
+    await signIn();
     await element(by.id('packages-tab')).tap();
     await waitFor(element(by.id('packages-screen'))).toBeVisible().withTimeout(5000);
 
