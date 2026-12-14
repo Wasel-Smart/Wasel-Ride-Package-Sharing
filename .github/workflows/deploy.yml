@@ -130,13 +130,19 @@ jobs:
         run: supabase db push --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --yes
       - name: Prepare edge function bundles
         if: steps.creds.outputs.ready == 'true'
-        run: npm run edge:sync && npm run edge:graph && npm run edge:types
-      - name: Deploy main edge function
+        run: npm run edge:check
+      # Single source of truth: supabase/functions/deploy-allowlist.txt.
+      # Every other function directory is classified with a reason in
+      # scripts/check-edge-deploy-allowlist.mjs (run as part of edge:check).
+      - name: Deploy edge functions (allowlist)
         if: steps.creds.outputs.ready == 'true'
-        run: supabase functions deploy make-server-0b1f4071 --project-ref "$SUPABASE_PROJECT_REF"
-      - name: Deploy Stripe payments function
-        if: steps.creds.outputs.ready == 'true'
-        run: supabase functions deploy stripe-payments-v2 --project-ref "$SUPABASE_PROJECT_REF"
+        run: |
+          while IFS= read -r fn; do
+            fn=$(printf '%s' "$fn" | tr -d '\r' | xargs)
+            case "$fn" in ''|'#'*) continue ;; esac
+            echo "Deploying $fn"
+            supabase functions deploy "$fn" --project-ref "$SUPABASE_PROJECT_REF"
+          done < supabase/functions/deploy-allowlist.txt
 
   # ── Frontend (Vercel) ────────────────────────────────────────────────────────
   deploy-frontend:

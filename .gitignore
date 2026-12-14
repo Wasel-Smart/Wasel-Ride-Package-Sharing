@@ -342,3 +342,11 @@ vitest.config.mjs
 
 # Android native C++ build cache
 mobile/android/app/.cxx/
+
+# ---- Root-level accidental artifacts (untracked 2026-12-14) ----
+# Empty file literally named `git` (created by a stray redirect), a one-off
+# production schema dump, and a legacy snapshot marker. Keep them local-only.
+/git
+/remote-schema.sql
+/wasel-before
+/wasel-before/
