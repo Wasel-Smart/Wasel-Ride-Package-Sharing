@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { isCompletedReviewBooking } from '../../supabase/functions/make-server-0b1f4071/_shared/review-policy';
 
 /**
  * The edge function is Deno-only and cannot be imported into Vitest, so this
@@ -95,9 +96,14 @@ describe('/reviews honours the client contract, not the /ratings contract', () =
 
   it('maps them onto the ratings columns instead of aliasing to /ratings', () => {
     expect(REVIEWS).toContain("from( 'ratings' )");
-    expect(REVIEWS).toContain('rider_id: canonicalUser.id');
-    expect(REVIEWS).toContain('driver_id: reviewableDriver.driverId');
-    expect(REVIEWS).toContain('review: comment');
+    // persistImmutableReview maps the parsed input onto the ratings columns.
+    expect(REVIEWS).toContain('rider_id: input.riderId');
+    expect(REVIEWS).toContain('driver_id: input.driverId');
+    expect(REVIEWS).toContain('review: input.comment');
+    // …and the handler feeds it the authenticated rider and the resolved driver.
+    expect(REVIEWS).toContain('riderId: canonicalUser.id');
+    expect(REVIEWS).toContain('driverId: context.driver.driverId');
+    expect(REVIEWS).toContain('comment: review.comment');
   });
 
   it('rejects out-of-range scores and empty reviewees', () => {
@@ -107,10 +113,16 @@ describe('/reviews honours the client contract, not the /ratings contract', () =
 
   it('does not require a completed booking, which the client cannot satisfy', () => {
     // The rating sheet fires the moment the ride ends, before the booking is
-    // flipped to `completed`. Requiring that status would 409 every real
-    // submission and silently drop the review.
-    expect(REVIEWS).toContain("'confirmed'");
-    expect(REVIEWS).not.toContain("status !== 'completed'");
+    // flipped to `completed`. The booking may still be `confirmed` (or
+    // `checked_in`); what must be completed is the trip. Asserted against the
+    // shared policy behaviourally, not by string-matching the handler.
+    expect(REVIEWS).toContain('isCompletedReviewBooking');
+    expect(isCompletedReviewBooking({ booking_status: 'confirmed', trips: { trip_status: 'completed' } })).toBe(true);
+    expect(isCompletedReviewBooking({ booking_status: 'checked_in', trips: { trip_status: 'completed' } })).toBe(true);
+    expect(isCompletedReviewBooking({ booking_status: 'completed', trips: { trip_status: 'completed' } })).toBe(true);
+    expect(isCompletedReviewBooking({ booking_status: 'confirmed', trips: { trip_status: 'in_progress' } })).toBe(false);
+    expect(isCompletedReviewBooking({ booking_status: 'pending', trips: { trip_status: 'completed' } })).toBe(false);
+    expect(REVIEWS).not.toMatch(/booking_status\s*!==\s*'completed'/);
   });
 
   it('only lets a rider review a driver they actually travelled with', () => {
