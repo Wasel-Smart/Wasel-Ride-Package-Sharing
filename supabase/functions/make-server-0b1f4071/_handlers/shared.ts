@@ -1101,12 +1101,15 @@ export function isApprovedDriver (
   // A driver is cleared once an operator approves their documents.
   // `pending_approval` drivers have submitted docs and are awaiting review;
   // they may create trips so the route is live when approval comes through.
+  const verificationLevel = String( driver.verification_level ?? '' );
+  const licenseNumber = String( driver.license_number ?? '' ).trim();
+  // Operational states are only valid after an operator has approved the
+  // license and background review. A pending submission must never publish.
   const isCleared =
-    ( driverStatus === 'approved' && [ 'approved', 'verified' ].includes( bgStatus ) ) ||
-    driverStatus === 'pending_approval' ||
-    driverStatus === 'online' ||
-    driverStatus === 'offline' ||
-    driverStatus === 'busy';
+    [ 'approved', 'online', 'offline', 'busy' ].includes( driverStatus ) &&
+    [ 'approved', 'verified' ].includes( bgStatus ) &&
+    verificationLevel === 'level_3' &&
+    licenseNumber.length >= 4;
   return (
     ( role === 'driver' || role === 'both' ) &&
     Boolean( user.phone_verified_at ) &&
