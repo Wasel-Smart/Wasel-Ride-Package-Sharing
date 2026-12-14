@@ -15,6 +15,7 @@ import { useAuth } from '../providers/AuthProvider';
 import { biometricAuth } from '../services/biometricAuth';
 import { startPhoneVerification } from '../services/phoneVerification';
 import type { RootStackParamList } from '../navigation/types';
+import { useLanguage } from '../contexts/LanguageContext';
 import { colors, radii, spacing } from '../theme';
 
 type ActiveModal = null | 'password' | 'email' | 'phone' | 'delete';
@@ -22,6 +23,7 @@ type ActiveModal = null | 'password' | 'email' | 'phone' | 'delete';
 export default function SecuritySettingsScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { user, signOut, signOutAllDevices, changePassword, updateEmail } = useAuth();
+  const { t } = useLanguage();
   const [biometricEnabled, setBiometricEnabled] = useState(biometricAuth.isEnabled());
   const [biometricSupported] = useState(biometricAuth.isSupported());
   const [loading, setLoading] = useState(false);
@@ -233,7 +235,7 @@ export default function SecuritySettingsScreen() {
                 <Text style={styles.modalTitle}>تغيير البريد الإلكتروني</Text>
                 <TextInput
                   style={styles.modalInput}
-                  placeholder="name@example.com"
+                  placeholder={t('common.emailPlaceholder')}
                   placeholderTextColor={colors.muted}
                   keyboardType="email-address"
                   autoCapitalize="none"

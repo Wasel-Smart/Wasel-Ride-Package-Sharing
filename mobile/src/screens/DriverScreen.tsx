@@ -369,8 +369,8 @@ const DriverScreen = React.memo(function DriverScreen() {
               <TextInput style={styles.input} placeholder={t('driver.fromPlaceholder')} placeholderTextColor={colors.muted} value={fromCity} onChangeText={setFromCity} />
               <TextInput style={styles.input} placeholder={t('driver.toPlaceholder')} placeholderTextColor={colors.muted} value={toCity} onChangeText={setToCity} />
               <View style={styles.rowFields}>
-                <TextInput style={[styles.input, styles.half]} placeholder="YYYY-MM-DD" placeholderTextColor={colors.muted} value={tripDate} onChangeText={setTripDate} />
-                <TextInput style={[styles.input, styles.half]} placeholder="09:00" placeholderTextColor={colors.muted} value={tripTime} onChangeText={setTripTime} />
+                <TextInput style={[styles.input, styles.half]} placeholder={t('driver.datePlaceholder')} placeholderTextColor={colors.muted} value={tripDate} onChangeText={setTripDate} />
+                <TextInput style={[styles.input, styles.half]} placeholder={t('driver.timePlaceholder')} placeholderTextColor={colors.muted} value={tripTime} onChangeText={setTripTime} />
               </View>
               <View style={styles.rowFields}>
                 <TextInput style={[styles.input, styles.half]} placeholder={t('driver.seatsPlaceholder')} placeholderTextColor={colors.muted} keyboardType="number-pad" value={seats} onChangeText={setSeats} />

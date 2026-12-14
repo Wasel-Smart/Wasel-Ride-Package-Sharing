@@ -106,10 +106,12 @@ export default defineConfig( {
         // Current measured coverage is above these floors; raise the floors
         // only after the suite adds tests that sustainably improve coverage.
         // 85% remains the release target, not the current minimum gate.
-        branches: 20,
-        functions: 25,
-        lines: 30,
-        statements: 28,
+        // Measured 2026-12-14: lines 31.54%, statements 30.49%,
+        // functions 26.58%, branches 22.26% (npm run test:coverage).
+        branches: 21,
+        functions: 26,
+        lines: 31,
+        statements: 30,
       },
     },
   },

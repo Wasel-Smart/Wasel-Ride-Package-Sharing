@@ -28,6 +28,7 @@ import { Linking } from 'react-native';
 describe('PaymentService', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
+    jest.clearAllMocks();
     jest.spyOn(apiClient, 'get').mockResolvedValue({ data: null, error: null, status: 200 });
     jest.spyOn(apiClient, 'post').mockResolvedValue({ data: null, error: null, status: 200 });
     jest.spyOn(apiClient, 'patch').mockResolvedValue({ data: null, error: null, status: 200 });
@@ -397,6 +398,7 @@ describe('PaymentService remaining wallet paths', () => {
   });
 
   it('creates a top-up session and opens checkout only once through the payment service', async () => {
+    (Linking.openURL as jest.Mock).mockClear();
     jest.spyOn(apiClient, 'post').mockResolvedValueOnce({
       data: { payment: { transactionId: 'tx-1', checkoutUrl: 'https://checkout.test', status: 'requires_action' } },
       error: null, status: 200,
@@ -409,6 +411,7 @@ describe('PaymentService remaining wallet paths', () => {
   });
 
   it('does not open the same checkout URL twice when creating a mobile payment sheet', async () => {
+    (Linking.openURL as jest.Mock).mockClear();
     jest.spyOn(apiClient, 'post').mockResolvedValueOnce({
       data: { payment: { transactionId: 'tx-2', checkoutUrl: 'https://checkout.test', status: 'requires_action' } },
       error: null, status: 200,

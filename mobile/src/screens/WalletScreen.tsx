@@ -129,22 +129,22 @@ const WalletScreen = React.memo(function WalletScreen() {
     if (!userId) return;
     const amt = Number(sendAmount);
     if (!sendRecipient.trim() || !Number.isFinite(amt) || amt <= 0) {
-      Alert.alert('بيانات غير صالحة', 'أدخل معرّف/هاتف المستلم ومبلغاً صحيحاً.');
+      Alert.alert(t('wallet.sendInvalidTitle'), t('wallet.sendInvalidBody'));
       return;
     }
     setLoading(true);
     try {
       const res = await paymentService.sendMoney(userId, sendRecipient.trim(), amt, sendNote.trim() || undefined, pinInput || undefined);
-      if (!res.success) throw new Error(res.error ?? 'فشل التحويل');
+      if (!res.success) throw new Error(res.error ?? t('wallet.sendFailed'));
       setActiveModal(null);
       setSendRecipient('');
       setSendAmount('');
       setSendNote('');
       setPinInput('');
       await loadWalletOverview();
-      Alert.alert('تم التحويل', `تم إرسال ${amt.toFixed(2)} JOD بنجاح.`);
+      Alert.alert(t('wallet.sendSuccess'), t('wallet.sendSuccessBody').replace('{amount}', amt.toFixed(2)));
     } catch (err) {
-      Alert.alert('فشل التحويل', err instanceof Error ? err.message : 'تعذر إرسال المبلغ.');
+      Alert.alert(t('wallet.sendFailed'), err instanceof Error ? err.message : t('wallet.sendFailedBody'));
     } finally {
       setLoading(false);
     }
@@ -154,21 +154,21 @@ const WalletScreen = React.memo(function WalletScreen() {
     if (!userId) return;
     const amt = Number(withdrawAmount);
     if (!withdrawBank.trim() || !Number.isFinite(amt) || amt <= 0) {
-      Alert.alert('بيانات غير صالحة', 'أدخل رقم الآيبان/الحساب ومبلغاً صحيحاً.');
+      Alert.alert(t('wallet.withdrawInvalidTitle'), t('wallet.withdrawInvalidBody'));
       return;
     }
     setLoading(true);
     try {
       const res = await paymentService.withdrawFunds(userId, amt, withdrawBank.trim(), 'bank_transfer', pinInput || undefined);
-      if (!res.success) throw new Error(res.error ?? 'فشل طلب السحب');
+      if (!res.success) throw new Error(res.error ?? t('wallet.withdrawFailed'));
       setActiveModal(null);
       setWithdrawAmount('');
       setWithdrawBank('');
       setPinInput('');
       await loadWalletOverview();
-      Alert.alert('تم تقديم الطلب', 'تم حجز المبلغ أثناء مراجعة الفريق المالي للطلب.');
+      Alert.alert(t('wallet.withdrawSuccess'), t('wallet.withdrawSuccessBody'));
     } catch (err) {
-      Alert.alert('تعذر السحب', err instanceof Error ? err.message : 'حدث خطأ.');
+      Alert.alert(t('wallet.withdrawFailed'), err instanceof Error ? err.message : t('wallet.withdrawFailedBody'));
     } finally {
       setLoading(false);
     }
@@ -179,13 +179,13 @@ const WalletScreen = React.memo(function WalletScreen() {
     setLoading(true);
     try {
       const res = await paymentService.setPin(userId, newPinInput.trim(), currentPinInput.trim() || undefined);
-      if (!res.success) throw new Error(res.error ?? 'فشل تعيين الرمز');
+      if (!res.success) throw new Error(res.error ?? t('wallet.pinFailed'));
       setActiveModal(null);
       setNewPinInput('');
       setCurrentPinInput('');
-      Alert.alert('تم الحفظ', 'تم تحديث رمز المحفظة (PIN) بنجاح.');
+      Alert.alert(t('wallet.pinSuccess'), t('wallet.pinSuccessBody'));
     } catch (err) {
-      Alert.alert('خطأ', err instanceof Error ? err.message : 'تأكد أن الرمز من 4 أرقام.');
+      Alert.alert(t('wallet.pinFailed'), err instanceof Error ? err.message : t('wallet.pinFailedBody'));
     } finally {
       setLoading(false);
     }
@@ -196,11 +196,11 @@ const WalletScreen = React.memo(function WalletScreen() {
     setLoading(true);
     try {
       const res = await paymentService.claimReward(userId, rewardId);
-      if (!res.success) throw new Error(res.error ?? 'تعذر استلام المكافأة');
+      if (!res.success) throw new Error(res.error ?? t('wallet.rewardFailed'));
       await loadWalletOverview();
-      Alert.alert('تمت الإضافة', 'تمت إضافة مكافأتك إلى رصيد المحفظة.');
+      Alert.alert(t('wallet.rewardSuccess'), t('wallet.rewardSuccessBody'));
     } catch (err) {
-      Alert.alert('ملاحظة', err instanceof Error ? err.message : 'تعذر استلام المكافأة.');
+      Alert.alert(t('wallet.rewardFailed'), err instanceof Error ? err.message : t('wallet.rewardFailedBody'));
     } finally {
       setLoading(false);
     }
@@ -274,7 +274,7 @@ const WalletScreen = React.memo(function WalletScreen() {
           {status ? (
             <StateNotice
               icon={status.kind === 'error' ? 'alert-circle' : 'checkmark-circle'}
-              title={status.kind === 'error' ? 'تعذر الدفع' : 'جاري المعالجة'}
+              title={status.kind === 'error' ? t('wallet.paymentError') : t('wallet.paymentProcessing')}
               body={status.message}
               tone={status.kind === 'error' ? colors.red : colors.teal}
             />
@@ -282,14 +282,14 @@ const WalletScreen = React.memo(function WalletScreen() {
         </PremiumPanel>
 
         <View style={styles.quickGrid}>
-          <PrimaryButton label="تحويل لصديق" variant="outline" tone={colors.blue} onPress={() => setActiveModal('send')} />
-          <PrimaryButton label="سحب رصيد" variant="outline" tone={colors.amber} onPress={() => setActiveModal('withdraw')} />
-          <PrimaryButton label="رمز الحماية PIN" variant="outline" tone={colors.muted} onPress={() => setActiveModal('pin')} />
+          <PrimaryButton label={t('wallet.transferLabel')} variant="outline" tone={colors.blue} onPress={() => setActiveModal('send')} />
+          <PrimaryButton label={t('wallet.withdrawLabel')} variant="outline" tone={colors.amber} onPress={() => setActiveModal('withdraw')} />
+          <PrimaryButton label={t('wallet.pinLabel')} variant="outline" tone={colors.muted} onPress={() => setActiveModal('pin')} />
         </View>
 
         {rewards.length > 0 && (
           <PremiumPanel>
-            <Text style={styles.panelHeading}>مكافآت المحفظة</Text>
+            <Text style={styles.panelHeading}>{t('wallet.rewardsTitle')}</Text>
             {rewards.map(r => (
               <View key={r.id} style={styles.txRow}>
                 <View style={{ flex: 1 }}>
@@ -297,7 +297,7 @@ const WalletScreen = React.memo(function WalletScreen() {
                   <Text style={styles.txMeta}>{r.description}</Text>
                 </View>
                 {r.claimed ? (
-                  <StatusPill label="مستلمة" tone={colors.green} />
+                  <StatusPill label={t('wallet.rewardClaimed')} tone={colors.green} />
                 ) : r.eligible ? (
                   <PrimaryButton label="استلام" tone={colors.teal} onPress={() => void handleClaimReward(r.id)} />
                 ) : (
@@ -309,24 +309,27 @@ const WalletScreen = React.memo(function WalletScreen() {
         )}
 
         <PremiumPanel>
-          <Text style={styles.panelHeading}>طلبات السحب</Text>
+          <Text style={styles.panelHeading}>{t('wallet.withdrawalsTitle')}</Text>
           {withdrawalHistoryUnavailable ? (
-            <InfoCard icon="alert-circle" title="حالة الطلب غير متاحة" body="حاول تحديث سجل السحب لاحقاً." tone={colors.amber} />
+            <InfoCard icon="alert-circle" title={t('wallet.withdrawalsUnavailableTitle')} body={t('wallet.withdrawalsUnavailableBody')} tone={colors.amber} />
           ) : withdrawalRequests.length === 0 ? (
-            <InfoCard icon="time-outline" title="لا توجد طلبات سحب" body="ستظهر حالة طلبات السحب هنا." tone={colors.muted} />
+            <InfoCard icon="time-outline" title={t('wallet.withdrawalsEmptyTitle')} body={t('wallet.withdrawalsEmptyBody')} tone={colors.muted} />
           ) : withdrawalRequests.map(request => {
             const statusLabels: Record<WalletWithdrawal['status'], string> = {
-              pending: 'قيد المراجعة', approved: 'تمت الموافقة', rejected: 'مرفوض ومسترد',
-              completed: 'تم الدفع', failed: 'فشل الدفع وتم الاسترداد',
+              pending: t('wallet.withdrawStatusPending'),
+              approved: t('wallet.withdrawStatusApproved'),
+              rejected: t('wallet.withdrawStatusRejected'),
+              completed: t('wallet.withdrawStatusCompleted'),
+              failed: t('wallet.withdrawStatusFailed'),
             };
             return (
               <View key={request.id} style={styles.txRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.txTitle}>{request.amountJod.toFixed(2)} JOD • {statusLabels[request.status]}</Text>
                   <Text style={styles.txMeta}>{new Date(request.createdAt).toLocaleDateString()} • {request.method.replace(/_/g, ' ')}</Text>
-                  {request.payoutReference ? <Text style={styles.txMeta}>مرجع الدفع: {request.payoutReference}</Text> : null}
+                  {request.payoutReference ? <Text style={styles.txMeta}>{t('wallet.payoutRef')} {request.payoutReference}</Text> : null}
                   {request.note ? <Text style={styles.txMeta}>{request.note}</Text> : null}
-                  {!request.fundsReserved && ['pending', 'approved'].includes(request.status) ? <Text style={styles.txMeta}>طلب قديم بانتظار مراجعة الفريق المالي؛ تم إيقاف عمليات الصرف مؤقتاً.</Text> : null}
+                  {!request.fundsReserved && ['pending', 'approved'].includes(request.status) ? <Text style={styles.txMeta}>{t('wallet.pendingReview')}</Text> : null}
                 </View>
               </View>
             );
@@ -334,9 +337,9 @@ const WalletScreen = React.memo(function WalletScreen() {
         </PremiumPanel>
 
         <PremiumPanel>
-          <Text style={styles.panelHeading}>آخر الحركات</Text>
+          <Text style={styles.panelHeading}>{t('wallet.transactionsTitle')}</Text>
           {transactions.length === 0 ? (
-            <InfoCard icon="receipt" title="لا توجد حركات بعد" body="ستظهر جميع عمليات الشحن والرحلات هنا." tone={colors.muted} />
+            <InfoCard icon="receipt" title={t('wallet.transactionsEmptyTitle')} body={t('wallet.transactionsEmptyBody')} tone={colors.muted} />
           ) : (
             transactions.map(tx => (
               <Pressable

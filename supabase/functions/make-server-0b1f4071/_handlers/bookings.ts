@@ -8,6 +8,7 @@ import {
 } from './shared.ts';
 
 import { hasPermission, resolveAccessRole } from '../_shared/rbac.ts';
+import { logEvent } from '../_shared/observability.ts';
 import { isTerminalBookingStatus, canTransitionBookingStatus } from '../_shared/booking-workflow.ts';
 import { decidePassengerSettlement } from '../_shared/booking-policy.ts';
 import {
