@@ -1495,7 +1495,7 @@ export async function checkTwilioPhoneVerification ( phoneNumber: string, code: 
   };
 }
 
-export async function hashOtpCode ( code: string ): Promise<string> {
+export function hashOtpCode ( code: string ): Promise<string> {
   return hashSecretForRateLimit( code, 'phone-otp' );
 }
 
