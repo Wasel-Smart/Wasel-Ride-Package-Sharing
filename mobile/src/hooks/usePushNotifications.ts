@@ -7,15 +7,9 @@ import { apiClient } from '../lib/api';
 import { mobileAuth } from '../services/auth';
 import { colors } from '../theme';
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-    shouldShowBanner: true,
-    shouldShowList: true,
-  }),
-});
+// NOTE: setNotificationHandler is intentionally NOT called here.
+// pushNotifications.ts (the singleton service) already registers the handler
+// on app start. Calling it again here would overwrite or duplicate it.
 
 type NotificationPreferences = {
   inApp: boolean;
@@ -44,7 +38,7 @@ const DEFAULT_PREFERENCES: NotificationPreferences = {
   promotions: false,
   prayerReminders: true,
   criticalAlerts: true,
-  preferredLanguage: 'en',
+  preferredLanguage: 'ar',
 };
 
 function normalizePreferences(row: Record<string, unknown> | null | undefined): NotificationPreferences {
@@ -127,13 +121,8 @@ export function usePushNotifications() {
 
     void initialize();
 
-    const tokenSubscription = Notifications.addPushTokenListener(({ data }: { data: any }) => {
-      if (mounted) setPushToken(data);
-    });
-
     return () => {
       mounted = false;
-      tokenSubscription.remove();
     };
   }, []);
 

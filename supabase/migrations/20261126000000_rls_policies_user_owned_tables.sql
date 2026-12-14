@@ -1,3 +1,5 @@
+BEGIN;
+
 -- RLS policies for user-owned tables that had RLS enabled but no policies.
 -- Each table stores data belonging to a specific user (user_id or participants).
 -- Policies follow least-privilege: users see and modify only their own rows.
@@ -106,3 +108,5 @@ DO $$ BEGIN
     END IF;
   END IF;
 END $$;
+
+COMMIT;

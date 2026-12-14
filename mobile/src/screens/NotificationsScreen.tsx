@@ -18,9 +18,10 @@ interface AppNotification {
   id: string;
   type: 'ride' | 'package' | 'wallet' | 'system';
   title: string;
-  body: string;
+  message: string;
   read: boolean;
-  createdAt: string;
+  is_read: boolean;
+  created_at: string;
 }
 
 const TYPE_ICON: Record<AppNotification['type'], keyof typeof Ionicons.glyphMap> = {
@@ -78,7 +79,7 @@ export default function NotificationsScreen() {
     },
     onSuccess: () => {
       queryClient.setQueryData<AppNotification[]>(['notifications', user?.id], prev =>
-        prev?.map(n => ({ ...n, read: true }))
+        prev?.map(n => ({ ...n, read: true, is_read: true }))
       );
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
@@ -90,7 +91,7 @@ export default function NotificationsScreen() {
     },
     onSuccess: (_, id) => {
       queryClient.setQueryData<AppNotification[]>(['notifications', user?.id], prev =>
-        prev?.map(n => (n.id === id ? { ...n, read: true } : n))
+        prev?.map(n => (n.id === id ? { ...n, read: true, is_read: true } : n))
       );
     },
   });
@@ -183,7 +184,7 @@ export default function NotificationsScreen() {
                 <StateNotice
                   icon={TYPE_ICON[notif.type]}
                   title={notif.read ? notif.title : `● ${notif.title}`}
-                  body={`${notif.body}  ·  ${formatRelative(notif.createdAt)}`}
+                  body={`${notif.message}  ·  ${formatRelative(notif.created_at)}`}
                   tone={notif.read ? colors.muted : TYPE_COLOR[notif.type]}
                   testID={`notification-${notif.id}`}
                 />

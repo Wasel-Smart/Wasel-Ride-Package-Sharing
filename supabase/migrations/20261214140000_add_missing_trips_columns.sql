@@ -1,3 +1,5 @@
+BEGIN;
+
 -- Add missing columns to trips table that the edge function handlers expect
 -- These columns exist in the baseline schema but were not included in the production operating model
 
@@ -28,3 +30,5 @@ CREATE POLICY trips_public_open_select ON public.trips
         AND d.user_id = public.current_user_id()
     )
   );
+
+COMMIT;

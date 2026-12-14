@@ -1,3 +1,5 @@
+BEGIN;
+
 -- ============================================================================
 -- Close client access to wallets.pin_hash
 -- Date: 2026-10-28
@@ -38,3 +40,5 @@ GRANT SELECT (
 ) ON public.wallets TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
+
+COMMIT;

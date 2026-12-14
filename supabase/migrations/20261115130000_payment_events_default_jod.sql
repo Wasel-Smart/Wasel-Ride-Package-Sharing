@@ -1,3 +1,5 @@
+BEGIN;
+
 -- payment_events.currency defaulted to 'IQD', but Wasel settles in JOD. A row written
 -- without an explicit currency was therefore recorded in the wrong currency.
 -- Only the column default changes: existing rows are left alone, because a stored
@@ -7,3 +9,5 @@ ALTER TABLE public.payment_events
 
 COMMENT ON COLUMN public.payment_events.currency IS
   'ISO 4217 currency code. Defaults to JOD, the platform settlement currency.';
+
+COMMIT;
