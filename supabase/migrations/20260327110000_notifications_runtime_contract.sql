@@ -36,7 +36,7 @@ alter table public.notifications
 
 -- Preserve relation identifiers from the legacy notification contract,
 -- but only when the legacy columns exist on this schema variant.
-do $
+do $$
 begin
   if exists (
     select 1 from information_schema.columns
@@ -51,9 +51,9 @@ begin
   ) then
     execute 'update public.notifications set related_trip_id = trip_id where related_trip_id is null and trip_id is not null';
   end if;
-end $;
+end $$;
 
-do $
+do $$
 begin
   if exists (
     select 1
