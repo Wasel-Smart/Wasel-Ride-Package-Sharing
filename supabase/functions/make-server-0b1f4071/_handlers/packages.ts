@@ -70,6 +70,35 @@ export async function handlePackageRequest ( request: Request, path: string ) {
     } );
     if ( limited ) {return limited;}
 
+    // ── Trust gate: wallet standing ──────────────────────────────────────────
+    // A frozen or closed wallet means the account is under review; refuse before
+    // any DB writes so no package row is left in an orphaned state.
+    const { data: senderWallet, error: walletErr } = await auth.admin
+      .from( 'wallets' )
+      .select( 'wallet_status' )
+      .eq( 'user_id', auth.canonicalUser.id )
+      .maybeSingle();
+    if ( walletErr ) {
+      console.error( '[packages] wallet status check failed', walletErr.message );
+      return json( { error: 'Unable to verify account standing. Please try again.', code: 'wallet_check_failed' }, 503 );
+    }
+    const walletStatus = String( senderWallet?.wallet_status ?? 'unavailable' ).toLowerCase();
+    if ( walletStatus === 'frozen' ) {
+      return json( { error: 'Your wallet is frozen and must be reviewed before sending packages.', code: 'wallet_frozen' }, 403 );
+    }
+    if ( walletStatus === 'closed' ) {
+      return json( { error: 'Your wallet is closed. Restore it before sending packages.', code: 'wallet_closed' }, 403 );
+    }
+
+    // ── Trust gate: phone verification ───────────────────────────────────────
+    // A verified phone number is required for package creation so every sender
+    // is reachable by the carrier and the platform. Mirrors the ride-booking RPC
+    // check (app_create_ride_booking) so both write paths are consistent.
+    const phoneVerified = Boolean( auth.canonicalUser.phone_verified_at );
+    if ( !phoneVerified ) {
+      return json( { error: 'Verify your phone number before sending packages.', code: 'phone_verification_required' }, 403 );
+    }
+
     const body = await request.json().catch( () => ( {} ) );
     const resolvedWeight = body.weight ?? body.weightKg;
     const originName = String( body.origin_name ?? body.from ?? '' ).trim();
