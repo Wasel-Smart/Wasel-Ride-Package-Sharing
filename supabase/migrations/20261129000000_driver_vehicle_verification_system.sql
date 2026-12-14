@@ -276,59 +276,95 @@ LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp
-AS $$
+AS $gate$
 DECLARE
   v_driver_status text;
-  v_blocking integer;
-  v_expired integer;
+  v_run_id uuid;
+  v_run_status text;
+  v_run_decision text;
+  v_required_documents integer;
+  v_required_checks integer;
+  v_expired_documents integer;
 BEGIN
-  SELECT d.driver_status INTO v_driver_status
-  FROM public.drivers d
-  WHERE d.user_id = p_user_id
-  LIMIT 1;
+  SELECT d.driver_status
+    INTO v_driver_status
+    FROM public.drivers d
+   WHERE d.user_id = p_user_id
+   LIMIT 1;
 
-  IF v_driver_status IS NULL THEN
-    RETURN QUERY SELECT false, 'Driver profile is not set up.';
-    RETURN;
-  END IF;
-
-  IF v_driver_status NOT IN ('approved', 'online', 'offline', 'busy') THEN
+  IF v_driver_status IS NULL
+     OR v_driver_status NOT IN ('approved', 'online', 'offline', 'busy')
+  THEN
     RETURN QUERY SELECT false, 'Driver approval is required before publishing rides.';
     RETURN;
   END IF;
 
-  SELECT count(*) INTO v_blocking
-  FROM public.verification_checks c
-  JOIN public.verification_runs r ON r.run_id = c.run_id
-  WHERE r.user_id = p_user_id
-    AND c.mandatory = true
-    AND c.status <> 'passed'
-    AND r.created_at = (
-      SELECT max(r2.created_at) FROM public.verification_runs r2 WHERE r2.user_id = p_user_id
-    );
+  -- The most recent run is authoritative. An older approved run must never
+  -- override a later pending, rejected, or escalated re-verification.
+  SELECT r.run_id, r.status, r.decision
+    INTO v_run_id, v_run_status, v_run_decision
+    FROM public.verification_runs r
+   WHERE r.user_id = p_user_id
+   ORDER BY r.created_at DESC, r.run_id DESC
+   LIMIT 1;
 
-  IF v_blocking > 0 THEN
-    RETURN QUERY SELECT false, 'One or more mandatory verification checks are not complete.';
+  IF v_run_id IS NULL OR v_run_status <> 'approved' OR v_run_decision <> 'approved' THEN
+    RETURN QUERY SELECT false, 'A current approved driver-verification run is required.';
     RETURN;
   END IF;
 
-  SELECT count(*) INTO v_expired
-  FROM public.verification_documents doc
-  JOIN public.verification_runs r ON r.run_id = doc.run_id
-  WHERE r.user_id = p_user_id
-    AND doc.document_type IN ('driving_licence', 'insurance', 'inspection', 'vehicle_registration')
-    AND doc.status = 'verified'
-    AND doc.ocr_data ? 'expiry'
-    AND (doc.ocr_data ->> 'expiry')::date <= current_date;
+  SELECT count(DISTINCT d.document_type)
+    INTO v_required_documents
+    FROM public.verification_documents d
+   WHERE d.run_id = v_run_id
+     AND d.status = 'verified'
+     AND d.document_type IN (
+       'identity', 'selfie', 'driving_licence',
+       'vehicle_registration', 'insurance', 'inspection'
+     );
 
-  IF v_expired > 0 THEN
-    RETURN QUERY SELECT false, 'A required document has expired and must be renewed.';
+  IF v_required_documents <> 6 THEN
+    RETURN QUERY SELECT false, 'All six required verification documents must be verified.';
+    RETURN;
+  END IF;
+
+  SELECT count(DISTINCT c.check_type)
+    INTO v_required_checks
+    FROM public.verification_checks c
+   WHERE c.run_id = v_run_id
+     AND c.mandatory = true
+     AND c.status = 'passed'
+     AND c.check_type IN (
+       'identity_authenticity', 'liveness', 'facial_match', 'driving_licence',
+       'vehicle_registration', 'insurance', 'inspection', 'watchlist'
+     );
+
+  IF v_required_checks <> 8 THEN
+    RETURN QUERY SELECT false, 'All eight mandatory verification checks must pass.';
+    RETURN;
+  END IF;
+
+  -- Expiry metadata is ISO YYYY-MM-DD. Malformed expiry values fail closed.
+  SELECT count(*)
+    INTO v_expired_documents
+    FROM public.verification_documents d
+   WHERE d.run_id = v_run_id
+     AND d.document_type IN ('driving_licence', 'insurance', 'inspection', 'vehicle_registration')
+     AND d.status = 'verified'
+     AND d.ocr_data ? 'expiry'
+     AND (
+       (d.ocr_data ->> 'expiry') !~ '^\d{4}-\d{2}-\d{2}$'
+       OR (d.ocr_data ->> 'expiry') <= to_char(current_date, 'YYYY-MM-DD')
+     );
+
+  IF v_expired_documents > 0 THEN
+    RETURN QUERY SELECT false, 'A required document has expired or has invalid expiry metadata.';
     RETURN;
   END IF;
 
   RETURN QUERY SELECT true, NULL::text;
 END;
-$$;
+$gate$;
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- Retention: purge document metadata whose retention window has elapsed.
@@ -353,6 +389,14 @@ BEGIN
 END;
 $$;
 
+-- These SECURITY DEFINER helpers are server-only. Never expose them as RPCs to
+-- anonymous or authenticated clients.
+REVOKE ALL ON FUNCTION public.driver_verification_gate(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.driver_verification_gate(uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.purge_expired_verification_documents() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.purge_expired_verification_documents() TO service_role;
+
+
 -- ─────────────────────────────────────────────────────────────────────────────
 -- Private document storage bucket + RLS.
 --   Documents are uploaded by the client directly to this private bucket; only
@@ -365,7 +409,10 @@ $$;
 DO $$ BEGIN
   INSERT INTO storage.buckets (id, name, public, file_size_limit)
   VALUES ('verification-documents', 'verification-documents', false, 10485760)
-  ON CONFLICT (id) DO NOTHING;
+  ON CONFLICT (id) DO UPDATE
+    SET name = EXCLUDED.name,
+        public = false,
+        file_size_limit = EXCLUDED.file_size_limit;
 EXCEPTION WHEN OTHERS THEN
   RAISE NOTICE 'verification: storage bucket not created: %', SQLERRM;
 END $$;
@@ -392,7 +439,7 @@ EXCEPTION WHEN OTHERS THEN
   RAISE NOTICE 'verification: storage insert policy not created: %', SQLERRM;
 END $$;
 
-DO $$ BEGIN
+DO $policy_update$ BEGIN
   DROP POLICY IF EXISTS verification_documents_storage_update ON storage.objects;
   CREATE POLICY verification_documents_storage_update ON storage.objects
     FOR UPDATE USING (
@@ -401,6 +448,53 @@ DO $$ BEGIN
     );
 EXCEPTION WHEN OTHERS THEN
   RAISE NOTICE 'verification: storage update policy not created: %', SQLERRM;
-END $$;
+END $policy_update$;
+
+-- Do not mark verification as installed if the private bucket or any required
+-- storage policy could not be created by the migration role. On managed
+-- Supabase projects these objects may be owned by supabase_storage_admin;
+-- provision them as that owner, then rerun the migration.
+DO $verify_storage$
+DECLARE
+  v_missing text[] := ARRAY[]::text[];
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM storage.buckets
+    WHERE id = 'verification-documents' AND public = false
+  ) THEN
+    v_missing := array_append(v_missing, 'private storage bucket verification-documents');
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'storage' AND tablename = 'objects'
+      AND policyname = 'verification_documents_storage_select'
+  ) THEN
+    v_missing := array_append(v_missing, 'verification_documents_storage_select policy');
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'storage' AND tablename = 'objects'
+      AND policyname = 'verification_documents_storage_insert'
+  ) THEN
+    v_missing := array_append(v_missing, 'verification_documents_storage_insert policy');
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'storage' AND tablename = 'objects'
+      AND policyname = 'verification_documents_storage_update'
+  ) THEN
+    v_missing := array_append(v_missing, 'verification_documents_storage_update policy');
+  END IF;
+
+  IF cardinality(v_missing) > 0 THEN
+    RAISE EXCEPTION
+      'Driver verification storage is incomplete. Required objects missing: %. Create them as the storage table owner, then rerun this migration.',
+      array_to_string(v_missing, ', ');
+  END IF;
+END
+$verify_storage$;
 
 COMMIT;
