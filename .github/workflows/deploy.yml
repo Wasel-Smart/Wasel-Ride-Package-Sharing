@@ -97,6 +97,9 @@ jobs:
       PROD_SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       STAGING_SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_STAGING_ACCESS_TOKEN }}
       STAGING_SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_STAGING_PROJECT_REF }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -131,6 +134,46 @@ jobs:
           echo "ready=true" >> "$GITHUB_OUTPUT"
       # These are non-secret operational settings. Enforce the canonical callback
       # and explicitly disable development OTP before any function deployment.
+      - name: Install pinned Vercel CLI
+        if: steps.creds.outputs.ready == 'true'
+        run: npm install --global vercel@69.0.0
+      - name: Link the exact Vercel project
+        if: steps.creds.outputs.ready == 'true'
+        run: vercel link --yes --project "$VERCEL_PROJECT_ID" --scope "$VERCEL_ORG_ID"
+      - name: Verify required Vercel Twilio environment names
+        if: steps.creds.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$DEPLOY_ENV" = "staging" ]; then
+            vercel_target="preview"
+          else
+            vercel_target="production"
+          fi
+          env_list="$RUNNER_TEMP/wasel-vercel-env-names.txt"
+          vercel env ls "$vercel_target" --scope "$VERCEL_ORG_ID" > "$env_list"
+          required=(
+            TWILIO_ACCOUNT_SID
+            TWILIO_API_KEY_SID
+            TWILIO_API_KEY_SECRET
+            TWILIO_AUTH_TOKEN
+            TWILIO_VERIFY_SERVICE_SID
+            TWILIO_WEBHOOK_PUBLIC_URL
+            PHONE_OTP_DEV_MODE
+          )
+          missing=()
+          for name in "${required[@]}"; do
+            if ! grep -Fq "$name" "$env_list"; then
+              missing+=("$name")
+            fi
+          done
+          if ! grep -Eq 'TWILIO_MESSAGING_SERVICE_SID|(^|[[:space:]])TWILIO_SMS_FROM([[:space:]]|$)' "$env_list"; then
+            missing+=("TWILIO_MESSAGING_SERVICE_SID or TWILIO_SMS_FROM")
+          fi
+          if [ "${#missing[@]}" -gt 0 ]; then
+            printf '::error::Refusing backend deployment; missing required Vercel %s environment variable names: %s\\n' "$vercel_target" "${missing[*]}"
+            exit 1
+          fi
       - name: Enforce safe Twilio callback and production OTP mode
         if: steps.creds.outputs.ready == 'true'
         run: |
