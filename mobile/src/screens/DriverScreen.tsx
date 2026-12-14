@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
-  type ListRenderItemInfo,
   Modal,
   Pressable,
   ScrollView,
@@ -343,7 +342,7 @@ const DriverScreen = React.memo(function DriverScreen() {
             tone={colors.muted}
           />
         }
-        renderItem={({ item: trip }: ListRenderItemInfo<DriverTripRecord>) => (
+        renderItem={({ item: trip }: { item: DriverTripRecord }) => (
           <View style={styles.tripCard}>
             <View style={styles.itemRow}>
               <View style={{ flex: 1 }}>
