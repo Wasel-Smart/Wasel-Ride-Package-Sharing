@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const OFFLINE_QUEUE_KEY = '@wasel/offline-mutation-queue';
@@ -45,18 +45,21 @@ function parseStoredQueue(data: string | null): QueuedMutation[] {
 
 export function useMutationQueue() {
   const [queue, setQueue] = useState<QueuedMutation[]>([]);
+  // Prevent an in-flight storage hydration from resurrecting stale mutations
+  // after the user has already changed or cleared the in-memory queue.
+  const hasLocalChanges = useRef(false);
 
   useEffect(() => {
     let mounted = true;
 
     AsyncStorage.getItem(OFFLINE_QUEUE_KEY)
       .then(data => {
-        if (mounted) {
+        if (mounted && !hasLocalChanges.current) {
           setQueue(parseStoredQueue(data));
         }
       })
       .catch(() => {
-        if (mounted) {
+        if (mounted && !hasLocalChanges.current) {
           setQueue([]);
         }
       });
@@ -75,6 +78,7 @@ export function useMutationQueue() {
   }, []);
 
   const addMutation = useCallback((mutation: QueuedMutation): void => {
+    hasLocalChanges.current = true;
     setQueue(prev => {
       const newQueue = [...prev, mutation];
       void persistQueue(newQueue);
@@ -83,6 +87,7 @@ export function useMutationQueue() {
   }, [persistQueue]);
 
   const removeMutation = useCallback((id: string): void => {
+    hasLocalChanges.current = true;
     setQueue(prev => {
       const newQueue = prev.filter(m => m.id !== id);
       void persistQueue(newQueue);
@@ -91,6 +96,7 @@ export function useMutationQueue() {
   }, [persistQueue]);
 
   const updateMutationRetries = useCallback((id: string, retries: number): void => {
+    hasLocalChanges.current = true;
     setQueue(prev => {
       const newQueue = prev.map(m => (m.id === id ? { ...m, retries } : m));
       void persistQueue(newQueue);
@@ -99,6 +105,7 @@ export function useMutationQueue() {
   }, [persistQueue]);
 
   const clearQueue = useCallback(async (): Promise<void> => {
+    hasLocalChanges.current = true;
     setQueue([]);
     try {
       await AsyncStorage.removeItem(OFFLINE_QUEUE_KEY);
