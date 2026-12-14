@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View, type ListRenderItemInfo } from 'react-native';
 import MapView, { Marker, Polyline, PROVIDER_DEFAULT } from 'react-native-maps';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -108,7 +108,7 @@ const MapScreen = React.memo(function MapScreen() {
     <ScreenShell testID="map-screen">
       <FlatList<LiveCorridor>
         data={activeCorridors}
-        keyExtractor={c => c.id}
+        keyExtractor={(c: LiveCorridor) => c.id}
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={
@@ -207,7 +207,7 @@ const MapScreen = React.memo(function MapScreen() {
             tone={colors.blue}
           />
         }
-        renderItem={({ item: c }) => (
+        renderItem={({ item: c }: ListRenderItemInfo<LiveCorridor>) => (
           <View style={styles.corridorRow}>
             <View style={styles.corridorLeft}>
               <Ionicons name="swap-horizontal" size={18} color={colors.teal} />
