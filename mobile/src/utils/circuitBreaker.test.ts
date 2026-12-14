@@ -49,4 +49,34 @@ describe('CircuitBreaker', () => {
     const result = await cb.execute(async () => 'ok');
     expect(result).toBe('ok');
   });
+  it('reports current breaker statistics', async () => {
+    const cb = new CircuitBreaker('stats', 2, 1, 1000);
+
+    await expect(cb.execute(async () => { throw new Error('first failure'); })).rejects.toThrow('first failure');
+    const afterFailure = cb.getStats();
+    expect(afterFailure.failures).toBe(1);
+    expect(afterFailure.successes).toBe(0);
+    expect(afterFailure.lastFailureTime).toBeGreaterThan(0);
+    expect(afterFailure.state).toBe(CircuitState.CLOSED);
+
+    await expect(cb.execute(async () => 'ok')).resolves.toBe('ok');
+    const afterSuccess = cb.getStats();
+    expect(afterSuccess.failures).toBe(0);
+    expect(afterSuccess.lastFailureTime).toBe(0);
+    expect(afterSuccess.lastSuccessTime).toBeGreaterThan(0);
+    expect(afterSuccess.state).toBe(CircuitState.CLOSED);
+  });
+
+  it('requires the configured number of successful half-open probes', async () => {
+    const cb = new CircuitBreaker('two-probes', 1, 2, 1);
+    await expect(cb.execute(async () => { throw new Error('open'); })).rejects.toThrow('open');
+
+    await new Promise(resolve => setTimeout(resolve, 5));
+    await expect(cb.execute(async () => 'probe-one')).resolves.toBe('probe-one');
+    expect(cb.getState()).toBe(CircuitState.HALF_OPEN);
+
+    await expect(cb.execute(async () => 'probe-two')).resolves.toBe('probe-two');
+    expect(cb.getState()).toBe(CircuitState.CLOSED);
+  });
+
 });

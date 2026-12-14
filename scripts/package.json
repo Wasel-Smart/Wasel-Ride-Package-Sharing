@@ -16,5 +16,8 @@
         "ts-node-dev": "^2.0.0",
         "typescript": "^5.5.4",
         "@types/node": "^20.14.12"
-    }
+    },
+  "overrides": {
+    "glob": "^14.0.6"
+  }
 }

@@ -432,9 +432,7 @@ export async function createMobilePaymentSheet(params: {
   if (!session.checkoutUrl) {
     throw new Error('No checkout URL returned');
   }
-  const opened = await Linking.openURL(session.checkoutUrl);
-  if (!opened) {
-    throw new Error('Unable to open payment checkout');
-  }
+  // createTopUpSession delegates to addFunds, which already opens the checkout URL.
+  // Opening it again here would launch duplicate browser tabs on mobile.
   return { clientSecret: '', paymentId: session.transactionId };
 }

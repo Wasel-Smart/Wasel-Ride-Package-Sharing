@@ -58,6 +58,31 @@ describe('secureSessionStorage', () => {
     expect(await secureSessionStorage.getItem('sb-session')).toBeNull();
   });
 
+  it('returns null for malformed or zero-length chunk markers', async () => {
+    mockStore.set('malformed', 'chunks:not-a-number');
+    mockStore.set('zero', 'chunks:0');
+
+    await expect(secureSessionStorage.getItem('malformed')).resolves.toBeNull();
+    await expect(secureSessionStorage.getItem('zero')).resolves.toBeNull();
+  });
+
+  it('round-trips an empty session value without writing an invalid zero-chunk marker', async () => {
+    await secureSessionStorage.setItem('empty', '');
+
+    expect(mockStore.get('empty')).toBe('chunks:1');
+    expect(mockStore.get('empty.0')).toBe('');
+    await expect(secureSessionStorage.getItem('empty')).resolves.toBe('');
+  });
+
+  it('removes a legacy unchunked value without trying to delete chunks', async () => {
+    mockStore.set('legacy', 'legacy-session');
+
+    await secureSessionStorage.removeItem('legacy');
+
+    expect(mockStore.has('legacy')).toBe(false);
+    expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith('legacy');
+  });
+
   it('removes stale chunks when a value shrinks', async () => {
     await secureSessionStorage.setItem('k', 'y'.repeat(SECURE_CHUNK_SIZE * 3));
     await secureSessionStorage.setItem('k', 'short');
