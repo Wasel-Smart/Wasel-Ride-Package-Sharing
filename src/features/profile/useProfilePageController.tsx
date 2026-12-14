@@ -239,7 +239,7 @@ export function useProfilePageController({
 
     setSavingField('phone');
     try {
-      const result = await startTrustPhoneVerification({ phoneNumber: normalized });
+      await startTrustPhoneVerification({ phoneNumber: normalized });
       await refreshProfileSafely(refreshProfile);
       setEditingField(null);
       showToast(
