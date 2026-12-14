@@ -289,6 +289,7 @@ BEGIN
 END;
 $$;
 
+DROP TRIGGER IF EXISTS set_ratings_updated_at ON public.ratings;
 CREATE TRIGGER set_ratings_updated_at
   BEFORE UPDATE ON public.ratings
   FOR EACH ROW EXECUTE FUNCTION public.set_ratings_updated_at();
