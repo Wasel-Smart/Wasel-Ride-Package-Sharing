@@ -42,17 +42,18 @@ async function runMigration() {
     return json({ success: true, message: 'Migration executed successfully' });
   } catch (error) {
     await client.end().catch(() => {});
-    return json({ error: error.message }, 500);
+    return json({ error: error.message, stack: error.stack }, 500);
   }
 }
 
 Deno.serve(async (request: Request) => {
   const url = new URL(request.url);
+  // Path format: /functions/v1/run-migration or /functions/v1/run-migration/run-migration
   const path = url.pathname.replace('/functions/v1/run-migration', '') || '/';
   
-  if (path === '/run-migration' && request.method === 'POST') {
+  if ((path === '/' || path === '/run-migration') && request.method === 'POST') {
     return await runMigration();
   }
   
-  return json({ error: 'Not found', path }, 404);
+  return json({ error: 'Not found', path: url.pathname, cleanedPath: path }, 404);
 });
