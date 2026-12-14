@@ -26,6 +26,10 @@ DECLARE
   v_reason text;
   v_rows integer;
   v_target_status text;
+  v_document_count integer;
+  v_failed_checks integer;
+  v_unresolved_checks integer;
+  v_unresolved_documents integer;
 BEGIN
   IF p_run_id IS NULL
      OR p_expected_status IS NULL
@@ -69,10 +73,67 @@ BEGIN
   END IF;
 
   IF p_decision = 'approved' THEN
+    -- Every required document must exist. Failed/expired mandatory checks are
+    -- hard stops and cannot be overridden by a reviewer.
+    SELECT count(DISTINCT document_type)
+      INTO v_document_count
+      FROM public.verification_documents
+     WHERE run_id = p_run_id
+       AND document_type IN (
+         'identity', 'selfie', 'driving_licence',
+         'vehicle_registration', 'insurance', 'inspection'
+       )
+       AND status NOT IN ('rejected', 'unavailable');
+
+    IF v_document_count <> 6 THEN
+      RAISE EXCEPTION 'All six required verification documents must be present and reviewable.'
+        USING ERRCODE = 'P0004';
+    END IF;
+
+    SELECT count(*)
+      INTO v_failed_checks
+      FROM public.verification_checks
+     WHERE run_id = p_run_id
+       AND mandatory = true
+       AND status IN ('failed', 'expired');
+
+    IF v_failed_checks > 0 THEN
+      RAISE EXCEPTION 'A failed or expired mandatory verification check cannot be approved.'
+        USING ERRCODE = 'P0004';
+    END IF;
+
+    SELECT count(*)
+      INTO v_unresolved_checks
+      FROM public.verification_checks
+     WHERE run_id = p_run_id
+       AND mandatory = true
+       AND status IN ('pending', 'processing', 'escalated', 'unavailable');
+
+    SELECT count(*)
+      INTO v_unresolved_documents
+      FROM public.verification_documents
+     WHERE run_id = p_run_id
+       AND status IN ('pending', 'processing');
+
+    IF v_unresolved_checks + v_unresolved_documents > 0
+       AND (p_actor_type <> 'admin' OR length(btrim(coalesce(p_note, ''))) < 10)
+    THEN
+      RAISE EXCEPTION 'A reviewer note of at least 10 characters is required to resolve outstanding verification items.'
+        USING ERRCODE = 'P0005';
+    END IF;
+
+    -- A human reviewer may resolve non-failed items only after reviewing the
+    -- evidence and recording a meaningful audit note.
     UPDATE public.verification_checks
-    SET status = 'passed', updated_at = v_now
-    WHERE run_id = p_run_id
-      AND status IN ('pending', 'processing', 'escalated', 'unavailable');
+       SET status = 'passed', updated_at = v_now
+     WHERE run_id = p_run_id
+       AND mandatory = true
+       AND status IN ('pending', 'processing', 'escalated', 'unavailable');
+
+    UPDATE public.verification_documents
+       SET status = 'verified', updated_at = v_now
+     WHERE run_id = p_run_id
+       AND status IN ('pending', 'processing');
   END IF;
 
   IF p_actor_type = 'system' THEN
