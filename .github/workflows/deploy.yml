@@ -224,18 +224,19 @@ jobs:
 
       # No production db push here. Apply only a separately reviewed migration
       # sequence after backup-based reconciliation of local and remote history.
-      - name: Prepare edge function bundles
+      - name: Prepare and validate edge bundles
         if: steps.creds.outputs.ready == 'true'
-        run: npm run edge:sync && npm run edge:graph && npm run edge:types
-      - name: Deploy main edge function
+        run: npm run edge:sync && npm run edge:check
+      - name: Deploy edge functions (allowlist)
         if: steps.creds.outputs.ready == 'true'
-        run: supabase functions deploy make-server-0b1f4071 --project-ref "$SUPABASE_PROJECT_REF"
-      - name: Deploy Twilio webhook function
-        if: steps.creds.outputs.ready == 'true'
-        run: supabase functions deploy webhooks --project-ref "$SUPABASE_PROJECT_REF"
-      - name: Deploy Stripe payments function
-        if: steps.creds.outputs.ready == 'true'
-        run: supabase functions deploy stripe-payments-v2 --project-ref "$SUPABASE_PROJECT_REF"
+        shell: bash
+        run: |
+          while IFS= read -r fn; do
+            fn=$(printf '%s' "$fn" | tr -d '\r' | xargs)
+            case "$fn" in ''|'#'*) continue ;; esac
+            echo "Deploying $fn"
+            supabase functions deploy "$fn" --project-ref "$SUPABASE_PROJECT_REF"
+          done < supabase/functions/deploy-allowlist.txt
 
   # ── Frontend (Vercel) ────────────────────────────────────────────────────────
   deploy-frontend:
