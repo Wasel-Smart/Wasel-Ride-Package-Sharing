@@ -31,7 +31,7 @@ describe('Quarantined legacy RLS / pricing / view hardening migration', () => {
     const readme = fs.readFileSync(quarantineReadmePath, 'utf8');
 
     expect(sql).toContain('DO NOT PUSH THIS FILE TO THE PRODUCTION PROJECT AS-IS');
-    expect(sql).toContain('legacy local schema');
+    expect(sql).toContain('LEGACY local schema');
     expect(sql).toContain('column t.id does not exist');
     expect(readme).toContain('Files here are NOT applied by');
     expect(readme).toContain('Do not restore it as-is');
