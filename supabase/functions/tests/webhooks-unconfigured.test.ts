@@ -62,7 +62,7 @@ Deno.test('handleSendSmsHook — 503 when secret not configured', async () => {
 
 Deno.test('handleTwilioWebhook — rejects an unrelated TWILIO_WEBHOOK_SIGNING_SECRET alias', async () => {
   const url = 'https://example.supabase.co/functions/v1/webhooks/communications/webhooks/twilio';
-  const params = { MessageStatus: 'delivered', AccountSid: 'ACtest' };
+  const params: Record<string, string> = { MessageStatus: 'delivered', AccountSid: 'ACtest' };
   const signed = Object.keys(params).sort().reduce((value, key) => value + key + params[key], url);
   const key = await crypto.subtle.importKey(
     'raw',
