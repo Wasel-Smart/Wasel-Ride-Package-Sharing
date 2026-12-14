@@ -12,3 +12,13 @@ production as written: it targets the legacy local schema (`profiles`, `kv_store
 To bring it back: run `supabase db pull`, rewrite sections 1-3 against the real schema (`trips.trip_id`,
 no `profiles`), test on a staging project, then move it back into `supabase/migrations/` with a
 fresh timestamp. Rollback companion: `supabase/migrations/rollback/20261017_rls_price_and_view_hardening_rollback.sql`.
+
+## 20260310_security_performance_fixes.sql
+Moved out of active migrations because it targets the legacy schema (`profiles`, `kv_store_0b1f4071`,
+`trips.id`, `bookings.status`, and legacy `reviews`). The current canonical schema uses `public.users`,
+`trips.trip_id`, and different booking/review contracts. The file fails local reset when the legacy KV
+table is absent and would otherwise apply incompatible policies, indexes, triggers, and views.
+
+This migration is not present in the connected production project's applied migration history.
+Do not restore it as-is. Rebuild only the required indexes, policies, and functions against a fresh
+`supabase db pull` of the canonical schema, then test on staging before creating a new timestamped migration.
