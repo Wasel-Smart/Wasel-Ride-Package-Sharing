@@ -31,7 +31,7 @@ export interface WalletStandingStepMeta {
 
 export interface ReviewHistoryItem {
   id: string;
-  type: 'driver_documents';
+  type: 'driver_documents' | 'identity' | 'background_check' | string;
   status: 'pending' | 'approved' | 'rejected';
   submittedAt: string;
   reviewedAt: string | null;

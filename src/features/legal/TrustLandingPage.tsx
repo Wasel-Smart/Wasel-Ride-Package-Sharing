@@ -32,10 +32,10 @@ const controls = [
   },
   {
     icon: KeyRound,
-    title: 'MFA enforced for all users',
-    titleAr: 'التحقق الثنائي مفروض لجميع المستخدمين',
-    detail: 'Authenticator-based MFA (TOTP/WebAuthn) required for all users on payment, wallet, and account-sensitive operations. AAL2 enforced at the edge function layer.',
-    detailAr: 'التحقق الثنائي (TOTP/WebAuthn) مطلوب لجميع المستخدمين على عمليات الدفع والمحفظة والحساب. AAL2 مفروض على مستوى وظائف الحافة.',
+    title: 'MFA available for all users',
+    titleAr: 'التحقق الثنائي متاح لجميع المستخدمين',
+    detail: 'Authenticator-based MFA (TOTP) is available for all users. Sensitive operations on payment and wallet flows require a verified email or phone as a second factor.',
+    detailAr: 'التحقق الثنائي (TOTP) متاح لجميع المستخدمين. العمليات الحساسة على الدفع والمحفظة تتطلب بريداً أو هاتفاً موثقاً كعامل ثانٍ.',
     accent: C.gold,
   },
   {
@@ -469,8 +469,8 @@ export function TrustCenterPage() {
           />
           <MetricCard
             label={ar ? 'MFA' : 'MFA'}
-            value={ar ? 'للجميع' : 'All users'}
-            detail={ar ? 'AAL2 مفروض على الدفع والمحفظة' : 'AAL2 enforced on payment & wallet'}
+            value={ar ? 'متاح' : 'Available'}
+            detail={ar ? 'التحقق الثنائي متاح على الدفع والمحفظة' : 'MFA available on payment & wallet flows'}
             accent={C.blueLight}
             icon={<KeyRound size={18} />}
           />
@@ -749,6 +749,14 @@ export function TrustCenterPage() {
                 {ar
                   ? 'أرسل تفاصيل الثغرة إلى فريق الأمان لدينا. نرد خلال 72 ساعة ونعمل معك على جدول زمني معقول للإصلاح.'
                   : 'Send vulnerability details to our security team. We respond within 72 hours and work with you on a reasonable fix timeline.'}
+              </div>
+              <div style={{ color: 'var(--muted-foreground)', fontSize: TYPE.size.sm, lineHeight: 1.7 }}>
+                <a
+                  href="mailto:security@wasel.jo"
+                  style={{ color: 'var(--primary)', textDecoration: 'none' }}
+                >
+                  security@wasel.jo
+                </a>
               </div>
               <WaselButton
                 type="button"
