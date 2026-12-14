@@ -2485,14 +2485,15 @@ export type Database = {
           auth_user_id: string | null
           avatar_url: string | null
           created_at: string
-          email: string
+          email: string | null
           full_name: string
           id: string
           national_id: string | null
           national_id_hash: string | null
           national_id_last4: string | null
-          phone_number: string
+          phone_number: string | null
           phone_verified_at: string | null
+          email_verified_at: string | null
           profile_status: Database["public"]["Enums"]["profile_status_v2"]
           referral_code: string | null
           role: Database["public"]["Enums"]["user_role_v2"]
@@ -2506,14 +2507,15 @@ export type Database = {
           auth_user_id?: string | null
           avatar_url?: string | null
           created_at?: string
-          email: string
+          email?: string | null
           full_name: string
           id?: string
           national_id?: string | null
           national_id_hash?: string | null
           national_id_last4?: string | null
-          phone_number: string
+          phone_number?: string | null
           phone_verified_at?: string | null
+          email_verified_at?: string | null
           profile_status?: Database["public"]["Enums"]["profile_status_v2"]
           referral_code?: string | null
           role?: Database["public"]["Enums"]["user_role_v2"]
@@ -2527,14 +2529,15 @@ export type Database = {
           auth_user_id?: string | null
           avatar_url?: string | null
           created_at?: string
-          email?: string
+          email?: string | null
           full_name?: string
           id?: string
           national_id?: string | null
           national_id_hash?: string | null
           national_id_last4?: string | null
-          phone_number?: string
+          phone_number?: string | null
           phone_verified_at?: string | null
+          email_verified_at?: string | null
           profile_status?: Database["public"]["Enums"]["profile_status_v2"]
           referral_code?: string | null
           role?: Database["public"]["Enums"]["user_role_v2"]
