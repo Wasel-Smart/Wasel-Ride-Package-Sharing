@@ -582,9 +582,30 @@ export function finalizeResponse ( request: Request, response: Response | undefi
   } );
 }
 
+function safeRouteErrorMessage ( value: string ): string {
+  return value
+    .replace( /Bearer\\s+[A-Za-z0-9._~-]+/gi, 'Bearer [REDACTED]' )
+    .replace( /\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b/gi, '[REDACTED_EMAIL]' )
+    .replace( /\\+?\\d[\\d\\s().-]{7,}\\d/g, '[REDACTED_PHONE]' )
+    .slice( 0, 300 );
+}
+
 export function logUnhandledRouteError ( error: unknown, request: Request ): void {
   const { pathname } = new URL( request.url );
-  // Structured JSON line (parseable by log drains) -- message stays server-side.
+  const record = typeof error === 'object' && error !== null
+    ? error as Record<string, unknown>
+    : null;
+  const rawMessage = error instanceof Error
+    ? error.message
+    : record && typeof record.message === 'string'
+      ? record.message
+      : String( error );
+  const errorCode = record && typeof record.code === 'string'
+    ? record.code.slice( 0, 32 )
+    : undefined;
+
+  // Log only a redacted message and provider/database code. Do not log raw
+  // details, hints, request bodies, tokens, email addresses, or phone numbers.
   console.error( JSON.stringify( {
     ts: new Date().toISOString(),
     level: 'error',
@@ -592,7 +613,8 @@ export function logUnhandledRouteError ( error: unknown, request: Request ): voi
     event: 'unhandled_route_error',
     path: pathname,
     method: request.method,
-    message: error instanceof Error ? error.message : String( error ),
+    error_code: errorCode,
+    message: safeRouteErrorMessage( rawMessage ),
     trace_id: request.headers.get( 'x-trace-id' ) ?? undefined,
   } ) );
 }
