@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach, type MockInstance } from 'vitest'
 // src/services/core — the same module. We mock it here so the real DB is
 // never touched.
 
-const { makeQueryBuilder, mockFrom } = vi.hoisted( () => {
+const { makeQueryBuilder, mockFrom, mockRpc } = vi.hoisted( () => {
   const createQueryBuilder = ( overrides: Record<string, unknown> = {} ) => {
     const { select: selectOverride, order: orderOverride, ...rest } = overrides;
     const queryResult = selectOverride ?? orderOverride;
@@ -27,11 +27,11 @@ const { makeQueryBuilder, mockFrom } = vi.hoisted( () => {
       ...rest,
     };
   };
-  return { makeQueryBuilder: createQueryBuilder, mockFrom: vi.fn( () => createQueryBuilder() ) };
+  return { makeQueryBuilder: createQueryBuilder, mockFrom: vi.fn( () => createQueryBuilder() ), mockRpc: vi.fn() };
 } );
 
 vi.mock('../core', () => ({
-  supabase: { from: mockFrom },
+  supabase: { from: mockFrom, rpc: mockRpc },
   getAuthDetails: vi.fn().mockResolvedValue({ token: 'tok', userId: 'u1' }),
 }));
 
@@ -67,38 +67,24 @@ describe('walletDirect — direct Supabase tier', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockFrom.mockImplementation(() => makeQueryBuilder());
+    mockRpc.mockResolvedValue({ data: { id: 'user-1' }, error: null });
   });
 
   describe('resolveCanonicalUserId', () => {
-    it('returns auth_user_id match when found', async () => {
-      queueFromCalls([
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: { id: 'canonical-123' }, error: null }) }),
-      ]);
+    it('resolves the current canonical profile through the authenticated RPC', async () => {
+      mockRpc.mockResolvedValue({ data: { id: 'canonical-123' }, error: null });
       expect(await resolveCanonicalUserId('auth-user-123')).toBe('canonical-123');
+      expect(mockRpc).toHaveBeenCalledWith('app_ensure_canonical_user', { p_full_name: null });
     });
 
-    it('falls back to id match when auth_user_id not found', async () => {
-      queueFromCalls([
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }) }),
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: { id: 'canonical-456' }, error: null }) }),
-      ]);
-      expect(await resolveCanonicalUserId('user-456')).toBe('canonical-456');
-    });
-
-    it('returns original key when no match found', async () => {
-      queueFromCalls([
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }) }),
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }) }),
-      ]);
-      expect(await resolveCanonicalUserId('unknown-user')).toBe('unknown-user');
-    });
-
-    it('throws on database error during id lookup', async () => {
-      queueFromCalls([
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }) }),
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: null, error: new Error('db error') }) }),
-      ]);
+    it('throws when the canonical profile RPC returns a database error', async () => {
+      mockRpc.mockResolvedValue({ data: null, error: new Error('db error') });
       await expect(resolveCanonicalUserId('user-789')).rejects.toThrow('db error');
+    });
+
+    it('rejects an invalid canonical profile response', async () => {
+      mockRpc.mockResolvedValue({ data: {}, error: null });
+      await expect(resolveCanonicalUserId('unknown-user')).rejects.toThrow('Canonical user profile could not be resolved');
     });
   });
 
@@ -141,10 +127,10 @@ describe('walletDirect — direct Supabase tier', () => {
     });
 
     it('throws when wallet not found after canonical resolution', async () => {
+      mockRpc.mockResolvedValue({ data: { id: 'canonical-404' }, error: null });
       queueFromCalls([
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }) }), // findWalletByUserId
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }) }), // resolveCanonicalUserId auth_user_id
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }) }), // resolveCanonicalUserId id
+        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }) }), // auth user wallet
+        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }) }), // canonical user wallet
       ]);
       await expect(fetchWalletDirect('user-404')).rejects.toThrow('Wallet not found');
     });
@@ -289,10 +275,6 @@ describe('walletDirect — direct Supabase tier', () => {
   describe('getTrustScoreDirect', () => {
     it('returns trip count from driver record', async () => {
       queueFromCalls([
-        // resolveCanonicalUserId - auth_user_id
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: { id: 'user-1' }, error: null }) }),
-        // users
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: { id: 'user-1', verification_level: 'level_1' }, error: null }) }),
         // wallets
         makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: { balance: 250 }, error: null }) }),
         // drivers
@@ -309,8 +291,6 @@ describe('walletDirect — direct Supabase tier', () => {
 
     it('returns zero trips when no driver record', async () => {
       queueFromCalls([
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: { id: 'user-1' }, error: null }) }),
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: { id: 'user-1' }, error: null }) }),
         makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: { balance: 100 }, error: null }) }),
         makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }) }),
       ]);
@@ -320,10 +300,7 @@ describe('walletDirect — direct Supabase tier', () => {
     });
 
     it('throws on user lookup error', async () => {
-      queueFromCalls([
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: { id: 'user-1' }, error: null }) }),
-        makeQueryBuilder({ maybeSingle: vi.fn().mockResolvedValue({ data: null, error: new Error('user lookup failed') }) }),
-      ]);
+      mockRpc.mockResolvedValue({ data: null, error: new Error('user lookup failed') });
       await expect(getTrustScoreDirect('user-1')).rejects.toThrow('user lookup failed');
     });
   });
