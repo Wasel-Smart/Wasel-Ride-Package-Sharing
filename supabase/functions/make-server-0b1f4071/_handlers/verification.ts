@@ -606,12 +606,35 @@ export async function handleSubmitVerification(request: Request) {
     return json({ error: 'A valid driving licence number is required.' }, 400);
   }
   const requiredTypes = new Set(['identity', 'selfie', 'driving_licence', 'vehicle_registration', 'insurance', 'inspection']);
+  const allowedImageTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+  const allowedDocumentTypes = new Set([...allowedImageTypes, 'application/pdf']);
   const seen = new Set<string>();
+  const authUserId = String(auth.authUser.id);
+  if (documents.length !== requiredTypes.size) {
+    return json({ error: 'Submit each of the six required verification documents exactly once.' }, 400);
+  }
   for (const doc of documents) {
     const type = String(doc.type ?? '').trim();
     const storagePath = String(doc.storagePath ?? doc.storage_path ?? '').trim();
-    if (!requiredTypes.has(type) || !storagePath) {
-      return json({ error: 'Each document must have a valid type and storage path.' }, 400);
+    const mimeType = String(doc.mimeType ?? doc.mime_type ?? '').toLowerCase();
+    const pathParts = storagePath.split('/');
+    const filename = pathParts[1] ?? '';
+    if (!requiredTypes.has(type) || !storagePath || seen.has(type)) {
+      return json({ error: 'Each required document must be supplied exactly once.' }, 400);
+    }
+    if (pathParts.length !== 2 || pathParts[0] !== authUserId) {
+      return json({ error: 'Verification documents must belong to the authenticated user.' }, 403);
+    }
+    if (!allowedDocumentTypes.has(mimeType) || (type === 'selfie' && !allowedImageTypes.has(mimeType))) {
+      return json({ error: 'Unsupported verification document format.' }, 400);
+    }
+    const filenamePattern = new RegExp(
+      '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-' + type + '\\.(?:jpg|jpeg|png|webp|pdf)',
+      'i',
+    );
+    const filenameMatch = filenamePattern.exec(filename);
+    if (!filenameMatch || filenameMatch[0] !== filename) {
+      return json({ error: 'Invalid verification document storage path.' }, 400);
     }
     seen.add(type);
   }
