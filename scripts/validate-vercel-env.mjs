@@ -188,16 +188,64 @@ const VARS = [
   {
     key: 'TWILIO_AUTH_TOKEN',
     severity: 'required',
-    description: 'Twilio Auth Token',
-    where: 'console.twilio.com → Account Info → Auth Token',
+    description: 'Twilio Account Auth Token (also required for X-Twilio-Signature)',
+    where: 'console.twilio.com → Account → API keys & tokens',
+    vercelEnv: 'production',
+    serverOnly: true,
+  },
+  {
+    key: 'TWILIO_API_KEY_SID',
+    severity: 'required',
+    description: 'Twilio Standard API Key SID',
+    where: 'Twilio Console → Account → API keys & tokens → create Standard key',
+    vercelEnv: 'production',
+    serverOnly: true,
+  },
+  {
+    key: 'TWILIO_API_KEY_SECRET',
+    severity: 'required',
+    description: 'Secret for the matching Standard API Key SID',
+    where: 'Shown once when creating the Standard API Key',
+    vercelEnv: 'production',
+    serverOnly: true,
+  },
+  {
+    key: 'TWILIO_VERIFY_SERVICE_SID',
+    severity: 'required',
+    description: 'Primary Twilio Verify Service SID',
+    where: 'Twilio Console → Verify → Services → service SID (VA...)',
     vercelEnv: 'production',
     serverOnly: true,
   },
   {
     key: 'TWILIO_MESSAGING_SERVICE_SID',
+    severity: 'recommended',
+    description: 'SMS fallback Messaging Service SID (or configure TWILIO_SMS_FROM)',
+    where: 'Twilio Console → Messaging → Services → service SID (MG...)',
+    vercelEnv: 'production',
+    serverOnly: true,
+  },
+  {
+    key: 'TWILIO_SMS_FROM',
+    severity: 'recommended',
+    description: 'SMS-capable E.164 sender used only when no Messaging Service is configured',
+    where: 'A Twilio-owned SMS-capable number in E.164 format',
+    vercelEnv: 'production',
+    serverOnly: true,
+  },
+  {
+    key: 'TWILIO_WEBHOOK_PUBLIC_URL',
     severity: 'required',
-    description: 'Twilio Messaging Service SID',
-    where: 'Twilio Console → Messaging → Services → your service SID (MG...)',
+    description: 'Canonical HTTPS URL for Twilio delivery status callbacks',
+    where: 'https://abkppuprydocccriuitk.supabase.co/functions/v1/webhooks/communications/webhooks/twilio',
+    vercelEnv: 'production',
+    serverOnly: true,
+  },
+  {
+    key: 'PHONE_OTP_DEV_MODE',
+    severity: 'required',
+    description: 'Must be explicitly false in production',
+    where: 'Set to false in production',
     vercelEnv: 'production',
     serverOnly: true,
   },
@@ -311,6 +359,43 @@ for (const v of VARS) {
     missing.push(v);
   } else {
     passed.push(`${label}`);
+  }
+}
+
+// Cross-variable Twilio invariants. A partial API key pair or unrelated webhook
+// secret must fail before deployment; the Account Auth Token is required for
+// Twilio's X-Twilio-Signature even when REST calls use a Standard API Key.
+const twilioApiKeySid = get('TWILIO_API_KEY_SID')?.trim();
+const twilioApiKeySecret = get('TWILIO_API_KEY_SECRET')?.trim();
+const twilioMessagingSid = get('TWILIO_MESSAGING_SERVICE_SID')?.trim();
+const twilioSmsFrom = get('TWILIO_SMS_FROM')?.trim();
+const twilioWebhookSecret = get('TWILIO_WEBHOOK_SIGNING_SECRET')?.trim();
+const twilioAuthToken = get('TWILIO_AUTH_TOKEN')?.trim();
+if (Boolean(twilioApiKeySid) !== Boolean(twilioApiKeySecret)) {
+  errors.push({ msg: 'TWILIO_API_KEY_SID and TWILIO_API_KEY_SECRET must be configured together', issue: 'incomplete-pair' });
+}
+if (!twilioMessagingSid && !twilioSmsFrom) {
+  errors.push({ msg: 'Configure TWILIO_MESSAGING_SERVICE_SID or TWILIO_SMS_FROM for SMS fallback', issue: 'missing-fallback' });
+}
+if (twilioWebhookSecret && twilioAuthToken && twilioWebhookSecret !== twilioAuthToken) {
+  errors.push({ msg: 'TWILIO_WEBHOOK_SIGNING_SECRET must exactly match TWILIO_AUTH_TOKEN; Twilio does not use a separate webhook secret', issue: 'mismatch' });
+}
+if (get('PHONE_OTP_DEV_MODE')?.trim().toLowerCase() !== 'false') {
+  errors.push({ msg: 'PHONE_OTP_DEV_MODE must be explicitly false in production', issue: 'unsafe-dev-mode' });
+}
+if (get('TWILIO_WEBHOOK_PUBLIC_URL')) {
+  try {
+    const callback = new URL(get('TWILIO_WEBHOOK_PUBLIC_URL'));
+    if (
+      callback.protocol !== 'https:' ||
+      callback.pathname !== '/functions/v1/webhooks/communications/webhooks/twilio' ||
+      callback.search ||
+      callback.hash
+    ) {
+      errors.push({ msg: 'TWILIO_WEBHOOK_PUBLIC_URL must be the canonical HTTPS Supabase Twilio callback URL', issue: 'invalid-webhook-url' });
+    }
+  } catch {
+    errors.push({ msg: 'TWILIO_WEBHOOK_PUBLIC_URL must be a valid HTTPS URL', issue: 'invalid-webhook-url' });
   }
 }
 
