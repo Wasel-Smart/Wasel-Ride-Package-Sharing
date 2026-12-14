@@ -28,6 +28,7 @@ import { Linking } from 'react-native';
 describe('PaymentService', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
+    jest.clearAllMocks();
     jest.spyOn(apiClient, 'get').mockResolvedValue({ data: null, error: null, status: 200 });
     jest.spyOn(apiClient, 'post').mockResolvedValue({ data: null, error: null, status: 200 });
     jest.spyOn(apiClient, 'patch').mockResolvedValue({ data: null, error: null, status: 200 });
@@ -265,6 +266,12 @@ describe('PaymentService', () => {
 
 describe('PaymentService remaining wallet paths', () => {
   beforeEach(() => {
+    // This suite is separate from the main PaymentService describe block.
+    // Reset the module-level React Native Linking mock between tests.
+    jest.clearAllMocks();
+  });
+
+  beforeEach(() => {
     jest.restoreAllMocks();
     jest.spyOn(apiClient, 'get').mockResolvedValue({ data: null, error: null, status: 200 });
     jest.spyOn(apiClient, 'post').mockResolvedValue({ data: { success: true }, error: null, status: 200 });
@@ -390,7 +397,7 @@ describe('PaymentService remaining wallet paths', () => {
       data: { payment: { transactionId: 'tx-1', checkoutUrl: 'https://checkout.test' } },
       error: null, status: 200,
     });
-    (Linking.openURL as jest.Mock).mockResolvedValueOnce(false);
+    (Linking.openURL as jest.Mock).mockRejectedValueOnce(new Error('browser unavailable'));
     await expect(paymentService.addFunds('user-1', 25, 'JOD')).resolves.toEqual({
       success: false, error: 'Unable to open payment checkout',
     });
