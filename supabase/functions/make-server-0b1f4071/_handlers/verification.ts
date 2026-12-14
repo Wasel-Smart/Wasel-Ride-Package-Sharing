@@ -909,6 +909,8 @@ export async function handleAdminVerificationReview(request: Request, runId: str
     if (error.code === 'P0002') {return json({ error: 'Verification run not found.' }, 404);}
     if (error.code === 'P0001') {return json({ error: 'This run has already moved out of the review queue.' }, 409);}
     if (error.code === 'P0003') {return json({ error: 'The driver profile is incomplete and cannot be reviewed.' }, 409);}
+    if (error.code === 'P0004') {return json({ error: 'All required documents must be present and no mandatory check may be failed or expired.' }, 409);}
+    if (error.code === 'P0005') {return json({ error: 'Add a review note of at least 10 characters before manually resolving outstanding verification items.' }, 409);}
     if (error.code === '22023') {return json({ error: 'The requested review decision is invalid for this run.' }, 400);}
     console.error('[verification] atomic admin review failed', { code: error.code ?? 'unknown' });
     return json({ error: 'Unable to apply the verification decision.' }, 500);
