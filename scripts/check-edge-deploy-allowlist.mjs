@@ -27,7 +27,6 @@ const EXCLUDED = {
   'phone-service': 'duplicate of make-server phone verification; no direct invoker',
   'mobility-service': 'duplicate of make-server mobility handlers; dead client call removed in mobilityLiveData.ts',
   'cliq-payments': 'no direct invoker; payments owned by make-server',
-  'webhooks': 'duplicate; Stripe/provider webhooks owned by make-server per stripe-payments-v2 header',
   // Workers/proxies with no production invoker wired today.
   'corridor-intelligence-worker': 'no invoker found (not reachable from outbox routing table)',
   'event-broker-proxy': 'only referenced by src/platform/*, which no route imports',
