@@ -2958,17 +2958,24 @@ export async function verifyResendWebhookSignature (
   } );
 }
 
-// Twilio signs webhooks with HMAC-SHA1 over `<url><form_body>` using the account
-// Auth Token (or an app-specific signing secret) and sends the base64 digest in
-// `X-Twilio-Signature`.
+// Twilio signs callbacks with HMAC-SHA1 using the Account Auth Token.
+// A Standard API Key secret is NOT a valid webhook-signing secret. The legacy
+// TWILIO_WEBHOOK_SIGNING_SECRET name is accepted only as an exact alias of the
+// account Auth Token so an unrelated secret cannot silently break validation.
 export async function _verifyTwilioWebhookSignature (
   payload: string,
   signatureHeader: string | null,
   requestUrl: string,
 ): Promise<boolean> {
-  const secret = TWILIO_WEBHOOK_SIGNING_SECRET || deliveryEnv.twilioAuthToken;
-  if ( !secret || !signatureHeader || !requestUrl ) {return false;}
-  const expected = await computeHmacBase64( secret, `${ requestUrl }${ payload }`, 'SHA-1' );
+  const authToken = deliveryEnv.twilioAuthToken ?? '';
+  const legacyAlias = TWILIO_WEBHOOK_SIGNING_SECRET.trim();
+  if (
+    !authToken ||
+    ( legacyAlias && !constantTimeEquals( legacyAlias, authToken ) ) ||
+    !signatureHeader ||
+    !requestUrl
+  ) {return false;}
+  const expected = await computeHmacBase64( authToken, `${ requestUrl }${ payload }`, 'SHA-1' );
   return constantTimeEquals( expected, signatureHeader.trim() );
 }
 
