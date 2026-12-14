@@ -86,12 +86,13 @@ function buildWalletPayload(
 
 export async function resolveCanonicalUserId(userKey: string): Promise<string> {
   const db = getDb();
-  const { data: byAuth } = await db.from('users').select('id').eq('auth_user_id', userKey).maybeSingle();
-  if (byAuth?.id) {return String(byAuth.id);}
-  const { data: byId, error } = await db.from('users').select('id').eq('id', userKey).maybeSingle();
+  const { data, error } = await db.rpc('app_ensure_canonical_user', { p_full_name: null });
   if (error) {throw error;}
-  if (byId?.id) {return String(byId.id);}
-  return userKey;
+  const profile = data as { id?: unknown } | null;
+  if (typeof profile?.id !== 'string') {
+    throw new Error('Canonical user profile could not be resolved.');
+  }
+  return profile.id;
 }
 
 async function findWalletByUserId(userId: string): Promise<WalletRow | null> {
