@@ -3,106 +3,27 @@ import { getDb, getWalletByCanonicalUserId } from './helpers';
 import type { DriverRow, RawVerificationRecord, UserContext, UserRow } from './types';
 
 type UserSeed = {
-  email?: string | null;
   full_name?: string | null;
-  phone_number?: string | null;
 };
 
-export async function resolveCanonicalUser(userKey: string): Promise<UserRow | null> {
+async function requestCanonicalUser(fullName?: string | null): Promise<UserRow> {
   const db = getDb();
-  const { data: byAuth } = await db
-    .from('users')
-    .select('*')
-    .eq('auth_user_id', userKey)
-    .maybeSingle();
-  if (byAuth) {return byAuth as UserRow;}
-
-  const { data: byId, error } = await db.from('users').select('*').eq('id', userKey).maybeSingle();
+  const { data, error } = await db.rpc('app_ensure_canonical_user', {
+    p_full_name: fullName?.trim() || null,
+  });
   if (error) {throw error;}
-  return (byId as UserRow | null) ?? null;
-}
-
-function resolveAuthUserProperty(
-  authUser: { email?: string | null; user_metadata?: Record<string, unknown>; phone?: string | null },
-  key: 'email' | 'full_name' | 'phone_number',
-  fallback: string | null,
-): string | null {
-  if (key === 'email') {
-    return authUser.email || null;
+  if (!data || typeof data !== 'object' || Array.isArray(data) || !('id' in data)) {
+    throw new Error('Canonical user profile could not be resolved.');
   }
-  if (key === 'full_name') {
-    const name =
-      String(authUser.user_metadata?.full_name ?? authUser.user_metadata?.name ?? '').trim();
-    return name || null;
-  }
-  if (key === 'phone_number') {
-    const phone =
-      String(
-        authUser.user_metadata?.phone_number ??
-          authUser.user_metadata?.phone ??
-          authUser.phone ??
-          '',
-      ).trim();
-    return phone || null;
-  }
-  return fallback;
-}
-
-async function resolveAuthSeed(userKey: string, seed?: UserSeed): Promise<UserSeed> {
-  const mergedSeed: UserSeed = {
-    email: seed?.email?.trim() || null,
-    full_name: seed?.full_name?.trim() || null,
-    phone_number: seed?.phone_number?.trim() || null,
-  };
-
-  if ((!mergedSeed.email || !mergedSeed.full_name || !mergedSeed.phone_number) && supabase) {
-    const {
-      data: { user: authUser },
-    } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
-
-    if (authUser && authUser.id === userKey) {
-      mergedSeed.email = mergedSeed.email || resolveAuthUserProperty(authUser, 'email', null) || null;
-      mergedSeed.full_name =
-        mergedSeed.full_name ||
-        resolveAuthUserProperty(authUser, 'full_name', null) ||
-        null;
-      mergedSeed.phone_number =
-        mergedSeed.phone_number ||
-        resolveAuthUserProperty(authUser, 'phone_number', null) ||
-        null;
-    }
-  }
-
-  return mergedSeed;
-}
-
-export async function ensureCanonicalUser(userKey: string, seed?: UserSeed): Promise<UserRow> {
-  const existing = await resolveCanonicalUser(userKey);
-  if (existing) {return existing;}
-
-  const resolvedSeed = await resolveAuthSeed(userKey, seed);
-  if (!resolvedSeed.email || !resolvedSeed.full_name || !resolvedSeed.phone_number) {
-    throw new Error(
-      'User profile is incomplete. Complete your account profile in Supabase before continuing.',
-    );
-  }
-
-  const db = getDb();
-  const { data, error } = await db
-    .from('users')
-    .insert({
-      auth_user_id: userKey,
-      email: resolvedSeed.email,
-      full_name: resolvedSeed.full_name,
-      phone_number: resolvedSeed.phone_number,
-      // Role is always initialized to the least-privileged canonical value.
-      // Auth user_metadata is user-editable and must never choose authorization.
-      role: 'passenger',
-    })
-    .select('*')
-    .single();
-  if (error) {throw error;}
   return data as UserRow;
+}
+
+export async function resolveCanonicalUser(_userKey: string): Promise<UserRow | null> {
+  return requestCanonicalUser();
+}
+
+export async function ensureCanonicalUser(_userKey: string, seed?: UserSeed): Promise<UserRow> {
+  return requestCanonicalUser(seed?.full_name);
 }
 
 export async function getDriverByCanonicalUserId(userId: string): Promise<DriverRow | null> {
