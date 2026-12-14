@@ -71,6 +71,7 @@
     "supabase:status": "supabase status",
     "verify:contracts": "node scripts/verify-contracts.js",
     "verify:oauth": "node scripts/verify-oauth-config.mjs",
+    "verify:twilio": "node scripts/verify-twilio-config.mjs",
     "verify:coverage": "node scripts/generate-locale-assets.mjs && vitest run --coverage",
     "verify:ci": "npm run type-check && npm run lint && npm run verify:coverage && node scripts/verify-translations.mjs && npm run check:routes && npm run secrets:check && npm run env:check && npm run edge:check && node scripts/validate-cliq-config.mjs && node scripts/reconcile-migrations.mjs && npm run test:contracts && node scripts/check-observability-config.mjs",
     "verify": "npm run verify:ci && npm run build && npm run test:e2e",
