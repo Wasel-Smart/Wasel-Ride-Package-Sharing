@@ -37,7 +37,10 @@ declare
   affected_driver_id uuid := coalesce(new.driver_id, old.driver_id);
 begin
   if affected_driver_id is null then
-    return coalesce(new, old);
+    if tg_op = 'DELETE' then
+      return old;
+    end if;
+    return new;
   end if;
 
   if to_regclass('public.profiles') is not null
@@ -70,7 +73,10 @@ begin
     using affected_driver_id;
   end if;
 
-  return coalesce(new, old);
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
+  return new;
 end;
 $$;
 
