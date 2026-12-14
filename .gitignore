@@ -350,3 +350,6 @@ mobile/android/app/.cxx/
 /remote-schema.sql
 /wasel-before
 /wasel-before/
+
+.vercel
+.env*

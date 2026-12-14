@@ -12,11 +12,13 @@ import {
   TextLink,
 } from '../components/MobilePrimitives';
 import { useAuth } from '../providers/AuthProvider';
+import { useLanguage } from '../contexts/LanguageContext';
 import { colors, spacing } from '../theme';
 import { validateEmail } from '../utils/security';
 
 export default function ForgotPasswordScreen() {
   const { resetPassword } = useAuth();
+  const { t } = useLanguage();
   const navigation = useNavigation<NativeStackNavigationProp<Record<string, undefined>>>();
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
@@ -95,7 +97,7 @@ export default function ForgotPasswordScreen() {
             autoCorrect={false}
             keyboardType="email-address"
             textContentType="emailAddress"
-            placeholder="name@example.com"
+            placeholder={t('common.emailPlaceholder')}
             onChangeText={setEmail}
             onSubmitEditing={handleReset}
             returnKeyType="send"
