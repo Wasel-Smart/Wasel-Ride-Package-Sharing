@@ -1,4 +1,6 @@
 import { AlertTriangle, Eye, FileCheck, Fingerprint, Globe2, KeyRound, Lock, Mail, MapPinned, Server, Shield, ShieldCheck, Smartphone, TimerReset, Wallet } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { performHealthCheck, type HealthCheckResult } from '../../utils/healthCheck';
 import {
   MetricCard,
   PageHero,
@@ -276,36 +278,113 @@ const certificationItems = [
   },
 ] as const;
 
-const statusItems = [
-  {
-    title: 'API gateway',
-    titleAr: 'بوابة API',
-    value: '99.9%',
-    detail: 'p95 < 250ms',
-    accent: C.green,
-  },
-  {
-    title: 'Identity service',
-    titleAr: 'خدمة الهوية',
-    value: '99.95%',
-    detail: 'p95 < 200ms',
-    accent: 'var(--primary)',
-  },
-  {
-    title: 'Ride matching',
-    titleAr: 'مطابقة الرحلات',
-    value: '99.9%',
-    detail: 'p95 < 700ms',
-    accent: C.gold,
-  },
-  {
-    title: 'Payment service',
-    titleAr: 'خدمة الدفع',
-    value: '99.95%',
-    detail: 'p95 < 350ms',
-    accent: C.green,
-  },
-] as const;
+const SLO_TARGETS = [
+  { key: 'api' as const,      title: 'API gateway',      titleAr: 'بوابة API',          slo: '99.9%',  detail: 'p95 < 250ms',  accent: C.green },
+  { key: 'identity' as const, title: 'Identity service', titleAr: 'خدمة الهوية',        slo: '99.95%', detail: 'p95 < 200ms',  accent: 'var(--primary)' },
+  { key: 'rides' as const,    title: 'Ride matching',    titleAr: 'مطابقة الرحلات',     slo: '99.9%',  detail: 'p95 < 700ms',  accent: C.gold },
+  { key: 'payments' as const, title: 'Payment service',  titleAr: 'خدمة الدفع',         slo: '99.95%', detail: 'p95 < 350ms',  accent: C.green },
+];
+
+type ServiceStatus = 'operational' | 'degraded' | 'down' | 'unknown';
+
+function statusColor(s: ServiceStatus): string {
+  if (s === 'operational') return C.green;
+  if (s === 'degraded')    return C.gold;
+  if (s === 'down')        return '#ef4444';
+  return 'var(--muted-foreground)';
+}
+
+function statusLabel(s: ServiceStatus, ar: boolean): string {
+  if (s === 'operational') return ar ? 'يعمل' : 'Operational';
+  if (s === 'degraded')    return ar ? 'أداء منخفض' : 'Degraded';
+  if (s === 'down')        return ar ? 'متوقف' : 'Down';
+  return ar ? 'جارٍ التحقق…' : 'Checking…';
+}
+
+function useServiceHealth() {
+  const [health, setHealth] = useState<HealthCheckResult | null>(null);
+  const [checkedAt, setCheckedAt] = useState<Date | null>(null);
+
+  useEffect(() => {
+    void performHealthCheck().then(r => {
+      setHealth(r);
+      setCheckedAt(new Date());
+    });
+  }, []);
+
+  function statusFor(key: 'api' | 'identity' | 'rides' | 'payments'): ServiceStatus {
+    if (!health) return 'unknown';
+    // Map health check services to status keys
+    if (key === 'api' || key === 'rides') {
+      return health.services.edgeFunction ? 'operational' : health.healthy ? 'degraded' : 'down';
+    }
+    if (key === 'identity') {
+      return health.services.supabase ? 'operational' : 'down';
+    }
+    if (key === 'payments') {
+      return health.services.database ? 'operational' : health.healthy ? 'degraded' : 'down';
+    }
+    return 'unknown';
+  }
+
+  return { statusFor, checkedAt };
+}
+
+function LiveUptimeSection({ ar }: { ar: boolean }) {
+  const { statusFor, checkedAt } = useServiceHealth();
+
+  const age = checkedAt
+    ? Math.round((Date.now() - checkedAt.getTime()) / 1000)
+    : null;
+
+  return (
+    <SectionCard
+      title={ar ? 'الموثوقية والتوفر' : 'Reliability and uptime'}
+      subtitle={
+        age !== null
+          ? (ar ? `آخر فحص منذ ${age}ث` : `Last checked ${age}s ago`)
+          : (ar ? 'جارٍ التحقق من حالة الخدمات…' : 'Checking service status…')
+      }
+      icon={<TimerReset size={18} color={C.gold} />}
+    >
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+        {SLO_TARGETS.map(item => {
+          const s = statusFor(item.key);
+          const color = statusColor(s);
+          return (
+            <div
+              key={item.key}
+              style={{
+                borderRadius: R.xxl,
+                border: `1px solid ${color}24`,
+                background: `radial-gradient(circle at top left, ${color}12, transparent 34%), var(--card)`,
+                boxShadow: SH.md,
+                padding: SPACE[5],
+                display: 'grid',
+                gap: 6,
+              }}
+            >
+              <div style={{ color: 'var(--muted-foreground)', fontSize: TYPE.size.xs, textTransform: 'uppercase', letterSpacing: TYPE.letterSpacing.wide }}>
+                {ar ? item.titleAr : item.title}
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ color, fontSize: TYPE.size.xl, fontWeight: TYPE.weight.ultra }}>
+                  {item.slo}
+                </div>
+                <div style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.black, color, background: `${color}18`, border: `1px solid ${color}30`, borderRadius: 6, padding: '2px 7px' }}>
+                  {statusLabel(s, ar)}
+                </div>
+              </div>
+              <div style={{ color: 'var(--muted-foreground)', fontSize: TYPE.size.sm }}>
+                {item.detail}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </SectionCard>
+  );
+}
 
 export function TrustCenterPage() {
   const { language, dir } = useLanguage();
@@ -885,48 +964,7 @@ export function TrustCenterPage() {
           </div>
         </SectionCard>
 
-        <SectionCard
-          title={ar ? 'الموثوقية والتوفر' : 'Reliability and uptime'}
-          subtitle={
-            ar
-              ? 'نهدف لخدمة متاحة على مدار السنة مع أهداف زمن استجابة واضحة.'
-              : 'We target year-round availability with clear response-time objectives.'
-          }
-          icon={<TimerReset size={18} color={C.gold} />}
-        >
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-              gap: 12,
-            }}
-          >
-            {statusItems.map(item => (
-              <div
-                key={item.title}
-                style={{
-                  borderRadius: R.xxl,
-                  border: `1px solid ${item.accent}24`,
-                  background: `radial-gradient(circle at top left, ${item.accent}12, transparent 34%), ${'var(--card)'}`,
-                  boxShadow: SH.md,
-                  padding: SPACE[5],
-                  display: 'grid',
-                  gap: 6,
-                }}
-              >
-                <div style={{ color: 'var(--muted-foreground)', fontSize: TYPE.size.xs, textTransform: 'uppercase', letterSpacing: TYPE.letterSpacing.wide }}>
-                  {ar ? item.titleAr : item.title}
-                </div>
-                <div style={{ color: item.accent, fontSize: TYPE.size.xl, fontWeight: TYPE.weight.ultra }}>
-                  {item.value}
-                </div>
-                <div style={{ color: 'var(--muted-foreground)', fontSize: TYPE.size.sm }}>
-                  {item.detail}
-                </div>
-              </div>
-            ))}
-          </div>
-        </SectionCard>
+        <LiveUptimeSection ar={ar} />
       </div>
     </PageShell>
   );

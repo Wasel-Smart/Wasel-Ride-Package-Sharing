@@ -353,7 +353,7 @@ const buildMainChildren = (): RouteObject[] => [
         path: 'notifications',
         lazy: lazy(() => import('./features/notifications/NotificationsPage'), 'NotificationsPage'),
       },
-      { path: 'trust', lazy: lazy(() => import('./features/trust/TrustCenterPage')) },
+      { path: 'trust', lazy: lazy(() => import('./features/legal/TrustLandingPage'), 'TrustCenterPage') },
       { path: 'verify', lazy: lazy(() => import('./features/verification/VerificationPage')) },
       { path: 'driver', lazy: lazy(() => import('./features/driver/DriverPage')) },
       { path: 'safety', lazy: lazy(() => import('./features/safety/SafetyPage')) },

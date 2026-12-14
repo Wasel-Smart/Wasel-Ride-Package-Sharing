@@ -6,7 +6,6 @@
  * Fixes gap: alerts were in-memory only and lost on page reload.
  */
 
-import { createClient } from '@supabase/supabase-js';
 import { logger } from './monitoring';
 import { sanitizeLogMessage } from './sanitization';
 
@@ -43,13 +42,6 @@ export interface SecurityAlertEvent {
   count?: number;
   threshold?: number;
   context?: Record<string, unknown>;
-}
-
-function getSupabase() {
-  const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-  const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
-  if (!url || !key) return null;
-  return createClient(url, key);
 }
 
 class SecurityAlertManager {
@@ -182,24 +174,29 @@ class SecurityAlertManager {
   }
 
   private async persistAlert(alert: SecurityAlert): Promise<void> {
-    const sb = getSupabase();
-    if (!sb) return;
+    const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+    const fnName = import.meta.env.VITE_EDGE_FUNCTION_NAME as string | undefined;
+    const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
+    if (!url || !fnName || !key) return;
     try {
-      await sb.from('security_alerts').insert({
-        id: alert.id,
-        severity: alert.severity,
-        title: alert.title,
-        description: alert.description,
-        context: alert.context,
-        trace_id: alert.traceId ?? null,
-        user_id: alert.userId ?? null,
-        acknowledged: alert.acknowledged,
-        resolved_at: alert.resolvedAt?.toISOString() ?? null,
-        created_at: alert.timestamp.toISOString(),
+      await fetch(`${url}/functions/v1/${fnName}/v1/internal/security-alert`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'apikey': key },
+        body: JSON.stringify({
+          id: alert.id,
+          severity: alert.severity,
+          title: alert.title,
+          description: alert.description,
+          context: alert.context,
+          trace_id: alert.traceId ?? null,
+          user_id: alert.userId ?? null,
+          acknowledged: alert.acknowledged,
+          resolved_at: alert.resolvedAt?.toISOString() ?? null,
+          created_at: alert.timestamp.toISOString(),
+        }),
       });
     } catch (err) {
-      // Persistence failure must never suppress the in-process alert
-      logger.warning('SecurityAlertManager: Supabase persist failed', {
+      logger.warning('SecurityAlertManager: persist failed', {
         error: sanitizeLogMessage(String(err)),
       });
     }

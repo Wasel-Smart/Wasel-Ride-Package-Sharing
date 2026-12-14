@@ -678,6 +678,12 @@ const ROUTES: RouteDescriptor[] = [
     },
   },
   {
+    id: 'internal-security-alert',
+    methods: [ 'POST' ],
+    test: ( path ) => path === '/internal/security-alert',
+    handle: ( request ) => handleInternalSecurityAlert( request ),
+  },
+  {
     // Registered first so `/events` is matched before the generic entity routes
     // can interpret the id segment.
     id: 'events',

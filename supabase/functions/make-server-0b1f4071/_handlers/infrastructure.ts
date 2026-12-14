@@ -17,8 +17,26 @@ import {
 } from '../_shared/request-security.ts';
 
 
-export function handleHealth ( request: Request ) {
-  const publicPayload = buildPublicHealthPayload( SERVICE_NAME );
+async function getOutboxDepth(): Promise<{ outboxPending: number | null; deadLetterCount: number | null }> {
+  try {
+    const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
+    const url = Deno.env.get('SUPABASE_URL');
+    const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+    if (!url || !key) return { outboxPending: null, deadLetterCount: null };
+    const sb = createClient(url, key);
+    const [{ count: pending }, { count: dlq }] = await Promise.all([
+      sb.from('outbox_events').select('*', { count: 'exact', head: true }).eq('processed', false),
+      sb.from('outbox_events').select('*', { count: 'exact', head: true }).eq('dead_lettered', true),
+    ]);
+    return { outboxPending: pending ?? null, deadLetterCount: dlq ?? null };
+  } catch {
+    return { outboxPending: null, deadLetterCount: null };
+  }
+}
+
+export async function handleHealth ( request: Request ) {
+  const broker = await getOutboxDepth();
+  const publicPayload = buildPublicHealthPayload( SERVICE_NAME, { broker } );
 
   const emailConfigured = Boolean( deliveryEnv.resendApiKey && deliveryEnv.resendFromEmail ) ||
     Boolean( deliveryEnv.sendgridApiKey && deliveryEnv.sendgridFromEmail );
