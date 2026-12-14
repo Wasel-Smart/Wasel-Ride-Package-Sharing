@@ -324,6 +324,22 @@ async function updateBooking ( request: Request, auth: BookingAuth, bookingId: s
     .maybeSingle();
   if ( error ) {return bookingServerError( 'update-booking-status', error );}
   if ( !data ) {return json( { error: 'Booking status changed; reload and try again.' }, 409 );}
+
+  if ( status === 'confirmed' ) {
+    logEvent( 'bookings', 'info', 'booking_confirmed', {
+      booking_id: bookingId,
+      actor_id: auth.canonicalUser.id,
+      trip_id: data.trip_id ?? null,
+    } );
+  } else if ( status === 'completed' ) {
+    logEvent( 'bookings', 'info', 'booking_completed', {
+      booking_id: bookingId,
+      actor_id: auth.canonicalUser.id,
+      trip_id: data.trip_id ?? null,
+      platform_fee: data.platform_fee ?? null,
+    } );
+  }
+
   return json( mapBookingRow( data ) );
 }
 
