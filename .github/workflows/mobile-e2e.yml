@@ -11,9 +11,10 @@ on:
     paths:
       - 'mobile/**'
 
-# Detox 20.x requires Node 18; Node 20 support requires Detox 21+.
+# Detox 20.51+ supports Node 22; Expo/Metro requires Node >=20.
+# Node 18 is too old for undici/sentry-cli in this Expo SDK version.
 env:
-  NODE_VERSION: '18'
+  NODE_VERSION: '22'
 
 jobs:
   detox-ios:
