@@ -245,10 +245,10 @@ const PackagesScreen = React.memo(function PackagesScreen() {
             <RoutePreview from={pickup} to={dropoff} eta={quoteFee ? `${quoteFee.toFixed(2)} JOD` : '—'} distance="—" />
 
             <PremiumPanel>
-              <TextInput style={styles.input} value={pickup} onChangeText={setPickup} placeholder="مدينة الاستلام" placeholderTextColor={colors.muted} />
-              <TextInput style={styles.input} value={dropoff} onChangeText={setDropoff} placeholder="مدينة التسليم" placeholderTextColor={colors.muted} />
+              <TextInput testID="package-pickup-input" style={styles.input} value={pickup} onChangeText={setPickup} placeholder="مدينة الاستلام" placeholderTextColor={colors.muted} />
+              <TextInput testID="package-dropoff-input" style={styles.input} value={dropoff} onChangeText={setDropoff} placeholder="مدينة التسليم" placeholderTextColor={colors.muted} />
               <View style={styles.rowFields}>
-                <TextInput style={[styles.input, styles.half]} value={weight} onChangeText={setWeight} keyboardType="decimal-pad" placeholder="الوزن (كغ)" placeholderTextColor={colors.muted} />
+                <TextInput testID="package-weight-input" style={[styles.input, styles.half]} value={weight} onChangeText={setWeight} keyboardType="decimal-pad" placeholder="الوزن (كغ)" placeholderTextColor={colors.muted} />
                 <TextInput style={[styles.input, styles.half]} value={declaredValue} onChangeText={setDeclaredValue} keyboardType="decimal-pad" placeholder="القيمة (JOD)" placeholderTextColor={colors.muted} />
               </View>
               <View style={styles.tabRow}>
@@ -268,7 +268,7 @@ const PackagesScreen = React.memo(function PackagesScreen() {
             </PremiumPanel>
 
             {result ? (
-              <StateNotice icon="checkmark-circle" title="تم التسجيل" body={result} tone={colors.green} />
+              <StateNotice testID="package-request-result" icon="checkmark-circle" title="تم التسجيل" body={result} tone={colors.green} />
             ) : null}
           </>
         )}
