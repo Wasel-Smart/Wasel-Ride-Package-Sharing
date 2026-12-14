@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [master, main]
+    # Temporary branch push validation for the migration-replay repair PR.
+    branches: [master, main, 'fix/sql-migration-syntax-and-notification-state']
   pull_request:
     branches: [master, main]
 
