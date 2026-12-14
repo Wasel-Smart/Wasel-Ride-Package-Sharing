@@ -390,7 +390,7 @@ describe('PaymentService remaining wallet paths', () => {
       data: { payment: { transactionId: 'tx-1', checkoutUrl: 'https://checkout.test' } },
       error: null, status: 200,
     });
-    (Linking.openURL as jest.Mock).mockResolvedValueOnce(false);
+    (Linking.openURL as jest.Mock).mockRejectedValueOnce(new Error('browser unavailable'));
     await expect(paymentService.addFunds('user-1', 25, 'JOD')).resolves.toEqual({
       success: false, error: 'Unable to open payment checkout',
     });
