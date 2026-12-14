@@ -28,6 +28,7 @@ import { Linking } from 'react-native';
 describe('PaymentService', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
+    jest.clearAllMocks();
     jest.spyOn(apiClient, 'get').mockResolvedValue({ data: null, error: null, status: 200 });
     jest.spyOn(apiClient, 'post').mockResolvedValue({ data: null, error: null, status: 200 });
     jest.spyOn(apiClient, 'patch').mockResolvedValue({ data: null, error: null, status: 200 });
@@ -260,6 +261,24 @@ describe('PaymentService', () => {
       expect(result).toBe(true);
     });
   });
+  it('completes a valid withdrawal request and returns its id', async () => {
+    jest.spyOn(apiClient, 'post').mockResolvedValueOnce({
+      data: { withdrawalRequest: { id: 'withdrawal-1' } }, error: null, status: 200,
+    });
+    await expect(paymentService.withdrawFunds('user-1', 25, 'account-1', 'bank_transfer', '1234')).resolves.toEqual({
+      success: true, requestId: 'withdrawal-1',
+    });
+  });
+
+  it('completes a valid transfer and returns the server note', async () => {
+    jest.spyOn(apiClient, 'post').mockResolvedValueOnce({
+      data: { success: true, note: 'sent safely' }, error: null, status: 200,
+    });
+    await expect(paymentService.sendMoney('user-1', 'user-2', 25, 'sent safely', '1234')).resolves.toEqual({
+      success: true, note: 'sent safely',
+    });
+  });
+
 });
 
 
