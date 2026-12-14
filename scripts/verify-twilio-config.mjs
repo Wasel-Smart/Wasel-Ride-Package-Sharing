@@ -110,17 +110,23 @@ async function twilioGet(url, authorization) {
   return payload;
 }
 
+const authMethodsUsed = new Set();
+
 async function getWithPreferredAuth(url) {
   if (hasApiKey) {
     try {
-      return { payload: await twilioGet(url, apiKeyAuthorization()), method: 'API key' };
+      const payload = await twilioGet(url, apiKeyAuthorization());
+      authMethodsUsed.add('Standard API Key');
+      return { payload, method: 'Standard API Key' };
     } catch (error) {
       if (!String(error.message).includes('[HTTP 401]') && !String(error.message).includes('[HTTP 403]')) throw error;
       if (!hasAccountToken) throw error;
     }
   }
   if (hasAccountToken) {
-    return { payload: await twilioGet(url, accountAuthorization()), method: 'Account Auth Token' };
+    const payload = await twilioGet(url, accountAuthorization());
+    authMethodsUsed.add('Account Auth Token');
+    return { payload, method: 'Account Auth Token' };
   }
   throw new Error('No usable Twilio REST API authentication is configured.');
 }
@@ -205,7 +211,7 @@ async function main() {
 
   console.log('Twilio configuration verified. No credentials were printed.');
   console.log('Account status: ' + accountStatus);
-  console.log('REST authentication: ' + (hasApiKey ? 'Standard API Key configured and exercised' : 'Account Auth Token'));
+  console.log('REST authentication used for service reads: ' + ([...authMethodsUsed].join(', ') || 'none'));
   console.log('Services verified: ' + (verifiedServices.join(', ') || 'none'));
   console.log('SMS fallback: ' + (messagingServiceSid ? 'Messaging Service' : smsFrom ? 'direct SMS sender' : 'not configured'));
   console.log('WhatsApp sender: ' + (whatsappFrom ? 'configured (sender ownership not tested)' : 'not configured'));
