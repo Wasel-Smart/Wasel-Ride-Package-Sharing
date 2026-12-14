@@ -135,7 +135,7 @@ jobs:
         if: steps.creds.outputs.ready == 'true'
         run: |
           supabase secrets set \
-            TWILIO_WEBHOOK_PUBLIC_URL=https://abkppuprydocccriuitk.supabase.co/functions/v1/webhooks/communications/webhooks/twilio \
+            TWILIO_WEBHOOK_PUBLIC_URL=https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/webhooks/communications/webhooks/twilio \
             PHONE_OTP_DEV_MODE=false \
             --project-ref "$SUPABASE_PROJECT_REF" --yes
 
