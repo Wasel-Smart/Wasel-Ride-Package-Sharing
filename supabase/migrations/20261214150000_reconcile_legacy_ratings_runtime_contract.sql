@@ -120,6 +120,14 @@ ALTER TABLE public.ratings
   ALTER COLUMN updated_at SET DEFAULT timezone('utc', now()),
   ALTER COLUMN updated_at SET NOT NULL;
 
+-- The restored legacy runtime identifiers are backed by partial unique indexes.
+-- Foreign keys require non-partial unique keys, so provide equivalent unique
+-- indexes that also permit multiple NULL values during the additive cutover.
+CREATE UNIQUE INDEX IF NOT EXISTS bookings_booking_id_runtime_key
+  ON public.bookings (booking_id);
+CREATE UNIQUE INDEX IF NOT EXISTS trips_trip_id_runtime_key
+  ON public.trips (trip_id);
+
 -- Legacy booking foreign keys may point at the renamed legacy booking table.
 -- Remove foreign keys on canonical identity columns and re-add NOT VALID
 -- references to the current operating-model tables. Existing historical rows
