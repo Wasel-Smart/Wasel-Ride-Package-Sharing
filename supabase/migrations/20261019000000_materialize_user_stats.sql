@@ -86,7 +86,7 @@ BEGIN
     PERFORM cron.schedule(
       'refresh-v-user-stats',
       '*/5 * * * *',
-      $$REFRESH MATERIALIZED VIEW CONCURRENTLY v_user_stats$$
+      $job$REFRESH MATERIALIZED VIEW CONCURRENTLY public.v_user_stats$job$
     );
   END IF;
 END $$;
