@@ -26,7 +26,7 @@ The connected production project `abkppuprydocccriuitk` was queried read-only wi
 - `20261214133746` `preserve_both_role_on_driver_activation`
 - `20261214140000` `add_missing_trips_columns`
 
-This live snapshot supersedes the older 2026-11-03 and 2026-11-08 snapshots below. The remote history does **not** currently record several older local migrations, including `20260326080001_reconcile_legacy_operating_model_tables.sql`, `20260327090000_production_operating_model.sql`, and `20260327110000_notifications_runtime_contract.sql`. Their absence is not proof that their effects are absent; the production schema has evolved through later migrations and targeted repairs.
+This live snapshot supersedes the older 2026-11-03 and 2026-11-08 snapshots below. The remote history does **not** currently record several older local migrations, including `20260326080001_reconcile_legacy_operating_model_tables.sql`, `20260327090000_production_operating_model.sql`, `20260327110000_notifications_runtime_contract.sql`, and `20260720064151_ensure_ratings_runtime_table.sql`. Their absence is not proof that their effects are absent; the production schema has evolved through later migrations and targeted repairs.
 
 **Do not run `supabase db push` from this checkout against production.** The production deploy workflow intentionally deploys Edge Functions only and does not apply migrations. A separate migration reconciliation must compare every local-only migration against the current production catalog, a production backup, and a disposable restored database before any push or manual migration repair.
 
