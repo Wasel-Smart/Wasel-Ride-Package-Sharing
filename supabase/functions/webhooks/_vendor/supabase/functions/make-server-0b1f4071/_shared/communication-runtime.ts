@@ -32,6 +32,7 @@ export type DeliveryProcessorEnv = {
   communicationWebhookToken?: string;
   resendWebhookSigningSecret?: string;
   twilioWebhookSigningSecret?: string;
+  twilioWebhookPublicUrl?: string;
   functionBaseUrl?: string;
   maxDeliveryAttempts?: number;
 };
