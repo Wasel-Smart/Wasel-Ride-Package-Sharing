@@ -25,6 +25,10 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # This workflow uses Playwright for browser tests; ChromeDriver is not needed.
+  CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
+
 jobs:
   # ── Quality gate (shared by every deploy path) ───────────────────────────────
   # Deploys must not depend on a *separate* workflow having passed, because
