@@ -606,12 +606,641 @@ export async function handleSubmitVerification(request: Request) {
     return json({ error: 'A valid driving licence number is required.' }, 400);
   }
   const requiredTypes = new Set(['identity', 'selfie', 'driving_licence', 'vehicle_registration', 'insurance', 'inspection']);
+  const allowedImageTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+  const allowedDocumentTypes = new Set([...allowedImageTypes, 'application/pdf']);
   const seen = new Set<string>();
+  const authUserId = String(auth.authUser.id);
+  if (documents.length !== requiredTypes.size) {
+    return json({ error: 'Submit each of the six required verification documents exactly once.' }, 400);
+  }
   for (const doc of documents) {
     const type = String(doc.type ?? '').trim();
     const storagePath = String(doc.storagePath ?? doc.storage_path ?? '').trim();
-    if (!requiredTypes.has(type) || !storagePath) {
-      return json({ error: 'Each document must have a valid type and storage path.' }, 400);
+    const mimeType = String(doc.mimeType ?? doc.mime_type ?? '').toLowerCase();
+    const pathParts = storagePath.split('/');
+    const filename = pathParts[1] ?? '';
+    if (!requiredTypes.has(type) || !storagePath || seen.has(type)) {
+      return json({ error: 'Each required document must be supplied exactly once.' }, 400);
+    }
+    if (pathParts.length !== 2 || pathParts[0] !== authUserId) {
+      return json({ error: 'Verification documents must belong to the authenticated user.' }, 403);
+    }
+    if (!allowedDocumentTypes.has(mimeType) || (type === 'selfie' && !allowedImageTypes.has(mimeType))) {
+      return json({ error: 'Unsupported verification document format.' }, 400);
+    }
+    const filenamePattern = new RegExp(
+      `^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-${type}\\.(?:jpg|jpeg|png|webp|pdf)import {
+  json,
+  authenticateRequest,
+  enforcePermission,
+  consumeRateLimit,
+  getAdminClient,
+  hasWorkerAccess,
+  constantTimeEqual,
+  type AdminClient,
+} from './shared.ts';
+import {
+  decideVerification,
+  scoreRisk,
+  signalsFromChecks,
+  MANDATORY_CHECKS,
+  type VerificationCheck,
+  type VerificationCheckStatus,
+  type VerificationCheckType,
+  type VerificationDecision,
+  type RiskSignal,
+} from '../_shared/verification-engine.ts';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Constants
+// ─────────────────────────────────────────────────────────────────────────────
+
+const MAX_RUNS_PER_CYCLE = 20;
+const PROVIDER_TIMEOUT_MS = 12_000;
+const MAX_PROVIDER_ATTEMPTS = 5;
+const DOCUMENT_RETENTION_DAYS = 365;
+
+const MANDATORY: VerificationCheckType[] = [...MANDATORY_CHECKS];
+
+const CHECK_DOCUMENT_TYPE: Record<VerificationCheckType, string | null> = {
+  identity_authenticity: 'identity',
+  liveness: 'selfie',
+  facial_match: 'selfie',
+  driving_licence: 'driving_licence',
+  vehicle_registration: 'vehicle_registration',
+  insurance: 'insurance',
+  inspection: 'inspection',
+  watchlist: null,
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Provider configuration (env-driven; never hardcoded)
+// ─────────────────────────────────────────────────────────────────────────────
+
+interface ProviderConfig {
+  baseUrl: string;
+  apiKey: string;
+}
+
+function providerConfig(prefix: string): ProviderConfig {
+  const baseUrl = (Deno.env.get(`${prefix}_BASE_URL`) ?? '').replace(/\/$/, '');
+  const apiKey = Deno.env.get(`${prefix}_API_KEY`) ?? '';
+  return { baseUrl, apiKey };
+}
+
+const PROVIDERS = {
+  ocr: () => providerConfig('OCR_PROVIDER'),
+  identity: () => providerConfig('IDENTITY_PROVIDER'),
+  government: () => providerConfig('GOVERNMENT_PROVIDER'),
+  watchlist: () => providerConfig('WATCHLIST_PROVIDER'),
+};
+
+interface ProviderResult {
+  status: 'passed' | 'failed' | 'escalated' | 'unavailable';
+  provider: string;
+  reference: string | null;
+  confidence: number | null;
+  details: Record<string, unknown>;
+  failureReason: string | null;
+}
+
+/**
+ * Calls an external verification provider. Returns `unavailable` (never a pass)
+ * when the provider is not configured, unreachable, slow, or returns a non-2xx.
+ * This is the core fail-closed guarantee: no provider → escalate, never approve.
+ */
+async function callProvider(
+  cfg: ProviderConfig,
+  path: string,
+  payload: Record<string, unknown>,
+): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
+  if (!cfg.baseUrl || !cfg.apiKey) {
+    return { ok: false, status: 0, data: { reason: 'not_configured' } };
+  }
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${cfg.baseUrl}${path.startsWith('/') ? path : `/${path}`}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${cfg.apiKey}`,
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    const data = await response.json().catch(() => ({})) as Record<string, unknown>;
+    return { ok: response.ok, status: response.status, data };
+  } catch (error) {
+    const timedOut = controller.signal.aborted;
+    console.error('[verification] provider request failed', {
+      path,
+      timedOut,
+      reason: error instanceof Error ? error.message : String(error),
+    });
+    return { ok: false, status: timedOut ? 408 : 0, data: { reason: 'unreachable' } };
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+const unavailable = (provider: string, reason: string): ProviderResult => ({
+  status: 'unavailable',
+  provider,
+  reference: null,
+  confidence: null,
+  details: { reason },
+  failureReason: null,
+});
+
+function asBool(value: unknown): boolean | null {
+  if (value === true || value === 'true' || value === 1 || value === '1') {return true;}
+  if (value === false || value === 'false' || value === 0 || value === '0') {return false;}
+  return null;
+}
+
+function asConfidence(value: unknown): number | null {
+  const n = Number(value);
+  if (!Number.isFinite(n)) {return null;}
+  if (n > 1) {return Math.max(0, Math.min(1, n / 100));}
+  return Math.max(0, Math.min(1, n));
+}
+
+function referenceOf(data: Record<string, unknown>): string | null {
+  const ref = data.reference ?? data.reference_id ?? data.id ?? data.request_id;
+  return ref ? String(ref) : null;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Per-check resolution
+// ─────────────────────────────────────────────────────────────────────────────
+
+interface CheckContext {
+  runId: string;
+  userId: string;
+  driverFullName: string;
+  documents: Array<{ document_type: string; storage_path: string; checksum: string | null; ocr_data: Record<string, unknown> }>;
+  licence: Record<string, unknown>;
+  vehicle: Record<string, unknown>;
+}
+
+function docFor(ctx: CheckContext, type: string) {
+  return ctx.documents.find(d => d.document_type === type) ?? null;
+}
+
+async function resolveIdentityAuthenticity(ctx: CheckContext): Promise<ProviderResult> {
+  const doc = docFor(ctx, 'identity');
+  const cfg = PROVIDERS.ocr();
+  if (!doc) {return { ...unavailable('ocr', 'identity_document_missing'), status: 'escalated' };}
+  const res = await callProvider(cfg, '/v1/identity/authenticate', {
+    storage_path: doc.storage_path,
+    checksum: doc.checksum,
+  });
+  if (!res.ok) {return unavailable('ocr', 'identity_provider_unavailable');}
+  const authentic = asBool(res.data.authentic);
+  if (authentic === null) {return { ...unavailable('ocr', 'identity_response_invalid'), status: 'escalated' };}
+  return {
+    status: authentic ? 'passed' : 'failed',
+    provider: 'ocr',
+    reference: referenceOf(res.data),
+    confidence: asConfidence(res.data.confidence),
+    details: res.data,
+    failureReason: authentic ? null : 'Identity document failed authenticity checks.',
+  };
+}
+
+async function resolveLiveness(ctx: CheckContext): Promise<ProviderResult> {
+  const doc = docFor(ctx, 'selfie');
+  const cfg = PROVIDERS.identity();
+  if (!doc) {return { ...unavailable('identity', 'selfie_missing'), status: 'escalated' };}
+  const res = await callProvider(cfg, '/v1/liveness', { storage_path: doc.storage_path });
+  if (!res.ok) {return unavailable('identity', 'liveness_provider_unavailable');}
+  const live = asBool(res.data.live);
+  if (live === null) {return { ...unavailable('identity', 'liveness_response_invalid'), status: 'escalated' };}
+  return {
+    status: live ? 'passed' : 'failed',
+    provider: 'identity',
+    reference: referenceOf(res.data),
+    confidence: asConfidence(res.data.confidence),
+    details: res.data,
+    failureReason: live ? null : 'Liveness detection failed.',
+  };
+}
+
+async function resolveFacialMatch(ctx: CheckContext): Promise<ProviderResult> {
+  const selfie = docFor(ctx, 'selfie');
+  const identity = docFor(ctx, 'identity');
+  const cfg = PROVIDERS.identity();
+  if (!selfie || !identity) {return { ...unavailable('identity', 'face_match_inputs_missing'), status: 'escalated' };}
+  const res = await callProvider(cfg, '/v1/face/match', {
+    selfie_path: selfie.storage_path,
+    identity_path: identity.storage_path,
+  });
+  if (!res.ok) {return unavailable('identity', 'face_match_provider_unavailable');}
+  const match = asBool(res.data.match);
+  if (match === null) {return { ...unavailable('identity', 'face_match_response_invalid'), status: 'escalated' };}
+  return {
+    status: match ? 'passed' : 'failed',
+    provider: 'identity',
+    reference: referenceOf(res.data),
+    confidence: asConfidence(res.data.confidence ?? res.data.score),
+    details: res.data,
+    failureReason: match ? null : 'Selfie did not match the identity document.',
+  };
+}
+
+async function resolveDrivingLicence(ctx: CheckContext): Promise<ProviderResult> {
+  const cfg = PROVIDERS.government();
+  const res = await callProvider(cfg, '/v1/licence/verify', {
+    licence_number: ctx.licence.number,
+    document_checksum: docFor(ctx, 'driving_licence')?.checksum ?? null,
+  });
+  if (!res.ok) {return unavailable('government', 'licence_provider_unavailable');}
+  const expiry = res.data.expiry ?? null;
+  const categories = Array.isArray(res.data.categories) ? (res.data.categories as string[]) : [];
+  const required = Array.isArray(ctx.licence.requiredCategories) ? (ctx.licence.requiredCategories as string[]) : [];
+  const reasons: string[] = [];
+  if (asBool(res.data.valid) === false) {reasons.push('Licence number is not valid.');}
+  if (required.some(c => !categories.map(x => String(x).toUpperCase()).includes(String(c).toUpperCase()))) {
+    reasons.push('Licence is missing a required category.');
+  }
+  if (expiry && new Date(String(expiry)).getTime() <= Date.now()) {reasons.push('Licence has expired.');}
+  const status: VerificationCheckStatus = reasons.length === 0 ? 'passed' : 'failed';
+  return {
+    status,
+    provider: 'government',
+    reference: referenceOf(res.data),
+    confidence: asConfidence(res.data.confidence),
+    details: { ...res.data, expiry, categories },
+    failureReason: reasons.length > 0 ? reasons.join(' ') : null,
+  };
+}
+
+async function resolveVehicleRegistration(ctx: CheckContext): Promise<ProviderResult> {
+  const cfg = PROVIDERS.government();
+  const res = await callProvider(cfg, '/v1/vehicle/verify', {
+    plate_number: ctx.vehicle.plateNumber,
+    document_checksum: docFor(ctx, 'vehicle_registration')?.checksum ?? null,
+  });
+  if (!res.ok) {return unavailable('government', 'vehicle_provider_unavailable');}
+  const ownerName = String(res.data.owner_name ?? '').trim().toLowerCase();
+  const driverName = ctx.driverFullName.trim().toLowerCase();
+  const authorized = asBool(res.data.authorized) === true;
+  const reasons: string[] = [];
+  if (asBool(res.data.found) === false) {reasons.push('Vehicle registration was not found.');}
+  if (ownerName && driverName && ownerName !== driverName && !authorized) {
+    reasons.push('Driver is neither the owner nor authorized for this vehicle.');
+  }
+  const status: VerificationCheckStatus = reasons.length === 0 ? 'passed' : 'failed';
+  return {
+    status,
+    provider: 'government',
+    reference: referenceOf(res.data),
+    confidence: asConfidence(res.data.confidence),
+    details: res.data,
+    failureReason: reasons.length > 0 ? reasons.join(' ') : null,
+  };
+}
+
+async function resolveInsurance(ctx: CheckContext): Promise<ProviderResult> {
+  const cfg = PROVIDERS.government();
+  const res = await callProvider(cfg, '/v1/insurance/verify', {
+    policy_number: ctx.vehicle.insurancePolicyNumber,
+    document_checksum: docFor(ctx, 'insurance')?.checksum ?? null,
+  });
+  if (!res.ok) {return unavailable('government', 'insurance_provider_unavailable');}
+  const reasons: string[] = [];
+  if (asBool(res.data.valid) === false) {reasons.push('Insurance policy is not valid.');}
+  const expiry = res.data.expiry ?? null;
+  if (expiry && new Date(String(expiry)).getTime() <= Date.now()) {reasons.push('Insurance has expired.');}
+  const status: VerificationCheckStatus = reasons.length === 0 ? 'passed' : 'failed';
+  return {
+    status,
+    provider: 'government',
+    reference: referenceOf(res.data),
+    confidence: asConfidence(res.data.confidence),
+    details: { ...res.data, expiry },
+    failureReason: reasons.length > 0 ? reasons.join(' ') : null,
+  };
+}
+
+async function resolveInspection(ctx: CheckContext): Promise<ProviderResult> {
+  const cfg = PROVIDERS.government();
+  const res = await callProvider(cfg, '/v1/inspection/verify', {
+    plate_number: ctx.vehicle.plateNumber,
+    document_checksum: docFor(ctx, 'inspection')?.checksum ?? null,
+  });
+  if (!res.ok) {return unavailable('government', 'inspection_provider_unavailable');}
+  const status = String(res.data.status ?? '').toLowerCase();
+  const expiry = res.data.expiry ?? null;
+  const expired = (status === 'expired') || (expiry && new Date(String(expiry)).getTime() <= Date.now());
+  const resultStatus: VerificationCheckStatus = expired
+    ? 'failed'
+    : ['approved', 'passed', 'valid'].includes(status)
+      ? 'passed'
+      : 'failed';
+  return {
+    status: resultStatus,
+    provider: 'government',
+    reference: referenceOf(res.data),
+    confidence: asConfidence(res.data.confidence),
+    details: { ...res.data, expiry },
+    failureReason: resultStatus === 'passed' ? null : `Vehicle inspection is ${resultStatus}.`,
+  };
+}
+
+async function resolveWatchlist(ctx: CheckContext): Promise<ProviderResult> {
+  const cfg = PROVIDERS.watchlist();
+  const res = await callProvider(cfg, '/v1/watchlist/screen', {
+    full_name: ctx.driverFullName,
+    licence_number: ctx.licence.number,
+  });
+  if (!res.ok) {return unavailable('watchlist', 'watchlist_provider_unavailable');}
+  const clear = asBool(res.data.clear);
+  if (clear === null) {return { ...unavailable('watchlist', 'watchlist_response_invalid'), status: 'escalated' };}
+  const matches = Array.isArray(res.data.matches) ? (res.data.matches as unknown[]) : [];
+  return {
+    status: clear ? 'passed' : 'escalated',
+    provider: 'watchlist',
+    reference: referenceOf(res.data),
+    confidence: asConfidence(res.data.confidence),
+    details: { ...res.data, matches },
+    failureReason: clear ? null : `${matches.length} potential watchlist match(es) require review.`,
+  };
+}
+
+const RESOLVERS: Record<VerificationCheckType, (ctx: CheckContext) => Promise<ProviderResult>> = {
+  identity_authenticity: resolveIdentityAuthenticity,
+  liveness: resolveLiveness,
+  facial_match: resolveFacialMatch,
+  driving_licence: resolveDrivingLicence,
+  vehicle_registration: resolveVehicleRegistration,
+  insurance: resolveInsurance,
+  inspection: resolveInspection,
+  watchlist: resolveWatchlist,
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Persistence helpers
+// ─────────────────────────────────────────────────────────────────────────────
+
+async function audit(
+  admin: AdminClient,
+  runId: string | null,
+  actorType: 'system' | 'admin' | 'driver' | 'provider',
+  actorId: string | null,
+  action: string,
+  metadata: Record<string, unknown> = {},
+): Promise<void> {
+  await admin.from('verification_audit_log').insert({
+    run_id: runId,
+    actor_type: actorType,
+    actor_id: actorId,
+    action,
+    metadata,
+  });
+}
+
+function toCheck(row: Record<string, unknown>): VerificationCheck {
+  return {
+    type: row.check_type as VerificationCheckType,
+    status: row.status as VerificationCheckStatus,
+    mandatory: Boolean(row.mandatory),
+    provider: (row.provider as string) ?? null,
+    providerReference: (row.provider_reference as string) ?? null,
+    confidence: row.confidence === null || row.confidence === undefined ? null : Number(row.confidence),
+    details: (row.details as Record<string, unknown>) ?? {},
+    failureReason: (row.failure_reason as string) ?? null,
+    documentType: (row.document_type as string) ?? null,
+    updatedAt: (row.updated_at as string) ?? null,
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Pipeline
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Processes a single run: resolves every check through its provider (with an
+ * idempotency + retry ledger), scores risk, applies the rules engine, and
+ * activates / rejects / escalates the driver accordingly.
+ */
+export async function processRun(admin: AdminClient, runId: string): Promise<void> {
+  const { data: run, error: runError } = await admin
+    .from('verification_runs')
+    .select('run_id, user_id, status, decision')
+    .eq('run_id', runId)
+    .maybeSingle();
+  if (runError || !run) {return;}
+  if (run.status !== 'pending' && run.status !== 'processing') {return;}
+
+  const userId = String(run.user_id);
+  const [{ data: docRows }, { data: checkRows }, { data: userRow }] = await Promise.all([
+    admin.from('verification_documents').select('document_type, storage_path, checksum, ocr_data').eq('run_id', runId),
+    admin.from('verification_checks').select('*').eq('run_id', runId),
+    admin.from('users').select('full_name').eq('id', userId).maybeSingle(),
+  ]);
+
+  const documents = (docRows ?? []).map(d => ({
+    document_type: String(d.document_type),
+    storage_path: String(d.storage_path),
+    checksum: (d.checksum as string) ?? null,
+    ocr_data: (d.ocr_data as Record<string, unknown>) ?? {},
+  }));
+
+  const runRecord = run as Record<string, unknown>;
+  const ctx: CheckContext = {
+    runId,
+    userId,
+    driverFullName: String(userRow?.full_name ?? ''),
+    documents,
+    licence: {
+      number: (runRecord.licence_number as string) ?? '',
+      requiredCategories: (runRecord.required_categories as string[]) ?? [],
+    },
+    vehicle: {
+      plateNumber: (runRecord.plate_number as string) ?? '',
+      insurancePolicyNumber: (runRecord.insurance_policy_number as string) ?? '',
+    },
+  };
+
+  const { data: claimedRun, error: claimError } = await admin.from('verification_runs')
+    .update({ status: 'processing' })
+    .eq('run_id', runId)
+    .in('status', ['pending', 'processing'])
+    .select('run_id')
+    .maybeSingle();
+  if (claimError) {throw new Error('Unable to claim verification run.');}
+  if (!claimedRun) {return;}
+
+  const checks = (checkRows ?? []).map(toCheck);
+  for (const check of checks) {
+    if (check.status === 'passed' || check.status === 'failed' || check.status === 'expired') {continue;}
+
+    const idemKey = `${runId}:${check.type}`;
+    const { data: ledger } = await admin
+      .from('verification_provider_requests')
+      .select('request_id, status, attempts, max_attempts, response')
+      .eq('idempotency_key', idemKey)
+      .maybeSingle();
+
+    if (ledger && ledger.status === 'succeeded' && ledger.response && Object.keys(ledger.response as object).length > 0) {
+      // Reuse a prior successful provider result (idempotent replay).
+      const cached = ledger.response as ProviderResult;
+      await applyCheckResult(admin, runId, check, cached);
+      continue;
+    }
+
+    const attempts = Number(ledger?.attempts ?? 0);
+    const maxAttempts = Number(ledger?.max_attempts ?? MAX_PROVIDER_ATTEMPTS);
+    if (attempts >= maxAttempts) {
+      await applyCheckResult(admin, runId, check, unavailable(check.provider ?? 'provider', 'max_attempts_exhausted'));
+      continue;
+    }
+
+    const result = await RESOLVERS[check.type](ctx);
+    await recordProviderAttempt(admin, idemKey, runId, check.type, result, attempts + 1, maxAttempts);
+    await applyCheckResult(admin, runId, check, result);
+  }
+
+  // Re-read checks with the freshly written results.
+  const { data: refreshed } = await admin.from('verification_checks').select('*').eq('run_id', runId);
+  const finalChecks = (refreshed ?? []).map(toCheck);
+  const signals: RiskSignal[] = signalsFromChecks(finalChecks);
+  const risk = scoreRisk(signals);
+  const decision = decideVerification(finalChecks, risk);
+
+  const failureReasons = decision.reasons;
+  await persistDecision(admin, {
+    runId,
+    decision: decision.decision,
+    riskScore: risk.score,
+    riskBand: risk.band,
+    reasons: failureReasons,
+    riskSignals: risk.signals,
+  });
+}
+
+async function recordProviderAttempt(
+  admin: AdminClient,
+  idemKey: string,
+  runId: string,
+  checkType: VerificationCheckType,
+  result: ProviderResult,
+  attempts: number,
+  maxAttempts: number,
+): Promise<void> {
+  const terminal = result.status === 'passed' || result.status === 'failed' || result.status === 'escalated';
+  const status = terminal ? 'succeeded' : result.status === 'unavailable' ? 'unavailable' : 'failed';
+  const nextAttempt = new Date(Date.now() + Math.min(60_000 * attempts, 300_000)).toISOString();
+  const payload = {
+    run_id: runId,
+    check_type: checkType,
+    provider: result.provider,
+    idempotency_key: idemKey,
+    status,
+    attempts,
+    max_attempts: maxAttempts,
+    next_attempt_at: nextAttempt,
+    response: result,
+    last_error: result.failureReason,
+    updated_at: new Date().toISOString(),
+  } as Record<string, unknown>;
+
+  const { data: existing } = await admin
+    .from('verification_provider_requests')
+    .select('request_id')
+    .eq('idempotency_key', idemKey)
+    .maybeSingle();
+  if (existing?.request_id) {
+    await admin.from('verification_provider_requests').update(payload).eq('request_id', existing.request_id);
+  } else {
+    await admin.from('verification_provider_requests').insert(payload);
+  }
+}
+
+async function applyCheckResult(
+  admin: AdminClient,
+  runId: string,
+  check: VerificationCheck,
+  result: ProviderResult,
+): Promise<void> {
+  await admin.from('verification_checks').update({
+    status: result.status,
+    provider: result.provider,
+    provider_reference: result.reference,
+    confidence: result.confidence,
+    details: result.details,
+    failure_reason: result.failureReason,
+    updated_at: new Date().toISOString(),
+  }).eq('run_id', runId).eq('check_type', check.type);
+}
+
+async function persistDecision(
+  admin: AdminClient,
+  input: {
+    runId: string;
+    decision: VerificationDecision;
+    riskScore: number;
+    riskBand: string;
+    reasons: string[];
+    riskSignals: RiskSignal[];
+  },
+): Promise<void> {
+  const { error } = await admin.rpc('app_apply_driver_verification_decision', {
+    p_run_id: input.runId,
+    p_expected_status: 'processing',
+    p_decision: input.decision,
+    p_actor_type: 'system',
+    p_actor_id: null,
+    p_note: null,
+    p_risk_score: input.riskScore,
+    p_risk_band: input.riskBand,
+    p_failure_reasons: input.reasons,
+    p_risk_signals: input.riskSignals,
+  });
+  if (error) {throw new Error(`Unable to persist verification decision (${error.code ?? 'database error'}).`);}
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// HTTP handlers
+// ─────────────────────────────────────────────────────────────────────────────
+
+function requireDriverRole(role: string): Response | null {
+  if (role !== 'driver' && role !== 'both') {
+    return json({ error: 'Enable Driver mode before starting verification.' }, 400);
+  }
+  return null;
+}
+
+export async function handleSubmitVerification(request: Request) {
+  const auth = await authenticateRequest(request);
+  if ('error' in auth) {return auth.error;}
+
+  const role = String(auth.canonicalUser.role ?? 'passenger').toLowerCase();
+  const roleError = requireDriverRole(role);
+  if (roleError) {return roleError;}
+
+  const limited = await consumeRateLimit(auth.admin, `verification-submit:${auth.canonicalUser.id}`, 10, {
+    windowSeconds: 3600,
+    failClosed: true,
+  });
+  if (limited) {return limited;}
+
+  const body = await request.json().catch(() => ({})) as Record<string, unknown>;
+  const documents = Array.isArray(body.documents) ? (body.documents as Array<Record<string, unknown>>) : [];
+  const licence = (body.licence ?? {}) as Record<string, unknown>;
+  const vehicle = (body.vehicle ?? {}) as Record<string, unknown>;
+
+  const licenceNumber = String(licence.number ?? '').trim();
+  if (licenceNumber.length < 4) {
+    return json({ error: 'A valid driving licence number is required.' }, 400);
+  }
+  ,
+      'i',
+    );
+    if (!filenamePattern.test(filename)) {
+      return json({ error: 'Invalid verification document storage path.' }, 400);
     }
     seen.add(type);
   }
