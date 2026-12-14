@@ -343,7 +343,7 @@ export interface Database {
         national_id_hash: string | null;
         national_id_last4: string | null;
         profile_status: 'pending' | 'active' | 'suspended' | 'blocked';
-        role: 'passenger' | 'driver' | 'admin' | 'support' | 'operator' | 'finance' | 'trust';
+        role: 'passenger' | 'driver' | 'both' | 'admin' | 'support' | 'operator' | 'finance' | 'trust';
         verification_level: 'level_0' | 'level_1' | 'level_2' | 'level_3';
         phone_verified_at: string | null;
         avatar_url: string | null;
