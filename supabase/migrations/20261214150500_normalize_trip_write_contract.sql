@@ -79,19 +79,25 @@ $$;
 
 DO $$
 BEGIN
-  IF EXISTS (
-    SELECT 1 FROM information_schema.columns
-     WHERE table_schema = 'public' AND table_name = 'trips' AND column_name = 'from_location'
-  ) AND EXISTS (
-    SELECT 1 FROM information_schema.columns
-     WHERE table_schema = 'public' AND table_name = 'trips' AND column_name = 'to_location'
-  ) AND EXISTS (
-    SELECT 1 FROM information_schema.columns
-     WHERE table_schema = 'public' AND table_name = 'trips' AND column_name = 'total_seats'
-  ) THEN
+  IF (
+    SELECT count(*)
+      FROM information_schema.columns
+     WHERE table_schema = 'public'
+       AND table_name = 'trips'
+       AND column_name IN (
+         'from_location',
+         'to_location',
+         'total_seats',
+         'origin_city',
+         'destination_city',
+         'available_seats',
+         'departure_date',
+         'departure_time'
+       )
+  ) = 8 THEN
     DROP TRIGGER IF EXISTS sync_trip_legacy_write_columns ON public.trips;
     CREATE TRIGGER sync_trip_legacy_write_columns
-      BEFORE INSERT ON public.trips
+      BEFORE INSERT OR UPDATE ON public.trips
       FOR EACH ROW EXECUTE FUNCTION public.sync_trip_legacy_write_columns();
   END IF;
 END
