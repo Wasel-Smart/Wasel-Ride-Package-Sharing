@@ -86,7 +86,7 @@ export async function handleProfileRequest ( request: Request, path: string ) {
     if ( isAdmin ) {
       if ( typeof body.role === 'string' ) {
         const normalizedRole = body.role.toLowerCase();
-        if ( [ 'passenger', 'driver', 'operator', 'admin', 'support', 'finance', 'trust' ].includes( normalizedRole ) ) {
+        if ( [ 'passenger', 'driver', 'both', 'operator', 'admin', 'support', 'finance', 'trust' ].includes( normalizedRole ) ) {
           patch.role = normalizedRole;
         }
       }
