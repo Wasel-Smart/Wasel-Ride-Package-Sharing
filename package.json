@@ -47,6 +47,7 @@
     "lint:typescript": "eslint src tests --ext .ts,.tsx --report-unused-disable-directives",
     "preview": "vite preview",
     "test:unit": "node scripts/generate-locale-assets.mjs && vitest run",
+    "test:coverage": "node scripts/generate-locale-assets.mjs && vitest run --coverage",
     "test:unit:watch": "node scripts/generate-locale-assets.mjs && vitest",
     "test:edge": "node scripts/run-edge-tests.mjs",
     "test:e2e": "playwright test",
