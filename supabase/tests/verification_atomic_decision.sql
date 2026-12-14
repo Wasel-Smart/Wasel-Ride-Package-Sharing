@@ -66,12 +66,23 @@ BEGIN
     (v_unnoted_run, v_unnoted_user, 'needs_review');
 
   INSERT INTO public.verification_checks (run_id, check_type, status)
-  VALUES
-    (v_review_run, 'watchlist', 'escalated'),
-    (v_failed_run, 'watchlist', 'escalated'),
-    (v_auto_run, 'watchlist', 'escalated'),
-    (v_blocked_run, 'watchlist', 'failed'),
-    (v_unnoted_run, 'watchlist', 'escalated');
+  SELECT run_data.run_id, check_data.check_type,
+         CASE
+           WHEN check_data.check_type = 'watchlist' THEN run_data.watchlist_status
+           ELSE 'passed'
+         END
+  FROM (VALUES
+    (v_review_run, 'escalated'),
+    (v_failed_run, 'escalated'),
+    (v_auto_run, 'escalated'),
+    (v_blocked_run, 'failed'),
+    (v_unnoted_run, 'escalated')
+  ) AS run_data(run_id, watchlist_status)
+  CROSS JOIN (VALUES
+    ('identity_authenticity'), ('liveness'), ('facial_match'),
+    ('driving_licence'), ('vehicle_registration'), ('insurance'),
+    ('inspection'), ('watchlist')
+  ) AS check_data(check_type);
 
   INSERT INTO public.verification_records (user_id, document_status, verification_level)
   VALUES
