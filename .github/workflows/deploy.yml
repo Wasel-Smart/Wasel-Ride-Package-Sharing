@@ -95,9 +95,7 @@ jobs:
     env:
       DEPLOY_ENV: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'production' }}
       PROD_SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      PROD_SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       STAGING_SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_STAGING_ACCESS_TOKEN }}
-      STAGING_SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_STAGING_DB_PASSWORD }}
       STAGING_SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_STAGING_PROJECT_REF }}
     steps:
       - uses: actions/checkout@v7
@@ -118,26 +116,19 @@ jobs:
           if [ "$DEPLOY_ENV" = "staging" ]; then
             selected_ref="$STAGING_SUPABASE_PROJECT_REF"
             selected_token="$STAGING_SUPABASE_ACCESS_TOKEN"
-            selected_password="$STAGING_SUPABASE_DB_PASSWORD"
           else
             selected_ref="abkppuprydocccriuitk"
             selected_token="$PROD_SUPABASE_ACCESS_TOKEN"
-            selected_password="$PROD_SUPABASE_DB_PASSWORD"
           fi
-          if [ -z "$selected_token" ] || [ -z "$selected_password" ] || [ -z "$selected_ref" ]; then
+          if [ -z "$selected_token" ] || [ -z "$selected_ref" ]; then
             echo "::error::Supabase credentials or project ref are not set for the selected environment. Refusing to deploy the frontend without deploying the backend."
             exit 1
           fi
           {
             echo "SUPABASE_PROJECT_REF=$selected_ref"
             echo "SUPABASE_ACCESS_TOKEN=$selected_token"
-            echo "SUPABASE_DB_PASSWORD=$selected_password"
           } >> "$GITHUB_ENV"
           echo "ready=true" >> "$GITHUB_OUTPUT"
-      - name: Link selected Supabase project
-        if: steps.creds.outputs.ready == 'true'
-        run: supabase link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
-
       # These are non-secret operational settings. Enforce the canonical callback
       # and explicitly disable development OTP before any function deployment.
       - name: Enforce safe Twilio callback and production OTP mode
@@ -145,7 +136,8 @@ jobs:
         run: |
           supabase secrets set \
             TWILIO_WEBHOOK_PUBLIC_URL=https://abkppuprydocccriuitk.supabase.co/functions/v1/webhooks/communications/webhooks/twilio \
-            PHONE_OTP_DEV_MODE=false
+            PHONE_OTP_DEV_MODE=false \
+            --project-ref "$SUPABASE_PROJECT_REF" --yes
 
       # The CLI output is captured and never printed. Only secret names are
       # checked here; secret values must never appear in CI logs.
@@ -155,7 +147,7 @@ jobs:
         run: |
           set -euo pipefail
           secret_list="$RUNNER_TEMP/wasel-edge-secret-names.txt"
-          supabase secrets list > "$secret_list"
+          supabase secrets list --project-ref "$SUPABASE_PROJECT_REF" > "$secret_list"
           required=(
             TWILIO_ACCOUNT_SID
             TWILIO_API_KEY_SID
