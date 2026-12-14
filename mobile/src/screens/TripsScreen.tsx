@@ -12,6 +12,7 @@ import {
 } from '../components/MobilePrimitives';
 import { useAuth } from '../providers/AuthProvider';
 import { useOffline } from '../hooks/useOffline';
+import { useLanguage } from '../contexts/LanguageContext';
 import { rideLifecycle, type Ride } from '../services/ride';
 import { colors, spacing } from '../theme';
 import { useNavigation } from '@react-navigation/native';
@@ -21,6 +22,7 @@ import type { RootStackParamList } from '../navigation/types';
 const TripsScreen = React.memo(function TripsScreen() {
   const { user } = useAuth();
   const { isOnline } = useOffline();
+  const { t } = useLanguage();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [trips, setTrips] = useState<Ride[]>([]);
   const [loading, setLoading] = useState(false);
@@ -79,21 +81,21 @@ const TripsScreen = React.memo(function TripsScreen() {
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.statusRow}>
           <StatusPill
-            label={isOnline ? 'بيانات مباشرة' : 'مشاوير محفوظة'}
+            label={isOnline ? t('trips.liveData') : t('trips.savedData')}
             tone={isOnline ? colors.green : colors.amber}
             icon={isOnline ? 'cloud-done' : 'cloud-offline'}
           />
           <StatusPill
-            label={loading ? 'جاري التحميل...' : `${trips.length} مشاوير`}
+            label={loading ? t('trips.loading') : t('trips.tripsCount').replace('{count}', String(trips.length))}
             tone={colors.teal}
             icon="time"
           />
         </View>
 
         <SectionHeader
-          eyebrow="مشاويري"
-          title="سجل مشاويرك"
-          body="المشاوير المكتملة والنشطة والملغاة بتظهر هون."
+          eyebrow={t('trips.eyebrow')}
+          title={t('trips.title')}
+          body={t('trips.body')}
         />
 
         <View style={styles.metrics}>
@@ -130,23 +132,23 @@ const TripsScreen = React.memo(function TripsScreen() {
         {!user ? (
           <StateNotice
             icon="person"
-            title="سجّل دخولك لتشوف مشاويرك"
-            body="سجل مشاويرك بظهر هون بعد تسجيل الدخول."
+            title={t('trips.signInTitle')}
+            body={t('trips.signInBody')}
             tone={colors.amber}
           />
         ) : loading ? (
           <StateNotice
             icon="time"
-            title="جاري تحميل المشاوير"
-            body="بنحمّل سجل مشاويرك..."
+            title={t('trips.loadingTitle')}
+            body={t('trips.loadingBody')}
             loading
             tone={colors.blue}
           />
         ) : trips.length === 0 ? (
           <StateNotice
             icon="car-outline"
-            title="لسه ما في مشاوير"
-            body="احجز أول مشوار وبظهر هون."
+            title={t('trips.emptyTitle')}
+            body={t('trips.emptyBody')}
             tone={colors.muted}
           />
         ) : (
@@ -162,13 +164,13 @@ const TripsScreen = React.memo(function TripsScreen() {
                 />
                 {trip.status === 'completed' && !ratedIds.has(trip.id) ? (
                   <PrimaryButton
-                    label="قيّم هذا المشوار"
+                    label={t('trips.rateTrip')}
                     icon="star"
                     tone={colors.gold}
                     onPress={() =>
                       navigation.navigate('RateRide', {
                         rideId: trip.id,
-                        driverName: trip.driverName ?? 'سائقك',
+                        driverName: trip.driverName ?? t('trips.rateDriver'),
                         driverId: trip.driverId,
                         tripId: trip.tripId,
                       })
@@ -182,7 +184,7 @@ const TripsScreen = React.memo(function TripsScreen() {
         )}
 
         <PrimaryButton
-          label="حدّث المشاوير"
+          label={t('trips.refresh')}
           icon="refresh"
           tone={colors.blue}
           onPress={loadTrips}
@@ -191,8 +193,8 @@ const TripsScreen = React.memo(function TripsScreen() {
 
         <InfoCard
           icon="shield-checkmark"
-          title="وصول بدون إنترنت"
-          body="سجل مشاويرك الأخيرة محفوظ محلياً ومتاح حتى بدون اتصال."
+          title={t('trips.offlineTitle')}
+          body={t('trips.offlineBody')}
           tone={colors.green}
         />
       </ScrollView>
