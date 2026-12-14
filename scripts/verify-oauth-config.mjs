@@ -118,6 +118,12 @@ function checkSupabaseConfig() {
 
   log('\n🔍 Checking OAuth provider configuration:', 'cyan');
 
+  const ciRun = process.env.CI === 'true' || process.env.GITHUB_ACTIONS === 'true';
+  if (ciRun && !hasGoogleConfig && !hasFacebookConfig) {
+    log('⚠️  Google/Facebook provider settings are not present in this repository config; live provider readiness remains unverified.', 'yellow');
+    return 'skipped';
+  }
+
   if (hasGoogleConfig && googleEnabled) {
     log('✅ Google OAuth enabled', 'green');
   } else if (hasGoogleConfig) {
@@ -134,15 +140,7 @@ function checkSupabaseConfig() {
     log('❌ Facebook OAuth not configured', 'red');
   }
 
-  // Hosted Supabase Auth is the source of truth for production OAuth provider
-  // credentials. CI does not receive those credentials, so missing local provider
-  // blocks are reported as unverified rather than treated as a build failure.
-  // A live provider check still runs whenever CI has an explicit public project key.
-  const ciRun = process.env.CI === 'true' || process.env.GITHUB_ACTIONS === 'true';
-  if (ciRun && (!hasGoogleConfig || !hasFacebookConfig)) {
-    log('⚠️ CI run: hosted Google/Facebook provider settings are not represented in config.toml; verify them in Supabase Auth.', 'yellow');
-    return true;
-  }
+  // Both providers are required for Wasel's promised sign-in options.
   return Boolean(hasGoogleConfig && googleEnabled && hasFacebookConfig && facebookEnabled);
 }
 
@@ -325,9 +323,9 @@ function printSummary(results) {
   // run without a live check still fails so developers cannot mistake it for proof.
   const ciRun = process.env.CI === 'true' || process.env.GITHUB_ACTIONS === 'true';
   const allPassed = Object.entries(results).every(([name, result]) =>
-    result === true || (ciRun && name === 'Live Providers' && result === 'skipped'),
+    result === true || (ciRun && ['Live Providers', 'Supabase Configuration'].includes(name) && result === 'skipped'),
   );
-  const liveProvidersUnverified = results['Live Providers'] === 'skipped';
+  const liveProvidersUnverified = results['Live Providers'] === 'skipped' || results['Supabase Configuration'] === 'skipped';
   for (const [check, passed] of Object.entries(results)) {
     if (passed === 'skipped') {
       log(`⚠️  ${check} (skipped - not verified)`, 'yellow');
