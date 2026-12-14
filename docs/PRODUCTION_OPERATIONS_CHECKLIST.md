@@ -127,6 +127,8 @@ CLIQ_WEBHOOK_SECRET
 - `TWILIO_WEBHOOK_SIGNING_SECRET` is a deprecated compatibility alias only: if set, it must exactly equal `TWILIO_AUTH_TOKEN`. Do not generate a separate secret.
 - Keep `PHONE_OTP_DEV_MODE=false` in production.
 
+Before enabling production traffic, run `npm run verify:twilio` from the repository with the external secrets directory loaded. It must verify the Account, API Key, Verify Service, Messaging Service, fallback sender, callback URL, and production dev-mode flag without printing credential values.
+
 ### Resend
 - Webhook URL: `https://abkppuprydocccriuitk.supabase.co/functions/v1/webhooks/communications/webhooks/resend`
 - Set `RESEND_WEBHOOK_SIGNING_SECRET`; do not use a query-string token.
