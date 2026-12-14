@@ -1,6 +1,9 @@
 const { TextEncoder, TextDecoder } = require('util');
 const { URL, URLSearchParams } = require('url');
 
+// React 19 requires an explicit act() environment flag for renderer updates.
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
 if (typeof globalThis.TextEncoder === 'undefined') {
   globalThis.TextEncoder = TextEncoder;
 }
