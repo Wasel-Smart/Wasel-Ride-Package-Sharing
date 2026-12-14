@@ -30,7 +30,13 @@ for (const key of ['branches', 'functions', 'lines', 'statements']) {
   thresholds[key] = Number(m[1]);
 }
 
-const summary = JSON.parse(readFileSync('coverage/coverage-summary.json', 'utf8'));
+let summary;
+try {
+  summary = JSON.parse(readFileSync('coverage/coverage-summary.json', 'utf8'));
+} catch {
+  console.error('Coverage gate failed: coverage/coverage-summary.json missing — run `npm run test:coverage` first (note: `npm run test:unit -- --coverage` does not forward the flag).');
+  process.exit(1);
+}
 const total = summary.total;
 const fail = [];
 for (const [key, min] of Object.entries(thresholds)) {
