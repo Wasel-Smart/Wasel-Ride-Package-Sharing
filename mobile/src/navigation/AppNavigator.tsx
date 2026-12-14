@@ -42,6 +42,7 @@ import ProfileEditScreen from '../screens/ProfileEditScreen';
 import SecuritySettingsScreen from '../screens/SecuritySettingsScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import TrustCenterScreen from '../screens/TrustCenterScreen';
+import MoreScreen from '../screens/MoreScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -55,7 +56,7 @@ const iconByRoute: Record<string, [keyof typeof Ionicons.glyphMap, keyof typeof 
   Rides: ['car-outline', 'car'],
   Packages: ['cube-outline', 'cube'],
   Wallet: ['card-outline', 'card'],
-  Profile: ['person-outline', 'person'],
+  More: ['grid-outline', 'grid'],
 };
 
 const getTabScreenOptions = ({ route }: { route: { name: string } }, bottomInset: number): BottomTabNavigationOptions => ({
@@ -104,7 +105,7 @@ function TabNavigator() {
       <Tab.Screen name="Rides" component={RideRequestScreen} options={{ title: t('nav.rides'), tabBarButtonTestID: 'rides-tab' }} />
       <Tab.Screen name="Packages" component={PackagesScreen} options={{ title: t('nav.packages'), tabBarButtonTestID: 'packages-tab' }} />
       <Tab.Screen name="Wallet" component={WalletScreen} options={{ title: t('nav.wallet'), tabBarButtonTestID: 'wallet-tab' }} />
-      <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: t('nav.profile'), tabBarButtonTestID: 'profile-tab' }} />
+      <Tab.Screen name="More" component={MoreScreen} options={{ title: t('nav.more'), tabBarButtonTestID: 'more-tab', headerShown: false }} />
     </Tab.Navigator>
   );
 }
