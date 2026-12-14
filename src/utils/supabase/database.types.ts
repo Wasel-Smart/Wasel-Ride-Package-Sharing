@@ -803,7 +803,7 @@ export interface Database {
         | 'hold'
         | 'release';
       trip_status_v2: 'draft' | 'open' | 'booked' | 'in_progress' | 'completed' | 'cancelled';
-      user_role_v2: 'passenger' | 'driver' | 'admin' | 'support' | 'operator' | 'finance' | 'trust';
+      user_role_v2: 'passenger' | 'driver' | 'both' | 'admin' | 'support' | 'operator' | 'finance' | 'trust';
       verification_level_v2: 'level_0' | 'level_1' | 'level_2' | 'level_3';
       verification_status_v2: 'unverified' | 'pending' | 'verified' | 'rejected' | 'expired';
       wallet_status_v2: 'active' | 'limited' | 'frozen' | 'closed';
