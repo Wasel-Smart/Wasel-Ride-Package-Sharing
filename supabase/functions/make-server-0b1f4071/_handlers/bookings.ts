@@ -433,8 +433,8 @@ export async function handleSubmitRating ( request: Request ) {
     user_id: driver.user_id,
     type: 'rating_received',
     title: 'New Rating',
-    body: `You received a ${ rating }-star rating`,
-    data: { bookingId, tripId, rating },
+    message: `You received a ${ rating }-star rating`,
+    metadata: { bookingId, tripId, rating },
   } );
   if ( notifyError ) {
     console.warn( '[ratings] driver notification failed', { code: notifyError.code ?? 'unknown' } );
@@ -545,8 +545,10 @@ export async function handleCancelBooking ( request: Request ) {
         user_id: driver.user_id,
         type: 'booking_cancelled',
         title: 'Booking Cancelled',
-        body: 'A passenger cancelled their booking.',
-        data: { bookingId, tripId: result.trip_id },
+        message: 'A passenger cancelled their booking.',
+        metadata: { bookingId, tripId: result.trip_id },
+        read: false,
+        is_read: false,
       } );
       if ( notifyError ) {
         console.warn( '[bookings] cancellation notification failed', { code: notifyError.code ?? 'unknown' } );

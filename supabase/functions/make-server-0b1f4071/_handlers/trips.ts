@@ -398,8 +398,10 @@ export async function handleCancelTrip ( request: Request ) {
         user_id: booking.passenger_id,
         type: 'trip_cancelled',
         title: 'Trip Cancelled',
-        body: `Your trip has been cancelled by the driver. Reason: ${ reason }`,
-        data: { bookingId: booking.booking_id, tripId },
+        message: `Your trip has been cancelled by the driver. Reason: ${ reason }`,
+        metadata: { bookingId: booking.booking_id, tripId },
+        read: false,
+        is_read: false,
       } ) ),
     );
   }
