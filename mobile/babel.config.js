@@ -1,5 +1,7 @@
-// Reanimated v4 uses the Worklets Babel transform. Do not also add the deprecated
-// react-native-reanimated/plugin alias; Babel treats the two as duplicate plugins.
+// react-native-reanimated/plugin must be last in the plugins array.
+// In Reanimated v4, the worklets runtime is bundled inside reanimated/plugin,
+// so react-native-worklets/plugin must NOT be listed separately — doing so
+// registers the worklets Babel transform twice and breaks the Jest transform step.
 module.exports = function (api) {
   api.cache(true);
   return {
@@ -20,7 +22,7 @@ module.exports = function (api) {
           },
         },
       ],
-      'react-native-worklets/plugin',
+      'react-native-reanimated/plugin',
     ],
   };
 };
