@@ -106,7 +106,7 @@ const MapScreen = React.memo(function MapScreen() {
 
   return (
     <ScreenShell testID="map-screen">
-      <FlatList
+      <FlatList<LiveCorridor>
         data={activeCorridors}
         keyExtractor={c => c.id}
         contentContainerStyle={styles.scroll}
