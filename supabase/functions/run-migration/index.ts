@@ -12,6 +12,34 @@ async function runMigration() {
   }
 
   const sql = `
+    -- Create is_admin function if it doesn't exist
+    CREATE OR REPLACE FUNCTION public.is_admin()
+    RETURNS BOOLEAN
+    LANGUAGE SQL
+    STABLE
+    SECURITY DEFINER
+    SET search_path = public, auth, pg_temp
+    AS $$ SELECT COALESCE(public.current_user_role() = 'admin', FALSE); $$;
+
+    -- Create current_user_role function if it doesn't exist
+    CREATE OR REPLACE FUNCTION public.current_user_role()
+    RETURNS TEXT
+    LANGUAGE SQL
+    STABLE
+    SECURITY DEFINER
+    SET search_path = public, auth, pg_temp
+    AS $$ SELECT role::text FROM public.users WHERE auth_user_id = auth.uid() LIMIT 1; $$;
+
+    -- Create current_user_id function if it doesn't exist
+    CREATE OR REPLACE FUNCTION public.current_user_id()
+    RETURNS UUID
+    LANGUAGE SQL
+    STABLE
+    SECURITY DEFINER
+    SET search_path = public, auth, pg_temp
+    AS $$ SELECT id FROM public.users WHERE auth_user_id = auth.uid() LIMIT 1; $$;
+
+    -- Add missing columns to trips table
     ALTER TABLE public.trips ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
     ALTER TABLE public.trips ADD COLUMN IF NOT EXISTS vehicle_make TEXT;
     ALTER TABLE public.trips ADD COLUMN IF NOT EXISTS vehicle_model TEXT;
@@ -48,7 +76,6 @@ async function runMigration() {
 
 Deno.serve(async (request: Request) => {
   const url = new URL(request.url);
-  // Path format: /functions/v1/run-migration or /functions/v1/run-migration/run-migration
   const path = url.pathname.replace('/functions/v1/run-migration', '') || '/';
   
   if ((path === '/' || path === '/run-migration') && request.method === 'POST') {
