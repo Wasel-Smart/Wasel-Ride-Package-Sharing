@@ -1,4 +1,3 @@
-import { supabase } from '../../utils/supabase/client';
 import { getDb, getWalletByCanonicalUserId } from './helpers';
 import type { DriverRow, RawVerificationRecord, UserContext, UserRow } from './types';
 
@@ -15,7 +14,7 @@ async function requestCanonicalUser(fullName?: string | null): Promise<UserRow> 
   if (!data || typeof data !== 'object' || Array.isArray(data) || !('id' in data)) {
     throw new Error('Canonical user profile could not be resolved.');
   }
-  return data as UserRow;
+  return data as unknown as UserRow;
 }
 
 export async function resolveCanonicalUser(_userKey: string): Promise<UserRow | null> {
