@@ -37,16 +37,17 @@ SELECT
   COALESCE(unread_notifications.count, 0)   AS unread_notifications
 FROM profiles p
 LEFT JOIN (
-  SELECT passenger_id, COUNT(*) AS count
-  FROM bookings
-  WHERE status = 'pending'
-  GROUP BY passenger_id
+  SELECT b.passenger_id, COUNT(*) AS count
+  FROM public.bookings b
+  WHERE b.booking_status = 'pending_payment'
+  GROUP BY b.passenger_id
 ) pending_bookings ON p.id = pending_bookings.passenger_id
 LEFT JOIN (
-  SELECT user_id, COUNT(*) AS count
-  FROM trips
-  WHERE status IN ('published', 'active')
-  GROUP BY user_id
+  SELECT d.user_id, COUNT(*) AS count
+  FROM public.trips t
+  JOIN public.drivers d ON d.driver_id = t.driver_id
+  WHERE t.trip_status IN ('open', 'booked', 'in_progress')
+  GROUP BY d.user_id
 ) active_trips ON p.id = active_trips.user_id
 LEFT JOIN (
   SELECT recipient_id, COUNT(*) AS count
@@ -85,7 +86,7 @@ BEGIN
     PERFORM cron.schedule(
       'refresh-v-user-stats',
       '*/5 * * * *',
-      $$REFRESH MATERIALIZED VIEW CONCURRENTLY v_user_stats$$
+      $job$REFRESH MATERIALIZED VIEW CONCURRENTLY public.v_user_stats$job$
     );
   END IF;
 END $$;
