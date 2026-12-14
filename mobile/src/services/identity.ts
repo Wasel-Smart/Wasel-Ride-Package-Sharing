@@ -35,7 +35,7 @@ export async function getUserIdentity(): Promise<UserIdentity> {
       : null,
   });
   if (viaRpc.error) {throw viaRpc.error;}
-  const profile = viaRpc.data as { id?: unknown } | null;
+  const profile = viaRpc.data as unknown as { id?: unknown } | null;
   publicId = typeof profile?.id === 'string' ? profile.id : null;
 
   if (!publicId) throw new Error('Profile could not be created for this account');
