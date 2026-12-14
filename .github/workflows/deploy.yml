@@ -49,6 +49,16 @@ jobs:
       - run: npm ci --legacy-peer-deps
       - run: npm run verify:ci
       - run: npm run build
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: npm ci --legacy-peer-deps
+      - name: Verify mobile app before release
+        working-directory: mobile
+        run: |
+          npm run check:expo
+          npm run type-check
+          npm run lint
+          npm run test:coverage:ci
 
   # ── Preview (pull requests) ──────────────────────────────────────────────────
   deploy-preview:
@@ -71,11 +81,13 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           working-directory: ./
 
-  # ── Backend: migrations first, then edge functions ───────────────────────────
-  # Runs before the frontend so a new client never ships against an old API.
+  # ── Backend: edge functions only ─────────────────────────────────────────────
+  # Automatic db push is intentionally disabled: MIGRATIONS_README documents
+  # unresolved local/remote history drift and requires a separate reviewed cutover.
+  # The backend is deployed before the frontend so a new client never ships against an old API.
   # Gated by the GitHub `production` environment, so required reviewers apply.
   deploy-backend:
-    name: Deploy Backend (migrations + edge functions)
+    name: Deploy Backend (edge functions only)
     if: github.event_name != 'pull_request'
     needs: [verify]
     runs-on: ubuntu-latest
@@ -165,12 +177,8 @@ jobs:
             exit 1
           fi
 
-      - name: Preview database migrations
-        if: steps.creds.outputs.ready == 'true'
-        run: supabase db push --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --dry-run
-      - name: Apply database migrations
-        if: steps.creds.outputs.ready == 'true'
-        run: supabase db push --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --yes
+      # No production db push here. Apply only a separately reviewed migration
+      # sequence after backup-based reconciliation of local and remote history.
       - name: Prepare edge function bundles
         if: steps.creds.outputs.ready == 'true'
         run: npm run edge:sync && npm run edge:graph && npm run edge:types
