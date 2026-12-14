@@ -102,6 +102,54 @@ begin
     select 1
     from information_schema.tables
     where table_schema = 'public'
+      and table_name = 'wallets'
+  ) and not exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'wallets'
+      and column_name = 'wallet_id'
+  ) then
+    if exists (
+      select 1
+      from information_schema.tables
+      where table_schema = 'public'
+        and table_name = 'legacy_wallets'
+    ) then
+      raise exception 'public.legacy_wallets already exists; manual review required before cutover';
+    end if;
+
+    alter table public.wallets rename to legacy_wallets;
+  end if;
+
+  if exists (
+    select 1
+    from information_schema.tables
+    where table_schema = 'public'
+      and table_name = 'transactions'
+  ) and not exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'transactions'
+      and column_name = 'transaction_id'
+  ) then
+    if exists (
+      select 1
+      from information_schema.tables
+      where table_schema = 'public'
+        and table_name = 'legacy_transactions'
+    ) then
+      raise exception 'public.legacy_transactions already exists; manual review required before cutover';
+    end if;
+
+    alter table public.transactions rename to legacy_transactions;
+  end if;
+
+  if exists (
+    select 1
+    from information_schema.tables
+    where table_schema = 'public'
       and table_name = 'drivers'
   ) and (
     not exists (
@@ -191,6 +239,24 @@ begin
   ) then
     comment on table public.legacy_catalog_bookings is
       'Legacy bookings table preserved during canonical Wasel contract cutover.';
+  end if;
+
+  if exists (
+    select 1 from information_schema.tables
+    where table_schema = 'public'
+      and table_name = 'legacy_wallets'
+  ) then
+    comment on table public.legacy_wallets is
+      'Legacy wallet table preserved during canonical Wasel contract cutover.';
+  end if;
+
+  if exists (
+    select 1 from information_schema.tables
+    where table_schema = 'public'
+      and table_name = 'legacy_transactions'
+  ) then
+    comment on table public.legacy_transactions is
+      'Legacy transaction table preserved during canonical Wasel contract cutover.';
   end if;
 
   if exists (
