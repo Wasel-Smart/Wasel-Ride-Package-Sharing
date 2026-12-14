@@ -288,16 +288,16 @@ const SLO_TARGETS = [
 type ServiceStatus = 'operational' | 'degraded' | 'down' | 'unknown';
 
 function statusColor(s: ServiceStatus): string {
-  if (s === 'operational') return C.green;
-  if (s === 'degraded')    return C.gold;
-  if (s === 'down')        return '#ef4444';
+  if (s === 'operational') {return C.green;}
+  if (s === 'degraded') {return C.gold;}
+  if (s === 'down') {return '#ef4444';}
   return 'var(--muted-foreground)';
 }
 
 function statusLabel(s: ServiceStatus, ar: boolean): string {
-  if (s === 'operational') return ar ? 'يعمل' : 'Operational';
-  if (s === 'degraded')    return ar ? 'أداء منخفض' : 'Degraded';
-  if (s === 'down')        return ar ? 'متوقف' : 'Down';
+  if (s === 'operational') {return ar ? 'يعمل' : 'Operational';}
+  if (s === 'degraded') {return ar ? 'أداء منخفض' : 'Degraded';}
+  if (s === 'down') {return ar ? 'متوقف' : 'Down';}
   return ar ? 'جارٍ التحقق…' : 'Checking…';
 }
 
@@ -313,7 +313,7 @@ function useServiceHealth() {
   }, []);
 
   function statusFor(key: 'api' | 'identity' | 'rides' | 'payments'): ServiceStatus {
-    if (!health) return 'unknown';
+    if (!health) {return 'unknown';}
     // Map health check services to status keys
     if (key === 'api' || key === 'rides') {
       return health.services.edgeFunction ? 'operational' : health.healthy ? 'degraded' : 'down';
