@@ -36,7 +36,10 @@ export async function getCurrentAAL(): Promise<'aal1' | 'aal2' | null> {
   try {
     const { data, error } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
     if (error) throw error;
-    return data.currentLevel === 'aal1' || data.currentLevel === 'aal2' ? data.currentLevel : null;
+    const level = String(data.currentLevel ?? '');
+    if (level === 'aal1') return 'aal1';
+    if (level === 'aal2') return 'aal2';
+    return null;
   } catch (err) {
     logger.warning('MFA: AAL check failed', { error: sanitizeLogMessage(String(err)) });
     return null;
