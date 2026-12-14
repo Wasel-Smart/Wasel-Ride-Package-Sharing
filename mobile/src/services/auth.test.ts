@@ -35,6 +35,7 @@ jest.mock('./biometricAuth', () => ({
   biometricAuth: {
     initialize: jest.fn().mockResolvedValue(undefined),
     storeSessionForBiometric: jest.fn().mockResolvedValue(undefined),
+    clearStoredSession: jest.fn().mockResolvedValue(undefined),
   },
 }));
 
@@ -379,5 +380,113 @@ describe('MobileAuthService', () => {
       await mobileAuth.signInWithEmail('a@b.com', 'pw');
       expect(cb).not.toHaveBeenCalled();
     });
+  });
+});
+
+
+describe('MobileAuthService remaining lifecycle methods', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockSupabaseAuth.getSession.mockResolvedValue({ data: { session: null } });
+  });
+
+  it('exposes the current session and user through its read-only accessors', async () => {
+    mockSupabaseAuth.signInWithPassword.mockResolvedValue({
+      data: { session: fakeSession() }, error: null,
+    });
+    await mobileAuth.signInWithEmail('user@example.com', 'pw');
+
+    await expect(mobileAuth.getSession()).resolves.toEqual(fakeSession());
+    expect(mobileAuth.getUser()).toEqual(fakeSession().user);
+    expect(mobileAuth.getCurrentUser()).toEqual(fakeSession().user);
+    expect(mobileAuth.getAccessToken()).toBe('access-tok');
+    expect(mobileAuth.getState().loading).toBe(false);
+  });
+
+  it('returns a refreshed Supabase session', async () => {
+    const session = fakeSession({ access_token: 'refreshed-token' });
+    mockSupabaseAuth.refreshSession.mockResolvedValue({ data: { session }, error: null });
+
+    await expect(mobileAuth.refreshSession()).resolves.toEqual(session);
+    expect(mockSupabaseAuth.refreshSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('signs out locally and clears the biometric session', async () => {
+    mockSupabaseAuth.signOut.mockResolvedValue({ error: null });
+
+    await expect(mobileAuth.signOut()).resolves.toBeUndefined();
+    expect(mockSupabaseAuth.signOut).toHaveBeenCalledWith();
+    expect(biometricAuth.clearStoredSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('signs out all devices and clears biometrics after server success', async () => {
+    mockSupabaseAuth.signOut.mockResolvedValue({ error: null });
+
+    await expect(mobileAuth.signOutAllDevices()).resolves.toBeUndefined();
+    expect(mockSupabaseAuth.signOut).toHaveBeenCalledWith({ scope: 'global' });
+    expect(biometricAuth.clearStoredSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not clear local biometrics when global sign-out fails', async () => {
+    mockSupabaseAuth.signOut.mockResolvedValue({ error: new Error('network failure') });
+
+    await expect(mobileAuth.signOutAllDevices()).rejects.toThrow('network failure');
+    expect(biometricAuth.clearStoredSession).not.toHaveBeenCalled();
+  });
+
+  it('updates email, metadata, and password through Supabase Auth', async () => {
+    mockSupabaseAuth.updateUser.mockResolvedValue({ error: null });
+
+    await expect(mobileAuth.updateEmail('new@example.com')).resolves.toEqual({});
+    await expect(mobileAuth.updateUser({ display_name: 'Laith' })).resolves.toEqual({});
+    await expect(mobileAuth.changePassword('new-password')).resolves.toEqual({});
+
+    expect(mockSupabaseAuth.updateUser).toHaveBeenNthCalledWith(1, { email: 'new@example.com' });
+    expect(mockSupabaseAuth.updateUser).toHaveBeenNthCalledWith(2, { data: { display_name: 'Laith' } });
+    expect(mockSupabaseAuth.updateUser).toHaveBeenNthCalledWith(3, { password: 'new-password' });
+  });
+
+  it('returns Supabase errors from profile and password updates', async () => {
+    mockSupabaseAuth.updateUser.mockResolvedValue({ error: { message: 'policy denied' } });
+
+    await expect(mobileAuth.updateEmail('new@example.com')).resolves.toEqual({
+      error: { message: 'policy denied' },
+    });
+    await expect(mobileAuth.updateUser({ display_name: 'Test' })).resolves.toEqual({
+      error: { message: 'policy denied' },
+    });
+    await expect(mobileAuth.changePassword('pw')).resolves.toEqual({
+      error: { message: 'policy denied' },
+    });
+  });
+
+  it('normalizes the email and uses the configured redirect for password recovery', async () => {
+    mockSupabaseAuth.resetPasswordForEmail.mockResolvedValue({ error: null });
+
+    await expect(mobileAuth.resetPassword('  USER@EXAMPLE.COM ')).resolves.toEqual({});
+    expect(mockSupabaseAuth.resetPasswordForEmail).toHaveBeenCalledWith('user@example.com', {
+      redirectTo: 'wasel://auth/callback',
+    });
+  });
+
+  it('returns a password recovery error without swallowing it', async () => {
+    mockSupabaseAuth.resetPasswordForEmail.mockResolvedValue({ error: { message: 'email unavailable' } });
+
+    await expect(mobileAuth.resetPassword('user@example.com')).resolves.toEqual({
+      error: { message: 'email unavailable' },
+    });
+  });
+
+  it('initializes listeners and restores the stored session when no deep link is present', async () => {
+    const session = fakeSession({ access_token: 'restored-token' });
+    (Linking.getInitialURL as jest.Mock).mockResolvedValue(null);
+    mockSupabaseAuth.getSession.mockResolvedValue({ data: { session } });
+
+    await mobileAuth.initialize();
+
+    expect(Linking.addEventListener).toHaveBeenCalledWith('url', expect.any(Function));
+    expect(mockSupabaseAuth.onAuthStateChange).toHaveBeenCalledWith(expect.any(Function));
+    expect(mobileAuth.getAccessToken()).toBe('restored-token');
+    expect(mobileAuth.getState().loading).toBe(false);
   });
 });

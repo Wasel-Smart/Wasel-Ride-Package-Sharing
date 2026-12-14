@@ -65,7 +65,7 @@ export const secureSessionStorage = {
   async setItem(key: string, value: string): Promise<void> {
     const previousCount = await readChunkCount(key);
 
-    const chunks: string[] = [];
+    const chunks: string[] = value.length === 0 ? [''] : [];
     for (let offset = 0; offset < value.length; offset += SECURE_CHUNK_SIZE) {
       chunks.push(value.slice(offset, offset + SECURE_CHUNK_SIZE));
     }

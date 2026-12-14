@@ -347,4 +347,100 @@ describe('OfflineService', () => {
       goOnline();
     });
   });
+  describe('cache convenience methods and statistics', () => {
+    it('round-trips ride history, active ride, and driver information', async () => {
+      const history = [{ id: 'trip-1' }, { id: 'trip-2' }];
+      const activeRide = { id: 'trip-active' };
+      const driver = { id: 'driver-1', status: 'verified' };
+
+      await offlineService.cacheRideHistory(history);
+      await offlineService.cacheActiveRide(activeRide);
+      await offlineService.cacheDriverInfo('driver-1', driver);
+
+      await expect(offlineService.getCachedRideHistory()).resolves.toEqual(history);
+      await expect(offlineService.getCachedActiveRide()).resolves.toEqual(activeRide);
+      await expect(offlineService.getCachedDriverInfo('driver-1')).resolves.toEqual(driver);
+    });
+
+    it('notifies stats subscribers with current counts and stops after unsubscribe', async () => {
+      const callback = jest.fn();
+      const unsubscribe = offlineService.subscribeToStats(callback);
+
+      await flushMicrotasks();
+      expect(callback).toHaveBeenCalledWith(expect.objectContaining({
+        queueSize: 0,
+        cacheSize: 0,
+        isOnline: true,
+      }));
+
+      callback.mockClear();
+      await offlineService.cacheData('stats-item', { ok: true });
+      await flushMicrotasks();
+      expect(callback).toHaveBeenCalledWith(expect.objectContaining({ cacheSize: 1 }));
+
+      callback.mockClear();
+      unsubscribe();
+      await offlineService.cacheData('after-unsubscribe', { ok: true });
+      await flushMicrotasks();
+      expect(callback).not.toHaveBeenCalled();
+    });
+
+    it('reports the device connectivity state', () => {
+      goOffline();
+      expect(offlineService.isDeviceOnline()).toBe(false);
+      goOnline();
+      expect(offlineService.isDeviceOnline()).toBe(true);
+    });
+  });
+
+  describe('additional queued action contracts', () => {
+    it('dispatches rating, package, bus, and scheduled ride actions with idempotency', async () => {
+      const actions = [
+        { id: 'rating-1', type: 'RIDE_RATING', payload: { bookingId: 'booking-1', rating: 5 }, timestamp: Date.now(), retries: 0 },
+        { id: 'package-1', type: 'PACKAGE_REQUEST', payload: { weightKg: 2 }, timestamp: Date.now(), retries: 0 },
+        { id: 'bus-1', type: 'BUS_BOOKING', payload: { routeId: 'route-1' }, timestamp: Date.now(), retries: 0 },
+        { id: 'scheduled-1', type: 'SCHEDULED_RIDE_CREATE', payload: { pickup: 'Amman' }, timestamp: Date.now(), retries: 0 },
+      ];
+      mockMmkvStore.set(QUEUE_KEY, JSON.stringify(actions));
+      global.fetch = jest.fn().mockResolvedValue({ ok: true, status: 200 });
+
+      await offlineService.syncOfflineQueue();
+
+      expect(global.fetch).toHaveBeenCalledTimes(4);
+      const urls = (global.fetch as jest.Mock).mock.calls.map(call => call[0]);
+      expect(urls).toEqual(expect.arrayContaining([
+        'https://api.wasel14.online/ratings',
+        'https://api.wasel14.online/v1/packages',
+        'https://api.wasel14.online/bus/bookings',
+        'https://api.wasel14.online/scheduled-pickups',
+      ]));
+      expect((await offlineService.getStats()).queueSize).toBe(0);
+    });
+
+    it('discards expired queued actions without making network requests', async () => {
+      mockMmkvStore.set(QUEUE_KEY, JSON.stringify([{
+        id: 'expired-1', type: 'ISSUE_REPORT', payload: { note: 'old' },
+        timestamp: 1, expiresAt: Date.now() - 1000, retries: 0,
+      }]));
+      global.fetch = jest.fn();
+
+      await offlineService.syncOfflineQueue();
+
+      expect(global.fetch).not.toHaveBeenCalled();
+      expect((await offlineService.getStats()).queueSize).toBe(0);
+    });
+
+    it('keeps unknown action types queued for safe manual recovery', async () => {
+      mockMmkvStore.set(QUEUE_KEY, JSON.stringify([{
+        id: 'unknown-1', type: 'UNKNOWN_ACTION', payload: {}, timestamp: Date.now(), retries: 0,
+      }]));
+      global.fetch = jest.fn();
+
+      await offlineService.syncOfflineQueue();
+
+      expect(global.fetch).not.toHaveBeenCalled();
+      expect((await offlineService.getStats()).queueSize).toBe(1);
+    });
+  });
+
 });

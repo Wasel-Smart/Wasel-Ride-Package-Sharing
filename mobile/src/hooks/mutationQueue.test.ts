@@ -1,13 +1,7 @@
-/**
- * Tests for useMutationQueue.
- *
- * The project runs under jest-environment-node (not jsdom), so renderHook
- * from @testing-library/react-native is not available. We test the hook's
- * contract by exercising the AsyncStorage integration and the exported types
- * directly, and verify the queue logic through the pure helper functions.
- */
-
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import { useMutationQueue, type QueuedMutation } from './mutationQueue';
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(),
@@ -16,10 +10,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 const storage = AsyncStorage as jest.Mocked<typeof AsyncStorage>;
-
 const QUEUE_KEY = '@wasel/offline-mutation-queue';
-
-import type { QueuedMutation } from './mutationQueue';
 
 const makeMutation = (id: string, retries = 0): QueuedMutation => ({
   id,
@@ -29,29 +20,7 @@ const makeMutation = (id: string, retries = 0): QueuedMutation => ({
   retries,
 });
 
-describe('QueuedMutation type contract', () => {
-  it('has all required fields', () => {
-    const m = makeMutation('m1', 2);
-    expect(m.id).toBe('m1');
-    expect(m.mutationKey).toEqual(['test', 'm1']);
-    expect(m.variables).toEqual({ field: 'm1' });
-    expect(m.timestamp).toBe(1_000_000);
-    expect(m.retries).toBe(2);
-  });
-
-  it('variables field accepts any shape (unknown type)', () => {
-    const m: QueuedMutation = {
-      id: 'x',
-      mutationKey: ['rides', 'request'],
-      variables: { origin: 'Amman', destination: 'Aqaba', seats: 2 },
-      timestamp: Date.now(),
-      retries: 0,
-    };
-    expect(m.variables).toHaveProperty('origin');
-  });
-});
-
-describe('AsyncStorage queue persistence contract', () => {
+describe('useMutationQueue', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     storage.getItem.mockResolvedValue(null);
@@ -59,108 +28,153 @@ describe('AsyncStorage queue persistence contract', () => {
     storage.removeItem.mockResolvedValue(undefined);
   });
 
-  it('reads from the correct storage key on mount', async () => {
-    storage.getItem.mockResolvedValue(null);
-    await storage.getItem(QUEUE_KEY);
-    expect(storage.getItem).toHaveBeenCalledWith(QUEUE_KEY);
-  });
-
-  it('serializes a queue correctly for storage', async () => {
-    const queue = [makeMutation('m1'), makeMutation('m2', 1)];
-    await storage.setItem(QUEUE_KEY, JSON.stringify(queue));
-
-    const raw = storage.setItem.mock.calls[0]?.[1];
-    expect(raw).toBeDefined();
-    const parsed = JSON.parse(raw!) as QueuedMutation[];
-    expect(parsed).toHaveLength(2);
-    expect(parsed[0]?.id).toBe('m1');
-    expect(parsed[1]?.retries).toBe(1);
-  });
-
-  it('deserializes a stored queue correctly', async () => {
-    const stored = [makeMutation('m1'), makeMutation('m2')];
+  it('loads a valid persisted queue on mount', async () => {
+    const stored = [makeMutation('m1'), makeMutation('m2', 2)];
     storage.getItem.mockResolvedValue(JSON.stringify(stored));
 
-    const raw = await storage.getItem(QUEUE_KEY);
-    const parsed = JSON.parse(raw!) as QueuedMutation[];
-    expect(parsed).toHaveLength(2);
-    expect(parsed[0]?.id).toBe('m1');
+    const { result } = renderHook(() => useMutationQueue());
+
+    await waitFor(() => expect(result.current.queue).toEqual(stored));
+    expect(storage.getItem).toHaveBeenCalledWith(QUEUE_KEY);
+    expect(result.current.size).toBe(2);
   });
 
-  it('handles corrupt JSON gracefully', async () => {
+  it('starts empty when storage has no queue', async () => {
+    const { result } = renderHook(() => useMutationQueue());
+
+    await waitFor(() => expect(storage.getItem).toHaveBeenCalledWith(QUEUE_KEY));
+    expect(result.current.queue).toEqual([]);
+    expect(result.current.size).toBe(0);
+  });
+
+  it('recovers from corrupt JSON', async () => {
     storage.getItem.mockResolvedValue('not-json{{{');
-    const raw = await storage.getItem(QUEUE_KEY);
-    expect(() => JSON.parse(raw!)).toThrow();
+
+    const { result } = renderHook(() => useMutationQueue());
+
+    await waitFor(() => expect(storage.getItem).toHaveBeenCalledWith(QUEUE_KEY));
+    expect(result.current.queue).toEqual([]);
   });
 
-  it('handles null storage response gracefully', async () => {
-    storage.getItem.mockResolvedValue(null);
-    const raw = await storage.getItem(QUEUE_KEY);
-    expect(raw).toBeNull();
+  it('rejects a non-array stored payload', async () => {
+    storage.getItem.mockResolvedValue(JSON.stringify({ id: 'not-a-queue' }));
+
+    const { result } = renderHook(() => useMutationQueue());
+
+    await waitFor(() => expect(storage.getItem).toHaveBeenCalledWith(QUEUE_KEY));
+    expect(result.current.queue).toEqual([]);
   });
 
-  it('removes the storage key on clearQueue', async () => {
-    await storage.removeItem(QUEUE_KEY);
+  it('filters invalid entries from a stored queue', async () => {
+    const valid = makeMutation('valid');
+    storage.getItem.mockResolvedValue(JSON.stringify([
+      valid,
+      { ...makeMutation('bad-id'), id: '' },
+      { ...makeMutation('bad-key'), mutationKey: 'not-an-array' },
+      { ...makeMutation('bad-time'), timestamp: Number.NaN },
+      { ...makeMutation('bad-retries'), retries: -1 },
+      null,
+    ]));
+
+    const { result } = renderHook(() => useMutationQueue());
+
+    await waitFor(() => expect(result.current.queue).toEqual([valid]));
+  });
+
+  it('starts empty when AsyncStorage read fails', async () => {
+    storage.getItem.mockRejectedValue(new Error('storage unavailable'));
+
+    const { result } = renderHook(() => useMutationQueue());
+
+    await waitFor(() => expect(storage.getItem).toHaveBeenCalledWith(QUEUE_KEY));
+    expect(result.current.queue).toEqual([]);
+  });
+
+  it('adds and persists a mutation in insertion order', async () => {
+    const { result } = renderHook(() => useMutationQueue());
+    const first = makeMutation('first');
+    const second = makeMutation('second');
+
+    await waitFor(() => expect(storage.getItem).toHaveBeenCalled());
+    await act(async () => {
+      result.current.addMutation(first);
+      result.current.addMutation(second);
+    });
+
+    await waitFor(() => expect(result.current.queue).toEqual([first, second]));
+    await waitFor(() => expect(storage.setItem).toHaveBeenLastCalledWith(
+      QUEUE_KEY,
+      JSON.stringify([first, second]),
+    ));
+  });
+
+  it('removes only the matching mutation and persists the result', async () => {
+    storage.getItem.mockResolvedValue(JSON.stringify([makeMutation('keep'), makeMutation('remove')]));
+    const { result } = renderHook(() => useMutationQueue());
+
+    await waitFor(() => expect(result.current.queue).toHaveLength(2));
+    await act(async () => result.current.removeMutation('remove'));
+
+    await waitFor(() => expect(result.current.queue.map(item => item.id)).toEqual(['keep']));
+    await waitFor(() => expect(storage.setItem).toHaveBeenLastCalledWith(
+      QUEUE_KEY,
+      JSON.stringify([makeMutation('keep')]),
+    ));
+  });
+
+  it('leaves the queue unchanged when removing an unknown id', async () => {
+    const stored = [makeMutation('keep')];
+    storage.getItem.mockResolvedValue(JSON.stringify(stored));
+    const { result } = renderHook(() => useMutationQueue());
+
+    await waitFor(() => expect(result.current.queue).toEqual(stored));
+    await act(async () => result.current.removeMutation('missing'));
+
+    expect(result.current.queue).toEqual(stored);
+  });
+
+  it('updates retries only for the matching mutation', async () => {
+    const stored = [makeMutation('first'), makeMutation('second')];
+    storage.getItem.mockResolvedValue(JSON.stringify(stored));
+    const { result } = renderHook(() => useMutationQueue());
+
+    await waitFor(() => expect(result.current.queue).toEqual(stored));
+    await act(async () => result.current.updateMutationRetries('first', 3));
+
+    const updated = [makeMutation('first', 3), makeMutation('second')];
+    await waitFor(() => expect(result.current.queue).toEqual(updated));
+    await waitFor(() => expect(storage.setItem).toHaveBeenLastCalledWith(QUEUE_KEY, JSON.stringify(updated)));
+  });
+
+  it('clears memory and persistent storage', async () => {
+    storage.getItem.mockResolvedValue(JSON.stringify([makeMutation('first')]));
+    const { result } = renderHook(() => useMutationQueue());
+
+    await waitFor(() => expect(result.current.queue).toHaveLength(1));
+    await act(async () => result.current.clearQueue());
+
+    expect(result.current.queue).toEqual([]);
+    expect(result.current.size).toBe(0);
     expect(storage.removeItem).toHaveBeenCalledWith(QUEUE_KEY);
   });
-});
 
-describe('queue mutation operations (pure logic)', () => {
-  it('adding a mutation increases queue length', () => {
-    const queue: QueuedMutation[] = [];
-    const m = makeMutation('m1');
-    const newQueue = [...queue, m];
-    expect(newQueue).toHaveLength(1);
-    expect(newQueue[0]?.id).toBe('m1');
+  it('keeps in-memory mutations when persistence writes fail', async () => {
+    storage.setItem.mockRejectedValue(new Error('quota exceeded'));
+    const { result } = renderHook(() => useMutationQueue());
+
+    await waitFor(() => expect(storage.getItem).toHaveBeenCalled());
+    await act(async () => result.current.addMutation(makeMutation('memory-only')));
+
+    expect(result.current.queue.map(item => item.id)).toEqual(['memory-only']);
   });
 
-  it('removing a mutation by id filters it out', () => {
-    const queue = [makeMutation('keep'), makeMutation('remove')];
-    const newQueue = queue.filter(m => m.id !== 'remove');
-    expect(newQueue).toHaveLength(1);
-    expect(newQueue[0]?.id).toBe('keep');
-  });
+  it('keeps the in-memory queue cleared when storage removal fails', async () => {
+    storage.getItem.mockResolvedValue(JSON.stringify([makeMutation('first')]));
+    storage.removeItem.mockRejectedValue(new Error('storage unavailable'));
+    const { result } = renderHook(() => useMutationQueue());
 
-  it('removing an unknown id leaves the queue unchanged', () => {
-    const queue = [makeMutation('m1')];
-    const newQueue = queue.filter(m => m.id !== 'does-not-exist');
-    expect(newQueue).toHaveLength(1);
-  });
-
-  it('updating retries only affects the matching mutation', () => {
-    const queue = [makeMutation('m1', 0), makeMutation('m2', 0)];
-    const newQueue = queue.map(m => (m.id === 'm1' ? { ...m, retries: 3 } : m));
-    expect(newQueue.find(m => m.id === 'm1')?.retries).toBe(3);
-    expect(newQueue.find(m => m.id === 'm2')?.retries).toBe(0);
-  });
-
-  it('clearing the queue produces an empty array', () => {
-    const queue = [makeMutation('m1'), makeMutation('m2')];
-    const cleared: QueuedMutation[] = [];
-    expect(cleared).toHaveLength(0);
-    expect(queue).toHaveLength(2); // original unchanged
-  });
-
-  it('preserves insertion order', () => {
-    const queue: QueuedMutation[] = [];
-    const newQueue = [...queue, makeMutation('first'), makeMutation('second')];
-    expect(newQueue.map(m => m.id)).toEqual(['first', 'second']);
-  });
-
-  it('size equals queue length', () => {
-    const queue = [makeMutation('m1'), makeMutation('m2'), makeMutation('m3')];
-    expect(queue.length).toBe(3);
-  });
-});
-
-describe('mutationQueue module exports', () => {
-  it('exports useMutationQueue as a function', () => {
-    const { useMutationQueue } = require('./mutationQueue');
-    expect(typeof useMutationQueue).toBe('function');
-  });
-
-  it('QUEUE_KEY constant matches the expected storage key', () => {
-    // Verify the key used in tests matches what the module uses
-    expect(QUEUE_KEY).toBe('@wasel/offline-mutation-queue');
+    await waitFor(() => expect(result.current.queue).toHaveLength(1));
+    await expect(act(async () => result.current.clearQueue())).resolves.toBeUndefined();
+    expect(result.current.queue).toEqual([]);
   });
 });
