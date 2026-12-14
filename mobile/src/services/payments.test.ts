@@ -28,6 +28,7 @@ import { Linking } from 'react-native';
 describe('PaymentService', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
+    jest.clearAllMocks();
     jest.spyOn(apiClient, 'get').mockResolvedValue({ data: null, error: null, status: 200 });
     jest.spyOn(apiClient, 'post').mockResolvedValue({ data: null, error: null, status: 200 });
     jest.spyOn(apiClient, 'patch').mockResolvedValue({ data: null, error: null, status: 200 });
