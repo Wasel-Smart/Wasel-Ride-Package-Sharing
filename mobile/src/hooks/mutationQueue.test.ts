@@ -174,7 +174,9 @@ describe('useMutationQueue', () => {
     const { result } = await renderHook(() => useMutationQueue());
 
     await waitFor(() => expect(result.current.queue).toHaveLength(1));
-    await expect(act(async () => result.current.clearQueue())).resolves.toBeUndefined();
-    expect(result.current.queue).toEqual([]);
+    await act(async () => {
+      await result.current.clearQueue();
+    });
+    await waitFor(() => expect(result.current.queue).toEqual([]));
   });
 });
