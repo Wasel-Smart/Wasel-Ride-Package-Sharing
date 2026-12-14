@@ -76,7 +76,7 @@ BEGIN
 END
 $$;
 
-DO $
+DO $$
 BEGIN
   IF to_regclass('public.legacy_drivers') IS NOT NULL THEN
     COMMENT ON TABLE public.legacy_drivers IS
@@ -99,4 +99,4 @@ BEGIN
       'Legacy transaction records preserved before canonical operating-model table creation.';
   END IF;
 END
-$;
+$$;
