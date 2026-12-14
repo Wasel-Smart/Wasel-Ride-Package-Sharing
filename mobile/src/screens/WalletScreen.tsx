@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   AppState,
+  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -114,6 +115,7 @@ const WalletScreen = React.memo(function WalletScreen() {
       });
       if (!session.checkoutUrl) throw new Error('No checkout URL returned');
       setStatus({ kind: 'info', message: t('wallet.openingCheckout') });
+      await Linking.openURL(session.checkoutUrl);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       setStatus({ kind: 'error', message });

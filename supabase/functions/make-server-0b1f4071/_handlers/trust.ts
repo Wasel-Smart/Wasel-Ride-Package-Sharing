@@ -236,6 +236,10 @@ async function startPhoneVerification ( request: Request ) {
   }
 
   if ( devMode ) {
+    // Log the code server-side only. Never return it in the response body:
+    // any value returned here is readable by the client and would let an
+    // unauthenticated observer (MITM, logged response, browser DevTools) skip
+    // the SMS step entirely.
     console.log( `[DEV] phone OTP for ${ phoneNumber }: ${ code }` );
     return json(
       {
@@ -243,7 +247,8 @@ async function startPhoneVerification ( request: Request ) {
         phoneNumber,
         expiresAt,
         provider: 'dev_otp',
-        devCode: code,
+        // devCode intentionally omitted from the wire response.
+        // Read from Supabase edge function logs during local development.
       },
       202,
     );

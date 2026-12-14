@@ -389,12 +389,7 @@ export default function TrustCenterPage () {
 
     await runAction( 'phone-start', async () => {
       const result = await startTrustPhoneVerification( { phoneNumber: normalizedPhone } );
-      // Dev-mode: auto-fill the code so the user can confirm without an SMS.
-      if ( result.devCode ) {
-        toast.success( `[DEV] Verification code: ${ result.devCode }` );
-      } else {
-        toast.success( t( 'trustCenterExpanded.sendCode' ) + ' ' + result.phoneNumber );
-      }
+      toast.success( t( 'trustCenterExpanded.sendCode' ) + ' ' + result.phoneNumber );
       setPhoneCodeCountdown( 60 );
       await safeRefreshProfile();
       await reloadTrustStatus( true );

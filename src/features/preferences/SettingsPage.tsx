@@ -266,15 +266,10 @@ export default function SettingsPage() {
     setPhoneSaving(true);
     try {
       const result = await startTrustPhoneVerification({ phoneNumber: normalized });
-      if (result.devCode) {
-        setOtpInput(result.devCode);
-        toast.success(ar ? `تم إرسال الرمز: ${result.devCode}` : `[DEV] Verification code: ${result.devCode}`);
-      } else {
-        setOtpInput('');
-        toast.success(
-          ar ? `أرسلنا رمز التحقق إلى ${result.phoneNumber}.` : `Verification code sent to ${result.phoneNumber}.`,
-        );
-      }
+      setOtpInput('');
+      toast.success(
+        ar ? `أرسلنا رمز التحقق إلى ${result.phoneNumber}.` : `Verification code sent to ${result.phoneNumber}.`,
+      );
       await refreshPhoneProfile();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));

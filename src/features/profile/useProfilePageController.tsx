@@ -239,15 +239,13 @@ export function useProfilePageController({
 
     setSavingField('phone');
     try {
-      const result = await startTrustPhoneVerification({ phoneNumber: normalized });
+      await startTrustPhoneVerification({ phoneNumber: normalized });
       await refreshProfileSafely(refreshProfile);
       setEditingField(null);
       showToast(
-        result.devCode
-          ? (ar ? `رمز التحقق: ${result.devCode}` : `[DEV] Verification code: ${result.devCode}`)
-          : (ar ? 'أرسلنا رمز التحقق. أكمل التأكيد من مركز الثقة.' : 'Verification code sent. Finish confirmation in Trust Center.'),
+        ar ? 'أرسلنا رمز التحقق. أكمل التأكيد من مركز الثقة.' : 'Verification code sent. Finish confirmation in Trust Center.',
       );
-      if (!result.devCode) { nav('/app/trust'); }
+      nav('/app/trust');
     } catch (error) {
       showToast(error instanceof Error ? error.message : (ar ? 'تعذر بدء التحقق من الهاتف' : 'Unable to start phone verification'));
     } finally {

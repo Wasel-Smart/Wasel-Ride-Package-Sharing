@@ -162,11 +162,11 @@ export default function SecuritySettingsScreen() {
 
   const handleSignOutAll = useCallback(() => {
     Alert.alert(
-      'Sign Out All Devices',
-      'Do you want to sign out from all other devices?',
+      'تسجيل الخروج من جميع الأجهزة',
+      'هل تريد تسجيل الخروج من جميع الأجهزة الأخرى؟',
       [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Sign Out', style: 'destructive', onPress: () => void signOutAllDevices() },
+        { text: 'إلغاء', style: 'cancel' },
+        { text: 'تسجيل الخروج', style: 'destructive', onPress: () => void signOutAllDevices() },
       ],
     );
   }, [signOutAllDevices]);

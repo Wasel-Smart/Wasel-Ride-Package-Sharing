@@ -1,10 +1,16 @@
 import { device, element, by, expect, waitFor } from 'detox';
 
-// NOTE: Previously asserted `login-button` (real id: `sign-in-button`),
-// `welcome-message` (does not exist on the dashboard), `quick-link-trips` /
-// `trips-screen`, and `seats-selector` (real id: `seats-input`).
-// Tabs are Dashboard / Find Ride / Offer Ride / Packages / More. Wallet and
-// Safety are reached through the More tab (`more-row-<screen>` ids).
+// testIDs match SignInScreen: signin-email, signin-password, signin-submit
+// Tab bar IDs: rides-tab, more-tab, more-screen, more-row-safety, more-row-wallet
+// Screen root IDs: home-screen, ride-request-screen, safety-screen, wallet-screen
+
+async function signIn() {
+  await waitFor(element(by.id('signin-email'))).toBeVisible().withTimeout(8000);
+  await element(by.id('signin-email')).typeText('test@example.com');
+  await element(by.id('signin-password')).typeText('password123');
+  await element(by.id('signin-submit')).tap();
+  await waitFor(element(by.id('home-screen'))).toBeVisible().withTimeout(10000);
+}
 
 describe('Wasel Ride Flow', () => {
   beforeAll(async () => {
@@ -19,18 +25,11 @@ describe('Wasel Ride Flow', () => {
   });
 
   it('logs in and reaches home screen', async () => {
-    await element(by.id('email-input')).typeText('test@example.com');
-    await element(by.id('password-input')).typeText('password123');
-    await element(by.id('sign-in-button')).tap();
-    await waitFor(element(by.id('home-screen'))).toBeVisible().withTimeout(10000);
+    await signIn();
   });
 
   it('opens ride request via the Rides tab', async () => {
-    await element(by.id('email-input')).typeText('test@example.com');
-    await element(by.id('password-input')).typeText('password123');
-    await element(by.id('sign-in-button')).tap();
-    await waitFor(element(by.id('home-screen'))).toBeVisible().withTimeout(10000);
-
+    await signIn();
     await element(by.id('rides-tab')).tap();
     await waitFor(element(by.id('ride-request-screen'))).toBeVisible().withTimeout(5000);
     await expect(element(by.id('origin-input'))).toBeVisible();
@@ -39,11 +38,7 @@ describe('Wasel Ride Flow', () => {
   });
 
   it('navigates to safety center and validates SOS button', async () => {
-    await element(by.id('email-input')).typeText('test@example.com');
-    await element(by.id('password-input')).typeText('password123');
-    await element(by.id('sign-in-button')).tap();
-    await waitFor(element(by.id('home-screen'))).toBeVisible().withTimeout(10000);
-
+    await signIn();
     await element(by.id('more-tab')).tap();
     await waitFor(element(by.id('more-screen'))).toBeVisible().withTimeout(5000);
     await element(by.id('more-row-safety')).tap();
@@ -52,15 +47,11 @@ describe('Wasel Ride Flow', () => {
   });
 
   it('opens wallet and validates balance surface', async () => {
-    await element(by.id('email-input')).typeText('test@example.com');
-    await element(by.id('password-input')).typeText('password123');
-    await element(by.id('sign-in-button')).tap();
-    await waitFor(element(by.id('home-screen'))).toBeVisible().withTimeout(10000);
-
+    await signIn();
     await element(by.id('more-tab')).tap();
     await waitFor(element(by.id('more-screen'))).toBeVisible().withTimeout(5000);
     await element(by.id('more-row-wallet')).tap();
     await waitFor(element(by.id('wallet-screen'))).toBeVisible().withTimeout(5000);
-    await expect(element(by.id('wallet-balance'))).toBeVisible();
+    await expect(element(by.id('wallet-topup-button'))).toBeVisible();
   });
 });

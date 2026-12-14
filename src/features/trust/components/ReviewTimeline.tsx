@@ -82,7 +82,13 @@ export function ReviewTimeline({ items, t }: { items: ReviewHistoryItem[]; t: (k
                   fontFamily: F,
                 }}
               >
-                {t('trustCenterExpanded.driverDocuments')}
+                {item.type === 'driver_documents'
+                  ? t('trustCenterExpanded.driverDocuments')
+                  : item.type === 'identity'
+                    ? t('trustCenterExpanded.email')
+                    : item.type === 'background_check'
+                      ? t('trustCenterExpanded.driverDocumentsTitle')
+                      : item.type}
               </div>
               {item.documentReference && (
                 <div style={{ color: 'var(--muted-foreground)', fontSize: TYPE.size.xs, fontFamily: F }}>

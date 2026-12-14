@@ -132,6 +132,7 @@ import {
 
 import {
   handleHealth,
+  handleInternalSecurityAlert,
 } from './_handlers/infrastructure.ts';
 
 import {
@@ -676,6 +677,12 @@ const ROUTES: RouteDescriptor[] = [
       const parts = path.split( '/' );
       return handleGetPaymentStatus( request, decodeURIComponent( parts[ 2 ] ) );
     },
+  },
+  {
+    id: 'internal-security-alert',
+    methods: [ 'POST' ],
+    test: ( path ) => path === '/internal/security-alert',
+    handle: ( request ) => handleInternalSecurityAlert( request ),
   },
   {
     // Registered first so `/events` is matched before the generic entity routes

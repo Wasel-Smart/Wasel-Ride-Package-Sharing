@@ -10,10 +10,18 @@
 #   All collaborators must re-clone after this runs.
 #
 # Usage:
-#   bash scripts/purge-git-history.sh
+#   bash scripts/purge-git-history.sh           # interactive
+#   bash scripts/purge-git-history.sh --yes     # non-interactive (CI)
 # =============================================================================
 
 set -euo pipefail
+
+NON_INTERACTIVE=false
+for arg in "$@"; do
+  if [ "$arg" = "--yes" ] || [ "$arg" = "-y" ]; then
+    NON_INTERACTIVE=true
+  fi
+done
 
 echo ""
 echo "=== Wasel git history purge ==="
@@ -26,10 +34,15 @@ echo "  1. Confirm all credentials have been rotated at their providers"
 echo "  2. Confirm you have a backup of the repo"
 echo "  3. Confirm all collaborators know they must re-clone after this"
 echo ""
-read -r -p "Type YES to continue: " confirm
-if [ "$confirm" != "YES" ]; then
-  echo "Aborted."
-  exit 1
+
+if [ "$NON_INTERACTIVE" = false ]; then
+  read -r -p "Type YES to continue: " confirm
+  if [ "$confirm" != "YES" ]; then
+    echo "Aborted."
+    exit 1
+  fi
+else
+  echo "Non-interactive mode (--yes): skipping confirmation prompt."
 fi
 
 # Check git-filter-repo is installed

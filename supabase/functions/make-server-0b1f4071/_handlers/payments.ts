@@ -3,6 +3,7 @@ import {
     authenticateRequest,
     enforcePermission,
     consumeRateLimit,
+    requireAal2Token,
     ALLOWED_PAYMENT_CURRENCIES,
     MAX_PAYMENT_AMOUNT_MINOR,
     MIN_PAYMENT_AMOUNT_MINOR,
@@ -203,6 +204,10 @@ export async function handlePaymentIntentCreate ( request: Request ): Promise<Re
 
   const auth = await authenticateRequest( request );
   if ( 'error' in auth ) {return auth.error;}
+
+  // Card payment creation is a money-movement operation — require AAL2.
+  const aalError = await requireAal2Token( request, auth.admin );
+  if ( aalError ) {return aalError;}
 
   const body = await request.json().catch( () => ( {} ) );
   const {

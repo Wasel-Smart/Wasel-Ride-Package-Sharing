@@ -32,7 +32,7 @@ const checks = [
   },
   {
     name: 'E2E tests',
-    path: 'tests/e2e/trust-center.spec.ts',
+    path: 'e2e/trust-center.spec.ts',
   },
 ];
 

@@ -41,10 +41,12 @@ export type UserRow = {
   role?: string | null;
   verification_level?: string | null;
   phone_verified_at?: string | null;
+  email_verified_at?: string | null;
+  profile_status?: string | null;
+  referral_code?: string | null;
+  updated_at?: string | null;
   avatar_url?: string | null;
   two_factor_enabled?: boolean | null;
-  two_factor_secret?: string | null;
-  two_factor_backup_codes?: string[] | null;
   rating_as_driver?: number | string | null;
   rating?: number | string | null;
   created_at?: string | null;

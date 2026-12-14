@@ -69,13 +69,15 @@ function toRole(value: unknown): WaselUserRole {
 
 export function deriveVerificationLevel(input: {
   phoneVerified?: boolean;
+  emailVerified?: boolean;
   role?: WaselUserRole;
   verified?: boolean;
 }): WaselVerificationLevel {
   // Driver role is an account capability, not identity clearance.
   // Level 3 is supplied by the trusted verification workflow only.
   if (input.verified) {return 'level_2';}
-  if (input.phoneVerified) {return 'level_1';}
+  if (input.phoneVerified && input.emailVerified) {return 'level_2';}
+  if (input.phoneVerified || input.emailVerified) {return 'level_1';}
   return 'level_0';
 }
 
@@ -97,7 +99,7 @@ export function createDemoUserProfile(input: DemoProfileInput): WaselUserProfile
   const phoneVerified = Boolean(input.phone);
   const emailVerified = Boolean(input.email);
   const verified = Boolean(input.verified);
-  const verificationLevel = deriveVerificationLevel({ phoneVerified, role, verified });
+  const verificationLevel = deriveVerificationLevel({ phoneVerified, emailVerified, role, verified });
   const rating = input.rating ?? 4.8;
   const trips = input.trips ?? 0;
 
@@ -144,7 +146,7 @@ export function mapBackendProfile(args: {
   const verified = Boolean(profile?.verified);
   const phoneVerified = Boolean(profile?.phone_verified ?? authUser.phone_confirmed_at ?? false);
   const emailVerified = Boolean(profile?.email_verified ?? authUser.email_confirmed_at ?? false);
-  const verificationLevel = resolveVerificationLevel(profile, phoneVerified, role, verified);
+  const verificationLevel = resolveVerificationLevel(profile, phoneVerified, emailVerified, role, verified);
 
   return {
     id: authUser.id,
@@ -178,6 +180,7 @@ function resolveTripCount(profile?: PartialProfileSource | null): number {
 function resolveVerificationLevel(
   profile: PartialProfileSource | null | undefined,
   phoneVerified: boolean,
+  emailVerified: boolean,
   role: WaselUserRole,
   verified: boolean,
 ): WaselVerificationLevel {
@@ -185,7 +188,7 @@ function resolveVerificationLevel(
   if (raw === 'level_0' || raw === 'level_1' || raw === 'level_2' || raw === 'level_3') {
     return raw;
   }
-  return deriveVerificationLevel({ phoneVerified, role, verified });
+  return deriveVerificationLevel({ phoneVerified, emailVerified, role, verified });
 }
 
 function resolveName(

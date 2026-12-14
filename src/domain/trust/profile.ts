@@ -29,7 +29,7 @@ export interface RuntimeTrustProfile {
   emailVerified: boolean;
   verificationLevel: VerificationLevel;
   trustScore: number;
-  walletStatus: 'active' | 'inactive';
+  walletStatus: 'active' | 'limited' | 'frozen' | 'closed' | 'unavailable';
   balance: number;
   trips: number;
   rating: number;
@@ -71,7 +71,7 @@ export function createDemoUserProfile(input: TrustProfileInput): RuntimeTrustPro
     emailVerified: input.emailVerified ?? Boolean(input.email),
     verificationLevel,
     trustScore: deriveTrustScore(profileInput),
-    walletStatus: 'active',
+    walletStatus: 'active' as const,
     balance: input.balance ?? 0,
     trips: input.trips ?? 0,
     rating: input.rating ?? 0,
@@ -115,7 +115,7 @@ export function mapBackendProfile(input: {
     emailVerified,
     verificationLevel,
     trustScore: deriveTrustScore({ verificationLevel, trips, rating }),
-    walletStatus: balance > 0 ? 'active' : 'inactive',
+    walletStatus: resolveWalletStatus(stringValue(profile.wallet_status)),
     balance,
     trips,
     rating,
@@ -128,6 +128,20 @@ function stringValue(value: unknown): string {
 
 function numberValue(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+function resolveWalletStatus(
+  status: string,
+): RuntimeTrustProfile['walletStatus'] {
+  if (
+    status === 'limited' ||
+    status === 'frozen' ||
+    status === 'closed' ||
+    status === 'unavailable'
+  ) {
+    return status;
+  }
+  return 'active';
 }
 
 function verificationLevelValue(value: unknown): VerificationLevel | undefined {

@@ -175,9 +175,40 @@ export function isRuntimeAdminEnabled(flag: string | null | undefined): boolean 
   return String(flag ?? '').trim().toLowerCase() === 'true';
 }
 
-export function buildPublicHealthPayload(service: string) {
+export interface PublicHealthPayload {
+  ok: boolean;
+  service: string;
+  checkedAt: string;
+  status: {
+    api: 'operational' | 'degraded' | 'down';
+    identity: 'operational' | 'degraded' | 'down';
+    rides: 'operational' | 'degraded' | 'down';
+    payments: 'operational' | 'degraded' | 'down';
+  };
+  broker: {
+    outboxPending: number | null;
+    deadLetterCount: number | null;
+  };
+}
+
+export function buildPublicHealthPayload(
+  service: string,
+  overrides?: Partial<PublicHealthPayload>,
+): PublicHealthPayload {
   return {
     ok: true,
     service,
+    checkedAt: new Date().toISOString(),
+    status: {
+      api: 'operational',
+      identity: 'operational',
+      rides: 'operational',
+      payments: 'operational',
+    },
+    broker: {
+      outboxPending: null,
+      deadLetterCount: null,
+    },
+    ...overrides,
   };
 }

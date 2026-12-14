@@ -76,8 +76,13 @@ COMMUNICATION_WORKER_SECRET=<64-char hex>
 COMMUNICATION_WEBHOOK_TOKEN=<64-char hex>
 RESEND_API_KEY=re_live_...
 TWILIO_ACCOUNT_SID=AC...
+TWILIO_API_KEY_SID=SK...
+TWILIO_API_KEY_SECRET=...
 TWILIO_AUTH_TOKEN=...
+TWILIO_VERIFY_SERVICE_SID=VA...
 TWILIO_MESSAGING_SERVICE_SID=MG...
+TWILIO_WEBHOOK_PUBLIC_URL=https://abkppuprydocccriuitk.supabase.co/functions/v1/webhooks/communications/webhooks/twilio
+PHONE_OTP_DEV_MODE=false
 CLIQ_API_KEY=...
 CLIQ_WEBHOOK_SECRET=...
 ```
@@ -90,8 +95,15 @@ STRIPE_WEBHOOK_SECRET
 RESEND_API_KEY
 RESEND_FROM_EMAIL=Wasel <notifications@wasel14.online>
 TWILIO_ACCOUNT_SID
+TWILIO_API_KEY_SID
+TWILIO_API_KEY_SECRET
 TWILIO_AUTH_TOKEN
+TWILIO_VERIFY_SERVICE_SID
 TWILIO_MESSAGING_SERVICE_SID
+TWILIO_SMS_FROM (only if no Messaging Service is configured)
+TWILIO_WHATSAPP_FROM (optional)
+TWILIO_WEBHOOK_PUBLIC_URL
+PHONE_OTP_DEV_MODE=false
 COMMUNICATION_WORKER_SECRET
 SUPABASE_SERVICE_ROLE_KEY
 CLIQ_API_KEY
@@ -110,7 +122,12 @@ CLIQ_WEBHOOK_SECRET
 
 ### Twilio
 - Status callback URL: `https://abkppuprydocccriuitk.supabase.co/functions/v1/webhooks/communications/webhooks/twilio`
-- Set `TWILIO_WEBHOOK_SIGNING_SECRET`; set `TWILIO_WEBHOOK_PUBLIC_URL` to this exact URL if a proxy rewrites it.
+- REST API calls use the Standard API Key SID/Secret pair; keep the Account Auth Token for `X-Twilio-Signature` validation.
+- `TWILIO_WEBHOOK_PUBLIC_URL` must equal the callback URL above.
+- `TWILIO_WEBHOOK_SIGNING_SECRET` is a deprecated compatibility alias only: if set, it must exactly equal `TWILIO_AUTH_TOKEN`. Do not generate a separate secret.
+- Keep `PHONE_OTP_DEV_MODE=false` in production.
+
+Before enabling production traffic, run `npm run verify:twilio` from the repository with the external secrets directory loaded. It must verify the Account, API Key, Verify Service, Messaging Service, fallback sender, callback URL, and production dev-mode flag without printing credential values.
 
 ### Resend
 - Webhook URL: `https://abkppuprydocccriuitk.supabase.co/functions/v1/webhooks/communications/webhooks/resend`

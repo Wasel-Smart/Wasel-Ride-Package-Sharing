@@ -1,696 +1,266 @@
-openapi: 3.0.3
-info:
-  title: Wasel Package Service API
-  version: 1.1.0
-  description: |
-    Package delivery management for Wasel platform.
-    Handles package creation, route-matched trip assignment, tracking,
-    6-digit handoff verification, cancellation, and atomic escrow settlement.
-  contact:
-    name: Wasel Platform Team
-    email: platform@wasel.jo
-servers:
-  - url: https://wasel14.online/functions/v1/package-service
-    description: Production
-  - url: https://wasel14-staging.supabase.co/functions/v1/package-service
-    description: Staging
-  - url: http://localhost:54321/functions/v1/package-service
-    description: Local development (Supabase CLI)
+/**
+ * MFA Enforcement
+ *
+ * Wraps Supabase AAL2 for all-user MFA enforcement.
+ * TOTP verification delegates to Supabase server-side MFA / edge runtime
+ * without any client-side TOTP stub.
+ */
 
-security:
-  - BearerAuth: []
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { logger } from './monitoring';
+import { sanitizeLogMessage } from './sanitization';
 
-components:
-  securitySchemes:
-    BearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
-      description: Supabase JWT access token
+export type MFAMethod = 'totp' | 'sms' | 'email' | 'webauthn';
+export type MFAEnforcement = 'optional' | 'all-users';
 
-  schemas:
-    Error:
-      type: object
-      properties:
-        error:
-          type: string
-          example: "Package not found"
-      required: [error]
+export interface MFAStatus {
+  enabled: boolean;
+  method: MFAMethod | null;
+  aal: 'aal1' | 'aal2' | null;
+}
 
-    Coordinates:
-      type: object
-      required: [lat, lng]
-      properties:
-        lat:
-          type: number
-          format: double
-          minimum: -90
-          maximum: 90
-        lng:
-          type: number
-          format: double
-          minimum: -180
-          maximum: 180
+let supabaseClient: SupabaseClient | null = null;
 
-    Package:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        package_id:
-          type: string
-          format: uuid
-        tracking_number:
-          type: string
-          pattern: "^WSL-PKG-[A-Z0-9]{8}$"
-          example: "WSL-PKG-A1B2C3D4"
-        qr_code:
-          type: string
-          pattern: "^WSL-PKG-[A-Z0-9]{8}$"
-        sender_id:
-          type: string
-          format: uuid
-        carrier_id:
-          type: string
-          format: uuid
-          nullable: true
-        trip_id:
-          type: string
-          format: uuid
-          nullable: true
-        receiver_name:
-          type: string
-        receiver_phone:
-          type: string
-        origin_name:
-          type: string
-        origin_location:
-          type: string
-          nullable: true
-        destination_name:
-          type: string
-        destination_location:
-          type: string
-          nullable: true
-        size:
-          type: string
-          enum: [small, medium, large, xlarge]
-        weight_kg:
-          type: number
-          format: decimal
-          minimum: 0
-        description:
-          type: string
-        declared_value:
-          type: number
-          format: decimal
-          minimum: 0
-        fragile:
-          type: boolean
-        delivery_fee:
-          type: number
-          format: decimal
-        fee_amount:
-          type: number
-          format: decimal
-        platform_fee:
-          type: number
-          format: decimal
-        driver_earning:
-          type: number
-          format: decimal
-        escrow_status:
-          type: string
-          enum: [pending, escrowed, released, refunded]
-        pickup_verified:
-          type: boolean
-        delivery_verified:
-          type: boolean
-        status:
-          type: string
-          enum: [posted, assigned, picked_up, in_transit, delivered, cancelled, disputed]
-        created_at:
-          type: string
-          format: date-time
-        pickup_verified_at:
-          type: string
-          format: date-time
-          nullable: true
-        delivery_verified_at:
-          type: string
-          format: date-time
-          nullable: true
-        delivered_at:
-          type: string
-          format: date-time
-          nullable: true
-      required: [id, package_id, tracking_number, sender_id, receiver_name, receiver_phone, origin_name, destination_name, size, weight_kg, description, declared_value, fragile, delivery_fee, status, created_at]
+function getSupabase(): SupabaseClient | null {
+  if (supabaseClient) {
+    return supabaseClient;
+  }
 
-    CreatePackageRequest:
-      type: object
-      required: [receiver_name, receiver_phone]
-      properties:
-        receiver_name:
-          type: string
-          minLength: 2
-          maxLength: 120
-        receiver_phone:
-          type: string
-          minLength: 7
-          maxLength: 20
-          example: "+962790000000"
-        origin_name:
-          type: string
-          minLength: 2
-          maxLength: 160
-        from:
-          type: string
-          minLength: 2
-          maxLength: 160
-        destination_name:
-          type: string
-          minLength: 2
-          maxLength: 160
-        to:
-          type: string
-          minLength: 2
-          maxLength: 160
-        origin_coords:
-          $ref: '#/components/schemas/Coordinates'
-        destination_coords:
-          $ref: '#/components/schemas/Coordinates'
-        size:
-          type: string
-          enum: [small, medium, large, xlarge]
-          default: medium
-        weight:
-          type: number
-          format: decimal
-          minimum: 0
-          maximum: 100
-          default: 0
-        description:
-          type: string
-          maxLength: 500
-          default: ""
-        declared_value:
-          type: number
-          format: decimal
-          minimum: 0
-          maximum: 10000
-          default: 0
-        fragile:
-          type: boolean
-          default: false
-        trip_id:
-          type: string
-          maxLength: 128
-        package_type:
-          type: string
-          enum: [delivery, return]
-          default: delivery
+  const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+  const key =
+    (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined) ??
+    (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined);
 
-    CreatePackageResponse:
-      type: object
-      required: [package, pickup_code, delivery_code]
-      properties:
-        package:
-          $ref: '#/components/schemas/Package'
-        pickup_code:
-          type: string
-          pattern: "^[0-9]{6}$"
-        delivery_code:
-          type: string
-          pattern: "^[0-9]{6}$"
-        pickup_verification_code:
-          type: string
-          pattern: "^[0-9]{6}$"
-        delivery_verification_code:
-          type: string
-          pattern: "^[0-9]{6}$"
+  if (!url || !key) {
+    return null;
+  }
 
-    VerifyCodeRequest:
-      type: object
-      required: [code]
-      properties:
-        code:
-          type: string
-          pattern: "^[0-9]{6}$"
-        photo:
-          type: string
-          maxLength: 1000
+  supabaseClient = createClient(url, key, {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+    },
+  });
 
-    AssignTripRequest:
-      type: object
-      required: [tripId]
-      properties:
-        tripId:
-          type: string
-          minLength: 1
-          maxLength: 128
+  return supabaseClient;
+}
 
-    DisputePackageRequest:
-      type: object
-      required: [reason]
-      properties:
-        reason:
-          type: string
-          minLength: 5
-          maxLength: 500
+/**
+ * Returns the current AAL level for the active session.
+ * Returns null if no session exists or on error.
+ */
+export async function getCurrentAAL(): Promise<'aal1' | 'aal2' | null> {
+  const sb = getSupabase();
+  if (!sb) {
+    return null;
+  }
 
-    PackageEventRequest:
-      type: object
-      required: [id, topic, payload]
-      properties:
-        id:
-          type: string
-          maxLength: 128
-        topic:
-          type: string
-          enum: [packages.created, packages.location-updated]
-        payload:
-          type: object
-          required: [packageId]
-          properties:
-            packageId:
-              type: string
-            location:
-              type: string
-              maxLength: 500
+  try {
+    const { data, error } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (error) {
+      throw error;
+    }
 
-    HealthResponse:
-      type: object
-      properties:
-        status:
-          type: string
-          enum: [ok]
-        service:
-          type: string
-          example: package-service
-        timestamp:
-          type: string
-          format: date-time
+    const level = data?.currentLevel;
+    if (level === 'aal2') {
+      return 'aal2';
+    }
+    if (level === 'aal1') {
+      return 'aal1';
+    }
+    return null;
+  } catch (err) {
+    logger.warning('MFA: AAL check failed', { error: sanitizeLogMessage(String(err)) });
+    return null;
+  }
+}
 
-  parameters:
-    PackageIdParam:
-      name: id
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
+/**
+ * Returns true if the current session satisfies AAL2.
+ * Fails closed: returns false on any error.
+ */
+export async function isAAL2Satisfied(): Promise<boolean> {
+  try {
+    const aal = await getCurrentAAL();
+    return aal === 'aal2';
+  } catch {
+    return false;
+  }
+}
 
-    UserIdParam:
-      name: userId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
+/**
+ * Returns true if the user has at least one verified MFA factor enrolled.
+ * Fails closed: returns false on any error.
+ */
+export async function isMFAEnrolled(): Promise<boolean> {
+  const sb = getSupabase();
+  if (!sb) {
+    return false;
+  }
 
-    TrackingIdParam:
-      name: trackingId
-      in: path
-      required: true
-      schema:
-        type: string
+  try {
+    const { data, error } = await sb.auth.mfa.listFactors();
+    if (error) {
+      throw error;
+    }
 
-  responses:
-    BadRequest:
-      description: Invalid request payload or parameters
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-    Unauthorized:
-      description: Missing or invalid bearer token
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-    Forbidden:
-      description: Not authorized to access this package
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-    NotFound:
-      description: Package not found
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-    Conflict:
-      description: Invalid package state transition
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-    RateLimited:
-      description: Rate limit exceeded
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-    InternalError:
-      description: Server error
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
+    const hasVerifiedTotp = (data?.totp ?? []).some((f) => f.status === 'verified');
+    const hasVerifiedPhone = (data?.phone ?? []).some((f) => f.status === 'verified');
+    return hasVerifiedTotp || hasVerifiedPhone;
+  } catch (err) {
+    logger.warning('MFA: factor list failed', { error: sanitizeLogMessage(String(err)) });
+    return false;
+  }
+}
 
-paths:
-  /packages:
-    post:
-      summary: Create a new package
-      operationId: createPackage
-      tags: [Packages]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreatePackageRequest'
-      responses:
-        '200':
-          description: Package created
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/CreatePackageResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-        '500':
-          $ref: '#/components/responses/InternalError'
+/**
+ * Returns the user's current MFA enrollment status, primary method, and active AAL.
+ * Fails closed on error.
+ */
+export async function getMFAStatus(): Promise<MFAStatus> {
+  const sb = getSupabase();
+  if (!sb) {
+    return { enabled: false, method: null, aal: null };
+  }
 
-  /packages/sender/{userId}:
-    get:
-      summary: List packages sent by user
-      operationId: listSenderPackages
-      tags: [Packages]
-      parameters:
-        - $ref: '#/components/parameters/UserIdParam'
-      responses:
-        '200':
-          description: List of sender packages
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Package'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '500':
-          $ref: '#/components/responses/InternalError'
+  try {
+    const [aal, factorsResult] = await Promise.all([
+      getCurrentAAL(),
+      sb.auth.mfa.listFactors(),
+    ]);
 
-  /packages/carrier/{userId}:
-    get:
-      summary: List packages assigned to carrier
-      operationId: listCarrierPackages
-      tags: [Packages]
-      parameters:
-        - $ref: '#/components/parameters/UserIdParam'
-      responses:
-        '200':
-          description: List of carrier packages
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Package'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '500':
-          $ref: '#/components/responses/InternalError'
+    if (factorsResult.error) {
+      throw factorsResult.error;
+    }
 
-  /packages/track/{trackingId}:
-    get:
-      summary: Lookup package by tracking number
-      operationId: trackPackage
-      tags: [Packages]
-      parameters:
-        - $ref: '#/components/parameters/TrackingIdParam'
-      responses:
-        '200':
-          description: Package details
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Package'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
+    const verifiedTotp = (factorsResult.data?.totp ?? []).find((f) => f.status === 'verified');
+    const verifiedPhone = (factorsResult.data?.phone ?? []).find((f) => f.status === 'verified');
 
-  /packages/{id}:
-    get:
-      summary: Get package details
-      operationId: getPackage
-      tags: [Packages]
-      parameters:
-        - $ref: '#/components/parameters/PackageIdParam'
-      responses:
-        '200':
-          description: Package details
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Package'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
+    let method: MFAMethod | null = null;
+    if (verifiedTotp) {
+      method = 'totp';
+    } else if (verifiedPhone) {
+      method = 'sms';
+    }
 
-  /packages/{id}/assign-to-trip:
-    post:
-      summary: Assign package to an open trip
-      operationId: assignPackageToTrip
-      tags: [Packages]
-      parameters:
-        - $ref: '#/components/parameters/PackageIdParam'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AssignTripRequest'
-      responses:
-        '200':
-          description: Package assigned
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Package'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '500':
-          $ref: '#/components/responses/InternalError'
+    const enabled = method !== null;
+    return { enabled, method, aal };
+  } catch (err) {
+    logger.warning('MFA: status check failed', { error: sanitizeLogMessage(String(err)) });
+    return { enabled: false, method: null, aal: null };
+  }
+}
 
-  /packages/{id}/cancel:
-    post:
-      summary: Cancel a package before pickup
-      operationId: cancelPackage
-      tags: [Packages]
-      parameters:
-        - $ref: '#/components/parameters/PackageIdParam'
-      responses:
-        '200':
-          description: Package cancelled
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '500':
-          $ref: '#/components/responses/InternalError'
+/**
+ * Challenges and verifies a 6-digit TOTP code via Supabase MFA.
+ * Never accepts arbitrary codes — delegates to Supabase's server-side TOTP.
+ * Returns false on any error (fail closed).
+ */
+export async function verifyTOTPChallenge(code: string): Promise<boolean> {
+  const sb = getSupabase();
+  if (!sb) {
+    return false;
+  }
 
-  /packages/{id}/dispute:
-    post:
-      summary: Open a dispute on a package
-      operationId: disputePackage
-      tags: [Packages]
-      parameters:
-        - $ref: '#/components/parameters/PackageIdParam'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/DisputePackageRequest'
-      responses:
-        '200':
-          description: Dispute opened
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Package'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '500':
-          $ref: '#/components/responses/InternalError'
+  const trimmedCode = code.trim();
+  if (!/^\d{6}$/.test(trimmedCode)) {
+    return false;
+  }
 
-  /packages/{id}/verify-pickup:
-    post:
-      summary: Verify parcel pickup with 6-digit code
-      operationId: verifyPackagePickup
-      tags: [Packages]
-      parameters:
-        - $ref: '#/components/parameters/PackageIdParam'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/VerifyCodeRequest'
-      responses:
-        '200':
-          description: Pickup verified
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '429':
-          $ref: '#/components/responses/RateLimited'
+  try {
+    const { data: factors, error: listErr } = await sb.auth.mfa.listFactors();
+    if (listErr) {
+      throw listErr;
+    }
 
-  /packages/{id}/verify-delivery:
-    post:
-      summary: Verify parcel delivery with 6-digit code and release escrow
-      operationId: verifyPackageDelivery
-      tags: [Packages]
-      parameters:
-        - $ref: '#/components/parameters/PackageIdParam'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/VerifyCodeRequest'
-      responses:
-        '200':
-          description: Delivery verified and settled
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '429':
-          $ref: '#/components/responses/RateLimited'
+    const totpFactor = (factors?.totp ?? []).find((f) => f.status === 'verified');
+    if (!totpFactor) {
+      return false;
+    }
 
-  /packages/{id}/deliver:
-    post:
-      summary: Confirm package delivery (legacy alias for verify-delivery)
-      operationId: deliverPackage
-      tags: [Packages]
-      deprecated: true
-      parameters:
-        - $ref: '#/components/parameters/PackageIdParam'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/VerifyCodeRequest'
-      responses:
-        '200':
-          description: Package delivered
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '429':
-          $ref: '#/components/responses/RateLimited'
+    const { data: challenge, error: challengeErr } = await sb.auth.mfa.challenge({
+      factorId: totpFactor.id,
+    });
+    if (challengeErr || !challenge?.id) {
+      throw challengeErr ?? new Error('Missing MFA challenge ID');
+    }
 
-  /events:
-    post:
-      summary: Outbox worker event sink
-      operationId: handlePackageEvent
-      tags: [Events]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PackageEventRequest'
-      responses:
-        '200':
-          description: Event processed
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '500':
-          $ref: '#/components/responses/InternalError'
+    const { error: verifyErr } = await sb.auth.mfa.verify({
+      factorId: totpFactor.id,
+      challengeId: challenge.id,
+      code: trimmedCode,
+    });
 
-  /health:
-    get:
-      summary: Health check
-      operationId: healthCheck
-      tags: [Health]
-      security: []
-      responses:
-        '200':
-          description: Service healthy
-          headers:
-            X-Api-Version:
-              schema:
-                type: string
-              example: v1
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HealthResponse'
+    if (verifyErr) {
+      logger.warning('MFA: TOTP verify failed', { error: sanitizeLogMessage(verifyErr.message) });
+      return false;
+    }
+
+    return true;
+  } catch (err) {
+    logger.warning('MFA: challenge/verify threw', { error: sanitizeLogMessage(String(err)) });
+    return false;
+  }
+}
+
+/**
+ * Checks whether MFA is required for a given operation.
+ * All payment, wallet, and account-sensitive operations require AAL2.
+ */
+export const MFA_REQUIRED_OPERATIONS = new Set<string>([
+  'wallet:withdraw',
+  'wallet:send',
+  'wallet:topup',
+  'wallet:pay',
+  'payment:create',
+  'payment:refund',
+  'account:password_change',
+  'account:email_change',
+  'account:delete',
+]);
+
+export function isMFARequiredForOperation(operation: string): boolean {
+  return MFA_REQUIRED_OPERATIONS.has(operation);
+}
+
+/**
+ * Evaluates whether the current session satisfies MFA enforcement for a given operation
+ * and enforcement policy ('optional' | 'all-users').
+ * Fails closed: returns false on error or unmet AAL2 requirement.
+ */
+export async function enforceMFAForOperation(
+  operation: string,
+  enforcement: MFAEnforcement = 'all-users',
+): Promise<{ allowed: boolean; reason?: 'mfa_not_enrolled' | 'aal2_required' | 'error' }> {
+  try {
+    const requiresMFA = enforcement === 'all-users' || isMFARequiredForOperation(operation);
+    if (!requiresMFA) {
+      return { allowed: true };
+    }
+
+    const status = await getMFAStatus();
+    if (!status.enabled) {
+      return { allowed: false, reason: 'mfa_not_enrolled' };
+    }
+
+    if (status.aal !== 'aal2') {
+      return { allowed: false, reason: 'aal2_required' };
+    }
+
+    return { allowed: true };
+  } catch (err) {
+    logger.warning('MFA: enforcement check threw', { error: sanitizeLogMessage(String(err)) });
+    return { allowed: false, reason: 'error' };
+  }
+}
+
+export default {
+  getCurrentAAL,
+  isAAL2Satisfied,
+  isMFAEnrolled,
+  getMFAStatus,
+  verifyTOTPChallenge,
+  isMFARequiredForOperation,
+  enforceMFAForOperation,
+  MFA_REQUIRED_OPERATIONS,
+};

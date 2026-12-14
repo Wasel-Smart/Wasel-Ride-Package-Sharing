@@ -53,10 +53,14 @@ export async function proxyLegacyPhoneRequest(
     const payload = await response.json().catch(() => ({}));
 
     if (!response.ok) return json(payload, response.status);
+    // Strip devCode before forwarding: it must never reach the client over the wire,
+    // even when PHONE_OTP_DEV_MODE is on. Read the code from edge function logs instead.
+    const safePayload = { ...(payload as Record<string, unknown>) };
+    delete safePayload.devCode;
     return json(
       isStart
-        ? { ...(payload as Record<string, unknown>), success: true, message: 'Verification code sent.' }
-        : { ...(payload as Record<string, unknown>), success: true, message: 'Phone number verified.' },
+        ? { ...safePayload, success: true, message: 'Verification code sent.' }
+        : { ...safePayload, success: true, message: 'Phone number verified.' },
       response.status,
     );
   } catch {

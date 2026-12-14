@@ -31,7 +31,7 @@ export interface WalletStandingStepMeta {
 
 export interface ReviewHistoryItem {
   id: string;
-  type: 'driver_documents';
+  type: 'driver_documents' | 'identity' | 'background_check' | string;
   status: 'pending' | 'approved' | 'rejected';
   submittedAt: string;
   reviewedAt: string | null;
@@ -181,9 +181,7 @@ function buildWalletStep(user: FallbackTrustUser): TrustCenterStatus['steps']['w
 function resolveWalletStatusValue(
   status: 'active' | 'limited' | 'frozen' | 'closed' | 'unavailable',
 ): 'active' | 'limited' | 'frozen' | 'closed' | 'unavailable' {
-  if (status === 'closed') {return 'closed';}
-  if (status === 'frozen') {return 'frozen';}
-  return 'unavailable';
+  return status;
 }
 
 function pickNextStepId(steps: TrustCenterStatus['steps']): TrustCenterStatus['nextStepId'] {

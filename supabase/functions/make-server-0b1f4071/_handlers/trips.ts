@@ -119,6 +119,26 @@ export async function handleTripRequest ( request: Request, path: string ) {
     if ( !isApprovedDriver( auth.canonicalUser, driver, Boolean( auth.authUser.email_confirmed_at ) ) ) {
       return json( { error: 'Driver approval is required before publishing rides' }, 403 );
     }
+
+    // ── Trust gate: wallet standing ──────────────────────────────────────────
+    // A frozen or closed wallet means the account is under review; a driver must
+    // not be able to publish trips and collect payments in that state.
+    const { data: driverWallet, error: driverWalletErr } = await auth.admin
+      .from( 'wallets' )
+      .select( 'wallet_status' )
+      .eq( 'user_id', auth.canonicalUser.id )
+      .maybeSingle();
+    if ( driverWalletErr ) {
+      console.error( '[trips] wallet status check failed', driverWalletErr.message );
+      return json( { error: 'Unable to verify account standing. Please try again.', code: 'wallet_check_failed' }, 503 );
+    }
+    const driverWalletStatus = String( driverWallet?.wallet_status ?? 'unavailable' ).toLowerCase();
+    if ( driverWalletStatus === 'frozen' ) {
+      return json( { error: 'Your wallet is frozen and must be reviewed before publishing rides.', code: 'wallet_frozen' }, 403 );
+    }
+    if ( driverWalletStatus === 'closed' ) {
+      return json( { error: 'Your wallet is closed. Restore it before publishing rides.', code: 'wallet_closed' }, 403 );
+    }
     const departureTime = new Date( `${ body.date }T${ body.time }:00` ).toISOString();
     const vehicleParts = String( body.carModel ?? '' ).trim().split( /\s+/ ).filter( Boolean );
     const [ vehicleMake = null, ...vehicleRest ] = vehicleParts;
@@ -208,6 +228,25 @@ export async function handleTripRequest ( request: Request, path: string ) {
     }
     if ( isOwner && ( !driver || !isApprovedDriver( auth.canonicalUser, driver, Boolean( auth.authUser.email_confirmed_at ) ) ) ) {
       return json( { error: 'Driver approval is required before publishing rides' }, 403 );
+    }
+    // ── Trust gate: wallet standing (publish / update path) ──────────────────
+    if ( isOwner && ( request.method === 'POST' || request.method === 'PUT' ) ) {
+      const { data: pubWallet, error: pubWalletErr } = await auth.admin
+        .from( 'wallets' )
+        .select( 'wallet_status' )
+        .eq( 'user_id', auth.canonicalUser.id )
+        .maybeSingle();
+      if ( pubWalletErr ) {
+        console.error( '[trips] wallet status check (publish) failed', pubWalletErr.message );
+        return json( { error: 'Unable to verify account standing. Please try again.', code: 'wallet_check_failed' }, 503 );
+      }
+      const pubWalletStatus = String( pubWallet?.wallet_status ?? 'unavailable' ).toLowerCase();
+      if ( pubWalletStatus === 'frozen' ) {
+        return json( { error: 'Your wallet is frozen and must be reviewed before publishing rides.', code: 'wallet_frozen' }, 403 );
+      }
+      if ( pubWalletStatus === 'closed' ) {
+        return json( { error: 'Your wallet is closed. Restore it before publishing rides.', code: 'wallet_closed' }, 403 );
+      }
     }
     if ( request.method === 'DELETE' ) {
       const { error } = await auth.admin
