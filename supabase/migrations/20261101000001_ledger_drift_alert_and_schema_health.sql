@@ -56,6 +56,10 @@ CREATE INDEX IF NOT EXISTS idx_wallet_drift_log_unresolved
   ON public.wallet_drift_log (detected_at DESC)
   WHERE resolved_at IS NULL;
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_wallet_drift_log_one_unresolved_per_user
+  ON public.wallet_drift_log (user_id)
+  WHERE resolved_at IS NULL;
+
 COMMENT ON TABLE public.wallet_drift_log IS
   'Records discrepancies between profiles.wallet_balance (cache) and the '
   'authoritative ledger sum from wallet_transactions. Populated by the '
@@ -131,7 +135,7 @@ BEGIN
     PERFORM cron.schedule(
       'reconcile-wallet-balances',
       '30 3 * * *',   -- 03:30 UTC daily, after the wallet trigger window
-      $$SELECT public.reconcile_wallet_balances(false)$$
+      $job$SELECT public.reconcile_wallet_balances(false)$job$
     );
   END IF;
 END $$;
@@ -235,7 +239,7 @@ BEGIN
     PERFORM cron.schedule(
       'enforce-retention-policies',
       '0 2 * * *',
-      $$SELECT public.enforce_retention_policies()$$
+      $job$SELECT public.enforce_retention_policies()$job$
     );
   END IF;
 END $$;
