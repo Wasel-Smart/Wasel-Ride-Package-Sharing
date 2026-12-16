@@ -42,10 +42,13 @@ jobs:
         run: npm install -g detox-cli
 
       - name: Generate iOS native project
-        run: npx expo prebuild --platform ios --clean
+        run: npx expo prebuild --platform ios --clean --no-install
 
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode_16.4.app
+
+      - name: Install CocoaPods
+        run: cd ios && pod install --repo-update
 
       - name: Build Detox iOS app
         run: detox build --configuration ios.sim.release
