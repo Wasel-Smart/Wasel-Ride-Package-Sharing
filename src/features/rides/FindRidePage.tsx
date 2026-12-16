@@ -48,11 +48,13 @@ export function FindRidePage() {
             <div className="wsl-row">
               <CheckCircle2 size={16} color={DS.green} />
               <span style={{ color: 'var(--foreground)', fontSize: '0.84rem', fontWeight: 700 }}>
-                {bookedRideIds.size} active booking{bookedRideIds.size > 1 ? 's' : ''} in progress
+                {ar
+                  ? `${bookedRideIds.size} ${bookedRideIds.size === 1 ? 'حجز نشط قيد التنفيذ' : 'حجوزات نشطة قيد التنفيذ'}`
+                  : `${bookedRideIds.size} active booking${bookedRideIds.size > 1 ? 's' : ''} in progress`}
               </span>
             </div>
             <WaselButton onClick={() => { void openMyTrips(); }} variant="outline" size="sm">
-              View in My Trips
+              {ar ? 'عرض رحلاتي' : 'View in My Trips'}
             </WaselButton>
           </div>
         )}
