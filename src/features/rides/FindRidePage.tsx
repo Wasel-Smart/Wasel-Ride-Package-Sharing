@@ -6,16 +6,13 @@
  */
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { Brain, CheckCircle2, Loader2, Network, Search, Sparkles, TrendingUp } from 'lucide-react';
-import { MapWrapper } from '../../components/MapWrapper';
-import { PageShell, Protected, SectionHead, midpoint } from '../../pages/waselServiceShared';
+import { CheckCircle2, Loader2, Search } from 'lucide-react';
+import { PageShell, Protected, SectionHead } from '../../pages/waselServiceShared';
 import { WaselButton, WaselInput, WaselSelect } from '../../components/wasel-ui';
 import { CITIES } from '../../pages/waselCoreRideData';
 import { getMovementPriceQuote } from '../../services/movementPricing';
-import { ServiceFlowPlaybook } from '../shared/ServiceFlowPlaybook';
 import { BookingStatusBanners } from './components/BookingStatusBanners';
 import { FindRideCard } from './components/FindRideCard';
-import { FindRidePackagePanel } from './components/FindRidePackagePanel';
 import { FindRideTripDetailModal } from './components/FindRideTripDetailModal';
 import { useFindRideController } from './hooks/useFindRideController';
 
@@ -23,9 +20,7 @@ export function FindRidePage() {
   const ctrl = useFindRideController();
   const {
     nav, ar, t, copy, DS,
-    tab, setTab,
     from, to, date, searched, setFrom, setTo, setDate, setSearched,
-    searchFromCoord, searchToCoord,
     inventoryLoading, inventoryError, setInventoryRefreshKey,
     results, sort, setSort,
     nearbyCorridors, recommendedRides, bookedRides,
@@ -36,8 +31,6 @@ export function FindRidePage() {
     recentSearches,
     savedReminders, recurringSuggestions, demandStats,
     getRouteReminderForCorridor, formatRouteReminderSchedule,
-    marketplaceNodes, pkg, setPkg,
-    statCards, intelligenceLines, corridorPlan,
     handleSearch, handleOpenRide, handleBook,
     handleDemandCapture, handleSaveReminder,
     getRideBookingStatus, openMyTrips, resolveSignalForRoute,
@@ -68,20 +61,7 @@ export function FindRidePage() {
           </div>
         )}
 
-        {/* Tab switcher */}
-        <div className="wsl-grid-2" style={{ marginBottom: '1.5rem' }}>
-          {(['ride', 'package'] as const).map((key, i) => (
-            <WaselButton
-              key={key}
-              onClick={() => { void setTab(key); }}
-              variant={tab === key ? 'primary' : 'outline'}
-            >
-              {[copy.tabRide, copy.tabPackage][i]}
-            </WaselButton>
-          ))}
-        </div>
-
-        {tab === 'ride' && (
+        <>
           <>
             {/* Search card */}
             <div className="wsl-card" style={{ marginBottom: '1.375rem' }}>
@@ -150,35 +130,8 @@ export function FindRidePage() {
                 </div>
               )}
 
-              {/* Route preview + map — only show once a city pair is selected */}
-              {from && to && (
-              <div className="wsl-card2" style={{ marginTop: '0.875rem' }}>
-                <div className="wsl-row-between" style={{ marginBottom: '0.625rem' }}>
-                  <div>
-                    <p className="wsl-caption" style={{ margin: '0 0 0.25rem' }}>{t.routePreview}</p>
-                    <p className="wsl-subtext" style={{ margin: 0 }}>
-                      {selectedSignal
-                        ? t.routeActivity(selectedSignal.liveSearches, selectedSignal.liveBookings, selectedSignal.activeDemandAlerts)
-                        : t.selectRouteSignals}
-                    </p>
-                  </div>
-                  {selectedSignal && (
-                    <span className="wsl-pill wsl-pill-green">
-                      {selectedSignal.forecastDemandScore}/100 {t.demandScore}
-                    </span>
-                  )}
-                </div>
-                <MapWrapper
-                  mode="static"
-                  center={midpoint(searchFromCoord, searchToCoord)}
-                  pickupLocation={searchFromCoord}
-                  dropoffLocation={searchToCoord}
-                  height={180}
-                  showMosques={false}
-                  showRadars={false}
-                />
-              </div>
-              )}
+  
+
             </div>
 
             <BookingStatusBanners
@@ -191,19 +144,6 @@ export function FindRidePage() {
               openMyTripsLabel={t.openMyTrips}
               keepBrowsingLabel={t.keepBrowsing}
             />
-
-            {/* Stat cards 2×2 — only shown once a search has been run */}
-            {searched && (
-            <div className="wsl-grid-2" style={{ marginTop: '0.875rem', marginBottom: '1.125rem' }}>
-              {statCards.map(card => (
-                <div key={card.label} className="wsl-card2">
-                  <div className="wsl-caption">{card.label}</div>
-                  <div className="wsl-value" style={{ color: card.tone }}>{card.value}</div>
-                  <div className="wsl-subtext">{card.sub}</div>
-                </div>
-              ))}
-            </div>
-            )}
 
             {/* Results header */}
             <div className="wsl-row-between" style={{ marginBottom: '1rem' }}>
@@ -338,250 +278,8 @@ export function FindRidePage() {
               </AnimatePresence>
             </div>
 
-            {/* Intelligence + Popular corridors + Marketplace nodes */}
-            <div className="wsl-two-col">
-              {/* Intelligence panel */}
-              <div className="wsl-panel">
-                <div className="wsl-row" style={{ marginBottom: '0.75rem' }}>
-                  <div className="wsl-icon-wrap wsl-icon-wrap-cyan">
-                    <Brain size={18} color={DS.cyan} />
-                  </div>
-                  <div>
-                    <div className="wsl-heading">{t.whyRouteFits}</div>
-                    <div className="wsl-micro">{t.demandSignalsFor(from, to)}</div>
-                  </div>
-                </div>
-                <div className="wsl-grid-auto">
-                  {intelligenceLines.map(line => (
-                    <div key={line} className="wsl-card2" style={{ fontSize: '0.82rem', lineHeight: 1.65, color: 'var(--foreground)' }}>
-                      {line}
-                    </div>
-                  ))}
-                </div>
-                <div className="wsl-row" style={{ marginTop: '0.75rem', flexWrap: 'wrap' }}>
-                  {(corridorPlan?.movementLayers ?? ['people', 'goods', 'services']).map(layer => (
-                    <span key={layer} className="wsl-pill wsl-pill-green">
-                      <Sparkles size={10} /> {layer}
-                    </span>
-                  ))}
-                </div>
-              </div>
 
-              <div className="wsl-col">
-                {/* Popular corridors */}
-                <div className="wsl-panel">
-                  <div className="wsl-row" style={{ marginBottom: '0.75rem' }}>
-                    <div className="wsl-icon-wrap wsl-icon-wrap-gold">
-                      <TrendingUp size={18} color={DS.gold} />
-                    </div>
-                    <div>
-                      <div className="wsl-heading">{t.popularRoutesHeading}</div>
-                      <div className="wsl-micro">{t.strongestDemandOutlook}</div>
-                    </div>
-                  </div>
-                  <div className="wsl-grid-auto">
-                    {featuredSignals.map(corridor => (
-                      <WaselButton
-                        key={corridor.id}
-                        onClick={() => { setFrom(corridor.from); setTo(corridor.to); setSearched(true); }}
-                        variant="outline"
-                        style={{ textAlign: 'left', padding: '0.75rem 0.875rem', height: 'auto', justifyContent: 'stretch' }}
-                      >
-                        <div className="wsl-row-between">
-                          <div>
-                            <div style={{ color: 'var(--foreground)', fontWeight: 700, fontSize: '0.84rem' }}>{corridor.label}</div>
-                            <div className="wsl-micro">
-                              {t.demandScore} {corridor.forecastDemandScore} | {t.formatCurrency(corridor.priceQuote.finalPriceJod)} | {corridor.routeOwnershipScore} {t.ownershipScore}
-                            </div>
-                          </div>
-                          <span className="wsl-pill wsl-pill-cyan">{corridor.pricePressure}</span>
-                        </div>
-                      </WaselButton>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Marketplace nodes */}
-                <div className="wsl-panel">
-                  <div className="wsl-row" style={{ marginBottom: '0.75rem' }}>
-                    <div className="wsl-icon-wrap wsl-icon-wrap-green">
-                      <Network size={18} color={DS.green} />
-                    </div>
-                    <div>
-                      <div className="wsl-heading">{t.ridesCarryPackages}</div>
-                      <div className="wsl-micro">{t.ridesAcceptParcels}</div>
-                    </div>
-                  </div>
-                  <div className="wsl-grid-auto">
-                    {marketplaceNodes.map(node => (
-                      <div key={node.id} className="wsl-card2">
-                        <div style={{ color: 'var(--foreground)', fontWeight: 700, fontSize: '0.82rem' }}>{node.title}</div>
-                        <div className="wsl-micro" style={{ lineHeight: 1.55 }}>{node.summary}</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Reminders */}
-            <div className="wsl-two-col">
-              {/* Suggested reminders */}
-              <div className="wsl-panel">
-                <div className="wsl-heading" style={{ marginBottom: '0.75rem' }}>{t.suggestedReminders}</div>
-                {recurringSuggestions.length > 0 ? (
-                  <div className="wsl-grid-auto">
-                    {recurringSuggestions.map(suggestion => {
-                      const alreadySaved = Boolean(getRouteReminderForCorridor(suggestion.corridorId));
-                      return (
-                        <div key={suggestion.corridorId} className="wsl-card2">
-                          <div className="wsl-row-between">
-                            <div>
-                              <div style={{ color: 'var(--foreground)', fontWeight: 700, fontSize: '0.84rem' }}>{suggestion.label}</div>
-                              <div className="wsl-micro">
-                                {suggestion.confidenceScore}/100 | {t.formatCurrency(suggestion.priceQuote.finalPriceJod)} | {t.weeklySignals(suggestion.weeklyFrequency)}
-                              </div>
-                            </div>
-                            <span className="wsl-pill wsl-pill-green">{suggestion.recommendedFrequency}</span>
-                          </div>
-                          <p className="wsl-subtext" style={{ marginTop: '0.5rem' }}>{suggestion.reason}</p>
-                          <div className="wsl-row" style={{ marginTop: '0.625rem', flexWrap: 'wrap' }}>
-                            <WaselButton
-                              onClick={() => { setFrom(suggestion.from); setTo(suggestion.to); setSearched(true); }}
-                              variant="outline" size="sm"
-                            >
-                              {t.searchRouteButton}
-                            </WaselButton>
-                            <WaselButton
-                              onClick={() => { void handleSaveReminder(suggestion.corridorId); }}
-                              variant={alreadySaved ? 'gold' : 'primary'} size="sm"
-                            >
-                              {alreadySaved ? t.reminderActive : t.saveReminder}
-                            </WaselButton>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <p className="wsl-subtext">{t.bookMoreForReminders}</p>
-                )}
-              </div>
-
-              {/* Saved reminders */}
-              <div className="wsl-panel">
-                <div className="wsl-heading" style={{ marginBottom: '0.75rem' }}>{t.savedReminders}</div>
-                {savedReminders.length > 0 ? (
-                  <div className="wsl-grid-auto">
-                    {savedReminders.slice(0, 4).map(reminder => (
-                      <div key={reminder.id} className="wsl-card-sm">
-                        <div style={{ color: 'var(--foreground)', fontWeight: 700, fontSize: '0.8rem' }}>{reminder.label}</div>
-                        <div className="wsl-micro">{formatRouteReminderSchedule(reminder)}</div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="wsl-subtext" style={{ lineHeight: 1.55 }}>{t.saveRouteForReminders}</p>
-                )}
-              </div>
-            </div>
-
-            {/* Best matches + Recent searches + Booked trips */}
-            <div className="wsl-two-col">
-              <div className="wsl-panel">
-                <div className="wsl-heading" style={{ marginBottom: '0.75rem' }}>{t.bestRideMatches}</div>
-                <div className="wsl-grid-auto">
-                  {recommendedRides.map(ride => {
-                    const rideSignal     = resolveSignalForRoute(ride.from, ride.to);
-                    const ridePriceQuote = getMovementPriceQuote({
-                      basePriceJod: ride.pricePerSeat,
-                      corridorId: rideSignal?.id,
-                      forecastDemandScore: rideSignal?.forecastDemandScore,
-                      membership: routeIntelligence.membership,
-                    });
-                    return (
-                      <WaselButton
-                        key={ride.id}
-                        onClick={() => { void handleOpenRide(ride); }}
-                        variant="outline"
-                        style={{ textAlign: 'left', padding: '0.75rem 0.875rem', height: 'auto', justifyContent: 'stretch' }}
-                      >
-                        <div className="wsl-row-between">
-                          <div>
-                            <div style={{ color: 'var(--foreground)', fontWeight: 700, fontSize: '0.84rem' }}>{ride.from} to {ride.to}</div>
-                            <div className="wsl-micro">
-                              {ride.time} | {ride.driver.name} | {rideSignal ? `${rideSignal.routeOwnershipScore}/100 ${t.ownershipScore}` : ride.car}
-                            </div>
-                          </div>
-                          <span className={`wsl-pill ${bookedRideIds.has(ride.id) ? 'wsl-pill-green' : 'wsl-pill-cyan'}`}>
-                            {bookedRideIds.has(ride.id) ? t.booked : t.formatCurrency(ridePriceQuote.finalPriceJod)}
-                          </span>
-                        </div>
-                      </WaselButton>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="wsl-col">
-                {[
-                  {
-                    title: t.recentSearches,
-                    items: recentSearches.map(label => ({
-                      key: `recent-${label}`,
-                      label,
-                    })),
-                    empty: t.searchHelp,
-                    clickable: true,
-                  },
-                  {
-                    title: t.bookedTrips,
-                    items: bookedRides.map(ride => ({
-                      key: `booked-${ride.id}`,
-                      label: `${ride.from} to ${ride.to} | ${ride.time} | ${ride.driver.name}`,
-                    })),
-                    empty: t.noTripsYet,
-                    clickable: false,
-                  },
-                ].map(card => (
-                  <div key={card.title} className="wsl-panel">
-                    <div className="wsl-heading" style={{ marginBottom: '0.75rem' }}>{card.title}</div>
-                    {card.items.length > 0 ? (
-                      <div className="wsl-grid-auto">
-                        {card.items.map(item => (
-                          <button
-                            key={item.key}
-                            type="button"
-                            className="wsl-clickable-row"
-                            onClick={() => {
-                              if (!card.clickable) { openMyTrips(); return; }
-                              const parts = item.label.split(' to ');
-                              if (parts[0]) {setFrom(parts[0]);}
-                              const toPart = parts[1]?.split(' on ')[0];
-                              if (toPart) {setTo(toPart);}
-                              setSearched(true);
-                            }}
-                          >
-                            <span>{item.label}</span>
-                            <Search size={12} color={DS.muted} />
-                          </button>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="wsl-subtext">{card.empty}</p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
           </>
-        )}
-
-        {tab === 'package' && (
-          <FindRidePackagePanel ar={ar} copy={copy} t={t} pkg={pkg} setPkg={setPkg} />
-        )}
-
-        <ServiceFlowPlaybook focusService={tab === 'ride' ? 'find-ride' : 'send-package'} />
 
         {/* Detail modal */}
         {ctrl.selected && (
