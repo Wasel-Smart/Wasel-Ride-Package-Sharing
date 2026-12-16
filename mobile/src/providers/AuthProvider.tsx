@@ -7,7 +7,7 @@ interface AuthContextType {
   loading: boolean;
   passwordRecovery: boolean;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string, fullName?: string, phone?: string) => Promise<void>;
+  signUp: (email: string, password: string, fullName?: string, phone?: string) => Promise<{ requiresEmailConfirmation: boolean }>;
   updateUser: (updates: { email?: string; password?: string; name?: string; data?: AuthMetadata }) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signInWithFacebook: () => Promise<void>;
@@ -44,11 +44,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const signUp = useCallback(async (email: string, password: string, fullName?: string, phone?: string) => {
-    const { error } = await authService.signUpWithEmail(email, password, {
+    const result = await authService.signUpWithEmail(email, password, {
       full_name: fullName,
-      phone_number: phone,
+      ...(phone ? { phone_number: phone } : {}),
     });
-    if (error) throw error;
+    if (result.error) throw result.error;
+    return { requiresEmailConfirmation: Boolean(result.requiresEmailConfirmation) };
   }, []);
 
   const updateUser = useCallback(async (updates: { email?: string; password?: string; name?: string; data?: AuthMetadata }) => {
