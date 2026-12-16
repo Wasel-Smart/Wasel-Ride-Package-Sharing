@@ -164,11 +164,12 @@ describe('MobileAuthService', () => {
     });
 
     it('normalizes the email and forwards metadata plus the redirect URL', async () => {
-      mockSupabaseAuth.signUp.mockResolvedValue({ error: null });
+      mockSupabaseAuth.signUp.mockResolvedValue({ data: { session: null, user: { identities: [{ identity_id: 'identity-1' }] } }, error: null });
 
       const result = await mobileAuth.signUpWithEmail('  A@B.com ', 'pw', { referralCode: 'X1' });
 
       expect(result.error).toBeUndefined();
+      expect(result.requiresEmailConfirmation).toBe(true);
       expect(mockSupabaseAuth.signUp).toHaveBeenCalledWith({
         email: 'a@b.com',
         password: 'pw',
