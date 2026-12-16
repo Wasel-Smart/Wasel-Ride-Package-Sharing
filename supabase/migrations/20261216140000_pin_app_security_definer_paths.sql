@@ -23,5 +23,11 @@ ALTER FUNCTION public.reset_rate_limit(text)
   SET search_path = pg_catalog;
 ALTER FUNCTION public.update_driver_rating_summary()
   SET search_path = pg_catalog;
+ALTER FUNCTION public.app_settle_booking_payment(uuid, text, text, boolean)
+  SET search_path = pg_catalog;
+ALTER FUNCTION public.app_refund_booking_on_cancel(uuid)
+  SET search_path = pg_catalog;
+ALTER FUNCTION public.app_complete_cash_booking(uuid, uuid)
+  SET search_path = pg_catalog;
 
 COMMIT;
