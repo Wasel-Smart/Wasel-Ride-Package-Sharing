@@ -171,9 +171,10 @@ export class RideLifecycleService {
     if (date && date < today) return [];
 
     let query = supabase
-      .from('v_trips_public')
+      .from('trips')
       .select('trip_id, origin_city, destination_city, departure_date, departure_time, available_seats, price_per_seat, driver_id, trip_status')
       .eq('trip_status', 'open')
+      .is('deleted_at', null)
       .gte('available_seats', Math.max(1, seats));
 
     if (date) {
