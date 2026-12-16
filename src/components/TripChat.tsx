@@ -150,6 +150,9 @@ export function TripChat({ tripId, onClose }: TripChatProps) {
       </div>
 
       <div className="p-4 border-t">
+        {sendError && (
+          <p className="text-xs text-destructive mb-2" role="alert">{sendError}</p>
+        )}
         <div className="flex gap-2">
           <input
             ref={inputRef}

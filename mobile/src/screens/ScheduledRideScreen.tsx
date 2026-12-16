@@ -1,12 +1,14 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   Alert,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import {
   InfoCard,
   PremiumPanel,
@@ -147,6 +149,8 @@ const ScheduledRideScreen = React.memo(function ScheduledRideScreen() {
   const [loading,   setLoading]   = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error,     setError]     = useState<string | null>(null);
+  const [showPicker, setShowPicker] = useState(false);
+  const [pickerDate, setPickerDate] = useState<Date>(new Date(Date.now() + 60 * 60 * 1000));
   const { isOnline } = useOffline();
 
   const quickTimes = useMemo(() => buildQuickTimes(), []);
