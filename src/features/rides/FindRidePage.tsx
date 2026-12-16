@@ -154,7 +154,7 @@ export function FindRidePage() {
               )}
               <WaselSelect
                 value={sort}
-                onChange={setSort}
+                onChange={(value) => setSort(value as typeof sort)}
                 options={[
                   { value: 'price', label: t.cheapest },
                   { value: 'time', label: t.earliest },
