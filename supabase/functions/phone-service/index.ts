@@ -1,4 +1,5 @@
 import { proxyLegacyPhoneRequest } from './compat.ts';
+import { log } from '../_shared/logger.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const APP_BASE_URL = (Deno.env.get('APP_BASE_URL') ?? 'https://wasel14.online').replace(/\/$/, '');
@@ -39,6 +40,7 @@ Deno.serve(async (request: Request) => {
   const headers = buildResponseHeaders(request);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
 
+  log.info('phone-service.request', { method: request.method, path: new URL(request.url).pathname });
   let response: Response;
   if (new URL(request.url).pathname.endsWith('/health')) {
     response = new Response(JSON.stringify({ status: 'ok', service: 'phone-service', timestamp: new Date().toISOString() }), {
