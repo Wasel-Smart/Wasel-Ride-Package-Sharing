@@ -45,7 +45,7 @@ ALTER TABLE public.demand_alerts
 ALTER TABLE public.demand_alerts
   ALTER COLUMN id SET DEFAULT gen_random_uuid();
 
-DO $
+DO $$
 BEGIN
   IF EXISTS (
     SELECT 1 FROM information_schema.columns
@@ -55,7 +55,7 @@ BEGIN
   ) THEN
     EXECUTE 'UPDATE public.demand_alerts SET id = alert_id WHERE id IS NULL';
   END IF;
-END $;
+END $$;
 
 UPDATE public.demand_alerts SET id = gen_random_uuid() WHERE id IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_demand_alerts_id_unique
