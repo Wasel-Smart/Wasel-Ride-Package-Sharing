@@ -1,10 +1,10 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 interface DemandAlertRow {
-  alert_id: string;
+  id: string;
   origin_city: string;
   destination_city: string;
-  seats_needed: number | null;
+  seats_or_slots: number | null;
   requested_date: string;
 }
 
@@ -35,8 +35,8 @@ Deno.serve(async (req) => {
 
   const { data: alerts, error: alertsError } = await admin
     .from('demand_alerts')
-    .select('alert_id, origin_city, destination_city, seats_needed, requested_date')
-    .eq('status', 'pending')
+    .select('id, origin_city, destination_city, seats_or_slots, requested_date')
+    .eq('status', 'active')
     .gte('requested_date', today)
     .limit(200);
 
@@ -57,7 +57,7 @@ Deno.serve(async (req) => {
       seats: 0,
     };
     current.alerts += 1;
-    current.seats += row.seats_needed ?? 1;
+    current.seats += row.seats_or_slots ?? 1;
     corridorCounts.set(key, current);
   }
 
