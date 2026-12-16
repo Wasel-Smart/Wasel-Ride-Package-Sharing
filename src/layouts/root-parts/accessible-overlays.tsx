@@ -267,7 +267,6 @@ export function MobileDrawer({
   user,
   onSignOut,
   ar,
-  isDriver = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -275,7 +274,6 @@ export function MobileDrawer({
   user: { name: string; email: string } | null;
   onSignOut: () => void;
   ar: boolean;
-  isDriver?: boolean;
 }) {
   const isAuthenticated = Boolean(user);
   const panelRef = useRef<HTMLDivElement>(null);
