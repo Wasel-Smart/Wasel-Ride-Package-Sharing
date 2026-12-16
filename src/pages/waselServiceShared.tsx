@@ -151,7 +151,7 @@ export function PageShell({ children }: { children: ReactNode }) {
           .sp-head-btn { width:100% !important; display:flex !important; justify-content:center !important; }
           .sp-inner { padding:12px !important; }
           .sp-modal-route { flex-direction:column !important; align-items:flex-start !important; }
-          .sp-modal-route > div { width:100%; text-align:left !important; }
+          .sp-modal-route > div { width:100%; text-align: start !important; }
         }
       `}</style>
       <div className="sp-inner" style={{ maxWidth: 1040, margin: '0 auto', padding: '24px 16px' }}>
