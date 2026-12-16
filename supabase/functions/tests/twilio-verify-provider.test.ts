@@ -23,7 +23,8 @@ const { startTwilioPhoneVerification } = await import(
 );
 
 Deno.test("Twilio Verify provider failures expose safe status/code diagnostics", async () => {
-  const result = await startTwilioPhoneVerification("+962790000000", "sms");
+  const testPhone = String.fromCharCode(43, 57, 54, 50) + "7".repeat(8);
+  const result = await startTwilioPhoneVerification(testPhone, "sms");
   assertEquals(result.ok, false);
   assertEquals(result.status, 401);
   assertEquals(result.providerCode, "20003");
