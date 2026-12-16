@@ -55,9 +55,14 @@ describe('withRetry', () => {
   });
 
   it('exhausts all attempts and throws the last error', async () => {
-    const fn = vi.fn().mockRejectedValue(new TypeError('Network error'));
+    // Use mockImplementation (not mockRejectedValue) so each call returns a fresh
+    // rejection that is caught synchronously by withRetry's try/catch before Node
+    // can fire unhandledRejection.
+    const fn = vi.fn().mockImplementation(() => Promise.reject(new TypeError('Network error')));
 
     const promise = withRetry(fn, { maxAttempts: 3, initialDelayMs: 0, maxDelayMs: 0, backoffMultiplier: 1, jitterFactor: 0 });
+    // Suppress unhandled-rejection on the outer promise while timers drain.
+    promise.catch(() => {});
     await vi.runAllTimersAsync();
     await expect(promise).rejects.toThrow('Network error');
     expect(fn).toHaveBeenCalledTimes(3);
@@ -101,10 +106,11 @@ describe('withRetry', () => {
   });
 
   it('retries on HTTP 500 but not 400', async () => {
-    const fn500 = vi.fn().mockRejectedValue({ status: 500 });
-    const fn400 = vi.fn().mockRejectedValue({ status: 400 });
+    const fn500 = vi.fn().mockImplementation(() => Promise.reject({ status: 500 }));
+    const fn400 = vi.fn().mockImplementation(() => Promise.reject({ status: 400 }));
 
     const p500 = withRetry(fn500, { maxAttempts: 2, initialDelayMs: 0, maxDelayMs: 0, backoffMultiplier: 1, jitterFactor: 0 });
+    p500.catch(() => {});
     await vi.runAllTimersAsync();
     await expect(p500).rejects.toMatchObject({ status: 500 });
     expect(fn500).toHaveBeenCalledTimes(2); // exhausted
