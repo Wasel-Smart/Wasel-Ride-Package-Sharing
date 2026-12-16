@@ -199,7 +199,7 @@ const LiveTrackingScreen = React.memo(function LiveTrackingScreen({ route }: { r
       <View style={styles.container}>
         <MapView
           style={StyleSheet.absoluteFill}
-          provider={PROVIDER_GOOGLE}
+          provider={process.env.EXPO_PUBLIC_GOOGLE_MAPS_KEY ? PROVIDER_GOOGLE : PROVIDER_DEFAULT}
           initialRegion={ride.driverLocation ? {
             latitude: ride.driverLocation.latitude,
             longitude: ride.driverLocation.longitude,
