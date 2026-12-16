@@ -229,11 +229,18 @@ async function startPhoneVerification ( request: Request ) {
         previousPhoneVerifiedAt,
       );
 
+      // Log only provider status/code. Do not log credentials, phone numbers,
+      // verification codes, or raw provider payloads.
+      console.error('[phone-verify] Twilio Verify start failed', {
+        status: verifyResult.status ?? null,
+        providerCode: verifyResult.providerCode ?? null,
+        retryable: verifyResult.retryable,
+      });
+
       return json(
         {
-          error:
-            verifyResult.error ??
-            'Phone verification could not be delivered. Check Twilio Verify configuration.',
+          error: 'Phone verification could not be delivered. Please try again.',
+          code: 'phone_verification_provider_error',
         },
         502,
       );
