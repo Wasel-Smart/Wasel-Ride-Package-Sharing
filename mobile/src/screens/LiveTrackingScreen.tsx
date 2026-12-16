@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+﻿import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useLanguage } from '../contexts/LanguageContext';
 import { Alert, Animated, Linking, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, PROVIDER_DEFAULT, PROVIDER_GOOGLE } from 'react-native-maps';
 import * as Location from 'expo-location';
@@ -64,6 +65,7 @@ const fetchLiveRide = async (rideId: string): Promise<LiveRideData | null> => {
 
 const LiveTrackingScreen = React.memo(function LiveTrackingScreen({ route }: { route: { params: { rideId: string } } }) {
   const { rideId } = route.params as { rideId: string };
+  const { t } = useLanguage();
   const [, setUserLocation] = useState<Location.LocationObject | null>(null);
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const [socketLoc, setSocketLoc] = useState<DriverLocation | null>(null);

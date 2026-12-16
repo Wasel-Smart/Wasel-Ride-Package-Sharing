@@ -42,8 +42,8 @@ export function TripChat({ tripId, onClose }: TripChatProps) {
     }, [tripId, user?.id]);
 
    const scrollToBottom = () => {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    };
+    messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth' });
+  };
 
   useEffect(() => {
     const run = async () => {
@@ -167,7 +167,7 @@ export function TripChat({ tripId, onClose }: TripChatProps) {
             className="flex-1 px-4 py-2 border rounded-lg focus:ring-2 focus:ring-[var(--wasel-cyan)] focus:border-transparent"
             disabled={sending}
           />
-          <Button onClick={() => { void handleSend(); }} disabled={!newMessage.trim() || sending} className="px-4">
+          <Button aria-label={tx('common.sendMessage')} onClick={() => { void handleSend(); }} disabled={!newMessage.trim() || sending} className="px-4">
             {sending ? <Loader2 className="animate-spin" size={20} /> : <Send size={20} />}
           </Button>
         </div>

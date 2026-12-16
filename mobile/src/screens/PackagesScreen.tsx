@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLanguage } from '../contexts/LanguageContext';
 import {
   ActivityIndicator,
   Alert,
@@ -45,6 +46,7 @@ interface PackageItem {
 
 const PackagesScreen = React.memo(function PackagesScreen() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const { isOnline, queueSize } = useOffline();
   const [tab, setTab] = useState<PackageTab>('send');
 

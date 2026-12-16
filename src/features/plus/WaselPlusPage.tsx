@@ -39,6 +39,7 @@ export default function WaselPlusPage() {
   const [savedReminders, setSavedReminders] = useState(() => getRouteReminders());
   const [retentionMessage, setRetentionMessage] = useState<string | null>(null);
   const [membershipMessage, setMembershipMessage] = useState<string | null>(null);
+  const [membershipApiError, setMembershipApiError] = useState(false);
   const [loading, setLoading] = useState(true);
   const canStartCheckout = getWalletCapabilities().subscription;
 
@@ -84,11 +85,16 @@ export default function WaselPlusPage() {
         console.warn('[WaselPlusPage] Failed to load membership from API, using localStorage fallback:', error);
         if (mounted) {
           const cached = getMovementMembershipSnapshot();
-          // Only fall back if cache has a real membership record; otherwise leave plusActive unknown
-          setMembership(cached?.membershipId
-            ? { ...cached, plusActive: cached.plusActive ?? false }
-            : { ...cached, plusActive: false, _apiError: true }
-          );
+          setMembership({
+            plusActive: cached.plusActive,
+            commuterPassRouteId: cached.commuterPassRouteId,
+            movementCredits: cached.movementCredits,
+            streakDays: cached.streakDays,
+            dailyRouteId: cached.dailyRouteId,
+            loyaltyTier: cached.loyaltyTier,
+            lastActivityDate: cached.lastActivityDate,
+          });
+          setMembershipApiError(true);
         }
       } finally {
         if (mounted) {setLoading(false);}
@@ -205,7 +211,7 @@ export default function WaselPlusPage() {
         />
 
         {/* API fallback warning */}
-        {(membership as (typeof membership & { _apiError?: boolean }))?._apiError && (
+        {membershipApiError && (
           <div style={{
             margin: '0 0 12px',
             padding: '10px 16px',

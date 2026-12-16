@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
 import { z } from 'https://esm.sh/zod@3.23.8';
-import { log } from '../_shared/logger.ts';
+import { log } from './_shared/logger.ts';
 import { calculatePackageCommission, calculatePackageDeliveryFee } from './_shared/package-pricing.ts';
 import { checkDbRateLimit } from './_shared/rate-limiter.ts';
 

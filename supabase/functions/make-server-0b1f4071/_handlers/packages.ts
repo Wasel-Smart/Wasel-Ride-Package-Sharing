@@ -12,6 +12,7 @@ import { hasPermission, resolveAccessRole } from '../_shared/rbac.ts';
 import { toNumber } from '../_shared/pricing.ts';
 import { calculatePackageCommission, calculatePackageDeliveryFee } from '../_shared/package-pricing.ts';
 import { canUpdatePackageStatus } from '../_shared/package-status-policy.ts';
+import { dispatchPushToUser } from '../_shared/expo-push.ts';
 
 
 /** Single-use 6-digit hand-off code. Rejection sampling avoids modulo bias. */
@@ -423,6 +424,23 @@ export async function handlePackageRequest ( request: Request, path: string ) {
       event_status: newStatus,
       notes: JSON.stringify( { actor } ),
     } );
+    // Notify sender of delivery progress (carrier and staff only change status)
+    if ( isCarrier || isStaff ) {
+      const statusLabels: Record<string, string> = {
+        in_transit: 'الطرد في الطريق إليك',
+        delivered: 'تم تسليم طردك',
+        cancelled: 'تم إلغاء الطرد',
+        returned: 'تم إرجاع الطرد',
+      };
+      const label = statusLabels[ newStatus ];
+      if ( label && pkg.sender_id ) {
+        await dispatchPushToUser( auth.admin as never, pkg.sender_id, {
+          title: 'تحديث حالة الطرد',
+          body: label,
+          data: { type: 'package_status', packageId: packageRoute.id, status: newStatus },
+        } );
+      }
+    }
     return json( mapPackageRow( data ) );
   }
 

@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
-import { log } from '../_shared/logger.ts';
+import { log } from './_shared/logger.ts';
 const ADDITIONAL_ALLOWED_ORIGINS = Deno.env.get('ALLOWED_ORIGINS') ?? '';
 const ALLOW_LOCAL_ORIGINS = Deno.env.get('ALLOW_LOCAL_ORIGINS') === 'true';
 const DRIVER_DOCUMENT_TIMEOUT_HOURS = 72;

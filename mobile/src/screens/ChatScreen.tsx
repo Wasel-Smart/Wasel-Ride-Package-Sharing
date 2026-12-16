@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+﻿import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useLanguage } from '../contexts/LanguageContext';
 import {
   FlatList,
   KeyboardAvoidingView,
@@ -65,6 +66,7 @@ function formatTime(iso: string) {
 
 const ChatScreen = React.memo(function ChatScreen({ route }: ChatScreenProps) {
   const { user, loading: authLoading } = useAuth();
+  const { t } = useLanguage();
   const [messages, setMessages] = useState<TripMessage[]>([]);
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(true);

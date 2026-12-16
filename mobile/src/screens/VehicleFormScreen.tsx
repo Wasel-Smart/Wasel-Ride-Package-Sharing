@@ -7,6 +7,7 @@ import { apiClient } from '../lib/api';
 import { colors, spacing } from '../theme';
 import { useAuth } from '../providers/AuthProvider';
 import type { RootStackParamList } from '../navigation/types';
+import { useLanguage } from '../contexts/LanguageContext';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList, 'VehicleForm'>;
 
@@ -14,6 +15,7 @@ export default function VehicleFormScreen() {
   const navigation = useNavigation<NavProp>();
   const route = useRoute();
   const { user } = useAuth();
+  const { t } = useLanguage();
   const { vehicleId } = (route.params ?? {}) as RootStackParamList['VehicleForm'];
 
   const isEdit = Boolean(vehicleId);

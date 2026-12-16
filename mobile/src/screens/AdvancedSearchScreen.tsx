@@ -1,4 +1,5 @@
-import React, { useCallback, useMemo, useState } from 'react';
+﻿import React, { useCallback, useMemo, useState } from 'react';
+import { useLanguage } from '../contexts/LanguageContext';
 import { Alert, FlatList, ScrollView, StyleSheet, TextInput, View, Pressable, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -47,6 +48,7 @@ const SORT_LABELS: Record<SortOption, string> = {
 
 const AdvancedSearchScreen = React.memo(function AdvancedSearchScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const { t } = useLanguage();
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [date, setDate] = useState(new Date());
