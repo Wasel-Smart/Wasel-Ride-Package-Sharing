@@ -68,7 +68,8 @@ BEGIN
   END IF;
 
   IF position('wallet_post_transaction' in v_definition) = 0
-     OR position('wallet_reward_claims' in v_definition) = 0 THEN
+     OR position('wallet_reward_claims' in v_definition) = 0
+     OR position('alreadyClaimed' in v_definition) = 0 THEN
     RAISE EXCEPTION 'wallet reward RPC must own both the claim insert and wallet ledger posting';
   END IF;
 
