@@ -12,6 +12,7 @@ import {
 } from '../components/MobilePrimitives';
 import { useOffline } from '../hooks/useOffline';
 import { apiClient } from '../lib/api';
+import { useLanguage } from '../contexts/LanguageContext';
 import { colors, radii, shadows, spacing, typography } from '../theme';
 
 interface NetworkCorridor {
@@ -85,6 +86,7 @@ function CorridorCard({ corridor }: { corridor: NetworkCorridor }) {
 }
 
 const NetworksScreen = React.memo(function NetworksScreen() {
+  const { t } = useLanguage();
   const { isOnline } = useOffline();
   const [corridors, setCorridors] = useState<NetworkCorridor[]>([]);
   const [loading, setLoading] = useState(false);
@@ -152,7 +154,7 @@ const NetworksScreen = React.memo(function NetworksScreen() {
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.topRow}>
           <StatusPill
-            label={isOnline ? 'شبكة مباشرة' : 'آمن بدون إنترنت'}
+            label={isOnline ? t('networksScreen.liveLabel') : t('networksScreen.offlineLabel')}
             tone={isOnline ? colors.green : colors.amber}
             icon={isOnline ? 'cloud-done' : 'cloud-offline'}
           />
@@ -161,22 +163,22 @@ const NetworksScreen = React.memo(function NetworksScreen() {
 
         <PremiumPanel tone="dark" testID="networks-command-center">
           <SectionHeader
-            eyebrow="شبكات واصل"
-            title="خريطة شبكة الخطوط"
-            body="استعرض شبكات المشاوير المشتركة وخطوط الشركاء ومجموعات المشغلين الموثقين."
+            eyebrow={t('networksScreen.eyebrow')}
+            title={t('networksScreen.title')}
+            body={t('networksScreen.body')}
             tone="dark"
           />
           <View style={styles.summaryMetrics}>
-            <MetricTile label="مشاوير نشطة" value={String(totalRides)} tone={colors.teal} />
-            <MetricTile label="طرود" value={String(totalPackages)} tone={colors.blue} />
-            <MetricTile label="طلب عالي" value={String(highDemand)} tone={colors.green} />
+            <MetricTile label={t('networksScreen.activeRides')} value={String(totalRides)} tone={colors.teal} />
+            <MetricTile label={t('networksScreen.activePackages')} value={String(totalPackages)} tone={colors.blue} />
+            <MetricTile label={t('networksScreen.highDemand')} value={String(highDemand)} tone={colors.green} />
           </View>
         </PremiumPanel>
 
         {loading && (
           <StateNotice
             icon="cloud-download"
-            title="جاري تحميل الشبكات..."
+            title={t('networksScreen.loadingTitle')}
             tone={colors.teal}
             testID="networks-loading"
           />
@@ -185,7 +187,7 @@ const NetworksScreen = React.memo(function NetworksScreen() {
         {fetchError && !loading && (
           <StateNotice
             icon="warning"
-            title="تعذّر تحميل الشبكات"
+            title={t('networksScreen.errorTitle')}
             body={fetchError}
             tone={colors.amber}
             testID="networks-error"
@@ -195,8 +197,8 @@ const NetworksScreen = React.memo(function NetworksScreen() {
         {!loading && !fetchError && corridors.length === 0 && (
           <StateNotice
             icon="git-network"
-            title="لا توجد شبكات مباشرة"
-            body="سيتم تحميل بيانات الشبكة حالما تتوفر."
+            title={t('networksScreen.emptyTitle')}
+            body={t('networksScreen.emptyBody')}
             tone={colors.muted}
             testID="networks-empty"
           />
@@ -212,10 +214,10 @@ const NetworksScreen = React.memo(function NetworksScreen() {
             onPress={() => void loadCorridors()}
             accessible
             accessibilityRole="button"
-            accessibilityLabel="تحديث الشبكات"
+            accessibilityLabel={t('networksScreen.refresh')}
           >
             <Ionicons name="refresh" size={16} color={colors.teal} />
-            <Text style={styles.refreshText}>تحديث</Text>
+            <Text style={styles.refreshText}>{t('networksScreen.refresh')}</Text>
           </Pressable>
         )}
       </ScrollView>

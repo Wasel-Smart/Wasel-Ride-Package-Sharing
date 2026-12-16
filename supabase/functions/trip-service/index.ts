@@ -1,4 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
+import { log } from './_shared/logger.ts';
+import { parseOrReject, TripSearchSchema, TripPriceSchema, TripCreateSchema, TripUpdateSchema, TripSearch, TripPrice, TripCreate, TripUpdate } from './_shared/validation.ts';
 
 const SUPABASE_URL = Deno.env.get( 'SUPABASE_URL' ) ?? '';
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get( 'SUPABASE_SERVICE_ROLE_KEY' ) ?? '';
@@ -226,6 +228,10 @@ async function handleTripRequest ( request: Request, path: string ) {
   const url = new URL( request.url );
 
   if ( request.method === 'GET' && path === '/trips/search' ) {
+    const params = Object.fromEntries( url.searchParams.entries() );
+    const validated = parseOrReject<TripSearch>( TripSearchSchema, { ...params, seats: params.seats ? Number( params.seats ) : undefined } );
+    if ( validated instanceof Response ) { log.warn( 'trip.search.validation', { params } ); return validated; }
+    log.info( 'trip.search', { from: validated.from, to: validated.to, date: validated.date, seats: validated.seats } );
     let query = admin.from( 'trips' ).select( 'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' ).is( 'deleted_at', null );
     const from = url.searchParams.get( 'from' );
     const to = url.searchParams.get( 'to' );
@@ -246,8 +252,10 @@ async function handleTripRequest ( request: Request, path: string ) {
 
   if ( request.method === 'POST' && path === '/trips/calculate-price' ) {
     const body = await request.json().catch( () => ( {} ) );
-    const type = body.type === 'package' ? 'package' : 'passenger';
-    return json( calculateDirectPrice( type, body.weight, body.distance_km, body.base_price ) );
+    const validated = parseOrReject<TripPrice>( TripPriceSchema, body );
+    if ( validated instanceof Response ) { log.warn( 'trip.price.validation', { body } ); return validated; }
+    const type = validated.type === 'package' ? 'package' : 'passenger';
+    return json( calculateDirectPrice( type, validated.weight, validated.distance_km, validated.base_price ) );
   }
 
   const tripRoute = parseEntityRoute( path, 'trips' );
@@ -273,24 +281,29 @@ async function handleTripRequest ( request: Request, path: string ) {
     const auth = await authenticateRequest( request );
     if ( 'error' in auth ) {return auth.error;}
     const body = await request.json().catch( () => ( {} ) );
+    const validated = parseOrReject<TripCreate>( TripCreateSchema, body );
+    if ( validated instanceof Response ) { log.warn( 'trip.create.validation', { userId: auth.canonicalUser.id } ); return validated; }
+    log.info( 'trip.create', { userId: auth.canonicalUser.id, from: validated.from, to: validated.to } );
     const driver = await ensureDriverForUser( auth.admin, auth.canonicalUser );
     if ( !isApprovedDriver( auth.canonicalUser, driver, Boolean( auth.authUser.email_confirmed_at ) ) ) {
+      log.warn( 'trip.create.unauthorized', { userId: auth.canonicalUser.id } );
       return json( { error: 'Driver approval is required before publishing rides' }, 403 );
     }
-    const departureTime = new Date( `${ body.date }T${ body.time }:00` ).toISOString();
-    const vehicleParts = String( body.carModel ?? '' ).trim().split( /\s+/ ).filter( Boolean );
+    const departureTime = new Date( `${ validated.date }T${ validated.time }:00` ).toISOString();
+    const vehicleParts = String( validated.carModel ?? '' ).trim().split( /\s+/ ).filter( Boolean );
     const [ vehicleMake = null, ...vehicleRest ] = vehicleParts;
     const { data, error } = await auth.admin.from( 'trips' ).insert( {
-      driver_id: driver.driver_id, origin_city: body.from, destination_city: body.to,
-      departure_time: departureTime, departure_date: body.date,
-      available_seats: toNumber( body.seats, 1 ), price_per_seat: toNumber( body.price, 0 ),
-      trip_status: 'open', allow_packages: Boolean( body.acceptsPackages ),
-      package_capacity: body.packageCapacity === 'large' ? 3 : body.packageCapacity === 'medium' ? 2 : body.packageCapacity === 'small' ? 1 : 0,
-      package_slots_remaining: body.packageCapacity === 'large' ? 3 : body.packageCapacity === 'medium' ? 2 : body.packageCapacity === 'small' ? 1 : 0,
-      vehicle_make: vehicleMake, vehicle_model: vehicleRest.length > 0 ? vehicleRest.join( ' ' ) : body.carModel ?? null,
-      notes: body.note ?? null,
+      driver_id: driver.driver_id, origin_city: validated.from, destination_city: validated.to,
+      departure_time: departureTime, departure_date: validated.date,
+      available_seats: validated.seats, price_per_seat: validated.price,
+      trip_status: 'open', allow_packages: Boolean( validated.acceptsPackages ),
+      package_capacity: validated.packageCapacity === 'large' ? 3 : validated.packageCapacity === 'medium' ? 2 : validated.packageCapacity === 'small' ? 1 : 0,
+      package_slots_remaining: validated.packageCapacity === 'large' ? 3 : validated.packageCapacity === 'medium' ? 2 : validated.packageCapacity === 'small' ? 1 : 0,
+      vehicle_make: vehicleMake, vehicle_model: vehicleRest.length > 0 ? vehicleRest.join( ' ' ) : validated.carModel ?? null,
+      notes: validated.note ?? null,
     } ).select( '*' ).single();
-    if ( error ) {return json( { error: 'Internal server error' }, 500 );}
+    if ( error ) { log.error( 'trip.create.db', { userId: auth.canonicalUser.id, error: error.message } ); return json( { error: 'Internal server error' }, 500 );}
+    log.info( 'trip.create.ok', { userId: auth.canonicalUser.id, tripId: data.trip_id } );
     return json( mapTripRow( data, await ( async () => {
       const p = await fetchDriverProfiles( auth.admin, [ String( data.driver_id ?? '' ) ] );
       return p[ String( data.driver_id ?? '' ) ];
@@ -303,23 +316,28 @@ async function handleTripRequest ( request: Request, path: string ) {
     const ownership = await authorizeTripOwner( auth, tripRoute.id );
     if ( 'error' in ownership ) {return ownership.error;}
     if ( request.method === 'DELETE' ) {
+      log.info( 'trip.delete', { userId: auth.canonicalUser.id, tripId: tripRoute.id } );
       const { error } = await auth.admin.from( 'trips' ).update( { trip_status: 'cancelled', deleted_at: new Date().toISOString() } ).eq( 'trip_id', tripRoute.id ).eq( 'driver_id', ownership.driver.driver_id );
       return error ? json( { error: 'Internal server error' }, 500 ) : json( { success: true } );
     }
     if ( request.method === 'POST' ) {
+      log.info( 'trip.publish', { userId: auth.canonicalUser.id, tripId: tripRoute.id } );
       const { error } = await auth.admin.from( 'trips' ).update( { trip_status: 'open' } ).eq( 'trip_id', tripRoute.id ).eq( 'driver_id', ownership.driver.driver_id );
       return error ? json( { error: 'Internal server error' }, 500 ) : json( { success: true } );
     }
     const body = await request.json().catch( () => ( {} ) );
+    const validated = parseOrReject<TripUpdate>( TripUpdateSchema, body );
+    if ( validated instanceof Response ) { log.warn( 'trip.update.validation', { userId: auth.canonicalUser.id, tripId: tripRoute.id } ); return validated; }
+    log.info( 'trip.update', { userId: auth.canonicalUser.id, tripId: tripRoute.id } );
     const patch: Record<string, unknown> = {};
-    if ( body.from ) {patch.origin_city = body.from;}
-    if ( body.to ) {patch.destination_city = body.to;}
-    if ( body.date || body.time ) {patch.departure_time = new Date( `${ body.date ?? new Date().toISOString().slice( 0, 10 ) }T${ body.time ?? '08:00' }:00` ).toISOString();}
-    if ( body.date ) {patch.departure_date = body.date;}
-    if ( typeof body.seats === 'number' ) {patch.available_seats = body.seats;}
-    if ( typeof body.price === 'number' ) {patch.price_per_seat = body.price;}
-    if ( typeof body.status === 'string' ) {patch.trip_status = body.status === 'active' ? 'open' : body.status;}
-    if ( typeof body.note === 'string' ) {patch.notes = body.note;}
+    if ( validated.from ) {patch.origin_city = validated.from;}
+    if ( validated.to ) {patch.destination_city = validated.to;}
+    if ( validated.date || validated.time ) {patch.departure_time = new Date( `${ validated.date ?? new Date().toISOString().slice( 0, 10 ) }T${ validated.time ?? '08:00' }:00` ).toISOString();}
+    if ( validated.date ) {patch.departure_date = validated.date;}
+    if ( typeof validated.seats === 'number' ) {patch.available_seats = validated.seats;}
+    if ( typeof validated.price === 'number' ) {patch.price_per_seat = validated.price;}
+    if ( typeof validated.status === 'string' ) {patch.trip_status = validated.status === 'active' ? 'open' : validated.status;}
+    if ( typeof validated.note === 'string' ) {patch.notes = validated.note;}
     const { data, error } = await auth.admin.from( 'trips' ).update( patch ).eq( 'trip_id', tripRoute.id ).eq( 'driver_id', ownership.driver.driver_id ).select( '*' ).single();
     if ( error ) {return json( { error: 'Internal server error' }, 500 );}
     const profiles = await fetchDriverProfiles( auth.admin, [ String( data.driver_id ?? '' ) ] );

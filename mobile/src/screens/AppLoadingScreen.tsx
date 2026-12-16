@@ -3,9 +3,11 @@ import { ActivityIndicator, Animated, Easing, StyleSheet, Text, View } from 'rea
 import { StatusBar } from 'expo-status-bar';
 
 import { BrandMark } from '../components/BrandMark';
+import { useLanguage } from '../contexts/LanguageContext';
 import { colors, motion, spacing, typography } from '../theme';
 
 const AppLoadingScreen = React.memo(function AppLoadingScreen() {
+  const { t } = useLanguage();
   const opacity = useRef(new Animated.Value(0)).current;
   const rise = useRef(new Animated.Value(12)).current;
 
@@ -28,7 +30,7 @@ const AppLoadingScreen = React.memo(function AppLoadingScreen() {
 
   return (
     <View
-      accessibilityLabel="جاري تجهيز تطبيق واصل"
+      accessibilityLabel={t('appLoading.accessibilityLabel')}
       accessibilityLiveRegion="polite"
       style={styles.container}
       testID="app-loading-screen"
@@ -36,8 +38,8 @@ const AppLoadingScreen = React.memo(function AppLoadingScreen() {
       <StatusBar style="light" />
       <Animated.View style={[styles.center, { opacity, transform: [{ translateY: rise }] }]}>
         <BrandMark size={96} />
-        <Text style={styles.title}>واصل</Text>
-        <Text style={styles.subtitle}>نجهّز رحلتك بأمان</Text>
+        <Text style={styles.title}>{t('appLoading.title')}</Text>
+        <Text style={styles.subtitle}>{t('appLoading.subtitle')}</Text>
       </Animated.View>
       <ActivityIndicator color={colors.primary} size="small" style={styles.loader} />
     </View>
