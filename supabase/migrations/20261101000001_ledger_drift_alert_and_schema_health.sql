@@ -235,7 +235,7 @@ BEGIN
     PERFORM cron.schedule(
       'enforce-retention-policies',
       '0 2 * * *',
-      $$SELECT public.enforce_retention_policies()$$
+      'SELECT public.enforce_retention_policies();'
     );
   END IF;
 END $$;
