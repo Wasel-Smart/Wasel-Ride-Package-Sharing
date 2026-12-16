@@ -87,11 +87,7 @@ describe('validateProfileField', () => {
   it('returns failure with an error message on invalid input', () => {
     const result = validateProfileField(profileValidationSchemas.name, 'X');
     expect(result.success).toBe(false);
-<<<<<<< HEAD
     if (!result.success) { expect(result.error).toBeTruthy(); }
-=======
-    if (!result.success) expect(result.error).toBeTruthy();
->>>>>>> master/master
   });
 });
 

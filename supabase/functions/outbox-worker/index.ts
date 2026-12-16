@@ -132,9 +132,9 @@ async function drainOutbox (): Promise<{ processed: number; succeeded: number; f
       // RPC atomically marks the event failed and records the DLQ entry.
       const { error: failError } = await admin.rpc( 'outbox_record_failure', {
         p_id: event.id,
-        p_claim_token: event.claim_token,
         p_max_attempts: 1,
         p_error: `no_worker_registered:${ event.topic }`,
+        p_claim_token: event.claim_token,
       } );
       if ( failError ) {throw new Error( `outbox unroutable-event transition failed for ${ event.id }: ${ failError.message }` );}
       console.error( JSON.stringify( {
@@ -164,9 +164,9 @@ async function drainOutbox (): Promise<{ processed: number; succeeded: number; f
       // logic is consistent regardless of which worker instance handles the row.
       const { error: failError } = await admin.rpc( 'outbox_record_failure', {
         p_id:           event.id,
-        p_claim_token:  event.claim_token,
         p_max_attempts: MAX_ATTEMPTS,
         p_error:        result.reason ?? null,
+        p_claim_token:  event.claim_token,
       } );
 
       if ( failError ) {

@@ -22,9 +22,9 @@ $$;
 
 CREATE OR REPLACE FUNCTION public.outbox_record_failure(
   p_id UUID,
-  p_claim_token UUID,
-  p_max_attempts INTEGER DEFAULT 5,
-  p_error TEXT DEFAULT NULL
+  p_max_attempts INTEGER,
+  p_error TEXT,
+  p_claim_token UUID
 )
 RETURNS VOID
 LANGUAGE plpgsql
@@ -78,9 +78,9 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.outbox_record_failure(UUID, UUID, INTEGER, TEXT)
+REVOKE ALL ON FUNCTION public.outbox_record_failure(UUID, INTEGER, TEXT, UUID)
   FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.outbox_record_failure(UUID, UUID, INTEGER, TEXT)
+GRANT EXECUTE ON FUNCTION public.outbox_record_failure(UUID, INTEGER, TEXT, UUID)
   TO service_role;
 
 NOTIFY pgrst, 'reload schema';
