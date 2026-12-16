@@ -175,7 +175,6 @@ const WaselRootInner = memo( () => {
 
   const navRef = useRef<HTMLElement>( null );
   const [ drawerOpen, setDrawerOpen ] = useState( false );
-  const isDriverMode = user?.role === 'driver' || user?.role === 'both';
 
   const shellCopy = useMemo( () => ( ar ? ShellCopyAr : ShellCopy ), [ ar ] );
 
