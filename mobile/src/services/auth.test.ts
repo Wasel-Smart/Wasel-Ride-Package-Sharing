@@ -245,6 +245,23 @@ describe('MobileAuthService', () => {
     });
   });
 
+  describe('password recovery callback', () => {
+    it('opens the password recovery state after exchanging a recovery code', async () => {
+      mockSupabaseAuth.exchangeCodeForSession.mockResolvedValue({
+        data: { session: fakeSession() },
+        error: null,
+      });
+
+      const handled = await mobileAuth.completeAuthFromUrl(
+        'wasel://auth/callback?code=recovery-code&type=recovery',
+      );
+
+      expect(handled).toBe(true);
+      expect(mobileAuth.getState().passwordRecovery).toBe(true);
+      expect(mockSupabaseAuth.exchangeCodeForSession).toHaveBeenCalledWith('recovery-code');
+    });
+  });
+
   describe('signInWithOAuth (via signInWithGoogle)', () => {
     it('refuses when Supabase auth is not configured', async () => {
       (waselMobileConfig as any).hasSupabase = false;
