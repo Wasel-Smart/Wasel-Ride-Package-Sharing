@@ -261,24 +261,6 @@ function makeStyles(isRTL: boolean) {
     submitButton: {
       marginTop: spacing.md,
     },
-    divider: {
-      alignItems: 'center',
-      flexDirection: 'row',
-      gap: spacing.md,
-      marginVertical: spacing.lg,
-    },
-    dividerLine: {
-      backgroundColor: colors.line,
-      flex: 1,
-      height: 1,
-    },
-    dividerText: {
-      color: colors.textMuted,
-      fontSize: typography.caption.fontSize,
-      fontWeight: typography.caption.fontWeight,
-    },
-    phoneButton: { marginTop: spacing.sm },
-    phoneIcon: { marginRight: spacing.sm },
     signUpPrompt: {
       alignItems: 'center',
       flexDirection: 'row',
