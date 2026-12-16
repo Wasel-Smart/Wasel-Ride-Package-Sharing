@@ -372,9 +372,8 @@ async function handleBookingRequest(request: Request, path: string) {
         return json({ error: 'Payment must be settled before this trip can be completed.' }, 409);
       }
 
-      // One RPC: credits the driver's wallet, records the platform fee, and sets
-      // booking_status = 'completed' atomically. Terminal bookings were already
-      // rejected above, so a completed booking can never pay out twice.
+      // One RPC: row-locks the booking, idempotently posts the driver's
+      // wallet credit and platform fee, then marks the booking completed.
       const { data: payoutTxnId, error: payoutError } = await auth.admin.rpc('app_credit_driver_earnings', {
         p_booking_id: bookingRoute.id,
       });
