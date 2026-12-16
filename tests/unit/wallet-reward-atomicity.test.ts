@@ -14,7 +14,7 @@ const HANDLER = readFileSync(
 
 describe('wallet reward claim safety contract', () => {
   it('creates a unique claim key to prevent duplicate rewards', () => {
-    expect(MIGRATION).toMatch(/UNIQUE INDEX IF NOT EXISTS wallet_reward_claims_reward_user_uidx/);
+    expect(MIGRATION).toMatch(/ADD CONSTRAINT wallet_reward_claims_reward_user_key UNIQUE \\(reward_id, user_id\\)/);
     expect(MIGRATION).toMatch(/ON CONFLICT \(reward_id, user_id\) DO NOTHING/);
   });
 
