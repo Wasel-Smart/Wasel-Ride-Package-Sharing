@@ -31,7 +31,68 @@
 -- Rollback: supabase/migrations/rollback/20261101000000_trips_column_normalization_rollback.sql
 -- ============================================================================
 
--- ── 1. Drop redundant alias coordinate columns from trips ────────────────────
+-- ── 1. Ensure canonical coordinate columns exist before normalizing ──────────
+-- The 20260327090000 operating-model migration can create trips with
+-- trip_id/driver_id/origin_city/destination_city but without the legacy
+-- coordinate pair. Later runtime code and the geography trigger still depend
+-- on the canonical from/to coordinate pair. Add these columns as nullable:
+-- this is metadata-only, preserves existing rows, and does not invent locations.
+ALTER TABLE public.trips
+  ADD COLUMN IF NOT EXISTS from_lat numeric(10,8),
+  ADD COLUMN IF NOT EXISTS from_lng numeric(11,8),
+  ADD COLUMN IF NOT EXISTS to_lat numeric(10,8),
+  ADD COLUMN IF NOT EXISTS to_lng numeric(11,8),
+  ADD COLUMN IF NOT EXISTS from_location_geom geography(Point, 4326),
+  ADD COLUMN IF NOT EXISTS to_location_geom geography(Point, 4326);
+
+-- Preserve coordinates when upgrading a database that already stores pickup
+-- and dropoff as PostGIS geography values. Only fill missing coordinate values.
+DO $
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'trips'
+      AND column_name = 'pickup_location' AND udt_name = 'geography'
+  ) THEN
+    EXECUTE $backfill$
+      UPDATE public.trips
+      SET from_lat = COALESCE(from_lat, ST_Y(pickup_location::geometry)),
+          from_lng = COALESCE(from_lng, ST_X(pickup_location::geometry))
+      WHERE pickup_location IS NOT NULL
+        AND (from_lat IS NULL OR from_lng IS NULL)
+    $backfill$;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'trips'
+      AND column_name = 'dropoff_location' AND udt_name = 'geography'
+  ) THEN
+    EXECUTE $backfill$
+      UPDATE public.trips
+      SET to_lat = COALESCE(to_lat, ST_Y(dropoff_location::geometry)),
+          to_lng = COALESCE(to_lng, ST_X(dropoff_location::geometry))
+      WHERE dropoff_location IS NOT NULL
+        AND (to_lat IS NULL OR to_lng IS NULL)
+    $backfill$;
+  END IF;
+END
+$;
+
+-- Backfill only the new geography columns; never overwrite existing locations.
+UPDATE public.trips
+SET from_location_geom =
+      ST_SetSRID(ST_MakePoint(from_lng, from_lat), 4326)::geography
+WHERE from_location_geom IS NULL
+  AND from_lat IS NOT NULL AND from_lng IS NOT NULL;
+
+UPDATE public.trips
+SET to_location_geom =
+      ST_SetSRID(ST_MakePoint(to_lng, to_lat), 4326)::geography
+WHERE to_location_geom IS NULL
+  AND to_lat IS NOT NULL AND to_lng IS NOT NULL;
+
+-- ── 2. Drop redundant alias coordinate columns from trips ────────────────────
 -- These columns duplicate from_lat/from_lng and to_lat/to_lng. The GEOGRAPHY
 -- columns (from_location_geom / to_location_geom) are the canonical spatial
 -- representation and are kept. The trigger update_trip_geography() already
@@ -50,7 +111,7 @@ ALTER TABLE public.trips
   DROP COLUMN IF EXISTS origin,
   DROP COLUMN IF EXISTS destination;
 
--- ── 2. Ensure the GEOGRAPHY columns exist and are kept in sync ───────────────
+-- ── 3. Keep the GEOGRAPHY columns in sync ────────────────────────────────────
 -- The trigger update_trip_geography() was defined in schema.sql but may not
 -- exist on all environments. Re-create it idempotently so the GEOGRAPHY
 -- columns are always derived from the canonical lat/lng pair.
@@ -76,7 +137,7 @@ CREATE TRIGGER trg_sync_trip_geography
   ON public.trips
   FOR EACH ROW EXECUTE FUNCTION public.sync_trip_geography();
 
--- ── 3. Schedule trip_search_cache refresh ────────────────────────────────────
+-- ── 4. Schedule trip_search_cache refresh ────────────────────────────────────
 -- The baseline migration left the pg_cron schedule commented out. Wire it up
 -- now. The CONCURRENTLY flag means reads are never blocked during refresh.
 
@@ -97,7 +158,7 @@ BEGIN
   END IF;
 END $$;
 
--- ── 4. Replace broad authenticated grant with explicit per-table grants ───────
+-- ── 5. Replace broad authenticated grant with explicit per-table grants ───────
 -- The GRANT ... ON ALL TABLES IN SCHEMA public TO authenticated issued in the
 -- baseline gives authenticated users full DML on every table, including tables
 -- that should be service-role-only (audit_logs, backup_logs, config_audit_log,
@@ -163,7 +224,7 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
 GRANT ALL ON ALL TABLES    IN SCHEMA public TO service_role;
 GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
 
--- ── 5. Partition-ready range indexes on high-volume append-only tables ────────
+-- ── 6. Partition-ready range indexes on high-volume append-only tables ────────
 -- These tables will be candidates for time-based range partitioning at the
 -- 10k→100k MAU scaling tier. The BRIN indexes are cheap to maintain and
 -- dramatically speed up retention deletes and time-range scans on large tables.
