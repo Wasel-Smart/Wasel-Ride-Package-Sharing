@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS public.platform_fee_ledger (
   amount         NUMERIC(14,3) NOT NULL CHECK (amount > 0),
   commission_pct NUMERIC(5,2),
   reference_type text        NOT NULL CHECK (reference_type IN ('booking', 'package')),
-  settled_at     timestamptz NOT NULL DEFAULT timezone('utc', now()),
+  settled_at     timestamptz NOT NULL DEFAULT now(),
   metadata       jsonb       NOT NULL DEFAULT '{}'::jsonb,
   CONSTRAINT chk_platform_fee_ledger_one_reference
     CHECK (
