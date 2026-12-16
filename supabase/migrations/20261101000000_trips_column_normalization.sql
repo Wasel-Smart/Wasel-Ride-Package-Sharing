@@ -3,16 +3,11 @@
 -- Migration: 20261101000000_trips_column_normalization.sql
 --
 -- Problems addressed:
---   1. trips table has three overlapping coordinate column sets accumulated
---      across migration passes:
---        Set A (baseline):  from_lat/from_lng, to_lat/to_lng
---        Set B (production_schema): origin_lat/origin_lng, destination_lat/destination_lng
---        Set C (wasel_complete_schema): pickup_location GEOGRAPHY, dropoff_location GEOGRAPHY
---      The canonical runtime uses Set A + the GEOGRAPHY columns derived from
---      them via trigger. Sets B are aliases that duplicate Set A with different
---      names; they are populated by the same trigger and never read by any
---      handler. Removing them shrinks the row width, eliminates confusion, and
---      prevents future code from accidentally writing to the wrong column.
+--   1. Trip coordinate columns vary across historical schemas. The current
+--      production operating model is city-based and does not guarantee any
+--      legacy coordinate/geography columns. Preserve all legacy data until the
+--      canonical-runtime backfill has completed; install geometry sync only
+--      when the complete legacy column set exists.
 --
 --   2. trip_search_cache MATERIALIZED VIEW refresh was commented out in the
 --      baseline migration, leaving the cache permanently stale.
@@ -202,7 +197,7 @@ CREATE INDEX IF NOT EXISTS idx_notifications_user_unread_covering
 DO $$
 BEGIN
   RAISE NOTICE '✅ 20261101000000: trips column normalization complete';
-  RAISE NOTICE '   - Dropped redundant origin_lat/lng, destination_lat/lng, origin, destination columns';
+  RAISE NOTICE '   - Preserved legacy trip coordinates and conditionally installed geography sync';
   RAISE NOTICE '   - Wired trip_search_cache pg_cron refresh (every 5 min)';
   RAISE NOTICE '   - Replaced broad authenticated grant with explicit per-table grants';
   RAISE NOTICE '   - Added BRIN indexes on high-volume append-only tables';
