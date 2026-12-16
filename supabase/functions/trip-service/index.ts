@@ -241,7 +241,7 @@ async function handleTripRequest ( request: Request, path: string ) {
     const escapeLike = ( s: string ) => s.replace( /\\/g, '\\\\' ).replace( /%/g, '\\%' ).replace( /_/g, '\\_' );
     if ( from ) {query = query.ilike( 'origin_city', `%${ escapeLike( from ) }%` );}
     if ( to ) {query = query.ilike( 'destination_city', `%${ escapeLike( to ) }%` );}
-    if ( date ) {query = query.gte( 'departure_time', `${ date }T00:00:00` ).lt( 'departure_time', `${ date }T23:59:59.999` );}
+    if ( date ) {query = query.eq( 'departure_date', date );}
     if ( seats ) {query = query.gte( 'available_seats', Number( seats ) );}
     const { data, error } = await query.in( 'trip_status', [ 'open', 'booked', 'in_progress' ] ).order( 'departure_time' );
     if ( error ) {return json( { error: 'Internal server error' }, 500 );}
