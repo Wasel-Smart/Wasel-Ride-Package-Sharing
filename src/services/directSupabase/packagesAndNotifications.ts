@@ -167,20 +167,20 @@ export async function upsertDirectCommunicationPreferences(
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-      inApp: updates.in_app_enabled,
-      push: updates.push_enabled,
-      email: updates.email_enabled,
-      sms: updates.sms_enabled,
-      whatsapp: updates.whatsapp_enabled,
-      tripUpdates: updates.trip_updates_enabled,
-      bookingRequests: updates.booking_requests_enabled,
-      messages: updates.messages_enabled,
-      promotions: updates.promotions_enabled,
-      prayerReminders: updates.prayer_reminders_enabled,
-      criticalAlerts: updates.critical_alerts_enabled,
-      preferredLanguage: updates.preferred_language === 'ar'
-        ? 'ar'
-        : updates.preferred_language === 'en' ? 'en' : undefined,
+        inApp: updates.in_app_enabled,
+        push: updates.push_enabled,
+        email: updates.email_enabled,
+        sms: updates.sms_enabled,
+        whatsapp: updates.whatsapp_enabled,
+        tripUpdates: updates.trip_updates_enabled,
+        bookingRequests: updates.booking_requests_enabled,
+        messages: updates.messages_enabled,
+        promotions: updates.promotions_enabled,
+        prayerReminders: updates.prayer_reminders_enabled,
+        criticalAlerts: updates.critical_alerts_enabled,
+        preferredLanguage: updates.preferred_language === 'ar'
+          ? 'ar'
+          : updates.preferred_language === 'en' ? 'en' : undefined,
       }),
     },
   );
@@ -209,14 +209,14 @@ export async function queueDirectCommunicationDeliveries(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-      notificationId,
-      deliveries: deliveries.map(delivery => ({
-        channel: delivery.channel,
-        subject: delivery.subject,
-        body: String(delivery.body ?? ''),
-        metadata: delivery.metadata ?? null,
-        idempotencyKey: delivery.idempotencyKey,
-      })),
+        notificationId,
+        deliveries: deliveries.map(delivery => ({
+          channel: delivery.channel,
+          subject: delivery.subject,
+          body: String(delivery.body ?? ''),
+          metadata: delivery.metadata ?? null,
+          idempotencyKey: delivery.idempotencyKey,
+        })),
       }),
     },
   );
