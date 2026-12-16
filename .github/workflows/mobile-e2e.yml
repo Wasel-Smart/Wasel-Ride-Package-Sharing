@@ -50,6 +50,12 @@ jobs:
       - name: Install CocoaPods
         run: cd ios && pod install --repo-update
 
+      - name: Verify generated iOS workspace
+        run: |
+          find ios -maxdepth 2 -name '*.xcworkspace' -print
+          test -d ios/Waselwasl.xcworkspace
+          xcodebuild -list -workspace ios/Waselwasl.xcworkspace
+
       - name: Build Detox iOS app
         run: detox build --configuration ios.sim.release
 
