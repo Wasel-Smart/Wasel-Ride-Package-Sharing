@@ -338,13 +338,11 @@ const ScheduledRideScreen = React.memo(function ScheduledRideScreen() {
               mode="datetime"
               display={Platform.OS === 'ios' ? 'inline' : 'default'}
               minimumDate={new Date(Date.now() + 10 * 60 * 1000)}
-              onChange={(event: DateTimePickerEvent, selected?: Date) => {
-                if (Platform.OS !== 'ios') setShowPicker(false);
-                if (event.type === 'dismissed') { setShowPicker(false); return; }
+              onChange={(_event, selected) => {
+                setShowPicker(false);
                 if (selected) {
                   setPickerDate(selected);
                   setScheduledTime(selected.toISOString());
-                  if (Platform.OS === 'ios') setShowPicker(false);
                 }
               }}
             />
