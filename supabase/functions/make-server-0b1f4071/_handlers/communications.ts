@@ -10,6 +10,7 @@ import {
     hasWorkerAccess,
     processQueuedDeliveries,
     consumeRateLimit,
+    logUnhandledRouteError,
 } from './shared.ts';
 
 import {
@@ -32,6 +33,7 @@ export async function handleGetCommunicationPreferences ( request: Request ) {
     .maybeSingle();
 
   if ( error ) {
+    logUnhandledRouteError( error, request );
     return json( { error: 'Internal server error' }, 500 );
   }
 
