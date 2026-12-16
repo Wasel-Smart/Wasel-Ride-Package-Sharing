@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { withRetry, RetryPresets } from '../retry';
 
 // Speed up tests by removing real delays
@@ -6,8 +6,15 @@ vi.mock('../monitoring', () => ({
   logger: { warning: vi.fn(), info: vi.fn(), error: vi.fn() },
 }));
 
-// Override setTimeout so tests don't actually wait
-vi.useFakeTimers();
+// Use fake timers per-test so they don't leak across suites
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.runAllTimers();
+  vi.useRealTimers();
+});
 
 describe('withRetry', () => {
   it('returns the result on the first attempt', async () => {

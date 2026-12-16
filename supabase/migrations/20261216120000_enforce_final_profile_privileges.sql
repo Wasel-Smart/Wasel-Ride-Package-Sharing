@@ -89,10 +89,10 @@ BEGIN
     RAISE EXCEPTION 'public.event_outbox remains directly accessible to a client role';
   END IF;
 
-  IF to_regprocedure('public.outbox_record_failure(uuid,uuid,integer,text)') IS NOT NULL AND (
-    has_function_privilege('anon', 'public.outbox_record_failure(uuid,uuid,integer,text)', 'EXECUTE')
-    OR has_function_privilege('authenticated', 'public.outbox_record_failure(uuid,uuid,integer,text)', 'EXECUTE')
-    OR NOT has_function_privilege('service_role', 'public.outbox_record_failure(uuid,uuid,integer,text)', 'EXECUTE')
+  IF to_regprocedure('public.outbox_record_failure(uuid,integer,text,uuid)') IS NOT NULL AND (
+    has_function_privilege('anon', 'public.outbox_record_failure(uuid,integer,text,uuid)', 'EXECUTE')
+    OR has_function_privilege('authenticated', 'public.outbox_record_failure(uuid,integer,text,uuid)', 'EXECUTE')
+    OR NOT has_function_privilege('service_role', 'public.outbox_record_failure(uuid,integer,text,uuid)', 'EXECUTE')
   ) THEN
     RAISE EXCEPTION 'outbox_record_failure is not restricted to service_role';
   END IF;

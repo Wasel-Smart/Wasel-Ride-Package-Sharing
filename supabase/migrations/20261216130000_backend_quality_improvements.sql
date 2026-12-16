@@ -72,7 +72,7 @@ BEGIN
     JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'public' AND p.proname = 'outbox_record_failure'
   ) THEN
-    EXECUTE 'ALTER FUNCTION public.outbox_record_failure(uuid, uuid, integer, text) SET statement_timeout = ''1000ms''';
+    EXECUTE 'ALTER FUNCTION public.outbox_record_failure(uuid, integer, text, uuid) SET statement_timeout = ''1000ms''';
   END IF;
 END $$;
 
