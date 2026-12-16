@@ -222,7 +222,7 @@ BEGIN
     PERFORM cron.schedule(
       'refresh-trip-search-cache',
       '*/5 * * * *',
-      '$refresh$REFRESH MATERIALIZED VIEW CONCURRENTLY public.trip_search_cache$refresh
+      'REFRESH MATERIALIZED VIEW CONCURRENTLY public.trip_search_cache;'
     );
   END IF;
 END $trip_cache_schedule$;
