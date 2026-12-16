@@ -19,6 +19,7 @@ BEGIN
   SELECT string_agg(required.column_name, ', ')
   INTO v_missing
   FROM (VALUES
+    ('from_location'), ('to_location'),
     ('from_lat'), ('from_lng'), ('to_lat'), ('to_lng'),
     ('from_location_geom'), ('to_location_geom')
   ) AS required(column_name)
