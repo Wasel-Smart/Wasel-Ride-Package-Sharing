@@ -49,7 +49,7 @@ jobs:
           DB_DRIFT_ALLOW_SKIP: ${{ vars.DB_DRIFT_ALLOW_SKIP }}
         run: |
           if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ] || [ -z "$SUPABASE_PROJECT_REF" ]; then
-            if [ "$DB_DRIFT_ALLOW_SKIP" = "true" ]; then
+            if [ "$DB_DRIFT_ALLOW_SKIP" = "true" ] && [ "$GITHUB_REPOSITORY" != "Wasel-Smart/Wasel-Ride-Package-Sharing" ]; then
               echo "::warning::Skipping drift check because DB_DRIFT_ALLOW_SKIP=true and linked-project credentials are missing."
               echo "run=false" >> "$GITHUB_OUTPUT"
               exit 0
