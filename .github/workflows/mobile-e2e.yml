@@ -16,6 +16,9 @@ on:
 # Node 18 is too old for undici/sentry-cli in this Expo SDK version.
 env:
   NODE_VERSION: '22'
+  # CI builds validate native compilation; production Sentry uploads run only
+  # in release environments with SENTRY_ORG / SENTRY_AUTH_TOKEN configured.
+  SENTRY_DISABLE_AUTO_UPLOAD: 'true'
 
 jobs:
   detox-ios:
