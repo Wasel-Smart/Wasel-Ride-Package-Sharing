@@ -111,37 +111,71 @@ CREATE OR REPLACE FUNCTION public.wallet_post_transaction(
 RETURNS uuid
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, pg_temp
+SET search_path = pg_catalog
 AS $$
 DECLARE
   v_transaction_id uuid;
-  v_caller_uid     uuid := auth.uid();
+  v_wallet_owner   uuid;
 BEGIN
-  -- Enforce ownership: service_role bypass allowed for backend workers.
-  -- Any other caller must own the wallet.
-  IF current_setting('role', true) <> 'service_role' THEN
-    IF NOT EXISTS (
-      SELECT 1 FROM public.wallets
-      WHERE  id      = p_wallet_id
-        AND  user_id = v_caller_uid
-    ) THEN
-      RAISE EXCEPTION 'wallet_access_denied: caller does not own wallet %', p_wallet_id
-        USING ERRCODE = '42501';
-    END IF;
+  IF p_wallet_id IS NULL
+     OR p_transaction_type IS NULL
+     OR p_payment_method IS NULL
+     OR p_amount IS NULL
+     OR p_amount <= 0
+     OR p_amount IN ('NaN'::numeric, 'Infinity'::numeric, '-Infinity'::numeric) THEN
+    RAISE EXCEPTION 'Wallet, transaction type, payment method, and a finite positive amount are required'
+      USING ERRCODE = '22023';
   END IF;
 
-  IF p_amount <= 0 THEN
-    RAISE EXCEPTION 'Amount must be greater than zero';
+  IF p_direction NOT IN ('credit', 'debit') THEN
+    RAISE EXCEPTION 'Unsupported wallet transaction direction'
+      USING ERRCODE = '22023';
+  END IF;
+
+  -- Lock the wallet row so concurrent credits/debits serialize on one balance.
+  SELECT user_id
+    INTO v_wallet_owner
+    FROM public.wallets
+   WHERE wallet_id = p_wallet_id
+   FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Wallet not found'
+      USING ERRCODE = 'P0002';
+  END IF;
+
+  -- Trusted backend calls use the service-role JWT. Every other caller must
+  -- prove ownership of the wallet through the authenticated JWT subject.
+  IF coalesce(auth.role(), '') <> 'service_role'
+     AND (auth.uid() IS NULL OR v_wallet_owner <> auth.uid()) THEN
+    RAISE EXCEPTION 'wallet_access_denied: caller does not own this wallet'
+      USING ERRCODE = '42501';
   END IF;
 
   INSERT INTO public.transactions (
     wallet_id, amount, transaction_type, payment_method, transaction_status,
     direction, reference_type, reference_id, metadata
   ) VALUES (
-    p_wallet_id, p_amount, p_transaction_type, p_payment_method, 'completed',
-    p_direction, p_reference_type, p_reference_id, p_metadata
+    p_wallet_id, p_amount, p_transaction_type, p_payment_method, 'posted',
+    p_direction, p_reference_type, p_reference_id, coalesce(p_metadata, '{}'::jsonb)
   )
-  RETURNING id INTO v_transaction_id;
+  RETURNING transaction_id INTO v_transaction_id;
+
+  IF p_direction = 'credit' THEN
+    UPDATE public.wallets
+       SET balance = balance + p_amount
+     WHERE wallet_id = p_wallet_id;
+  ELSE
+    UPDATE public.wallets
+       SET balance = balance - p_amount
+     WHERE wallet_id = p_wallet_id
+       AND balance >= p_amount;
+
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Insufficient wallet balance'
+        USING ERRCODE = '23514';
+    END IF;
+  END IF;
 
   RETURN v_transaction_id;
 END;
