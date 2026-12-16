@@ -6,14 +6,13 @@
 #
 # Live runtime chain:
 #   make-server-0b1f4071     main API (all product HTTP traffic)
-#   stripe-payments-v2       retired stub; kept deployed so old clients get a
-#                            clear PAYMENT_ENDPOINT_RETIRED response
 #   outbox-worker            invoked by pg_cron (drain-event-outbox job)
 #   matching-worker          invoked by outbox-worker for rides.requested
 #   gdpr-deletion-scheduler  invoked by Vercel cron via api/cron/gdpr-deletion-scheduler.ts
 #   webhooks                invoked by Twilio status callbacks and provider webhook URLs
+# Retired 410 stubs (cliq-payments, stripe-payments-v2) were deleted 2026-12-16;
+# payments are owned by make-server only.
 make-server-0b1f4071
-stripe-payments-v2
 outbox-worker
 matching-worker
 gdpr-deletion-scheduler

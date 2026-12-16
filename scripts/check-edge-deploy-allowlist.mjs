@@ -26,7 +26,6 @@ const EXCLUDED = {
   'trust-service': 'duplicate of make-server trust handlers; no direct invoker',
   'phone-service': 'duplicate of make-server phone verification; no direct invoker',
   'mobility-service': 'duplicate of make-server mobility handlers; dead client call removed in mobilityLiveData.ts',
-  'cliq-payments': 'no direct invoker; payments owned by make-server',
   'report-issue': 'duplicate of make-server /reports handler; mobile posts to make-server route',
   // Workers/proxies with no production invoker wired today.
   'corridor-intelligence-worker': 'no invoker found (not reachable from outbox routing table)',
