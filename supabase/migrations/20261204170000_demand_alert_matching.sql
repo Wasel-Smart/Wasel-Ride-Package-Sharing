@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS public.demand_alerts (
 );
 
 ALTER TABLE public.demand_alerts
+  ADD COLUMN IF NOT EXISTS id uuid,
+  ADD COLUMN IF NOT EXISTS user_id uuid REFERENCES public.profiles(id) ON DELETE CASCADE,
   ADD COLUMN IF NOT EXISTS origin_city text,
   ADD COLUMN IF NOT EXISTS destination_city text,
   ADD COLUMN IF NOT EXISTS service_type text NOT NULL DEFAULT 'ride',
@@ -39,6 +41,25 @@ ALTER TABLE public.demand_alerts
   ADD COLUMN IF NOT EXISTS destination_lng double precision,
   ADD COLUMN IF NOT EXISTS matched_trip_id uuid,
   ADD COLUMN IF NOT EXISTS matched_at timestamptz;
+
+ALTER TABLE public.demand_alerts
+  ALTER COLUMN id SET DEFAULT gen_random_uuid();
+
+DO $
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+     WHERE table_schema = 'public'
+       AND table_name = 'demand_alerts'
+       AND column_name = 'alert_id'
+  ) THEN
+    EXECUTE 'UPDATE public.demand_alerts SET id = alert_id WHERE id IS NULL';
+  END IF;
+END $;
+
+UPDATE public.demand_alerts SET id = gen_random_uuid() WHERE id IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_demand_alerts_id_unique
+  ON public.demand_alerts (id);
 
 -- Keep matched_trip_id as a soft reference here: some production databases
 -- receive trip_id in the later 20261214 canonical-column backfill migration.
