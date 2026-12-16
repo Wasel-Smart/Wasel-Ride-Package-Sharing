@@ -32,6 +32,7 @@ describe('Wasel Auth Flow', () => {
     await expect(element(by.id('signin-email'))).toBeVisible();
     await expect(element(by.id('signin-password'))).toBeVisible();
     await expect(element(by.id('signin-submit'))).toBeVisible();
+    await expect(element(by.id('signin-phone'))).not.toExist();
     await expect(element(by.id('signin-signup'))).toBeVisible();
     await expect(element(by.id('signin-forgot'))).toBeVisible();
   });
