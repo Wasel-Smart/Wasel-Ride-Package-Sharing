@@ -98,35 +98,35 @@ export default function DriverProfileScreen({ route }: { route: { params: { driv
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>معلومات المركبة</Text>
+        <Text style={styles.sectionTitle}>{t('driverProfileScreen.vehicleInfo')}</Text>
         <View style={styles.infoRow}>
-          <Text style={styles.label}>الشركة والموديل:</Text>
+          <Text style={styles.label}>{t('driverProfileScreen.makeModel')}:</Text>
           <Text style={styles.value}>
-            {driver.vehicle ? `${driver.vehicle.make || ''} ${driver.vehicle.model || ''}`.trim() || 'مركبة مسجلة' : 'غير مضافة'}
+            {driver.vehicle ? `${driver.vehicle.make || ''} ${driver.vehicle.model || ''}`.trim() || t('driverProfileScreen.registeredVehicle') : t('driverProfileScreen.noVehicle')}
           </Text>
         </View>
         <View style={styles.infoRow}>
-          <Text style={styles.label}>السنة:</Text>
+          <Text style={styles.label}>{t('driverProfileScreen.year')}:</Text>
           <Text style={styles.value}>{driver.vehicle?.year ?? '—'}</Text>
         </View>
         <View style={styles.infoRow}>
-          <Text style={styles.label}>اللون:</Text>
+          <Text style={styles.label}>{t('driverProfileScreen.color')}:</Text>
           <Text style={styles.value}>{driver.vehicle?.color ?? '—'}</Text>
         </View>
         <View style={styles.infoRow}>
-          <Text style={styles.label}>اللوحة:</Text>
+          <Text style={styles.label}>{t('driverProfileScreen.plate')}:</Text>
           <Text style={styles.value}>{driver.vehicle?.plate ?? '—'}</Text>
         </View>
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>تفاصيل السائق</Text>
+        <Text style={styles.sectionTitle}>{t('driverProfileScreen.driverDetails')}</Text>
         <View style={styles.infoRow}>
-          <Text style={styles.label}>سنوات النشاط:</Text>
+          <Text style={styles.label}>{t('driverProfileScreen.yearsActive')}:</Text>
           <Text style={styles.value}>{driver.yearsActive ?? 1}</Text>
         </View>
         <View style={styles.infoRow}>
-          <Text style={styles.label}>اللغات:</Text>
+          <Text style={styles.label}>{t('driverProfileScreen.languages')}:</Text>
           <Text style={styles.value}>{driver.languages.join(', ')}</Text>
         </View>
       </View>
