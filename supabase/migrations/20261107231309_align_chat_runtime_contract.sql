@@ -248,7 +248,7 @@ BEGIN
   ) THEN
     ALTER TABLE public.messages
       ADD CONSTRAINT messages_type_valid
-      CHECK (type IN ('text', 'location', 'system'));
+      CHECK (type IN ('text', 'location', 'system', 'image'));
   END IF;
 END
 $constraint$;
