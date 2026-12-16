@@ -266,7 +266,15 @@ GRANT SELECT ON public.universities         TO authenticated;
 
 -- User-owned tables: full DML scoped by RLS.
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.favorites          TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.saved_searches     TO authenticated;
+DO $saved_searches_grant$
+BEGIN
+  -- saved_searches is present in the schema snapshot but is not part of every
+  -- deployed/replayable migration lineage. Grant only when the table exists.
+  IF to_regclass('public.saved_searches') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.saved_searches TO authenticated';
+  END IF;
+END;
+$saved_searches_grant$;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.emergency_contacts TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.fcm_tokens         TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.push_tokens        TO authenticated;
@@ -373,7 +381,15 @@ GRANT SELECT ON public.universities         TO authenticated;
 
 -- User-owned tables: full DML scoped by RLS.
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.favorites          TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.saved_searches     TO authenticated;
+DO $saved_searches_grant$
+BEGIN
+  -- saved_searches is present in the schema snapshot but is not part of every
+  -- deployed/replayable migration lineage. Grant only when the table exists.
+  IF to_regclass('public.saved_searches') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.saved_searches TO authenticated';
+  END IF;
+END;
+$saved_searches_grant$;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.emergency_contacts TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.fcm_tokens         TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.push_tokens        TO authenticated;
