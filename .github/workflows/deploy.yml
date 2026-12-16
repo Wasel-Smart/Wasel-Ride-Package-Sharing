@@ -47,6 +47,8 @@ jobs:
       # Drop --legacy-peer-deps everywhere once `npm install` has been run after
       # the @eslint/js bump and `npm ci` passes without it.
       - run: npm ci --legacy-peer-deps
+      # Generate the Deno vendored copies before the strict bundle graph check.
+      - run: npm run edge:sync
       - run: npm run verify:ci
       - run: npm run build
       - name: Install mobile dependencies
