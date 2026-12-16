@@ -407,7 +407,7 @@ const PackagesScreen = React.memo(function PackagesScreen() {
                   <StatusBadge label={`${route.available_slots} خانات`} tone={colors.teal} />
                 </View>
                 <Text style={styles.pkgMeta}>{new Date(route.departure_time).toLocaleString('ar-JO')} • {route.available_weight_kg} كغ</Text>
-                <Text style={styles.pkgMeta}>{route.accepted_sizes.join(' • ')}{route.price_per_kg_jod != null ? ` • ${route.price_per_kg_jod.toFixed(2)} JOD/كغ` : ''}</Text>
+                <Text style={styles.pkgMeta}>{route.accepted_sizes.join(' • ')}{route.price_per_kg_jod !== null && route.price_per_kg_jod !== undefined ? ` • ${route.price_per_kg_jod.toFixed(2)} JOD/كغ` : ''}</Text>
                 {route.conditions ? <Text style={styles.routeConditions}>{route.conditions}</Text> : null}
               </Pressable>
             ))}
