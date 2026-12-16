@@ -231,12 +231,12 @@ REVOKE ALL ON TABLE public.conversation_members FROM anon, authenticated;
 GRANT SELECT ON TABLE public.conversation_members TO authenticated;
 GRANT ALL ON TABLE public.conversation_members TO service_role;
 
+REVOKE ALL ON TABLE public.conversations FROM anon, authenticated;
 GRANT SELECT ON TABLE public.conversations TO authenticated;
-REVOKE INSERT, UPDATE, DELETE ON TABLE public.conversations FROM anon, authenticated;
 GRANT ALL ON TABLE public.conversations TO service_role;
 
+REVOKE ALL ON TABLE public.messages FROM anon, authenticated;
 GRANT SELECT ON TABLE public.messages TO authenticated;
-REVOKE INSERT, UPDATE, DELETE ON TABLE public.messages FROM anon, authenticated;
 GRANT ALL ON TABLE public.messages TO service_role;
 
 DO $constraint$
