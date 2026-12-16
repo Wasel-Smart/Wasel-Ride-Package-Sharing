@@ -32,6 +32,7 @@ export async function handleProfileRequest ( request: Request, path: string ) {
     auth.admin,
     auth.authUser as unknown as Record<string, unknown>,
     body,
+    auth.token,
   );
   const requestedUserId = profileRoute?.id ?? String( user.id );
 

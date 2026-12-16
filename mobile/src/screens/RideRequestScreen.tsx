@@ -48,10 +48,13 @@ const RideRequestScreen = React.memo(function RideRequestScreen() {
     setMessage(null);
 
     // Offline: queue the request; it is matched when the connection returns.
+    // Coordinates are address-only here — the server geocodes them on dispatch.
+    // We deliberately omit lat/lng rather than sending 0,0 which would cause
+    // wrong matching. The server treats missing coordinates as "geocode needed".
     if (!isOnline) {
       const result = await rideLifecycle.requestRide({
-        origin: { latitude: 0, longitude: 0, address: pickup.trim() },
-        destination: { latitude: 0, longitude: 0, address: destination.trim() },
+        origin: { address: pickup.trim() },
+        destination: { address: destination.trim() },
         seats: Number(seats),
       });
       setMessage({

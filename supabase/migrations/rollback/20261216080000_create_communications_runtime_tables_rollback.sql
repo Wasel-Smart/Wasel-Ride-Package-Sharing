@@ -1,0 +1,4 @@
+-- Intentionally non-destructive rollback.
+-- Revert the application code if needed, but retain communication preferences
+-- and delivery history. Dropping these tables would destroy user choices and
+-- queued/audit delivery records. Reapply the forward migration for recovery.

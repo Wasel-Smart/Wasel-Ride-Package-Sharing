@@ -3,6 +3,7 @@
 import { getDb, packageSizeFromWeight } from './helpers.js';
 import { buildUserContext } from './userContext';
 import { sanitizeHtml } from '../../utils/sanitization';
+import { apiRequest, API_ENDPOINTS } from '../../utils/api';
 import { calculatePackageQuote } from '../../shared/pricing/priceCalculator';
 import type {
   RawCommunicationDelivery,
@@ -148,76 +149,85 @@ export async function createDirectNotification(input: {
 }
 
 export async function getDirectCommunicationPreferences(userId: string) {
-  const context = await buildUserContext(userId);
-  const db = getDb();
-  const { data, error } = await db
-    .from('communication_preferences')
-    .select('*')
-    .eq('user_id', context.user.id)
-    .maybeSingle();
-  if (error) {throw error;}
-  return (data as RawCommunicationPreferences | null) ?? null;
+  await buildUserContext(userId);
+  const response = await apiRequest<{ preferences?: RawCommunicationPreferences | null }>(
+    API_ENDPOINTS.COMMUNICATIONS_PREFS,
+  );
+  return response.preferences ?? null;
 }
 
 export async function upsertDirectCommunicationPreferences(
   userId: string,
   updates: Record<string, unknown>,
 ) {
-  const context = await buildUserContext(userId);
-  const db = getDb();
-  const { data, error } = await db
-    .from('communication_preferences')
-    .upsert(
-      {
-        user_id: context.user.id,
-        ...updates,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'user_id' },
-    )
-    .select('*')
-    .single();
-  if (error) {throw error;}
-  return data as RawCommunicationPreferences;
+  await buildUserContext(userId);
+  const response = await apiRequest<{ preferences?: RawCommunicationPreferences }>(
+    API_ENDPOINTS.COMMUNICATIONS_PREFS,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        inApp: updates.in_app_enabled,
+        push: updates.push_enabled,
+        email: updates.email_enabled,
+        sms: updates.sms_enabled,
+        whatsapp: updates.whatsapp_enabled,
+        tripUpdates: updates.trip_updates_enabled,
+        bookingRequests: updates.booking_requests_enabled,
+        messages: updates.messages_enabled,
+        promotions: updates.promotions_enabled,
+        prayerReminders: updates.prayer_reminders_enabled,
+        criticalAlerts: updates.critical_alerts_enabled,
+        preferredLanguage: updates.preferred_language === 'ar'
+          ? 'ar'
+          : updates.preferred_language === 'en' ? 'en' : undefined,
+      }),
+    },
+  );
+  if (!response.preferences) {
+    throw new Error('Communication preferences were not returned by the backend.');
+  }
+  return response.preferences;
 }
 
 export async function queueDirectCommunicationDeliveries(
   userId: string,
   deliveries: Array<Record<string, unknown>>,
 ) {
-  const context = await buildUserContext(userId);
-  const db = getDb();
-  const now = new Date().toISOString();
-  const payload = deliveries.map(delivery => ({
-    user_id: context.user.id,
-    notification_id: delivery.notification_id ?? null,
-    channel: delivery.channel,
-    delivery_status: 'queued',
-    destination: delivery.destination ?? null,
-    subject: delivery.subject ?? null,
-    payload: {
-      body: sanitizeHtml(String(delivery.body ?? '')),
-      metadata: delivery.metadata ?? null,
-    },
-    provider_name: 'app_queue',
-    queued_at: now,
-  }));
+  await buildUserContext(userId);
+  if (deliveries.length === 0) {return [];}
 
-  const { data, error } = await db.from('communication_deliveries').insert(payload).select('*');
-  if (error) {throw error;}
-  return Array.isArray(data) ? (data as RawCommunicationDelivery[]) : [];
+  const notificationId = deliveries.find(
+    delivery => typeof delivery.notification_id === 'string',
+  )?.notification_id;
+
+  const response = await apiRequest<{
+    deliveries?: RawCommunicationDelivery[];
+  }>(
+    API_ENDPOINTS.COMMUNICATIONS_DELIVER,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        notificationId,
+        deliveries: deliveries.map(delivery => ({
+          channel: delivery.channel,
+          subject: delivery.subject,
+          body: String(delivery.body ?? ''),
+          metadata: delivery.metadata ?? null,
+          idempotencyKey: delivery.idempotencyKey,
+        })),
+      }),
+    },
+  );
+  return Array.isArray(response.deliveries) ? response.deliveries : [];
 }
 
 export async function getDirectCommunicationDeliveries(userId: string) {
-  const context = await buildUserContext(userId);
-  const db = getDb();
-  const { data, error } = await db
-    .from('communication_deliveries')
-    .select('*')
-    .eq('user_id', context.user.id)
-    .order('created_at', { ascending: false })
-    .limit(100);
-  if (error) {throw error;}
-  return Array.isArray(data) ? (data as RawCommunicationDelivery[]) : [];
+  await buildUserContext(userId);
+  const response = await apiRequest<{ deliveries?: RawCommunicationDelivery[] }>(
+    API_ENDPOINTS.COMMUNICATIONS_DELIVERIES,
+  );
+  return Array.isArray(response.deliveries) ? response.deliveries : [];
 }
 

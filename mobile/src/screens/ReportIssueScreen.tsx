@@ -4,10 +4,9 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenShell } from '../components/MobilePrimitives';
 import type { RootStackParamList } from '../navigation/types';
+import { apiClient } from '../lib/api';
 import { offlineService } from '../services/offline';
-import { mobileAuth } from '../services/auth';
 import { colors, spacing, typography } from '../theme';
-import { isValidApiUrl } from '../utils/sanitize';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 interface ReportIssueProps { route: { params?: Partial<RootStackParamList['ReportIssue']> }; navigation: NavProp; }
@@ -28,19 +27,8 @@ export default function ReportIssueScreen({ route, navigation }: ReportIssueProp
       if (!offlineService.isDeviceOnline()) {
         await offlineService.queueOfflineAction({ type: 'ISSUE_REPORT', payload });
       } else {
-        const baseUrl = process.env.EXPO_PUBLIC_API_URL;
-        if (!baseUrl) throw new Error('خدمة الإبلاغ غير مهيأة حالياً.');
-        const fetchUrl = `${baseUrl.replace(/\/$/, '')}/reports`;
-        if (!isValidApiUrl(fetchUrl)) {
-          throw new Error('Invalid or unauthorized API URL');
-        }
-        const token = mobileAuth.getAccessToken?.() ?? undefined;
-        const response = await fetch(fetchUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-          body: JSON.stringify(payload),
-        });
-        if (!response.ok) throw new Error('تعذر إرسال البلاغ. حاول مرة أخرى.');
+        const result = await apiClient.post<{ success: boolean; reportId?: string | null }>('report-issue', payload);
+        if (result.error) throw new Error(result.error);
       }
       Alert.alert('تم إرسال البلاغ', 'شكراً لملاحظتك. سيُراجع فريق الدعم البلاغ قريباً.', [{ text: 'حسناً', onPress: () => navigation.goBack() }]);
     } catch (error) {
