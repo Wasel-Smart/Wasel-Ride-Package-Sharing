@@ -182,7 +182,7 @@ export function OfferRidePage() {
                   <strong style={{ color: 'var(--foreground)' }}>{city(form.to)}</strong>{' '}
                   {tx('offerRidePage.is_now_open_across_the_movement_network')}
                 </p>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12, marginTop: 22 }}>
+                <div className="sp-3col" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12, marginTop: 22 }}>
                   {[
                     { label: ar ? 'المسارات المباشرة' : 'Live routes', value: corridorCount > 0 ? `${corridorCount + 1}` : '1' },
                     { label: ar ? 'الرحلة الكاملة' : 'Full trip', value: driverPlan ? `${driverPlan.grossWhenFullJod} ${ar ? 'دينار' : 'JOD'}` : '--' },
