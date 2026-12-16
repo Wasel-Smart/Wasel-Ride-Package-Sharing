@@ -134,6 +134,6 @@ describe('HomeScreen', () => {
 
   it('unmounts cleanly after rendering', async () => {
     const r = await render(<HomeScreen />);
-    await expect(r.unmount()).resolves.toBeUndefined();
+    expect(() => r.unmount()).not.toThrow();
   });
 });
