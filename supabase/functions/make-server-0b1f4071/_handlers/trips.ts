@@ -386,7 +386,7 @@ export async function handleCancelTrip ( request: Request ) {
 
   const activeBookings = bookings ?? [];
   const refundBookings = activeBookings.filter((booking: Record<string, unknown>) =>
-    booking.payment_status === 'paid' || booking.payment_status === 'held'
+    ['paid', 'held', 'succeeded', 'settled', 'captured'].includes(String(booking.payment_status ?? '').toLowerCase())
   );
 
   // Refund first: app_refund_booking_on_cancel locks the booking and restores
@@ -461,7 +461,8 @@ export async function handleCancelTrip ( request: Request ) {
 
   return json( {
     ok: true,
-    refundRequired: refundBookings.length > 0,
+    refundRequired: refundBookings.some((booking: Record<string, unknown>) => String(booking.payment_status ?? '').toLowerCase() !== 'held'),
+    holdReleaseRequired: refundBookings.some((booking: Record<string, unknown>) => String(booking.payment_status ?? '').toLowerCase() === 'held'),
   } );
 }
 
