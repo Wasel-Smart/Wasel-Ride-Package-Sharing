@@ -66,6 +66,16 @@ jobs:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: supabase link --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}" --password "$SUPABASE_DB_PASSWORD"
 
+      # Do not treat a successful schema diff as proof that migration history
+      # is safe: production may contain manually-applied changes. Require every
+      # local version to be recorded remotely (and vice versa) before any push.
+      - name: Linked migration history is fully reconciled
+        if: steps.creds.outputs.run == 'true'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: node scripts/reconcile-migrations.mjs --linked
+
       # Gate 1: migration history. Fails if production has applied versions that
       # are missing from the repo (or the repo is out of order), which is exactly
       # what makes `supabase db push` refuse to run.
