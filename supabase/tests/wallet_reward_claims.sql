@@ -17,13 +17,19 @@ BEGIN
   END IF;
 
   IF NOT EXISTS (
-    SELECT 1 FROM pg_index i
-    JOIN pg_class idx ON idx.oid = i.indexrelid
-    WHERE i.indrelid = 'public.wallet_reward_claims'::regclass
-      AND i.indisunique
-      AND idx.relname = 'wallet_reward_claims_reward_user_uidx'
+    SELECT 1
+    FROM pg_constraint c
+    WHERE c.conrelid = 'public.wallet_reward_claims'::regclass
+      AND c.contype = 'u'
+      AND (
+        SELECT array_agg(a.attname ORDER BY key.ordinality)
+        FROM unnest(c.conkey) WITH ORDINALITY AS key(attnum, ordinality)
+        JOIN pg_attribute a
+          ON a.attrelid = c.conrelid
+         AND a.attnum = key.attnum
+      ) = ARRAY['reward_id', 'user_id']::name[]
   ) THEN
-    RAISE EXCEPTION 'wallet reward claims must have a unique reward/user index';
+    RAISE EXCEPTION 'wallet reward claims must have a unique reward/user constraint';
   END IF;
 
   IF has_table_privilege('anon', 'public.wallet_rewards', 'SELECT')
