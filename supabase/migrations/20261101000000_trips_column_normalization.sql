@@ -40,6 +40,8 @@ BEGIN;
 -- on the canonical from/to coordinate pair. Add these columns as nullable:
 -- this is metadata-only, preserves existing rows, and does not invent locations.
 ALTER TABLE public.trips
+  ADD COLUMN IF NOT EXISTS from_location text,
+  ADD COLUMN IF NOT EXISTS to_location text,
   ADD COLUMN IF NOT EXISTS from_lat numeric(10,8),
   ADD COLUMN IF NOT EXISTS from_lng numeric(11,8),
   ADD COLUMN IF NOT EXISTS to_lat numeric(10,8),
@@ -94,6 +96,19 @@ SET to_location_geom =
 WHERE to_location_geom IS NULL
   AND to_lat IS NOT NULL AND to_lng IS NOT NULL;
 
+-- The newer operating-model table uses origin_city/destination_city,
+-- while older installations use from_location/to_location. Normalize both
+-- shapes into the canonical route labels before dropping any legacy aliases.
+DO $trip_route_backfill$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='trips' AND column_name='origin_city') THEN
+    EXECUTE 'UPDATE public.trips SET from_location = COALESCE(NULLIF(BTRIM(from_location), ''''), NULLIF(BTRIM(origin_city), '''')) WHERE origin_city IS NOT NULL';
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='trips' AND column_name='destination_city') THEN
+    EXECUTE 'UPDATE public.trips SET to_location = COALESCE(NULLIF(BTRIM(to_location), ''''), NULLIF(BTRIM(destination_city), '''')) WHERE destination_city IS NOT NULL';
+  END IF;
+END $trip_route_backfill$;
+
 -- Backfill legacy aliases before dropping them. Never overwrite canonical
 -- values: old installations may have populated only the origin/destination
 -- columns, and dropping those columns without this step would lose route data.
@@ -118,6 +133,22 @@ BEGIN
     EXECUTE 'UPDATE public.trips SET to_location = COALESCE(NULLIF(BTRIM(to_location), ''''), NULLIF(BTRIM(destination), '''')) WHERE destination IS NOT NULL';
   END IF;
 END $trip_alias_backfill$;
+
+-- Do not silently publish trips without route labels after normalization.
+DO $trip_route_validate$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM public.trips
+    WHERE NULLIF(BTRIM(from_location), '') IS NULL
+       OR NULLIF(BTRIM(to_location), '') IS NULL
+  ) THEN
+    RAISE EXCEPTION 'Trip route normalization found rows without canonical from_location/to_location values';
+  END IF;
+END $trip_route_validate$;
+
+ALTER TABLE public.trips
+  ALTER COLUMN from_location SET NOT NULL,
+  ALTER COLUMN to_location SET NOT NULL;
 
 -- Replace the legacy full-text index before dropping its source columns.
 -- The old index depends on origin/destination and would otherwise block ALTER TABLE.
