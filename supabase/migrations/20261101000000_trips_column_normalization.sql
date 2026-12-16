@@ -31,6 +31,8 @@
 -- Rollback: supabase/migrations/rollback/20261101000000_trips_column_normalization_rollback.sql
 -- ============================================================================
 
+BEGIN;
+
 -- ── 1. Ensure canonical coordinate columns exist before normalizing ──────────
 -- The 20260327090000 operating-model migration can create trips with
 -- trip_id/driver_id/origin_city/destination_city but without the legacy
@@ -91,6 +93,31 @@ SET to_location_geom =
       ST_SetSRID(ST_MakePoint(to_lng, to_lat), 4326)::geography
 WHERE to_location_geom IS NULL
   AND to_lat IS NOT NULL AND to_lng IS NOT NULL;
+
+-- Backfill legacy aliases before dropping them. Never overwrite canonical
+-- values: old installations may have populated only the origin/destination
+-- columns, and dropping those columns without this step would lose route data.
+DO $trip_alias_backfill$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='trips' AND column_name='origin_lat') THEN
+    EXECUTE 'UPDATE public.trips SET from_lat = COALESCE(from_lat, origin_lat) WHERE origin_lat IS NOT NULL';
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='trips' AND column_name='origin_lng') THEN
+    EXECUTE 'UPDATE public.trips SET from_lng = COALESCE(from_lng, origin_lng) WHERE origin_lng IS NOT NULL';
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='trips' AND column_name='destination_lat') THEN
+    EXECUTE 'UPDATE public.trips SET to_lat = COALESCE(to_lat, destination_lat) WHERE destination_lat IS NOT NULL';
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='trips' AND column_name='destination_lng') THEN
+    EXECUTE 'UPDATE public.trips SET to_lng = COALESCE(to_lng, destination_lng) WHERE destination_lng IS NOT NULL';
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='trips' AND column_name='origin') THEN
+    EXECUTE 'UPDATE public.trips SET from_location = COALESCE(NULLIF(BTRIM(from_location), ''''), NULLIF(BTRIM(origin), '''')) WHERE origin IS NOT NULL';
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='trips' AND column_name='destination') THEN
+    EXECUTE 'UPDATE public.trips SET to_location = COALESCE(NULLIF(BTRIM(to_location), ''''), NULLIF(BTRIM(destination), '''')) WHERE destination IS NOT NULL';
+  END IF;
+END $trip_alias_backfill$;
 
 -- ── 2. Drop redundant alias coordinate columns from trips ────────────────────
 -- These columns duplicate from_lat/from_lng and to_lat/to_lng. The GEOGRAPHY
@@ -367,3 +394,5 @@ BEGIN
   RAISE NOTICE '   - Replaced broad authenticated grant with explicit per-table grants';
   RAISE NOTICE '   - Added BRIN indexes on high-volume append-only tables';
 END $$;
+
+COMMIT;
