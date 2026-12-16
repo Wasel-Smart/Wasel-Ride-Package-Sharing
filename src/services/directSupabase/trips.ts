@@ -181,7 +181,7 @@ export async function searchDirectTrips(
   if (date) {
     if (date < today) {return [];}
     query = query.eq('departure_date', date);
-    if (date === today) query = query.gte('departure_time', currentTime);
+    if (date === today) {query = query.gte('departure_time', currentTime);}
   } else {
     query = query.or(`departure_date.gt.${today},and(departure_date.eq.${today},departure_time.gte.${currentTime})`);
   }
