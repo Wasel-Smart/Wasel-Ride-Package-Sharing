@@ -32,7 +32,7 @@ export async function handleTripRequest ( request: Request, path: string ) {
     const limitParam = Math.min( Math.max( Number( url.searchParams.get( 'limit' ) ?? 50 ) || 50, 1 ), 100 );
     const { data, error } = await admin
       .from( 'trips' )
-      .select( 'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' )
+      .select( 'trip_id, driver_id, origin_city, destination_city, departure_date, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' )
       .is( 'deleted_at', null )
       .in( 'trip_status', [ 'open', 'booked', 'in_progress' ] )
       .order( 'departure_time', { ascending: true } )
@@ -46,7 +46,7 @@ export async function handleTripRequest ( request: Request, path: string ) {
   if ( request.method === 'GET' && path === '/trips/search' ) {
     let query = admin
       .from( 'trips' )
-      .select( 'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' )
+      .select( 'trip_id, driver_id, origin_city, destination_city, departure_date, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' )
       .is( 'deleted_at', null );
     const from = url.searchParams.get( 'from' );
     const to = url.searchParams.get( 'to' );
@@ -100,7 +100,7 @@ export async function handleTripRequest ( request: Request, path: string ) {
     if ( !driver.driver_id ) {return json( [] );}
     const { data, error } = await auth.admin
       .from( 'trips' )
-      .select( 'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' )
+      .select( 'trip_id, driver_id, origin_city, destination_city, departure_date, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' )
       .eq( 'driver_id', driver.driver_id )
       .order( 'departure_time', { ascending: false } );
     if ( error ) {return json( { error: 'Internal server error' }, 500 );}
@@ -111,7 +111,7 @@ export async function handleTripRequest ( request: Request, path: string ) {
   if ( request.method === 'GET' && tripRoute?.id ) {
     const { data, error } = await admin
       .from( 'trips' )
-      .select( 'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' )
+      .select( 'trip_id, driver_id, origin_city, destination_city, departure_date, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' )
       .eq( 'trip_id', tripRoute.id )
       .maybeSingle();
     if ( error ) {return json( { error: 'Internal server error' }, 500 );}
@@ -175,7 +175,7 @@ export async function handleTripRequest ( request: Request, path: string ) {
         vehicle_model: vehicleRest.length > 0 ? vehicleRest.join( ' ' ) : body.carModel ?? null,
         notes: body.note ?? null,
       } )
-      .select( 'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' )
+      .select( 'trip_id, driver_id, origin_city, destination_city, departure_date, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' )
       .single();
     if ( error ) {return json( { error: 'Internal server error' }, 500 );}
     return json( mapTripRow( data, await buildProfilePayload( auth.admin, auth.canonicalUser ) ) );
@@ -208,7 +208,7 @@ export async function handleTripRequest ( request: Request, path: string ) {
       .from( 'trips' )
       .update( { trip_status: nextStatus, updated_at: new Date().toISOString() } )
       .eq( 'trip_id', tripRoute.id )
-      .select( 'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' )
+      .select( 'trip_id, driver_id, origin_city, destination_city, departure_date, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' )
       .single();
     if ( updateErr || !updated ) {return json( { error: 'Unable to update trip status.' }, 500 );}
 
@@ -305,7 +305,7 @@ export async function handleTripRequest ( request: Request, path: string ) {
       .update( patch )
       .eq( 'trip_id', tripRoute.id )
       .eq( 'driver_id', tripOwner.driver_id )
-      .select( 'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' )
+      .select( 'trip_id, driver_id, origin_city, destination_city, departure_date, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' )
       .single();
     if ( error ) {return json( { error: 'Internal server error' }, 500 );}
     const profiles = await fetchDriverProfiles( auth.admin, [ String( data.driver_id ?? '' ) ] );
