@@ -1322,6 +1322,8 @@
   "would_you_like_to_extend_your_session": ". Would you like to extend your session?",
   "trip_chat": "Trip Chat",
   "no_messages_yet_start_the_conversation": "No messages yet. Start the conversation!",
+  "failed_to_load_messages": "Could not load messages. Please try again.",
+  "failed_to_send_message": "Message could not be sent. Please try again.",
   "m_left": "m left",
   "connected": "Connected",
   "oauth_connections_are_managed_securely_through_supabase_disconnecting_will_not_delete_your_account": "OAuth connections are managed securely through Supabase. Disconnecting will not delete your account.",
