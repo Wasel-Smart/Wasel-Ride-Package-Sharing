@@ -275,7 +275,14 @@ BEGIN
   END IF;
 END;
 $saved_searches_grant$;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.emergency_contacts TO authenticated;
+DO $emergency_contacts_grant$
+BEGIN
+  -- This table is created by a later remediation migration in fresh replays.
+  IF to_regclass('public.emergency_contacts') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.emergency_contacts TO authenticated';
+  END IF;
+END;
+$emergency_contacts_grant$;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.fcm_tokens         TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.push_tokens        TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.devices            TO authenticated;
@@ -390,7 +397,14 @@ BEGIN
   END IF;
 END;
 $saved_searches_grant$;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.emergency_contacts TO authenticated;
+DO $emergency_contacts_grant$
+BEGIN
+  -- This table is created by a later remediation migration in fresh replays.
+  IF to_regclass('public.emergency_contacts') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.emergency_contacts TO authenticated';
+  END IF;
+END;
+$emergency_contacts_grant$;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.fcm_tokens         TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.push_tokens        TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.devices            TO authenticated;
