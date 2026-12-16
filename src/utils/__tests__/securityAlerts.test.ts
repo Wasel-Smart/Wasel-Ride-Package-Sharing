@@ -17,13 +17,8 @@ global.fetch = vi.fn().mockResolvedValue({ ok: true });
 // Import AFTER mocks so the module-level side-effect (configure) runs clean
 import securityAlertManager, { type SecurityAlertEvent } from '../securityAlerts';
 
-function flushAlerts() {
-  // Drain the active alerts list by resolving all of them
-  securityAlertManager.getActiveAlerts().forEach(a => securityAlertManager.resolve(a.id));
-}
-
 beforeEach(() => {
-  flushAlerts();
+  securityAlertManager.reset();
   vi.clearAllMocks();
 });
 

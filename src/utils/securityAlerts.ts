@@ -278,6 +278,12 @@ class SecurityAlertManager {
     return this.alerts.filter(a => !a.resolvedAt);
   }
 
+  /** Reset all state -- for use in tests only. */
+  reset(): void {
+    this.alerts = [];
+    this.lastFired.clear();
+  }
+
   getCriticalAlerts(): SecurityAlert[] {
     return this.getActiveAlerts().filter(a => a.severity === 'critical');
   }
