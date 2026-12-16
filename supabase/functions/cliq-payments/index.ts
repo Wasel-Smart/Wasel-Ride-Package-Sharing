@@ -38,6 +38,7 @@ Deno.serve((request: Request) => {
     headers.set('Access-Control-Allow-Headers', 'authorization, apikey, content-type, x-client-info, x-cliq-signature, x-cliq-timestamp');
     return new Response(null, { status: 204, headers });
   }
+  console.info('[cliq-payments] 410 retired endpoint hit', { method: request.method, url: request.url });
 
   return new Response(
     JSON.stringify({

@@ -1,4 +1,12 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
+import { z } from 'https://deno.land/x/zod@v3.22.4/mod.ts';
+import { log } from './_shared/logger.ts';
+
+const reportIssueSchema = z.object({
+  issueType: z.string().min(1).max(200),
+  bookingId: z.string().uuid().optional().nullable(),
+  description: z.string().max(2000).optional().nullable(),
+});
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
@@ -75,20 +83,22 @@ Deno.serve(async (request: Request) => {
     return json({ error: auth.error }, auth.status as number, headers);
   }
 
-  let body: Record<string, unknown>;
+  let rawBody: unknown;
   try {
-    body = await request.json() as Record<string, unknown>;
+    rawBody = await request.json();
   } catch {
+    log.warn('report-issue.invalid_json', { userId: auth.userId });
     return json({ error: 'Invalid JSON body' }, 400, headers);
   }
 
-  const issueType = typeof body.issueType === 'string' ? body.issueType.trim() : '';
-  if (!issueType) {
-    return json({ error: 'issueType is required' }, 400, headers);
+  const parsed = reportIssueSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    log.warn('report-issue.validation_failed', { userId: auth.userId, issues: parsed.error.issues });
+    return json({ error: 'Validation failed', details: parsed.error.issues }, 400, headers);
   }
 
-  const bookingId = typeof body.bookingId === 'string' ? body.bookingId.trim() || null : null;
-  const description = typeof body.description === 'string' ? body.description.trim().slice(0, 2000) : '';
+  const { issueType, bookingId = null, description = '' } = parsed.data;
+  log.info('report-issue.submit', { userId: auth.userId, issueType, hasBookingId: !!bookingId });
 
   const admin = getAdminClient();
   const { data: report, error: insertError } = await admin
@@ -105,7 +115,7 @@ Deno.serve(async (request: Request) => {
 
   if (insertError) {
     // Table may not exist yet — treat as accepted (offline-safe)
-    console.error('[report-issue] insert error:', insertError.message);
+    log.error('report-issue.insert_failed', { userId: auth.userId, error: insertError.message });
     return json({ success: true, reportId: null }, 202, headers);
   }
 

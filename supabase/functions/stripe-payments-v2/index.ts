@@ -32,6 +32,7 @@ Deno.serve((request: Request) => {
     headers.set('Access-Control-Allow-Headers', 'authorization, apikey, content-type, x-client-info');
     return new Response(null, { status: 204, headers });
   }
+  console.info('[stripe-payments-v2] 410 retired endpoint hit', { method: request.method, url: request.url });
 
   return new Response(JSON.stringify({
     error: 'This Stripe endpoint has been retired.',
