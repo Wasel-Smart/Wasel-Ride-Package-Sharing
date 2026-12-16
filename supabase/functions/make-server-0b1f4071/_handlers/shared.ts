@@ -1333,6 +1333,8 @@ export async function callTwilioVerify ( path: string, params: URLSearchParams )
   if ( getTwilioAuthPairs().length === 0 || !deliveryEnv.twilioAccountSid || !TWILIO_VERIFY_SERVICE_SID ) {
     return {
       ok: false,
+      status: 0,
+      providerCode: null,
       retryable: false,
       error: 'Twilio Verify is not configured.',
     };
@@ -1343,8 +1345,16 @@ export async function callTwilioVerify ( path: string, params: URLSearchParams )
     params,
   );
 
+  const rawProviderCode = result.payload?.code ?? result.payload?.error_code;
+  const providerCode =
+    typeof rawProviderCode === 'number' || typeof rawProviderCode === 'string'
+      ? String(rawProviderCode).slice(0, 24)
+      : null;
+
   return {
     ok: result.ok,
+    status: result.status,
+    providerCode,
     // Provider authentication/permission failures are server configuration
     // errors, never incorrect user codes.
     retryable: result.status >= 400 && result.status < 500 && result.status !== 401 && result.status !== 403,
@@ -1391,7 +1401,14 @@ export async function startTwilioPhoneVerification ( phoneNumber: string, channe
       '/Verifications',
       new URLSearchParams( { To: phoneNumber, Channel: channel, Locale: 'ar' } ),
     );
-    return { ok: result.ok, retryable: result.retryable, error: result.ok ? undefined : result.error, channel };
+    return {
+      ok: result.ok,
+      status: result.status,
+      providerCode: result.providerCode,
+      retryable: result.retryable,
+      error: result.ok ? undefined : result.error,
+      channel,
+    };
   }
 
   const code = generateOtpCode();
