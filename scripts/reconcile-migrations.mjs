@@ -31,10 +31,10 @@ function pass(msg) { passed.push(`  ✓ ${msg}`); }
 
 // ─── 1. Enumerate local migrations ─────────────────────────────────────────────
 const migrationFiles = readdirSync(MIGRATIONS_DIR)
-  .filter(f => f.endsWith('.sql') && /^\d{14}_/.test(f))
+  .filter(f => f.endsWith('.sql') && /^\d{8,14}_/.test(f))
   .sort();
 
-const migrationVersions = new Set(migrationFiles.map(f => f.slice(0, 14)));
+const migrationVersions = new Set(migrationFiles.map(f => f.match(/^(\d{8,14})_/)[1]));
 
 console.log(`\nFound ${migrationFiles.length} local migration(s).`);
 
@@ -51,7 +51,7 @@ for (const file of migrationFiles) {
 // ─── 3. No duplicate version prefixes ──────────────────────────────────────────
 const versionCounts = new Map();
 for (const file of migrationFiles) {
-  const v = file.slice(0, 14);
+  const v = file.match(/^(\d{8,14})_/)[1];
   versionCounts.set(v, (versionCounts.get(v) || 0) + 1);
 }
 for (const [v, count] of versionCounts.entries()) {
@@ -91,14 +91,13 @@ if (LINKED) {
     const localOnly = [];
     const remoteOnly = [];
     for (const line of output.split('\n')) {
-      const versionMatch = line.match(/^\s*(\d{14})\b/);
+      const versionMatch = line.match(/^\s*(\d{8,14})\b/);
       if (!versionMatch) continue;
       const version = versionMatch[1];
       const columns = line.split('|').map((part) => part.trim());
       const localColumn = columns[0] || '';
       const remoteColumn = columns[1] || '';
-      if (/^\d{14}$/.test(localColumn)) migrationVersions.add(localColumn);
-      if (/^\d{14}$/.test(remoteColumn)) appliedVersions.add(remoteColumn);
+      if (/^\d{8,14}$/.test(remoteColumn)) appliedVersions.add(remoteColumn);
     }
 
     for (const v of migrationVersions) {
@@ -108,14 +107,14 @@ if (LINKED) {
       if (!migrationVersions.has(v)) remoteOnly.push(v);
     }
 
-    localOnly.forEach((v) => warn(`Migration ${v} is local-only (not yet applied to linked project)`));
-    remoteOnly.forEach((v) => warn(`Migration ${v} is applied remotely but missing locally — fetch or reconcile`));
+    localOnly.forEach((v) => fail(`Migration ${v} is local-only (not yet applied to linked project)`));
+    remoteOnly.forEach((v) => fail(`Migration ${v} is applied remotely but missing locally — fetch or reconcile`));
     if (appliedVersions.size > 0) pass(`Linked project has ${appliedVersions.size} applied migration version(s)`);
     if (localOnly.length || remoteOnly.length) {
-      warn('Linked migration history is not reconciled. Do not run `supabase db push` until DBA reconciliation is complete.');
+      fail('Linked migration history is not reconciled. Do not run `supabase db push` until backup-based DBA reconciliation is complete.');
     }
   } catch (err) {
-    warn(`Could not query linked project: ${err.message}. Run \`supabase migration list --linked\` manually.`);
+    fail(`Could not query linked project: ${err.message}. Linked migration history cannot be verified; refusing to approve deployment.`);
   }
 }
 

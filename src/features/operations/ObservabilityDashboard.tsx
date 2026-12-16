@@ -14,6 +14,7 @@ interface SystemMetrics {
 export function ObservabilityDashboard() {
   const { user } = useLocalAuth();
   const [metrics, setMetrics] = useState<SystemMetrics | null>(null);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const isLive = Boolean(metrics);
 
   useEffect(() => {
@@ -21,14 +22,17 @@ export function ObservabilityDashboard() {
     const fetchMetrics = async () => {
       try {
         const response = await fetch('/api/metrics/summary');
-        const data = await response.json();
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json() as SystemMetrics;
         setMetrics(data);
+        setFetchError(null);
       } catch (error) {
         console.error('Failed to fetch metrics:', error);
+        setFetchError(error instanceof Error ? error.message : 'Failed to load metrics');
       }
     };
 
-    fetchMetrics();
+    void fetchMetrics();
     const interval = setInterval(() => {
       void fetchMetrics();
     }, 5000); // Refresh every 5s
@@ -53,6 +57,19 @@ export function ObservabilityDashboard() {
   }
 
   if (!metrics) {
+    if (fetchError) {
+      return (
+        <div className="p-8 text-center">
+          <div className="mb-2 text-2xl">⚠️</div>
+          <div className="font-semibold" style={{ color: 'var(--destructive)' }}>
+            {tx('observabilityDashboard.loading_metrics')}
+          </div>
+          <div className="mt-1 text-sm" style={{ color: 'var(--muted-foreground)' }}>
+            {fetchError}
+          </div>
+        </div>
+      );
+    }
     return <div className="p-8">{tx('observabilityDashboard.loading_metrics')}</div>;
   }
 

@@ -1,12 +1,14 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   Alert,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import {
   InfoCard,
   PremiumPanel,
@@ -147,6 +149,8 @@ const ScheduledRideScreen = React.memo(function ScheduledRideScreen() {
   const [loading,   setLoading]   = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error,     setError]     = useState<string | null>(null);
+  const [showPicker, setShowPicker] = useState(false);
+  const [pickerDate, setPickerDate] = useState<Date>(new Date(Date.now() + 60 * 60 * 1000));
   const { isOnline } = useOffline();
 
   const quickTimes = useMemo(() => buildQuickTimes(), []);
@@ -318,6 +322,33 @@ const ScheduledRideScreen = React.memo(function ScheduledRideScreen() {
                 hour12: true,
               })}
             </Text>
+          )}
+          <TouchableOpacity
+            style={styles.customTimeBtn}
+            onPress={() => setShowPicker(true)}
+            accessibilityRole="button"
+            accessibilityLabel="اختر وقتاً مخصصاً"
+            testID="custom-time-picker-button"
+          >
+            <Text style={styles.customTimeBtnText}>🗓 اختر وقتاً مخصصاً</Text>
+          </TouchableOpacity>
+          {showPicker && (
+            <DateTimePicker
+              value={pickerDate}
+              mode="datetime"
+              display={Platform.OS === 'ios' ? 'inline' : 'default'}
+              minimumDate={new Date(Date.now() + 10 * 60 * 1000)}
+              onChange={(event: DateTimePickerEvent, selected?: Date) => {
+                if (Platform.OS !== 'ios') setShowPicker(false);
+                if (event.type === 'dismissed') { setShowPicker(false); return; }
+                if (selected) {
+                  setPickerDate(selected);
+                  setScheduledTime(selected.toISOString());
+                  if (Platform.OS === 'ios') setShowPicker(false);
+                }
+              }}
+            />
+          )}
           )}
         </PremiumPanel>
 

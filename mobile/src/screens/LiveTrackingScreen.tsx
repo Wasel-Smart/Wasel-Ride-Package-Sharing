@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Linking, StyleSheet, Text, View } from 'react-native';
-import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
+import MapView, { Marker, PROVIDER_DEFAULT, PROVIDER_GOOGLE } from 'react-native-maps';
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
@@ -199,7 +199,7 @@ const LiveTrackingScreen = React.memo(function LiveTrackingScreen({ route }: { r
       <View style={styles.container}>
         <MapView
           style={StyleSheet.absoluteFill}
-          provider={PROVIDER_GOOGLE}
+          provider={process.env.EXPO_PUBLIC_GOOGLE_MAPS_KEY ? PROVIDER_GOOGLE : PROVIDER_DEFAULT}
           initialRegion={ride.driverLocation ? {
             latitude: ride.driverLocation.latitude,
             longitude: ride.driverLocation.longitude,
@@ -215,7 +215,6 @@ const LiveTrackingScreen = React.memo(function LiveTrackingScreen({ route }: { r
           showsMyLocationButton={false}
           pitchEnabled
           rotateEnabled
-          onTouchEnd={() => {}}
         >
           {ride.driverLocation && (
             <Marker

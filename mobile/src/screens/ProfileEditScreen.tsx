@@ -35,7 +35,17 @@ export default function ProfileEditScreen() {
     try {
       const phoneChanged = phone.trim() !== (user?.phone ?? '').trim();
       if (phoneChanged && !phone.trim()) {
-        throw new Error('Phone numbers cannot be removed here. Verify a replacement in Trust Center.');
+        // User cleared their phone — guide them to Trust Center to set a replacement first.
+        Alert.alert(
+          'لا يمكن حذف رقم الهاتف هنا',
+          'لتغيير رقم هاتفك، أضف رقماً جديداً وتحقق منه في مركز الثقة.',
+          [
+            { text: 'إلغاء', style: 'cancel' },
+            { text: 'مركز الثقة', onPress: () => navigation.navigate('TrustCenter') },
+          ],
+        );
+        setLoading(false);
+        return;
       }
       await updateUser({ name, email });
       if (phoneChanged) {
