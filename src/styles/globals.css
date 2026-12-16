@@ -2488,9 +2488,39 @@ nav,
 
 .wsl-clickable-row { background: var(--card-alt); border: 1px solid var(--border); border-radius: 0.75rem;
                      padding: 0.6875rem 0.75rem; color: var(--foreground); font-size: 0.78rem;
-                     text-align: left; cursor: pointer; display: flex; align-items: center;
+                     text-align: start; cursor: pointer; display: flex; align-items: center;
                      justify-content: space-between; gap: 0.5rem; }
 .wsl-clickable-row:hover { border-color: var(--ring); }
+
+/* Keep the ride search and result controls usable on narrow screens. */
+@media (max-width: 899px) {
+  .wsl-search-grid,
+  .wsl-two-col,
+  .wsl-grid-2 {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .wsl-banner-green {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .wsl-banner-green > button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 479px) {
+  .wsl-card,
+  .wsl-panel {
+    padding: 0.875rem;
+  }
+
+  .wsl-banner-green,
+  .wsl-banner-warn {
+    padding: 0.75rem;
+  }
+}
 
 /* ═══════════════════════════════════════════════════════════════════════════
    WASEL CREATIVE VISUAL LAYER
