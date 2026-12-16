@@ -126,8 +126,8 @@ class SecurityAlertManager {
     for (const rule of this.rules) {
             if (!rule.enabled) { continue; }
       const now = Date.now();
-      const lastFiredAt = this.lastFired.get(rule.id) ?? 0;
-            if (rule.cooldownMs > 0 && now - lastFiredAt < rule.cooldownMs) { continue; }
+      const lastFiredAt = this.lastFired.get(rule.id);
+      if (rule.cooldownMs > 0 && lastFiredAt !== undefined && now - lastFiredAt < rule.cooldownMs) { continue; }
             if (!rule.condition(event)) { continue; }
       this.lastFired.set(rule.id, now);
       const alert = this.createAlert(rule, event);
