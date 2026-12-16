@@ -3,6 +3,8 @@
 -- This migration recognizes legacy table shapes that shared some column names with
 -- the canonical model, then preserves them under legacy names before the operating
 -- model migration creates canonical tables.
+BEGIN;
+
 
 DO $$
 BEGIN
@@ -100,3 +102,5 @@ BEGIN
   END IF;
 END
 $$;
+
+COMMIT;
