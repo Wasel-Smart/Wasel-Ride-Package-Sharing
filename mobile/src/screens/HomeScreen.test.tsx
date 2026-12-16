@@ -44,7 +44,7 @@ jest.mock('../services/ride', () => ({
 }));
 jest.mock('../lib/api', () => ({ apiClient: { get: jest.fn().mockResolvedValue({ data: null }) } }));
 
-let mockData = {
+const mockData = {
   corridor: { seatsAvailable: null, seatsTotal: 4, cargoKg: null, pricePerSeatJod: null, highDemand: false },
   metrics: {
     yieldJod: null,
