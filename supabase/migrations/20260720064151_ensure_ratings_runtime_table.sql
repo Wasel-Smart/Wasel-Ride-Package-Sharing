@@ -11,6 +11,15 @@ create table if not exists public.ratings (
   updated_at timestamptz not null default timezone('utc', now()),
   unique (booking_id, rider_id)
 );
+-- If the table already existed from an earlier migration (baseline_schema
+-- creates ratings without driver_id/rider_id/review/tags), add the missing
+-- columns so the index below never fails with "column does not exist".
+alter table public.ratings add column if not exists driver_id uuid;
+alter table public.ratings add column if not exists rider_id uuid;
+alter table public.ratings add column if not exists trip_id uuid;
+alter table public.ratings add column if not exists review text;
+alter table public.ratings add column if not exists tags text[] not null default '{}';
+alter table public.ratings add column if not exists updated_at timestamptz not null default timezone('utc', now());
 create index if not exists idx_ratings_driver_created
   on public.ratings (driver_id, created_at desc);
 create index if not exists idx_ratings_trip

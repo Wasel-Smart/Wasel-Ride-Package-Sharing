@@ -1,3 +1,5 @@
+BEGIN;
+
 alter table public.wallets
   add column if not exists auto_top_up_enabled boolean not null default false,
   add column if not exists auto_top_up_amount numeric(14,3) not null default 20,
@@ -47,3 +49,5 @@ create index if not exists idx_subscriptions_period_end
   where status in ('active', 'trialing');
 
 grant select on public.subscriptions to authenticated;;
+
+COMMIT;

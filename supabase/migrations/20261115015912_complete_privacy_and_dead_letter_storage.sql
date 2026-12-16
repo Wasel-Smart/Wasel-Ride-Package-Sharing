@@ -1,3 +1,5 @@
+BEGIN;
+
 -- Persist privacy requests and server-side worker failures with no client access.
 CREATE TABLE IF NOT EXISTS public.user_consents (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -77,3 +79,5 @@ GRANT ALL ON TABLE public.user_consents,
 
 COMMENT ON TABLE public.dead_letter_messages IS
   'Server-only records of worker messages that exhausted retries.';
+
+COMMIT;

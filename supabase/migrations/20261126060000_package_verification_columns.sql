@@ -1,3 +1,5 @@
+BEGIN;
+
 -- =============================================================================
 -- Migration: Package verification columns and carrier index
 -- Date:      2026-11-26
@@ -78,3 +80,5 @@ DO $$ BEGIN
 
   END IF;
 END $$;
+
+COMMIT;

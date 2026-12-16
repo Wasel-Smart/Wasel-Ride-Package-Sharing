@@ -1,3 +1,5 @@
+BEGIN;
+
 -- =============================================================================
 -- Migration: Commission & Platform Fee Model
 -- Date:      2026-11-26
@@ -156,3 +158,5 @@ DO $$ BEGIN
     END IF;
   END IF;
 END $$;
+
+COMMIT;
