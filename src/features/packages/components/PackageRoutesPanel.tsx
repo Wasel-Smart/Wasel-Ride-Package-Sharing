@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { MapPin, Package, Truck, Calendar, Weight } from 'lucide-react';
 import { useLanguage } from '../../../contexts/LanguageContext';
-import { useLocalAuth } from '../../../contexts/LocalAuth';
+import { useAuth } from '../../../contexts/AuthContext';
 import { DS, r } from '../../../pages/waselServiceShared';
 import { SH } from '../../../utils/wasel-ds';
 import { CITIES } from '../../../pages/waselCoreRideData';
@@ -56,7 +56,7 @@ async function publishRoute(payload: Record<string, unknown>, token: string): Pr
 export function PackageRoutesPanel({ onSelectRoute }: PackageRoutesPanelProps) {
   const { language } = useLanguage();
   const ar = language === 'ar';
-  const { session } = useLocalAuth() as { user: { id: string } | null; session: { access_token: string } | null };
+  const { session } = useAuth();
 
   const [mode, setMode] = useState<'search' | 'publish'>('search');
   const [from, setFrom] = useState('');
