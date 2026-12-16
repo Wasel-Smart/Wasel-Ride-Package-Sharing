@@ -37,7 +37,6 @@ import ReceiptScreen from '../screens/ReceiptScreen';
 import ReportIssueScreen from '../screens/ReportIssueScreen';
 import SignUpScreen from '../screens/SignUpScreen';
 import ForgotPasswordScreen from '../screens/ForgotPasswordScreen';
-import PhoneAuthScreen from '../screens/PhoneAuthScreen';
 import ProfileEditScreen from '../screens/ProfileEditScreen';
 import SecuritySettingsScreen from '../screens/SecuritySettingsScreen';
 import SettingsScreen from '../screens/SettingsScreen';
@@ -183,7 +182,6 @@ export const AppNavigator = React.memo(function AppNavigator() {
           />
           <Stack.Screen name="SignUp" component={SignUpScreen} options={authBackOnly} />
           <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} options={authBackOnly} />
-          <Stack.Screen name="PhoneAuth" component={PhoneAuthScreen} options={authBackOnly} />
         </>
       ) : (
         <>
