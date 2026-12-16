@@ -149,7 +149,7 @@ export async function createDirectNotification(input: {
 
 export async function getDirectCommunicationPreferences(userId: string) {
   await buildUserContext(userId);
-  const response = await apiGet<{ preferences?: RawCommunicationPreferences | null }>(
+  const response = await apiRequest<{ preferences?: RawCommunicationPreferences | null }>(
     API_ENDPOINTS.COMMUNICATIONS_PREFS,
   );
   return response.preferences ?? null;
@@ -160,9 +160,12 @@ export async function upsertDirectCommunicationPreferences(
   updates: Record<string, unknown>,
 ) {
   await buildUserContext(userId);
-  const response = await apiPatch<{ preferences?: RawCommunicationPreferences }>(
+  const response = await apiRequest<{ preferences?: RawCommunicationPreferences }>(
     API_ENDPOINTS.COMMUNICATIONS_PREFS,
     {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
       inApp: updates.in_app_enabled,
       push: updates.push_enabled,
       email: updates.email_enabled,
@@ -177,6 +180,7 @@ export async function upsertDirectCommunicationPreferences(
       preferredLanguage: updates.preferred_language === 'ar'
         ? 'ar'
         : updates.preferred_language === 'en' ? 'en' : undefined,
+      }),
     },
   );
   if (!response.preferences) {
@@ -196,11 +200,14 @@ export async function queueDirectCommunicationDeliveries(
     delivery => typeof delivery.notification_id === 'string',
   )?.notification_id;
 
-  const response = await apiPost<{
+  const response = await apiRequest<{
     deliveries?: RawCommunicationDelivery[];
   }>(
     API_ENDPOINTS.COMMUNICATIONS_DELIVER,
     {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
       notificationId,
       deliveries: deliveries.map(delivery => ({
         channel: delivery.channel,
@@ -209,6 +216,7 @@ export async function queueDirectCommunicationDeliveries(
         metadata: delivery.metadata ?? null,
         idempotencyKey: delivery.idempotencyKey,
       })),
+      }),
     },
   );
   return Array.isArray(response.deliveries) ? response.deliveries : [];
@@ -216,7 +224,7 @@ export async function queueDirectCommunicationDeliveries(
 
 export async function getDirectCommunicationDeliveries(userId: string) {
   await buildUserContext(userId);
-  const response = await apiGet<{ deliveries?: RawCommunicationDelivery[] }>(
+  const response = await apiRequest<{ deliveries?: RawCommunicationDelivery[] }>(
     API_ENDPOINTS.COMMUNICATIONS_DELIVERIES,
   );
   return Array.isArray(response.deliveries) ? response.deliveries : [];
