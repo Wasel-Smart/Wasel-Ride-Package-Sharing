@@ -214,6 +214,7 @@ export type AuthSuccess = {
   admin: AdminClient;
   authUser: SupabaseAuthUser;
   canonicalUser: CanonicalUserRow;
+  token: string;
 };
 
 export type AuthResult = AuthFailure | AuthSuccess;
@@ -293,6 +294,7 @@ export interface PaymentMethodRow {
 
 export const SUPABASE_URL = Deno.env.get( 'SUPABASE_URL' ) ?? '';
 export const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get( 'SUPABASE_SERVICE_ROLE_KEY' ) ?? '';
+export const SUPABASE_ANON_KEY = Deno.env.get( 'SUPABASE_ANON_KEY' ) ?? Deno.env.get( 'SUPABASE_PUBLISHABLE_KEY' ) ?? '';
 export const SUPABASE_DB_URL = Deno.env.get( 'SUPABASE_DB_URL' ) ?? '';
 export const STRIPE_SECRET_KEY = Deno.env.get( 'STRIPE_SECRET_KEY' ) ?? '';
 export const STRIPE_API_VERSION = '2024-11-20';
@@ -610,11 +612,17 @@ export async function authenticateRequest ( request: Request ): Promise<AuthResu
     return { error: json( { error: 'Unable to load your profile. Please try again.' }, 500 ) };
   }
 
-  if ( !canonicalUser ) {
-    // New users: auth row exists but the public.users trigger hasn't fired yet
-    // (e.g. cold start, signup race). Create the row now so the request succeeds.
+  if ( !canonicalUser || canonicalUser.auth_user_id !== authData.user.id ) {
+    // New users and legacy rows: use the authenticated public wrapper so the
+    // database's single canonical bootstrap function handles signup races,
+    // verified-email linking, and explicit id assignment.
     try {
-      canonicalUser = await ensureCanonicalUserForAuth( admin, authData.user as unknown as Record<string, unknown> ) as CanonicalUserRow;
+      canonicalUser = await ensureCanonicalUserForAuth(
+        admin,
+        authData.user as unknown as Record<string, unknown>,
+        {},
+        token,
+      ) as CanonicalUserRow;
     } catch ( createError ) {
       console.error( '[auth] auto-create canonical user failed', createError );
       return { error: json( { error: 'Unable to create your user profile. Please try again.' }, 500 ) };
@@ -646,7 +654,7 @@ export async function authenticateRequest ( request: Request ): Promise<AuthResu
     }
   }
 
-  return { admin, authUser: authData.user, canonicalUser };
+  return { admin, authUser: authData.user, canonicalUser, token };
 }
 
 /**
@@ -866,32 +874,18 @@ export async function ensureCanonicalUserForAuth (
   admin: ReturnType<typeof getAdminClient>,
   authUser: Record<string, unknown>,
   body: Record<string, unknown> = {},
+  accessToken: string,
 ) {
-  const authUserId = String( authUser.id ?? '' );
-  const email = String(
-    // The auth-provider email is the verified identity; a client-supplied body
-    // email must never override it (it would let a caller claim someone else's
-    // address, which wallet transfers resolve recipients by). Phone-only accounts
-    // therefore get a placeholder until they confirm an email through the auth provider.
-    authUser.email || `pending-${ authUserId }@wasel.local`
-  ).trim();
-  const fullName =
-    String(
-      body.fullName ??
-      // `join` returns '' (never nullish) when both names are absent, so the old
-      // `??` chain never reached user_metadata.full_name and OAuth users were all
-      // named "Wasel User". Convert the empty string to undefined first.
-      ( [ body.firstName, body.lastName ].filter( Boolean ).join( ' ' ) || undefined ) ??
-      ( authUser.user_metadata as Record<string, unknown> | undefined )?.full_name ??
-      authUser.phone ??
-      'Wasel User'
-    ).trim() || 'Wasel User';
-  const phoneNumber = String(
-    body.phone_number ??
-      body.phone ??
-      ( authUser.user_metadata as Record<string, unknown> | undefined )?.phone ??
-      '',
-  ).trim() || null;
+  const authUserId = typeof authUser.id === 'string' ? authUser.id.trim() : '';
+  if ( !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(authUserId) ) {
+    throw new Error('Authenticated user id is missing or invalid; refusing canonical user creation.');
+  }
+  if ( !accessToken ) {
+    throw new Error('Authenticated user token is missing; refusing canonical user creation.');
+  }
+  if ( !SUPABASE_ANON_KEY ) {
+    throw new Error('Supabase public API key is not configured for canonical user bootstrap.');
+  }
 
   const { data: existing, error: selectError } = await admin
     .from( 'users' )
@@ -901,21 +895,51 @@ export async function ensureCanonicalUserForAuth (
   if ( selectError ) {throw selectError;}
   if ( existing ) {return existing;}
 
+  const fullName =
+    String(
+      body.fullName ??
+      ( [ body.firstName, body.lastName ].filter( Boolean ).join( ' ' ) || undefined ) ??
+      ( authUser.user_metadata as Record<string, unknown> | undefined )?.full_name ??
+      authUser.phone ??
+      'Wasel User'
+    ).trim() || 'Wasel User';
+
+  // Use the caller's verified JWT so auth.uid() is set inside the SECURITY
+  // DEFINER wrapper. Its public signature is app_ensure_canonical_user(text);
+  // the private helper's UUID parameter is never called through PostgREST.
+  const userClient = createClient( SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+    global: {
+      headers: { Authorization: `Bearer ${ accessToken }` },
+    },
+  } );
+
+  const { data: bootstrapResult, error: bootstrapError } = await userClient.rpc(
+    'app_ensure_canonical_user',
+    { p_full_name: fullName },
+  );
+  if ( bootstrapError ) {throw bootstrapError;}
+
+  const canonicalId =
+    bootstrapResult && typeof bootstrapResult === 'object' &&
+    typeof ( bootstrapResult as Record<string, unknown> ).id === 'string'
+      ? String( ( bootstrapResult as Record<string, unknown> ).id )
+      : '';
+  if ( !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(canonicalId) ) {
+    throw new Error('Canonical user bootstrap returned an invalid user id.');
+  }
+
   const { data, error } = await admin
     .from( 'users' )
-    .insert( {
-      id: authUserId,
-      auth_user_id: authUserId,
-      email,
-      full_name: fullName,
-      phone_number: phoneNumber,
-      role: 'passenger',
-      verification_level: 'level_0',
-      profile_status: 'active',
-    } )
     .select( '*' )
-    .single();
+    .eq( 'id', canonicalId )
+    .maybeSingle();
   if ( error ) {throw error;}
+  if ( !data ) {throw new Error('Canonical user bootstrap completed without a readable user row.');}
 
   try {
     await admin
@@ -928,7 +952,7 @@ export async function ensureCanonicalUserForAuth (
         currency_code: 'JOD',
       } );
   } catch {
-    // Wallet creation is best-effort; profile creation remains valid without it.
+    // Wallet creation is best-effort; canonical profile creation is not.
   }
 
   return data;
