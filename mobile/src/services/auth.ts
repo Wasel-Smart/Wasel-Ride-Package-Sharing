@@ -34,6 +34,7 @@ interface AuthState {
   session: Session | null;
   user: User | null;
   loading: boolean;
+  passwordRecovery: boolean;
 }
 
 export class MobileAuthService {
@@ -42,6 +43,7 @@ export class MobileAuthService {
     session: null,
     user: null,
     loading: true,
+    passwordRecovery: false,
   };
 
   private get supabase() {
@@ -60,11 +62,16 @@ export class MobileAuthService {
     });
 
     if (this.supabase?.auth?.onAuthStateChange) {
-      this.supabase.auth.onAuthStateChange((_event: string, session: Session | null) => {
+      this.supabase.auth.onAuthStateChange((event: string, session: Session | null) => {
         this.updateState({
           session,
           user: session?.user || null,
           loading: false,
+          passwordRecovery: event === 'PASSWORD_RECOVERY'
+            ? true
+            : event === 'SIGNED_OUT' || event === 'SIGNED_IN'
+              ? false
+              : this.currentState.passwordRecovery,
         });
       });
     }
@@ -329,7 +336,9 @@ export class MobileAuthService {
 
   async changePassword(nextPassword: string): Promise<{ error?: AuthError }> {
     const { error } = await this.supabase.auth.updateUser({ password: nextPassword });
-    return error ? { error } : {};
+    if (error) return { error };
+    this.updateState({ passwordRecovery: false });
+    return {};
   }
 
   async updateEmail(newEmail: string): Promise<{ error?: AuthError }> {
