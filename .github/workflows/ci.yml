@@ -305,6 +305,56 @@ jobs:
         run: |
           DB_URL="$(supabase status -o env | sed -n 's/^DB_URL=//p' | tr -d '"')"
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/booking_rpc_grants.sql
+      - name: Booking regression (8 scenarios)
+        run: |
+          DB_URL="$(supabase status -o env | sed -n 's/^DB_URL=//p' | tr -d '"')"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/booking_regression.sql
+      - name: RPC permission boundaries (service-role gates)
+        run: |
+          DB_URL="$(supabase status -o env | sed -n 's/^DB_URL=//p' | tr -d '"')"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rpc_permissions.sql
+      - if: always()
+        run: supabase stop --no-backup
+
+  migration-replay:
+    name: Migration Replay (PostgreSQL 17, all migrations in order)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: supabase/setup-cli@v3
+        with:
+          # Pinned to match rls-live and deploy.yml so the same CLI version
+          # proves all three gates.
+          version: 2.122.1
+      # `supabase start` launches a local Postgres 17 instance and applies
+      # every migration in supabase/migrations in timestamp order from zero.
+      # Any migration that fails to apply exits non-zero here.
+      - name: Start local Supabase (applies all migrations from zero)
+        run: supabase start
+      - name: Verify migration count matches repository
+        run: |
+          DB_URL="$(supabase status -o env | sed -n 's/^DB_URL=//p' | tr -d '"')"
+          APPLIED=$(psql "$DB_URL" -tAc "SELECT count(*) FROM supabase_migrations.schema_migrations;")
+          LOCAL=$(find supabase/migrations -name '*.sql' ! -name 'MIGRATIONS_README.md' | wc -l | tr -d ' ')
+          echo "Applied migrations: $APPLIED / Local SQL files: $LOCAL"
+          if [ "$APPLIED" -ne "$LOCAL" ]; then
+            echo "::error::Migration count mismatch: $APPLIED applied vs $LOCAL local files"
+            exit 1
+          fi
+      - name: Booking regression (8 scenarios)
+        run: |
+          DB_URL="$(supabase status -o env | sed -n 's/^DB_URL=//p' | tr -d '"')"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/booking_regression.sql
+      - name: RPC permission boundaries (service-role gates)
+        run: |
+          DB_URL="$(supabase status -o env | sed -n 's/^DB_URL=//p' | tr -d '"')"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rpc_permissions.sql
+      - name: RLS coverage (migration-replay run)
+        run: |
+          DB_URL="$(supabase status -o env | sed -n 's/^DB_URL=//p' | tr -d '"')"
+          ALLOW="$(jq -r 'keys|join(",")' supabase/rls-allowlist.json)"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -v allow="$ALLOW" -f supabase/tests/rls_coverage.sql
       - if: always()
         run: supabase stop --no-backup
 
@@ -312,7 +362,7 @@ jobs:
     name: Build
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs: [lint, typecheck, test, mobile, oauth-check, edge-functions, route-contract, secrets-check, translations, deno-lint, rls-static, rls-live]
+    needs: [lint, typecheck, test, mobile, oauth-check, edge-functions, route-contract, secrets-check, translations, deno-lint, rls-static, rls-live, migration-replay]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
