@@ -94,6 +94,8 @@ BEGIN
   IF v_driver_earning < 0 OR v_platform_fee < 0
      OR v_driver_earning IN ('NaN'::numeric, 'Infinity'::numeric, '-Infinity'::numeric)
      OR v_platform_fee IN ('NaN'::numeric, 'Infinity'::numeric, '-Infinity'::numeric)
+     OR v_gross_amount <= 0
+     OR v_gross_amount IN ('NaN'::numeric, 'Infinity'::numeric, '-Infinity'::numeric)
      OR (v_driver_earning = 0 AND v_platform_fee = 0) THEN
     RAISE EXCEPTION 'Invalid booking commission split' USING ERRCODE = '22023';
   END IF;
@@ -235,6 +237,12 @@ BEGIN
     RETURN v_transaction_id;
   END IF;
 
+  IF coalesce(v_package.delivery_verified, false)
+     AND lower(coalesce(v_package.status, '')) = 'delivered'
+     AND v_package.escrow_status IS DISTINCT FROM 'escrowed' THEN
+    RETURN NULL;
+  END IF;
+
   IF lower(coalesce(v_package.status, '')) IN ('cancelled', 'disputed')
      OR lower(coalesce(v_package.package_status, '')) IN ('cancelled', 'disputed')
      OR lower(coalesce(v_package.escrow_status, '')) IN ('cancelled', 'refunded') THEN
@@ -254,7 +262,9 @@ BEGIN
     IF v_driver_earning < 0 OR v_platform_fee < 0
        OR v_driver_earning IN ('NaN'::numeric, 'Infinity'::numeric, '-Infinity'::numeric)
        OR v_platform_fee IN ('NaN'::numeric, 'Infinity'::numeric, '-Infinity'::numeric)
-       OR (v_driver_earning = 0 AND v_platform_fee = 0) THEN
+       OR (v_driver_earning = 0 AND v_platform_fee = 0) OR v_gross_amount <= 0
+       OR v_gross_amount IN ('NaN'::numeric, 'Infinity'::numeric, '-Infinity'::numeric)
+       THEN
       RAISE EXCEPTION 'Invalid package commission split' USING ERRCODE = '22023';
     END IF;
 
