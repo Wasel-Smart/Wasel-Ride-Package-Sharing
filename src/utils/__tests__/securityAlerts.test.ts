@@ -3,7 +3,7 @@
  * Uses the singleton exported from securityAlerts.ts.
  * We reset its internal state between tests via the public API only.
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 // Mock Supabase and fetch so persistAlert never actually fires
 vi.mock('../supabase/client', () => ({ supabase: null }));
@@ -23,9 +23,19 @@ function flushAlerts() {
   securityAlertManager.getActiveAlerts().forEach(a => securityAlertManager.resolve(a.id));
 }
 
+let testClock = Date.now();
+
 beforeEach(() => {
+  // Advance beyond the longest rule cooldown so singleton state cannot leak
+  // between otherwise independent tests.
+  testClock += 31 * 60 * 1000;
+  vi.spyOn(Date, 'now').mockReturnValue(testClock);
   flushAlerts();
   vi.clearAllMocks();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe('evaluate — rule matching', () => {
