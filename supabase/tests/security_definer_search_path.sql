@@ -38,7 +38,8 @@ BEGIN
        'wallet_post_transaction','app_add_wallet_funds','app_approve_driver',
        'app_confirm_package_delivery','app_credit_driver_earnings',
        'cleanup_api_rate_limits','cleanup_expired_idempotency_keys',
-       'guard_booking_pricing','reset_rate_limit','update_driver_rating_summary'
+       'guard_booking_pricing','reset_rate_limit','update_driver_rating_summary',
+       'app_settle_booking_payment','app_refund_booking_on_cancel','app_complete_cash_booking'
      ])
      AND NOT ('search_path=pg_catalog' = ANY (coalesce(p.proconfig, '{}')));
 
