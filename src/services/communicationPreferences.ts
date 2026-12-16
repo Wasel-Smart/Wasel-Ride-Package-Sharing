@@ -280,7 +280,7 @@ export async function updateCommunicationPreferences(
       authMode: 'required',
       fallbackPolicy: 'writes-if-enabled',
       fallback: () =>
-        upsertDirectCommunicationPreferences(userId, toDirectPreferenceUpdate(updates)).then(
+        upsertDirectCommunicationPreferences(userId, toDirectPreferenceUpdate(merged)).then(
           () => merged,
         ),
       edge: context =>
