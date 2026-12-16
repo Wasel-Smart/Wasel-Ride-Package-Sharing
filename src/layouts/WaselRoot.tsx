@@ -17,10 +17,9 @@ import { WaselRouteTransition } from '../components/wasel-ui/WaselRouteTransitio
 import { ThemeToggle } from '../components/wasel-ui/ThemeToggle';
 import { resetBodyScrollLock } from '../utils/bodyScrollLock';
 import { useSeo, OrganizationJsonLd, WebSiteJsonLd } from '../utils/seo';
-import { CurrencySwitcher, LangToggle, OnlineToggle } from './waselRootParts';
+import { CurrencySwitcher, LangToggle } from './waselRootParts';
 import { MobileDrawer, UserMenu } from './root-parts/accessible-overlays';
 
-const AvailabilityBanner = lazy( () => import( '../components/system/AvailabilityBanner' ) );
 const MobileBottomNav = lazy( async () => {
   const module = await import( '../components/MobileBottomNav' );
   return { default: module.MobileBottomNav };
@@ -376,7 +375,6 @@ const WaselRootInner = memo( () => {
               <LangToggle />
               <ThemeToggle ar={ ar } />
               { user ? <CurrencySwitcher ar={ ar } /> : null }
-              { user && isDriverMode ? <OnlineToggle ar={ ar } /> : null }
 
               { user ? (
                 <>
@@ -447,10 +445,6 @@ const WaselRootInner = memo( () => {
           ar={ ar }
           isDriver={ Boolean( user && isDriverMode ) }
         />
-
-        <Suspense fallback={ null }>
-          <AvailabilityBanner ar={ ar } />
-        </Suspense>
 
         <div className="wrl-main-content">
           <main
