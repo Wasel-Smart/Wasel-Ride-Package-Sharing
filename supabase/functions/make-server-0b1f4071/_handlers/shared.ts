@@ -1114,8 +1114,8 @@ export function mapTripRow ( row: Record<string, unknown>, driverProfile?: Recor
     id: String( row.trip_id ?? '' ),
     from: String( row.origin_city ?? '' ),
     to: String( row.destination_city ?? '' ),
-    date: formatDate( row.departure_time, createdAt.slice( 0, 10 ) ),
-    time: formatTime( row.departure_time ),
+    date: typeof row.departure_date === 'string' ? row.departure_date : formatDate( row.created_at, createdAt.slice( 0, 10 ) ),
+    time: typeof row.departure_time === 'string' ? row.departure_time.slice( 0, 5 ) : formatTime( row.departure_time ),
     seats: toNumber( row.available_seats, 0 ),
     price: toNumber( row.price_per_seat, 0 ),
     driver: {
