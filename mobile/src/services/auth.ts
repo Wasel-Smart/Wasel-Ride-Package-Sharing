@@ -174,7 +174,10 @@ export class MobileAuthService {
     });
 
     if (error) return { error };
-    return { requiresEmailConfirmation: !data.session && Boolean(data.user?.identities?.length) };
+    if (!data.session && !data.user?.identities?.length) {
+      return { error: new Error('Unable to create this account. Sign in or reset your password if you already registered.') as AuthError };
+    }
+    return { requiresEmailConfirmation: !data.session };
   }
 
   async signInWithPhone(phone: string): Promise<{ error?: AuthError }> {
