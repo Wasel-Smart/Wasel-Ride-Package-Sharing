@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { colors, spacing } from '../theme';
 import { apiClient } from '../lib/api';
 import { useAuth } from '../providers/AuthProvider';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface Driver {
   id: string;
@@ -42,6 +43,7 @@ function DriverProfileSkeleton() {
 export default function DriverProfileScreen({ route }: { route: { params: { driverId: string } } }) {
   const { driverId } = route.params || {};
   const { loading: authLoading } = useAuth();
+  const { t } = useLanguage();
 
   const { data: driver, isLoading, error } = useQuery({
     queryKey: ['driver', driverId],
@@ -62,8 +64,8 @@ export default function DriverProfileScreen({ route }: { route: { params: { driv
       <ScrollView style={styles.container}>
         <View style={styles.header}>
           <View style={styles.avatarPlaceholder} />
-          <Text style={styles.name}>السائق غير موجود</Text>
-          <Text style={styles.errorText}>ما قدرنا نحمّل ملف السائق. جرّب مرة ثانية.</Text>
+          <Text style={styles.name}>{t('driverProfileScreen.notFound')}</Text>
+          <Text style={styles.errorText}>{t('driverProfileScreen.notFoundBody')}</Text>
         </View>
       </ScrollView>
     );
@@ -86,13 +88,13 @@ export default function DriverProfileScreen({ route }: { route: { params: { driv
         <Text style={styles.name}>{driver.name}</Text>
         <View style={styles.ratingContainer}>
           <Text style={styles.rating}>⭐ {driver.rating.toFixed(1)}</Text>
-          <Text style={styles.trips}>{driver.totalTrips.toLocaleString()} مشاوير</Text>
+          <Text style={styles.trips}>{t('driverProfileScreen.tripsCount').replace('{count}', driver.totalTrips.toLocaleString())}</Text>
         </View>
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>نبذة</Text>
-        <Text style={styles.bio}>{driver.bio || 'سائق على شبكة واصل.'}</Text>
+        <Text style={styles.sectionTitle}>{t('driverProfileScreen.bio')}</Text>
+        <Text style={styles.bio}>{driver.bio || t('driverProfileScreen.defaultBio')}</Text>
       </View>
 
       <View style={styles.section}>
