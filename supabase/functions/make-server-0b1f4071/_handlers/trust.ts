@@ -148,6 +148,22 @@ async function startPhoneVerification ( request: Request ) {
   ).toISOString();
   const devMode = Deno.env.get( 'PHONE_OTP_DEV_MODE' ) === 'true';
   const useTwilioVerify = hasTwilioVerifyRuntime() && !devMode;
+
+  // Production phone verification must use Twilio Verify. Do not silently
+  // downgrade to a locally generated OTP delivered through Programmable SMS:
+  // a missing Verify service or incomplete credentials must fail before any
+  // profile or OTP-session mutation. Local development can explicitly opt in
+  // to PHONE_OTP_DEV_MODE=true and use the development-only OTP path.
+  if ( !devMode && !useTwilioVerify ) {
+    return json(
+      {
+        error: 'Phone verification is not configured. Please contact support.',
+        code: 'phone_verification_unavailable',
+      },
+      503,
+    );
+  }
+
   const code = useTwilioVerify ? null : generateOtpCode();
   const otpHash = useTwilioVerify ? `twilio-verify:${ TWILIO_VERIFY_SERVICE_SID }` : await hashOtpCode( code ?? '' );
 
