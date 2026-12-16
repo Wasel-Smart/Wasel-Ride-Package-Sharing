@@ -68,4 +68,4 @@ export function featureFlagsMiddleware(
 }
 
 // Re-export FEATURE_FLAGS for server-side access
-export { FEATURE_FLAGS } from '../src/utils/featureFlags.ts';
+export { FEATURE_FLAGS } from '../../../../src/utils/featureFlags/core.ts';
