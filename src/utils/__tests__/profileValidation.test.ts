@@ -81,13 +81,13 @@ describe('validateProfileField', () => {
   it('returns success with parsed data on valid input', () => {
     const result = validateProfileField(profileValidationSchemas.name, 'Ahmed');
     expect(result.success).toBe(true);
-    if (result.success) expect(result.data).toBe('Ahmed');
+    if (result.success) { expect(result.data).toBe('Ahmed'); }
   });
 
   it('returns failure with an error message on invalid input', () => {
     const result = validateProfileField(profileValidationSchemas.name, 'X');
     expect(result.success).toBe(false);
-    if (!result.success) expect(result.error).toBeTruthy();
+    if (!result.success) { expect(result.error).toBeTruthy(); }
   });
 });
 

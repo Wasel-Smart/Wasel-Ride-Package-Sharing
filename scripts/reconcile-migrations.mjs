@@ -64,17 +64,31 @@ if (versionCounts.size === migrationFiles.length) {
 }
 
 // ─── 4. Every migration is wrapped in BEGIN/COMMIT if destructive ─────────────
+// Only enforce on new migrations (version prefix >= 20261216) to avoid
+// changing checksums on already-applied historical migrations.
+const TRANSACTION_ENFORCE_FROM = '20261216';
 const destructiveKeywords = ['DROP', 'DELETE', 'TRUNCATE', 'ALTER TABLE', 'RENAME'];
+let txWarnings = 0;
 for (const file of migrationFiles) {
+  const version = file.match(/^(\d{8,14})_/)[1];
   const content = readFileSync(join(MIGRATIONS_DIR, file), 'utf8');
   const isDestructive = destructiveKeywords.some(k => content.includes(k));
   const hasTransaction = /BEGIN\s*;?/i.test(content) && /COMMIT\s*;?/i.test(content);
   if (isDestructive && !hasTransaction) {
-    warn(`${file} contains destructive SQL without BEGIN/COMMIT — wrap in a transaction`);
+    if (version >= TRANSACTION_ENFORCE_FROM) {
+      fail(`${file} contains destructive SQL without BEGIN/COMMIT — wrap in a transaction`);
+    } else {
+      // Historical migration: warn only, do not block (changing it alters checksum)
+      warn(`${file} contains destructive SQL without BEGIN/COMMIT (historical — do not modify)`);
+      txWarnings++;
+    }
   }
 }
-if (errors.length === 0 && warnings.filter(w => w.includes('without BEGIN/COMMIT')).length === 0) {
+const newTxErrors = errors.filter(e => e.includes('without BEGIN/COMMIT')).length;
+if (newTxErrors === 0 && txWarnings === 0) {
   pass('All destructive migrations use transactions');
+} else if (newTxErrors === 0 && txWarnings > 0) {
+  pass(`New migrations use transactions (${txWarnings} historical migration(s) pre-date enforcement — do not modify)`);
 }
 
 // ─── 5. Linked project comparison (optional) ───────────────────────────────────

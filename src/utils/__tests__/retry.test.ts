@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { withRetry, RetryPresets } from '../retry';
 
 // Speed up tests by removing real delays
@@ -6,8 +6,15 @@ vi.mock('../monitoring', () => ({
   logger: { warning: vi.fn(), info: vi.fn(), error: vi.fn() },
 }));
 
-// Override setTimeout so tests don't actually wait
-vi.useFakeTimers();
+// Use fake timers per-test so they don't leak across suites
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.runAllTimers();
+  vi.useRealTimers();
+});
 
 describe('withRetry', () => {
   it('returns the result on the first attempt', async () => {
@@ -21,7 +28,7 @@ describe('withRetry', () => {
     let calls = 0;
     const fn = vi.fn().mockImplementation(() => {
       calls++;
-      if (calls < 3) throw new TypeError('Failed to fetch');
+      if (calls < 3) { throw new TypeError('Failed to fetch'); }
       return Promise.resolve('success');
     });
 
@@ -48,9 +55,14 @@ describe('withRetry', () => {
   });
 
   it('exhausts all attempts and throws the last error', async () => {
-    const fn = vi.fn().mockRejectedValue(new TypeError('Network error'));
+    // Use mockImplementation (not mockRejectedValue) so each call returns a fresh
+    // rejection that is caught synchronously by withRetry's try/catch before Node
+    // can fire unhandledRejection.
+    const fn = vi.fn().mockImplementation(() => Promise.reject(new TypeError('Network error')));
 
     const promise = withRetry(fn, { maxAttempts: 3, initialDelayMs: 0, maxDelayMs: 0, backoffMultiplier: 1, jitterFactor: 0 });
+    // Suppress unhandled-rejection on the outer promise while timers drain.
+    promise.catch(() => {});
     await vi.runAllTimersAsync();
     await expect(promise).rejects.toThrow('Network error');
     expect(fn).toHaveBeenCalledTimes(3);
@@ -61,7 +73,7 @@ describe('withRetry', () => {
     let calls = 0;
     const fn = vi.fn().mockImplementation(() => {
       calls++;
-      if (calls < 2) throw new TypeError('Failed to fetch');
+      if (calls < 2) { throw new TypeError('Failed to fetch'); }
       return Promise.resolve('done');
     });
 
@@ -82,7 +94,7 @@ describe('withRetry', () => {
     let calls = 0;
     const fn = vi.fn().mockImplementation(() => {
       calls++;
-      if (calls < 2) return Promise.reject({ status: 429 });
+      if (calls < 2) { return Promise.reject({ status: 429 }); }
       return Promise.resolve('ok');
     });
 
@@ -94,10 +106,11 @@ describe('withRetry', () => {
   });
 
   it('retries on HTTP 500 but not 400', async () => {
-    const fn500 = vi.fn().mockRejectedValue({ status: 500 });
-    const fn400 = vi.fn().mockRejectedValue({ status: 400 });
+    const fn500 = vi.fn().mockImplementation(() => Promise.reject({ status: 500 }));
+    const fn400 = vi.fn().mockImplementation(() => Promise.reject({ status: 400 }));
 
     const p500 = withRetry(fn500, { maxAttempts: 2, initialDelayMs: 0, maxDelayMs: 0, backoffMultiplier: 1, jitterFactor: 0 });
+    p500.catch(() => {});
     await vi.runAllTimersAsync();
     await expect(p500).rejects.toMatchObject({ status: 500 });
     expect(fn500).toHaveBeenCalledTimes(2); // exhausted
