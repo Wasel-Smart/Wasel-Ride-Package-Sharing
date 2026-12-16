@@ -13,12 +13,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 
 import {
-  InfoCard,
-  PremiumPanel,
   ScreenShell,
   SectionHeader,
-  StateNotice,
-  StatusPill,
   PrimaryButton,
 } from '../components/MobilePrimitives';
 import { RideCard, type RideCardProps } from '../components/domain/RideCard';
@@ -26,7 +22,6 @@ import { useOffline } from '../hooks/useOffline';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useAuth } from '../providers/AuthProvider';
 import { rideLifecycle, type AvailableTrip } from '../services/ride';
-import { apiClient } from '../lib/api';
 import { colors, spacing, radii, typography, shadows } from '../theme';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -71,18 +66,14 @@ const HomeHeader = React.memo(({
   displayName,
   avatarUrl,
   unreadCount,
-  trustScore,
   onNotificationsPress,
-  onTrustPress,
   t,
 }: {
   displayName: string;
   avatarUrl?: string | null;
   unreadCount: number;
   /** null = loading, undefined = unavailable */
-  trustScore: number | null | undefined;
   onNotificationsPress: () => void;
-  onTrustPress: () => void;
   t: (key: string, params?: Record<string, string | number>) => string;
 }) => {
   const greeting = useMemo(() => getTimeBasedGreeting(t), [t]);
@@ -115,20 +106,6 @@ const HomeHeader = React.memo(({
         <Text style={styles.welcomeText}>{greeting}</Text>
         <View style={styles.displayNameRow}>
           <Text style={styles.displayName}>{displayName}</Text>
-          <Pressable
-            style={styles.trustBadgePill}
-            onPress={onTrustPress}
-            accessible
-            accessibilityRole="button"
-            accessibilityLabel={
-              typeof trustScore === 'number' ? `${t('home.trustCenter')} - ${t('home.trusted', { score: trustScore })}` : t('home.trustCenter')
-            }
-          >
-            <Ionicons name="shield-checkmark" size={12} color={colors.teal} />
-            <Text style={styles.trustBadgeText}>
-              {typeof trustScore === 'number' ? t('home.trusted', { score: trustScore }) : t('home.trustedShort')}
-            </Text>
-          </Pressable>
         </View>
       </View>
       <Pressable
@@ -264,8 +241,7 @@ const quickActions: Array<{
   badge?: string;
   screen: keyof RootStackParamList;
 }> = [
-  { label: 'home.findRide', icon: 'search-outline', badge: 'home.quick', screen: 'AdvancedSearch' },
-  { label: 'home.sendParcel', icon: 'cube-outline', badge: 'home.tracking247', screen: 'Packages' },
+  { label: 'home.sendParcel', icon: 'cube-outline', screen: 'Packages' },
   { label: 'home.offerRide', icon: 'add-circle-outline', screen: 'Driver' },
 ];
 
@@ -306,10 +282,6 @@ const RecommendedRideSection = React.memo(({
             body={t('home.bookBeforeFull')}
           />
         </View>
-        <View style={styles.urgencyBadgePill}>
-          <Ionicons name="flame" size={12} color="#ff6b6b" />
-          <Text style={styles.urgencyBadgeText}>{t('home.highDemand')}</Text>
-        </View>
       </View>
       <RideCard {...rideCardProps} />
     </View>
@@ -324,7 +296,6 @@ const HomeScreen = React.memo(() => {
   const { t, language } = useLanguage();
   const navigation = useNavigation<NavProp>();
   const [recommendedTrip, setRecommendedTrip] = useState<AvailableTrip | null>(null);
-  const [trustScore, setTrustScore] = useState<number | null | undefined>(null);
 
   const displayName = useMemo(
     () => user?.user_metadata?.name || user?.email?.split('@')[0] || t('home.fallbackName'),
@@ -343,38 +314,12 @@ const HomeScreen = React.memo(() => {
     return () => { cancelled = true; };
   }, [isOnline, language]);
 
-  // Fetch real trust score from the backend.
-  useEffect(() => {
-    if (!user?.id || !isOnline) {
-      setTrustScore(undefined);
-      return;
-    }
-    let cancelled = false;
-    apiClient.get<{ completedSteps: number; totalSteps: number }>('trust/status')
-      .then(res => {
-        if (cancelled) return;
-        if (res.data && res.data.totalSteps > 0) {
-          setTrustScore(Math.round((res.data.completedSteps / res.data.totalSteps) * 100));
-        } else {
-          setTrustScore(undefined);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setTrustScore(undefined);
-      });
-    return () => { cancelled = true; };
-  }, [user?.id, isOnline]);
-
   const handleReserveRecommended = useCallback(() => {
     navigation.navigate('AdvancedSearch');
   }, [navigation]);
 
   const handleNotificationsPress = useCallback(() => {
     navigation.navigate('Notifications');
-  }, [navigation]);
-
-  const handleTrustPress = useCallback(() => {
-    navigation.navigate('TrustCenter');
   }, [navigation]);
 
   const handleSearchPress = useCallback(() => {
@@ -393,9 +338,7 @@ const HomeScreen = React.memo(() => {
           displayName={displayName}
           avatarUrl={user?.user_metadata?.avatar_url}
           unreadCount={0}
-          trustScore={trustScore}
           onNotificationsPress={handleNotificationsPress}
-          onTrustPress={handleTrustPress}
           t={t}
         />
 
@@ -421,41 +364,6 @@ const HomeScreen = React.memo(() => {
           onReserve={handleReserveRecommended}
           t={t}
         />
-
-        {/* Services Section */}
-        <SectionHeader
-          eyebrow={t('home.servicesEyebrow')}
-          title={t('home.servicesTitle')}
-          body={t('home.servicesBody')}
-        />
-
-        <View style={styles.infoCardsContainer}>
-          <InfoCard
-            icon="car-sport"
-            title={t('home.trustedRides')}
-            body={t('home.trustedRidesBody')}
-            tone={colors.teal}
-          />
-          <InfoCard
-            icon="cube"
-            title={t('home.trackedParcels')}
-            body={t('home.trackedParcelsBody')}
-            tone={colors.blue}
-          />
-          <InfoCard
-            icon="git-network"
-            title={t('home.sharedNetwork')}
-            body={t('home.sharedNetworkBody')}
-            tone={colors.green}
-          />
-          <InfoCard
-            icon="shield-checkmark"
-            title={t('home.safetyFirst')}
-            body={t('home.safetyFirstBody')}
-            tone={colors.lilac}
-            style={styles.lastCard}
-          />
-        </View>
 
         <PrimaryButton
           label={t('home.openSafety')}
@@ -511,22 +419,6 @@ const styles = StyleSheet.create({
   displayName: {
     ...typography.subtitle,
     color: colors.textPrimary,
-  },
-  trustBadgePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: 'rgba(20, 184, 166, 0.12)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: 'rgba(20, 184, 166, 0.3)',
-  },
-  trustBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: colors.teal,
   },
   notificationButton: {
     padding: spacing.sm,

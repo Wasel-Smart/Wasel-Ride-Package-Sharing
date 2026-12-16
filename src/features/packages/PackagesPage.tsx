@@ -5,7 +5,6 @@ import { useLocalAuth } from '../../contexts/LocalAuth';
 import { useIframeSafeNavigate } from '../../hooks/useIframeSafeNavigate';
 import { usePushNotifications } from '../../hooks/usePushNotifications';
 import {
-  CoreExperienceBanner,
   DS,
   PageShell,
   Protected,
@@ -19,7 +18,6 @@ import {
   disputeConnectedPackage,
   getConnectedPackages,
   getConnectedRides,
-  getConnectedStats,
   getPackageByTrackingId,
   getSenderPackages,
   updatePackageVerification,
@@ -31,8 +29,6 @@ import { createSupportTicket } from '../../services/supportInbox';
 import { walletApi } from '../../services/wallet/walletApi';
 import { calculatePackageQuote } from '../../shared/pricing/priceCalculator';
 import { getCorridorOpportunity } from '../../config/wasel-movement-network';
-import { SH  } from '../../utils/wasel-ds';
-import { ServiceFlowPlaybook } from '../shared/ServiceFlowPlaybook';
 import { PackageReturnsPanel } from './components/PackageReturnsPanel';
 import { PackageSendPanel } from './components/PackageSendPanel';
 import { PackageTrackPanel } from './components/PackageTrackPanel';
@@ -65,7 +61,6 @@ export function PackagesPage() {
   const [trackedPackage, setTrackedPackage] = useState<PackageRequest | null>(
     () => getConnectedPackages()[0] ?? null,
   );
-  const [networkStats, setNetworkStats] = useState(() => getConnectedStats());
   const [recentPackages, setRecentPackages] = useState<PackageRequest[]>(() =>
     getConnectedPackages().slice(0, 4),
   );
@@ -90,7 +85,6 @@ export function PackagesPage() {
           : DS.muted;
 
   const refreshPackageSnapshot = () => {
-    setNetworkStats(getConnectedStats());
     setRecentPackages(getConnectedPackages().slice(0, 4));
   };
 
@@ -103,8 +97,7 @@ export function PackagesPage() {
     let active = true;
     void getSenderPackages().then(list => {
       if (!active) { return; }
-      setNetworkStats(getConnectedStats());
-      setRecentPackages(list.slice(0, 4));
+        setRecentPackages(list.slice(0, 4));
       setTrackedPackage(prev => prev ?? list[0] ?? null);
     });
     return () => { active = false; };
@@ -333,29 +326,6 @@ export function PackagesPage() {
     { key: 'deliver' as const, en: 'Deliver', ar: 'توصيل' },
   ];
 
-  const stats = [
-    {
-      value: String(networkStats.packageEnabledRides),
-      label: ar ? 'مسارات جاهزة' : 'Ready routes',
-      color: DS.green,
-    },
-    {
-      value: corridorPlan ? `${corridorPlan.attachRatePercent}%` : null,
-      label: ar ? 'نسبة المطابقة' : 'Match rate',
-      color: DS.gold,
-    },
-    {
-      value: corridorPlan ? `${corridorPlan.sharedPriceJod} ${ar ? 'د.أ' : 'JOD'}` : null,
-      label: ar ? 'السعر المشترك' : 'Shared price',
-      color: DS.cyan,
-    },
-    {
-      value: String(networkStats.matchedPackages),
-      label: ar ? 'مطابقة' : 'Matched',
-      color: DS.blue,
-    },
-  ];
-
   return (
     <Protected>
       <PageShell>
@@ -402,37 +372,6 @@ export function PackagesPage() {
           color={DS.gold}
           action={{ label: tx('dashboard.offerRide'), onClick: () => nav('/app/offer-ride') }}
         />
-
-        <CoreExperienceBanner
-          title={tx('packagesPage.package_flow_is_tied_to_the_same_live_corridor_graph')}
-          tone={DS.gold}
-        />
-
-        {/* Stats strip */}
-        <div
-          className="pkg-stats-grid"
-          style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 12, marginBottom: 24 }}
-        >
-          {stats.map(s => (
-            <div
-              key={s.label}
-              style={{
-                background: 'var(--card)',
-                borderRadius: r(16),
-                border: `1px solid ${'var(--border)'}`,
-                padding: '16px 18px',
-                boxShadow: SH.sm,
-              }}
-            >
-              <div style={{ color: s.color, fontWeight: 800, fontSize: '1.25rem', marginBottom: 4 }}>
-                {s.value ?? <span className="pkg-stat-dash" style={{ color: 'var(--muted-foreground)', fontSize: '0.9rem' }}>—</span>}
-              </div>
-              <div style={{ color: 'var(--muted-foreground)', fontSize: '0.78rem', fontWeight: 600 }}>
-                {s.label}
-              </div>
-            </div>
-          ))}
-        </div>
 
         {/* Tab switcher */}
         <div
@@ -541,15 +480,6 @@ export function PackagesPage() {
           )}
         </div>
 
-        <ServiceFlowPlaybook
-          focusService={
-            activeTab === 'track'
-              ? 'deliver-package'
-              : activeTab === 'raje3'
-                ? 'returns'
-                : 'send-package'
-          }
-        />
       </PageShell>
     </Protected>
   );

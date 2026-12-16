@@ -39,15 +39,15 @@ FROM profiles p
 LEFT JOIN (
   SELECT passenger_id, COUNT(*) AS count
   FROM bookings
-  WHERE status = 'pending'
+  WHERE booking_status = 'pending_payment'
   GROUP BY passenger_id
 ) pending_bookings ON p.id = pending_bookings.passenger_id
 LEFT JOIN (
-  SELECT user_id, COUNT(*) AS count
+  SELECT driver_id, COUNT(*) AS count
   FROM trips
-  WHERE status IN ('published', 'active')
-  GROUP BY user_id
-) active_trips ON p.id = active_trips.user_id
+  WHERE trip_status IN ('open', 'booked', 'in_progress')
+  GROUP BY driver_id
+) active_trips ON p.id = active_trips.driver_id
 LEFT JOIN (
   SELECT recipient_id, COUNT(*) AS count
   FROM messages
@@ -85,7 +85,7 @@ BEGIN
     PERFORM cron.schedule(
       'refresh-v-user-stats',
       '*/5 * * * *',
-      $$REFRESH MATERIALIZED VIEW CONCURRENTLY v_user_stats$$
+      $job$REFRESH MATERIALIZED VIEW CONCURRENTLY v_user_stats$job$
     );
   END IF;
 END $$;
