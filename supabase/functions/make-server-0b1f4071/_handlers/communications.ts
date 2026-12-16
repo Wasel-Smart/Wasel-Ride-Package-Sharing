@@ -32,6 +32,7 @@ export async function handleGetCommunicationPreferences ( request: Request ) {
     .maybeSingle();
 
   if ( error ) {
+    console.error( '[communications] preference lookup failed', { code: error.code ?? 'unknown' } );
     return json( { error: 'Internal server error' }, 500 );
   }
 
@@ -87,6 +88,7 @@ export async function handlePatchCommunicationPreferences ( request: Request ) {
     .single();
 
   if ( error ) {
+    console.error( '[communications] preference update failed', { code: error.code ?? 'unknown' } );
     return json( { error: 'Internal server error' }, 500 );
   }
 

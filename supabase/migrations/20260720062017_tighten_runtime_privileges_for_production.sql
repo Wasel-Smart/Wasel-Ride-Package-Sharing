@@ -65,7 +65,6 @@ declare
   table_name text;
   read_write_tables text[] := array[
     'users',
-    'profiles',
     'drivers',
     'vehicles',
     'verification_records',
@@ -123,6 +122,28 @@ begin
     end if;
   end loop;
 end $$;
+
+-- The legacy profiles relation contains sensitive contact, wallet, and provider
+-- fields. Clients use authenticated Edge API profile handlers; direct Data API
+-- grants are revoked here and reasserted by the final profile lockdown migration.
+DO $$
+DECLARE
+  profile_column record;
+BEGIN
+  IF to_regclass('public.profiles') IS NOT NULL THEN
+    REVOKE ALL PRIVILEGES ON TABLE public.profiles FROM PUBLIC, anon, authenticated;
+    FOR profile_column IN
+      SELECT column_name FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'profiles'
+    LOOP
+      EXECUTE format(
+        'REVOKE SELECT (%1$I), INSERT (%1$I), UPDATE (%1$I), REFERENCES (%1$I) ON TABLE public.profiles FROM PUBLIC, anon, authenticated',
+        profile_column.column_name
+      );
+    END LOOP;
+  END IF;
+END $$;
+
 grant usage, select on all sequences in schema public to authenticated, service_role;
 alter default privileges for role postgres in schema public
   grant usage, select on sequences to authenticated, service_role;
