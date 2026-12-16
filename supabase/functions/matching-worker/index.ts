@@ -2,9 +2,9 @@
  * matching-worker — Production-Grade Spatial Matching Engine
  *
  * Architecture:
- *  1. Geo-aware matching: uses PostGIS ST_DWithin on origin/destination
- *     geography columns instead of fragile city-name string comparison.
- *     Matches within 5 km of the requested origin AND destination.
+ *  1. Canonical matching: matches normalized origin/destination city names
+ *     and the requested local departure date against the canonical trips table.
+ *     Coordinates are optional and are not required for a match.
  *
  *  2. Atomic operations: the entire match cycle (mark alert as matched +
  *     insert notification) runs inside a single PostgreSQL transaction via
@@ -91,37 +91,34 @@ async function runMatchingCycle(): Promise<MatchResult> {
   const admin = getAdminClient();
 
   /**
-   * Step 1: Fetch pending alerts with their geo coordinates.
-   * We only fetch alerts that have origin/destination points populated.
-   * Alerts without coordinates fall back to city-name matching (legacy path).
+   * Step 1: Fetch active alerts. Coordinates are optional; the canonical matcher uses
+   * origin_city and destination_city so alerts work without PostGIS fields.
    */
   // The column list is assembled from string concatenation so the worker and
   // the admin surface cannot drift, but that also defeats PostgREST's column
   // inference and leaves the row typed as GenericStringError. Name the row
   // shape the select above actually asks for.
   type DemandAlertRow = {
-    alert_id: string;
+    id: string;
     user_id: string;
     origin_city: string | null;
     destination_city: string | null;
     requested_date: string;
-    seats_needed: number | null;
-    origin_lat: number;
-    origin_lng: number;
-    destination_lat: number;
-    destination_lng: number;
+    seats_or_slots: number | null;
+    origin_lat: number | null;
+    origin_lng: number | null;
+    destination_lat: number | null;
+    destination_lng: number | null;
   };
 
   const { data: rawAlerts, error: alertsError } = await admin
     .from('demand_alerts')
     .select(
-      'alert_id, user_id, origin_city, destination_city, requested_date, seats_needed, ' +
+      'id, user_id, origin_city, destination_city, requested_date, seats_or_slots, ' +
       'origin_lat, origin_lng, destination_lat, destination_lng',
     )
-    .eq('status', 'pending')
+    .eq('status', 'active')
     .gte('requested_date', new Date().toISOString().slice(0, 10))
-    .not('origin_lat', 'is', null)
-    .not('destination_lat', 'is', null)
     .order('created_at')
     .limit(BATCH_LIMIT);
 
@@ -143,7 +140,7 @@ async function runMatchingCycle(): Promise<MatchResult> {
    * Step 2: For each alert, call the atomic PostgreSQL RPC that:
    *   a) Acquires a per-alert advisory lock (prevents concurrent workers
    *      from processing the same alert simultaneously)
-   *   b) Finds the best matching trip using ST_DWithin spatial index
+   *   b) Finds the best matching trip using canonical city/date fields
    *   c) Inserts the notification AND updates the alert status in one
    *      transaction — both succeed or both roll back
    *   d) Returns the matched trip_id or null if no match / already locked
@@ -153,13 +150,13 @@ async function runMatchingCycle(): Promise<MatchResult> {
   const matchResults = await Promise.allSettled(
     alerts.map((alert: Record<string, unknown>) =>
       admin.rpc('match_alert_atomic', {
-        p_alert_id: alert.alert_id,
+        p_alert_id: alert.id,
         p_origin_lat: alert.origin_lat,
         p_origin_lng: alert.origin_lng,
         p_destination_lat: alert.destination_lat,
         p_destination_lng: alert.destination_lng,
         p_requested_date: alert.requested_date,
-        p_seats_needed: alert.seats_needed ?? 1,
+        p_seats_needed: alert.seats_or_slots ?? 1,
         p_radius_meters: MATCH_RADIUS_METERS,
       }),
     ),
@@ -168,7 +165,7 @@ async function runMatchingCycle(): Promise<MatchResult> {
   matchResults.forEach((res: PromiseSettledResult<unknown>, i: number) => {
     const alert = alerts[i] as Record<string, unknown>;
     if (res.status === 'rejected') {
-      result.errors.push(`alert ${alert.alert_id}: ${String(res.reason)}`);
+      result.errors.push(`alert ${alert.id}: ${String(res.reason)}`);
       return;
     }
 
@@ -177,14 +174,19 @@ async function runMatchingCycle(): Promise<MatchResult> {
       if (error.message?.includes('lock_not_acquired')) {
         result.skipped_locked++;
       } else {
-        result.errors.push(`alert ${alert.alert_id}: ${error.message}`);
+        result.errors.push(`alert ${alert.id}: ${error.message}`);
       }
+      return;
+    }
+
+    if ((data as { reason?: string } | null)?.reason === 'lock_not_acquired') {
+      result.skipped_locked++;
       return;
     }
 
     if (data && (data as { matched: boolean }).matched) {
       result.matched++;
-      result.matchedAlertIds.push(String(alert.alert_id));
+      result.matchedAlertIds.push(String(alert.id));
     }
   });
 

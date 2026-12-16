@@ -10,9 +10,8 @@
 --        a. A scheduled reconciliation job that computes the authoritative
 --           balance from the ledger and writes any discrepancy to a new
 --           wallet_drift_log table.
---        b. A CHECK constraint that prevents wallet_balance from exceeding
---           the ledger sum by more than a 1-cent rounding tolerance (belt-
---           and-suspenders on top of the trigger).
+--        b. A partial unique index that keeps one unresolved drift alert per
+--           user, preventing duplicate alerts on repeated reconciliation runs.
 --
 --   2. High-volume tables (notifications, analytics_events, api_logs,
 --      error_logs) have no automated retention enforcement. Without it they
@@ -54,6 +53,10 @@ CREATE INDEX IF NOT EXISTS idx_wallet_drift_log_user
 
 CREATE INDEX IF NOT EXISTS idx_wallet_drift_log_unresolved
   ON public.wallet_drift_log (detected_at DESC)
+  WHERE resolved_at IS NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_wallet_drift_log_one_unresolved_per_user
+  ON public.wallet_drift_log (user_id)
   WHERE resolved_at IS NULL;
 
 COMMENT ON TABLE public.wallet_drift_log IS
@@ -131,7 +134,7 @@ BEGIN
     PERFORM cron.schedule(
       'reconcile-wallet-balances',
       '30 3 * * *',   -- 03:30 UTC daily, after the wallet trigger window
-      $$SELECT public.reconcile_wallet_balances(false)$$
+      $job$SELECT public.reconcile_wallet_balances(false)$job$
     );
   END IF;
 END $$;
@@ -235,7 +238,7 @@ BEGIN
     PERFORM cron.schedule(
       'enforce-retention-policies',
       '0 2 * * *',
-      $$SELECT public.enforce_retention_policies()$$
+      $job$SELECT public.enforce_retention_policies()$job$
     );
   END IF;
 END $$;

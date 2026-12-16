@@ -81,7 +81,7 @@ BEGIN
     PERFORM cron.schedule(
       'wasel-trust-decay-nightly',
       '17 3 * * *',
-      $$SELECT public.app_decay_trust_scores();$$
+      $job$SELECT public.app_decay_trust_scores();$job$
     );
   END IF;
 EXCEPTION WHEN OTHERS THEN NULL;

@@ -10,16 +10,20 @@ on:
     branches: [master, main]
     paths:
       - 'mobile/**'
+      - '.github/workflows/mobile-e2e.yml'
 
 # Detox 20.51+ supports Node 22; Expo/Metro requires Node >=20.
 # Node 18 is too old for undici/sentry-cli in this Expo SDK version.
 env:
   NODE_VERSION: '22'
+  # CI builds validate native compilation; production Sentry uploads run only
+  # in release environments with SENTRY_ORG / SENTRY_AUTH_TOKEN configured.
+  SENTRY_DISABLE_AUTO_UPLOAD: 'true'
 
 jobs:
   detox-ios:
     name: Detox iOS Simulator
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 60
     defaults:
       run:
@@ -40,21 +44,34 @@ jobs:
       - name: Install Detox CLI
         run: npm install -g detox-cli
 
+      - name: Generate iOS native project
+        run: npx expo prebuild --platform ios --clean --no-install
+
       - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_15.4.app
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app
+
+      - name: Install CocoaPods
+        run: cd ios && pod install --repo-update
+
+      - name: Verify generated iOS workspace
+        run: |
+          find ios -maxdepth 2 -name '*.xcworkspace' -print
+          test -d ios/Waselwasl.xcworkspace
+          xcodebuild -list -workspace ios/Waselwasl.xcworkspace
 
       - name: Build Detox iOS app
         run: detox build --configuration ios.sim.release
 
       - name: Run Detox E2E tests
-        run: detox test --configuration ios.sim.release --headless --record-logs all
+        run: detox test --configuration ios.sim.release --headless --record-logs all --take-screenshots all
 
-      - name: Upload Detox artifacts on failure
-        if: failure()
+      - name: Upload Detox screenshots and artifacts
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: detox-ios-artifacts
           path: mobile/artifacts/
+          if-no-files-found: warn
           retention-days: 7
 
   detox-android:
@@ -101,12 +118,13 @@ jobs:
           api-level: 33
           arch: x86_64
           working-directory: mobile
-          script: detox test --configuration android.emu.release --headless --record-logs all
+          script: detox test --configuration android.emu.release --headless --record-logs all --take-screenshots all
 
-      - name: Upload Detox artifacts on failure
-        if: failure()
+      - name: Upload Detox screenshots and artifacts
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: detox-android-artifacts
           path: mobile/artifacts/
+          if-no-files-found: warn
           retention-days: 7

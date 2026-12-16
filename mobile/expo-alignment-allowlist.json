@@ -1,0 +1,3 @@
+{
+  "@stripe/stripe-react-native": "0.82.0 intentionally overrides Expo SDK 58's 0.81.0 pin because 0.82.0 fixes the Android Google Play Services TapAndPay 18.8.0 dependency resolution failure."
+}

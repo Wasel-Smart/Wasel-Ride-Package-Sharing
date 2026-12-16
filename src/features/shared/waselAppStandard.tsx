@@ -257,7 +257,7 @@ export const WASEL_GLOBAL_CSS = `
   @media (max-width: 480px) {
     .sp-4col { grid-template-columns: 1fr 1fr !important; }
     .sp-modal-route { flex-direction: column !important; align-items: flex-start !important; }
-    .sp-modal-route > div { width: 100%; text-align: left !important; }
+    .sp-modal-route > div { width: 100%; text-align: start !important; }
     .sp-inner { padding: 12px !important; }
   }
 

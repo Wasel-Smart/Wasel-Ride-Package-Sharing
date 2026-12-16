@@ -18,7 +18,7 @@ import {
 } from '../waselRootConfig';
 import { CurrencyService } from '../../utils/currency';
 import { C,  F, GRAD, R, Z  } from '../../utils/wasel-ds';
-import { CurrencySwitcher, LangToggle, OnlineToggle } from './controls';
+import { CurrencySwitcher, LangToggle } from './controls';
 import { Badge, SocialLinks, getDrawerSectionLabel } from './shared';
 
 const FOCUSABLE = 'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
@@ -267,7 +267,6 @@ export function MobileDrawer({
   user,
   onSignOut,
   ar,
-  isDriver = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -275,7 +274,6 @@ export function MobileDrawer({
   user: { name: string; email: string } | null;
   onSignOut: () => void;
   ar: boolean;
-  isDriver?: boolean;
 }) {
   const isAuthenticated = Boolean(user);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -439,7 +437,6 @@ export function MobileDrawer({
         >
           <LangToggle />
           {isAuthenticated && <CurrencySwitcher ar={ar} />}
-          {isDriver && <OnlineToggle ar={ar} />}
         </div>
 
         {user && (

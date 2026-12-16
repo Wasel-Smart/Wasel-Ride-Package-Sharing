@@ -130,6 +130,8 @@ jobs:
     name: Mobile Validation and Android Build
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      SENTRY_DISABLE_AUTO_UPLOAD: 'true'
     defaults:
       run:
         working-directory: mobile
