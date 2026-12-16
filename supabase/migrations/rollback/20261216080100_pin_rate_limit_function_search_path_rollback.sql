@@ -1,0 +1,3 @@
+-- Intentionally no automatic rollback.
+-- Restoring public, pg_temp would weaken SECURITY DEFINER search-path safety.
+-- Keep pg_catalog pinned; recover by reapplying the forward migration.
