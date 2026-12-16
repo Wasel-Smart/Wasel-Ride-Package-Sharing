@@ -41,6 +41,9 @@ jobs:
       - name: Install Detox CLI
         run: npm install -g detox-cli
 
+      - name: Generate iOS native project
+        run: npx expo prebuild --platform ios --clean
+
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode_16.4.app
 
