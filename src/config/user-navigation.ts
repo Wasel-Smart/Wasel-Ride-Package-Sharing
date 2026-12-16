@@ -37,15 +37,6 @@ export const CORE_NAV_ITEMS: CoreNavItem[] = [
     accent: 'gold',
   },
   {
-    id: 'mobility-os',
-    label: 'Mobility OS (Network)',
-    labelAr: 'شبكة التنقل',
-    path: '/mobility-os',
-    description: 'Explore the live mobility network and connected corridors',
-    descriptionAr: 'استكشف شبكة التنقل المباشرة والمسارات المتصلة',
-    accent: 'cyan',
-  },
-  {
     id: 'bus',
     label: 'Bus',
     labelAr: 'الحافلات',
