@@ -13,11 +13,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 
 import {
-  PremiumPanel,
   ScreenShell,
   SectionHeader,
-  StateNotice,
-  StatusPill,
   PrimaryButton,
 } from '../components/MobilePrimitives';
 import { RideCard, type RideCardProps } from '../components/domain/RideCard';
@@ -422,22 +419,6 @@ const styles = StyleSheet.create({
   displayName: {
     ...typography.subtitle,
     color: colors.textPrimary,
-  },
-  trustBadgePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: 'rgba(20, 184, 166, 0.12)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: 'rgba(20, 184, 166, 0.3)',
-  },
-  trustBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: colors.teal,
   },
   notificationButton: {
     padding: spacing.sm,
