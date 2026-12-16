@@ -23,7 +23,14 @@ function flushAlerts() {
   securityAlertManager.getActiveAlerts().forEach(a => securityAlertManager.resolve(a.id));
 }
 
+let testClock = 0;
+
 beforeEach(() => {
+  // Rule cooldowns are intentionally retained by the singleton. Advance fake
+  // time between tests so one test cannot suppress another test's alert.
+  testClock += 60 * 60 * 1000;
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(testClock));
   flushAlerts();
   vi.clearAllMocks();
 });
