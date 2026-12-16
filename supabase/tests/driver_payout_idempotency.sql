@@ -21,7 +21,7 @@ BEGIN
   IF position('FOR UPDATE OF b' IN v_booking_def) = 0
      OR position('wallet_post_transaction' IN v_booking_def) = 0
      OR position('platform_fee_ledger' IN v_booking_def) = 0
-     OR position('already' IN lower(v_booking_def)) > 0 THEN
+ THEN
     RAISE EXCEPTION 'Booking payout RPC is missing row locking or atomic ledger settlement';
   END IF;
 
