@@ -2,9 +2,9 @@
  * matching-worker — Production-Grade Spatial Matching Engine
  *
  * Architecture:
- *  1. Geo-aware matching: uses PostGIS ST_DWithin on origin/destination
- *     geography columns instead of fragile city-name string comparison.
- *     Matches within 5 km of the requested origin AND destination.
+ *  1. Canonical matching: matches normalized origin/destination city names
+ *     and the requested local departure date against the canonical trips table.
+ *     Coordinates are optional and are not required for a match.
  *
  *  2. Atomic operations: the entire match cycle (mark alert as matched +
  *     insert notification) runs inside a single PostgreSQL transaction via
@@ -140,7 +140,7 @@ async function runMatchingCycle(): Promise<MatchResult> {
    * Step 2: For each alert, call the atomic PostgreSQL RPC that:
    *   a) Acquires a per-alert advisory lock (prevents concurrent workers
    *      from processing the same alert simultaneously)
-   *   b) Finds the best matching trip using ST_DWithin spatial index
+   *   b) Finds the best matching trip using canonical city/date fields
    *   c) Inserts the notification AND updates the alert status in one
    *      transaction — both succeed or both roll back
    *   d) Returns the matched trip_id or null if no match / already locked
@@ -176,6 +176,11 @@ async function runMatchingCycle(): Promise<MatchResult> {
       } else {
         result.errors.push(`alert ${alert.id}: ${error.message}`);
       }
+      return;
+    }
+
+    if ((data as { reason?: string } | null)?.reason === 'lock_not_acquired') {
+      result.skipped_locked++;
       return;
     }
 
