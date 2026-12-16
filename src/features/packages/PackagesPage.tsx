@@ -188,7 +188,7 @@ export function PackagesPage() {
         } catch (paymentError) {
           console.error('[Wallet] package payment failed — cancelling package:', paymentError);
           // P0 fix: roll back the backend package so it is never live-but-unpaid.
-          try { await cancelConnectedPackage(created); } catch (_e) { /* best-effort */ }
+          try { await cancelConnectedPackage(created); } catch { /* best-effort */ }
           setTrackedPackage(null);
           setTrackId('');
           setPkg(previous => ({ ...previous, sent: false, trackingId: '' }));
