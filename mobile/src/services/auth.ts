@@ -224,6 +224,7 @@ export class MobileAuthService {
     const params = new URLSearchParams(combined);
 
     const code = params.get('code');
+    const isPasswordRecovery = params.get('type') === 'recovery';
     const errorCode = params.get('error') || params.get('error_code');
     const errorDescription =
       params.get('error_description') || 'An unknown OAuth error occurred.';
@@ -260,6 +261,7 @@ export class MobileAuthService {
       session: data.session,
       user: data.session.user,
       loading: false,
+      passwordRecovery: isPasswordRecovery || this.currentState.passwordRecovery,
     });
 
     return true;
