@@ -266,7 +266,6 @@ GRANT SELECT ON public.universities         TO authenticated;
 
 -- User-owned tables: full DML scoped by RLS.
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.favorites          TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.saved_searches     TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.emergency_contacts TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.fcm_tokens         TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.push_tokens        TO authenticated;
@@ -373,7 +372,6 @@ GRANT SELECT ON public.universities         TO authenticated;
 
 -- User-owned tables: full DML scoped by RLS.
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.favorites          TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.saved_searches     TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.emergency_contacts TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.fcm_tokens         TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.push_tokens        TO authenticated;
