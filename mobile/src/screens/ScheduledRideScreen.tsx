@@ -319,6 +319,33 @@ const ScheduledRideScreen = React.memo(function ScheduledRideScreen() {
               })}
             </Text>
           )}
+          <TouchableOpacity
+            style={styles.customTimeBtn}
+            onPress={() => setShowPicker(true)}
+            accessibilityRole="button"
+            accessibilityLabel="اختر وقتاً مخصصاً"
+            testID="custom-time-picker-button"
+          >
+            <Text style={styles.customTimeBtnText}>🗓 اختر وقتاً مخصصاً</Text>
+          </TouchableOpacity>
+          {showPicker && (
+            <DateTimePicker
+              value={pickerDate}
+              mode="datetime"
+              display={Platform.OS === 'ios' ? 'inline' : 'default'}
+              minimumDate={new Date(Date.now() + 10 * 60 * 1000)}
+              onChange={(event: DateTimePickerEvent, selected?: Date) => {
+                if (Platform.OS !== 'ios') setShowPicker(false);
+                if (event.type === 'dismissed') { setShowPicker(false); return; }
+                if (selected) {
+                  setPickerDate(selected);
+                  setScheduledTime(selected.toISOString());
+                  if (Platform.OS === 'ios') setShowPicker(false);
+                }
+              }}
+            />
+          )}
+          )}
         </PremiumPanel>
 
         <InfoCard
