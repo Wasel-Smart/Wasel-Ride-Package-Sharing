@@ -155,7 +155,7 @@ export class MobileAuthService {
     email: string,
     password: string,
     metadata?: AuthMetadata,
-  ): Promise<{ error?: AuthError }> {
+  ): Promise<{ error?: AuthError; requiresEmailConfirmation?: boolean }> {
     if (!waselMobileConfig.hasSupabase) {
       return { error: new Error('Supabase auth is not configured.') as AuthError };
     }
@@ -167,13 +167,14 @@ export class MobileAuthService {
       options.data = metadata;
     }
 
-    const { error } = await this.supabase.auth.signUp({
+    const { data, error } = await this.supabase.auth.signUp({
       email: normalizeEmail(email),
       password,
       options,
     });
 
-    return error ? { error } : {};
+    if (error) return { error };
+    return { requiresEmailConfirmation: !data.session && Boolean(data.user?.identities?.length) };
   }
 
   async signInWithPhone(phone: string): Promise<{ error?: AuthError }> {
