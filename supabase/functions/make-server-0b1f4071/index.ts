@@ -159,6 +159,7 @@ import {
 import {
   handleSafetyContactsRequest,
   handleScheduledPickupsRequest,
+  handleDispatchScheduledPickups,
   handleSosDispatch,
 } from './_handlers/schedulingAndSafety.ts';
 import {
@@ -295,6 +296,12 @@ const ROUTES: RouteDescriptor[] = [
     id: 'bus',
     test: ( path ) => path === '/bus/routes' || path === '/bus/bookings',
     handle: ( request, path ) => handleBusRequest( request, path ),
+  },
+  {
+    id: 'scheduled-pickups-dispatch',
+    methods: [ 'POST' ],
+    test: ( path ) => path === '/scheduled-pickups/dispatch',
+    handle: ( request ) => handleDispatchScheduledPickups( request ),
   },
   {
     id: 'scheduled-pickups',
