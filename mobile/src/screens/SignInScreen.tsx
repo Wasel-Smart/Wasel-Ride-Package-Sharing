@@ -155,27 +155,6 @@ const SignInScreen = ({ navigation }: SignInScreenProps) => {
           </StaggeredItem>
 
           <StaggeredItem index={2} baseDelay={300}>
-            <View style={styles.divider}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>{t('auth.or')}</Text>
-              <View style={styles.dividerLine} />
-            </View>
-          </StaggeredItem>
-
-          <StaggeredItem index={3} baseDelay={400}>
-            <WaselButton
-              variant="ghost"
-              fullWidth
-              onPress={() => navigation.navigate('PhoneAuth')}
-              testID="signin-phone"
-              style={styles.phoneButton}
-            >
-              <Text style={styles.phoneIcon}>📱</Text>
-              {t('auth.signInWithPhone')}
-            </WaselButton>
-          </StaggeredItem>
-
-          <StaggeredItem index={4} baseDelay={500}>
             <View style={styles.signUpPrompt}>
               <Text style={styles.signUpPromptText}>{t('auth.noAccount')}</Text>
               <Pressable onPress={handleSignUp} testID="signin-signup">
