@@ -419,7 +419,6 @@ export function PackagesPage() {
             borderRadius: r(22),
             padding: '28px 24px',
             border: `1px solid ${'var(--border)'}`,
-            boxShadow: SH.card,
             marginBottom: 24,
           }}
         >
