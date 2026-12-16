@@ -349,7 +349,6 @@ const ScheduledRideScreen = React.memo(function ScheduledRideScreen() {
               }}
             />
           )}
-          )}
         </PremiumPanel>
 
         <InfoCard
