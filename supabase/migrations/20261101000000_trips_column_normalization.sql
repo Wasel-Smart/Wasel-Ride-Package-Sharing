@@ -31,50 +31,58 @@
 -- Rollback: supabase/migrations/rollback/20261101000000_trips_column_normalization_rollback.sql
 -- ============================================================================
 
--- ── 1. Drop redundant alias coordinate columns from trips ────────────────────
--- These columns duplicate from_lat/from_lng and to_lat/to_lng. The GEOGRAPHY
--- columns (from_location_geom / to_location_geom) are the canonical spatial
--- representation and are kept. The trigger update_trip_geography() already
--- derives them from from_lat/from_lng on every INSERT/UPDATE.
+-- ── 1. Preserve legacy coordinate columns until canonical backfill ────────
+-- The production operating model uses city-based columns (origin_city,
+-- destination_city, departure_time) and does not guarantee the legacy
+-- from_lat/from_lng or origin_lat/origin_lng sets exist. Do not drop any
+-- coordinate aliases here: the later canonical-runtime migration still needs
+-- legacy location data on installations that have not completed cutover.
 
-ALTER TABLE public.trips
-  DROP COLUMN IF EXISTS origin_lat,
-  DROP COLUMN IF EXISTS origin_lng,
-  DROP COLUMN IF EXISTS destination_lat,
-  DROP COLUMN IF EXISTS destination_lng;
+-- ── 2. Optional legacy geography sync ───────────────────────────────────────
+-- Install the legacy trigger only when the complete coordinate + geography
+-- column set exists. Fresh canonical schemas intentionally skip this trigger.
 
--- Also drop the duplicate text aliases that shadow from_location/to_location.
--- origin/destination were added in 20260224000000 as aliases; the canonical
--- columns are from_location/to_location used by all handlers.
-ALTER TABLE public.trips
-  DROP COLUMN IF EXISTS origin,
-  DROP COLUMN IF EXISTS destination;
-
--- ── 2. Ensure the GEOGRAPHY columns exist and are kept in sync ───────────────
--- The trigger update_trip_geography() was defined in schema.sql but may not
--- exist on all environments. Re-create it idempotently so the GEOGRAPHY
--- columns are always derived from the canonical lat/lng pair.
-
-CREATE OR REPLACE FUNCTION public.sync_trip_geography()
-RETURNS TRIGGER AS $$
+DO $$
+DECLARE
+  v_has_legacy_geometry boolean;
 BEGIN
-  IF NEW.from_lat IS NOT NULL AND NEW.from_lng IS NOT NULL THEN
-    NEW.from_location_geom :=
-      ST_SetSRID(ST_MakePoint(NEW.from_lng, NEW.from_lat), 4326)::geography;
-  END IF;
-  IF NEW.to_lat IS NOT NULL AND NEW.to_lng IS NOT NULL THEN
-    NEW.to_location_geom :=
-      ST_SetSRID(ST_MakePoint(NEW.to_lng, NEW.to_lat), 4326)::geography;
-  END IF;
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
+  SELECT count(*) = 6
+    INTO v_has_legacy_geometry
+    FROM information_schema.columns
+   WHERE table_schema = 'public'
+     AND table_name = 'trips'
+     AND column_name IN (
+       'from_lat', 'from_lng', 'to_lat', 'to_lng',
+       'from_location_geom', 'to_location_geom'
+     );
 
-DROP TRIGGER IF EXISTS trg_sync_trip_geography ON public.trips;
-CREATE TRIGGER trg_sync_trip_geography
-  BEFORE INSERT OR UPDATE OF from_lat, from_lng, to_lat, to_lng
-  ON public.trips
-  FOR EACH ROW EXECUTE FUNCTION public.sync_trip_geography();
+  IF v_has_legacy_geometry THEN
+    EXECUTE $fn$
+      CREATE OR REPLACE FUNCTION public.sync_trip_geography()
+      RETURNS TRIGGER AS $body$
+      BEGIN
+        IF NEW.from_lat IS NOT NULL AND NEW.from_lng IS NOT NULL THEN
+          NEW.from_location_geom :=
+            ST_SetSRID(ST_MakePoint(NEW.from_lng, NEW.from_lat), 4326)::geography;
+        END IF;
+        IF NEW.to_lat IS NOT NULL AND NEW.to_lng IS NOT NULL THEN
+          NEW.to_location_geom :=
+            ST_SetSRID(ST_MakePoint(NEW.to_lng, NEW.to_lat), 4326)::geography;
+        END IF;
+        RETURN NEW;
+      END;
+      $body$ LANGUAGE plpgsql;
+    $fn$;
+
+    EXECUTE 'DROP TRIGGER IF EXISTS trg_sync_trip_geography ON public.trips';
+    EXECUTE 'CREATE TRIGGER trg_sync_trip_geography
+      BEFORE INSERT OR UPDATE OF from_lat, from_lng, to_lat, to_lng
+      ON public.trips
+      FOR EACH ROW EXECUTE FUNCTION public.sync_trip_geography()';
+  ELSE
+    RAISE NOTICE 'Skipping legacy trip geography trigger; canonical trips schema has no complete coordinate geometry set';
+  END IF;
+END $$;
 
 -- ── 3. Schedule trip_search_cache refresh ────────────────────────────────────
 -- The baseline migration left the pg_cron schedule commented out. Wire it up
@@ -92,7 +100,7 @@ BEGIN
     PERFORM cron.schedule(
       'refresh-trip-search-cache',
       '*/5 * * * *',
-      $$REFRESH MATERIALIZED VIEW CONCURRENTLY public.trip_search_cache$$
+      $job$REFRESH MATERIALIZED VIEW CONCURRENTLY public.trip_search_cache$job$
     );
   END IF;
 END $$;
