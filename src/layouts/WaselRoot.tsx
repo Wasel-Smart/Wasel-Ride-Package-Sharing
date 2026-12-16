@@ -443,7 +443,6 @@ const WaselRootInner = memo( () => {
           user={ user ? { name: user.name, email: user.email } : null }
           onSignOut={ signOut }
           ar={ ar }
-          isDriver={ Boolean( user && isDriverMode ) }
         />
 
         <div className="wrl-main-content">
