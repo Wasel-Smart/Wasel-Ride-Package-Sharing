@@ -206,6 +206,11 @@ jobs:
           set -euo pipefail
           observability_env="$RUNNER_TEMP/wasel-observability.env"
           trap 'rm -f "$observability_env"' EXIT
+          if [ "$DEPLOY_ENV" = "staging" ]; then
+            vercel_target="preview"
+          else
+            vercel_target="production"
+          fi
           vercel env pull "$observability_env" --environment "$vercel_target" --scope "$VERCEL_ORG_ID" --yes
           node --env-file="$observability_env" scripts/check-observability-config.mjs
       - name: Enforce safe Twilio callback and production OTP mode
