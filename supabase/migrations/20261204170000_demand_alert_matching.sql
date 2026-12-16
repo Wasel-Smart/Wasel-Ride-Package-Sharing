@@ -1,50 +1,119 @@
 -- ============================================================================
--- Demand-alert matching: real schema alignment.
+-- Demand-alert matching: align the table and matcher with the canonical
+-- public.trips contract (trip_id, origin_city, destination_city, trip_status).
 --
--- The matching-worker called match_alert_atomic, an RPC that was never
--- created, and selected demand_alerts columns that do not exist
--- (alert_id, seats_needed, origin_lat, origin_lng, destination_lat,
--- destination_lng). Every matching cycle failed before it started, and the
--- worker also filtered status='pending' while alerts are created with
--- status='active'.
---
--- This migration:
---   1. Adds the missing coordinate/status columns to demand_alerts.
---   2. Creates match_alert_atomic: advisory-locked, idempotent, atomic
---      (match + notification + status update in one transaction).
---   3. Matching is schema-adaptive: it detects whether trips uses
---      from_lat/from_lng or origin_lat/origin_lng, and status or
---      trip_status, so it works on every migration state of this database.
---   4. Distances use a plain haversine formula -- no PostGIS dependency.
+-- The previous version referenced trips.id/from_location/from_lat and
+-- demand_alerts.alert_id/seats_needed, none of which are canonical columns.
+-- This migration is additive for installations that already have demand_alerts
+-- and creates the table on clean databases where its earlier migration is
+-- absent. Matching is city/date based because canonical trips do not require
+-- coordinate columns.
 -- ============================================================================
 
 BEGIN;
 
--- ── 1. demand_alerts: coordinates + match outcome ──────────────────────────
+-- ── 1. Demand alerts table and runtime columns ───────────────────────────────
+CREATE TABLE IF NOT EXISTS public.demand_alerts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  origin_city text NOT NULL,
+  destination_city text NOT NULL,
+  service_type text NOT NULL DEFAULT 'ride',
+  requested_date date NOT NULL,
+  seats_or_slots integer NOT NULL DEFAULT 1 CHECK (seats_or_slots > 0),
+  status text NOT NULL DEFAULT 'active',
+  created_at timestamptz NOT NULL DEFAULT timezone('utc', now())
+);
+
 ALTER TABLE public.demand_alerts
-  ADD COLUMN IF NOT EXISTS origin_lat      double precision,
-  ADD COLUMN IF NOT EXISTS origin_lng      double precision,
+  ADD COLUMN IF NOT EXISTS origin_city text,
+  ADD COLUMN IF NOT EXISTS destination_city text,
+  ADD COLUMN IF NOT EXISTS service_type text NOT NULL DEFAULT 'ride',
+  ADD COLUMN IF NOT EXISTS requested_date date,
+  ADD COLUMN IF NOT EXISTS seats_or_slots integer NOT NULL DEFAULT 1,
+  ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'active',
+  ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT timezone('utc', now()),
+  ADD COLUMN IF NOT EXISTS origin_lat double precision,
+  ADD COLUMN IF NOT EXISTS origin_lng double precision,
   ADD COLUMN IF NOT EXISTS destination_lat double precision,
   ADD COLUMN IF NOT EXISTS destination_lng double precision,
-  ADD COLUMN IF NOT EXISTS matched_trip_id uuid REFERENCES public.trips(id) ON DELETE SET NULL,
-  ADD COLUMN IF NOT EXISTS matched_at      timestamptz;
+  ADD COLUMN IF NOT EXISTS matched_trip_id uuid,
+  ADD COLUMN IF NOT EXISTS matched_at timestamptz;
+
+-- The canonical trip key is trip_id, not the legacy id column.
+ALTER TABLE public.demand_alerts
+  DROP CONSTRAINT IF EXISTS demand_alerts_matched_trip_id_fkey;
+
+UPDATE public.demand_alerts da
+   SET matched_trip_id = NULL
+ WHERE da.matched_trip_id IS NOT NULL
+   AND NOT EXISTS (
+     SELECT 1 FROM public.trips t WHERE t.trip_id = da.matched_trip_id
+   );
+
+ALTER TABLE public.demand_alerts
+  ADD CONSTRAINT demand_alerts_matched_trip_id_fkey
+  FOREIGN KEY (matched_trip_id) REFERENCES public.trips(trip_id) ON DELETE SET NULL;
 
 CREATE INDEX IF NOT EXISTS idx_demand_alerts_active_date
-  ON public.demand_alerts (requested_date)
+  ON public.demand_alerts (requested_date, created_at)
   WHERE status = 'active';
 
-COMMENT ON COLUMN public.demand_alerts.matched_trip_id IS
-  'Best trip found by match_alert_atomic for this alert.';
+CREATE INDEX IF NOT EXISTS idx_demand_alerts_user_created
+  ON public.demand_alerts (user_id, created_at DESC);
 
--- ── 2. match_alert_atomic ───────────────────────────────────────────────────
+ALTER TABLE public.demand_alerts ENABLE ROW LEVEL SECURITY;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+     WHERE schemaname = 'public'
+       AND tablename = 'demand_alerts'
+       AND policyname = 'demand_alerts_select_own'
+  ) THEN
+    CREATE POLICY demand_alerts_select_own ON public.demand_alerts
+      FOR SELECT TO authenticated USING (user_id = auth.uid());
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+     WHERE schemaname = 'public'
+       AND tablename = 'demand_alerts'
+       AND policyname = 'demand_alerts_insert_own'
+  ) THEN
+    CREATE POLICY demand_alerts_insert_own ON public.demand_alerts
+      FOR INSERT TO authenticated WITH CHECK (user_id = auth.uid());
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+     WHERE schemaname = 'public'
+       AND tablename = 'demand_alerts'
+       AND policyname = 'demand_alerts_update_own'
+  ) THEN
+    CREATE POLICY demand_alerts_update_own ON public.demand_alerts
+      FOR UPDATE TO authenticated
+      USING (user_id = auth.uid())
+      WITH CHECK (user_id = auth.uid());
+  END IF;
+END $$;
+
+GRANT SELECT, INSERT, UPDATE ON public.demand_alerts TO authenticated;
+GRANT ALL ON public.demand_alerts TO service_role;
+
+COMMENT ON COLUMN public.demand_alerts.matched_trip_id IS
+  'Canonical public.trips.trip_id selected by match_alert_atomic.';
+
+-- ── 2. Atomic city/date matching RPC ────────────────────────────────────────
 CREATE OR REPLACE FUNCTION public.match_alert_atomic(
   p_alert_id        uuid,
   p_origin_lat      double precision DEFAULT NULL,
   p_origin_lng      double precision DEFAULT NULL,
   p_destination_lat double precision DEFAULT NULL,
   p_destination_lng double precision DEFAULT NULL,
-  p_requested_date  date           DEFAULT NULL,
-  p_seats_needed    integer        DEFAULT 1,
+  p_requested_date  date DEFAULT NULL,
+  p_seats_needed    integer DEFAULT 1,
   p_radius_meters   double precision DEFAULT 5000
 )
 RETURNS jsonb
@@ -53,176 +122,83 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-  v_alert          record;
-  v_origin_lat     double precision;
-  v_origin_lng     double precision;
-  v_dest_lat       double precision;
-  v_dest_lng       double precision;
-  v_req_date       date;
-  v_seats          integer;
-  v_trip           record;
-  v_trips_lat_col  text;
-  v_trips_lng_col  text;
-  v_status_col     text;
-  v_open_values    text;
-  v_open_clause    text;
-  v_sql            text;
+  v_alert public.demand_alerts%ROWTYPE;
+  v_trip public.trips%ROWTYPE;
+  v_requested_date date;
+  v_seats integer;
 BEGIN
-  -- Single worker per alert: cross-transaction advisory lock keyed on the id.
-  IF NOT pg_try_advisory_lock(hashtext('match_alert_atomic:' || p_alert_id::text)) THEN
+  -- Transaction-scoped advisory lock prevents duplicate matching attempts.
+  IF NOT pg_try_advisory_xact_lock(hashtext('match_alert_atomic:' || p_alert_id::text)) THEN
     RETURN jsonb_build_object('matched', false, 'reason', 'lock_not_acquired');
   END IF;
 
-  SELECT * INTO v_alert FROM public.demand_alerts WHERE id = p_alert_id;
+  SELECT *
+    INTO v_alert
+    FROM public.demand_alerts
+   WHERE id = p_alert_id
+   FOR UPDATE;
+
   IF NOT FOUND THEN
-    PERFORM pg_advisory_unlock(hashtext('match_alert_atomic:' || p_alert_id::text));
-    RETURN jsonb_build_object('matched', false, 'reason', 'no_trip_found');
+    RETURN jsonb_build_object('matched', false, 'reason', 'no_alert_found');
   END IF;
 
-  -- Idempotency: matched/expired/cancelled alerts are never re-processed.
-  IF v_alert.status IN ('matched', 'expired', 'cancelled', 'fulfilled') THEN
-    PERFORM pg_advisory_unlock(hashtext('match_alert_atomic:' || p_alert_id::text));
+  IF v_alert.status NOT IN ('active', 'pending') THEN
     RETURN jsonb_build_object('matched', false, 'reason', 'already_processed');
   END IF;
 
-  -- Fall back to the alert row's own coordinates when the caller passed none.
-  v_origin_lat := COALESCE(p_origin_lat, v_alert.origin_lat);
-  v_origin_lng := COALESCE(p_origin_lng, v_alert.origin_lng);
-  v_dest_lat   := COALESCE(p_destination_lat, v_alert.destination_lat);
-  v_dest_lng   := COALESCE(p_destination_lng, v_alert.destination_lng);
-  v_req_date   := COALESCE(p_requested_date, v_alert.requested_date, CURRENT_DATE);
-  v_seats      := GREATEST(COALESCE(p_seats_needed, v_alert.seats_or_slots, 1), 1);
+  v_requested_date := COALESCE(p_requested_date, v_alert.requested_date, CURRENT_DATE);
+  v_seats := GREATEST(COALESCE(p_seats_needed, v_alert.seats_or_slots, 1), 1);
 
-  -- Schema adaptation: which coordinate column names does trips use?
-  SELECT column_name INTO v_trips_lat_col
-    FROM information_schema.columns
-   WHERE table_schema = 'public' AND table_name = 'trips'
-     AND column_name IN ('from_lat', 'origin_lat')
-   ORDER BY (column_name = 'from_lat') DESC
-   LIMIT 1;
-  v_trips_lng_col := replace(v_trips_lat_col, 'lat', 'lng');
+  IF NULLIF(trim(v_alert.origin_city), '') IS NULL
+     OR NULLIF(trim(v_alert.destination_city), '') IS NULL THEN
+    RETURN jsonb_build_object('matched', false, 'reason', 'missing_route');
+  END IF;
 
-  SELECT column_name INTO v_status_col
-    FROM information_schema.columns
-   WHERE table_schema = 'public' AND table_name = 'trips'
-     AND column_name IN ('status', 'trip_status')
-   ORDER BY (column_name = 'status') DESC
-   LIMIT 1;
+  -- Canonical trips are city-based; do not query legacy coordinate aliases.
+  SELECT t.*
+    INTO v_trip
+    FROM public.trips t
+   WHERE t.trip_status IN ('open', 'booked', 'in_progress')
+     AND (t.departure_time AT TIME ZONE 'Asia/Amman')::date = v_requested_date
+     AND t.available_seats >= v_seats
+     AND lower(trim(t.origin_city)) = lower(trim(v_alert.origin_city))
+     AND lower(trim(t.destination_city)) = lower(trim(v_alert.destination_city))
+   ORDER BY t.available_seats DESC, t.created_at DESC
+   LIMIT 1
+   FOR UPDATE SKIP LOCKED;
 
-  -- Text location columns: from_location/to_location (canonical) or
-  -- origin/destination (older Set B environments).
-  SELECT column_name INTO v_loc_from
-    FROM information_schema.columns
-   WHERE table_schema = 'public' AND table_name = 'trips'
-     AND column_name IN ('from_location', 'origin')
-   ORDER BY (column_name = 'from_location') DESC
-   LIMIT 1;
-  SELECT column_name INTO v_loc_to
-    FROM information_schema.columns
-   WHERE table_schema = 'public' AND table_name = 'trips'
-     AND column_name IN ('to_location', 'destination')
-   ORDER BY (column_name = 'to_location') DESC
-   LIMIT 1;
-
-  IF v_trips_lat_col IS NULL OR v_status_col IS NULL OR v_loc_from IS NULL OR v_loc_to IS NULL THEN
-    PERFORM pg_advisory_unlock(hashtext('match_alert_atomic:' || p_alert_id::text));
+  IF NOT FOUND THEN
     RETURN jsonb_build_object('matched', false, 'reason', 'no_trip_found');
   END IF;
 
-  -- Openness values across schema generations: 'published' (baseline),
-  -- 'open' (state machine). Accept both.
-  v_open_clause := format('(%I IN (''published'', ''open''))', v_status_col);
-
-  -- Candidate query: haversine radius match on origin (and destination when
-  -- both destination coordinates are known), or city-name match as fallback.
-  IF v_origin_lat IS NOT NULL AND v_origin_lng IS NOT NULL THEN
-    v_sql := format(
-      'SELECT * FROM public.trips t WHERE %s AND t.departure_date = %L AND t.available_seats >= %s ',
-      v_open_clause, v_req_date, v_seats
-    );
-    v_sql := v_sql || format(
-      'AND (6371000 * acos(LEAST(1, GREATEST(-1,
-          cos(radians(%s)) * cos(radians(t.%I)) * cos(radians(t.%I) - radians(%s)) +
-          sin(radians(%s)) * sin(radians(t.%I))
-        )))) <= %s ',
-      v_origin_lat, v_trips_lat_col, v_trips_lng_col, v_origin_lng,
-      v_origin_lat, v_trips_lat_col, p_radius_meters
-    );
-    IF v_dest_lat IS NOT NULL AND v_dest_lng IS NOT NULL THEN
-      v_sql := v_sql || format(
-        'AND (6371000 * acos(LEAST(1, GREATEST(-1,
-            cos(radians(%s)) * cos(radians(t.%I)) * cos(radians(t.%I) - radians(%s)) +
-            sin(radians(%s)) * sin(radians(t.%I))
-          )))) <= %s ',
-        v_dest_lat, replace(v_trips_lat_col, 'from', 'to'), replace(v_trips_lng_col, 'from', 'to'), v_dest_lng,
-        v_dest_lat, replace(v_trips_lat_col, 'from', 'to'), p_radius_meters
-      );
-    END IF;
-  ELSE
-    -- No coordinates anywhere: match on city names.
-    v_sql := format(
-      'SELECT * FROM public.trips t WHERE %s AND t.departure_date = %L AND t.available_seats >= %s ',
-      v_open_clause, v_req_date, v_seats
-    );
-    v_sql := v_sql || format(
-      'AND t.from_location ILIKE %L AND t.to_location ILIKE %L ',
-      '%' || COALESCE(v_alert.origin_city, '') || '%',
-      '%' || COALESCE(v_alert.destination_city, '') || '%'
-    );
-  END IF;
-
-  v_sql := v_sql || 'ORDER BY t.available_seats DESC, t.created_at DESC LIMIT 1';
-
-  BEGIN
-    EXECUTE v_sql INTO v_trip;
-  EXCEPTION WHEN OTHERS THEN
-    -- Departure/seats columns may differ across schema states; degrade to
-    -- a city-name match rather than failing the whole cycle.
-    BEGIN
-      EXECUTE format(
-        'SELECT * FROM public.trips t WHERE %s AND t.from_location ILIKE %L AND t.to_location ILIKE %L '
-          || 'ORDER BY t.created_at DESC LIMIT 1',
-        v_open_clause,
-        '%' || COALESCE(v_alert.origin_city, '') || '%',
-        '%' || COALESCE(v_alert.destination_city, '') || '%'
-      ) INTO v_trip;
-    WHEN OTHERS THEN
-      v_trip := NULL;
-    END;
-  END;
-
-  IF v_trip IS NULL OR v_trip.id IS NULL THEN
-    PERFORM pg_advisory_unlock(hashtext('match_alert_atomic:' || p_alert_id::text));
-    RETURN jsonb_build_object('matched', false, 'reason', 'no_trip_found');
-  END IF;
-
-  -- Notification + alert update in this transaction: both or neither.
-  INSERT INTO public.notifications (user_id, type, title, message, data, related_trip_id)
+  -- Notification and alert transition are in the same transaction.
+  INSERT INTO public.notifications (user_id, type, title, message, data)
   VALUES (
     v_alert.user_id,
     'system_announcement',
     'A trip matching your alert is available',
-    'A trip from ' || COALESCE(v_trip.from_location, 'your origin') ||
-      ' to ' || COALESCE(v_trip.to_location, 'your destination') ||
-      ' on ' || v_req_date || ' has open seats.',
+    'A trip from ' || v_trip.origin_city || ' to ' || v_trip.destination_city ||
+      ' on ' || v_requested_date || ' has open seats.',
     jsonb_build_object(
       'kind', 'demand_alert_match',
       'alert_id', p_alert_id,
-      'trip_id', v_trip.id,
-      'requested_date', to_char(v_req_date, 'YYYY-MM-DD'),
+      'trip_id', v_trip.trip_id,
+      'requested_date', to_char(v_requested_date, 'YYYY-MM-DD'),
       'seats_needed', v_seats
-    ),
-    v_trip.id
+    )
   );
 
   UPDATE public.demand_alerts
      SET status = 'matched',
-         matched_trip_id = v_trip.id,
+         matched_trip_id = v_trip.trip_id,
          matched_at = now()
    WHERE id = p_alert_id;
 
-  PERFORM pg_advisory_unlock(hashtext('match_alert_atomic:' || p_alert_id::text));
-  RETURN jsonb_build_object('matched', true, 'trip_id', v_trip.id, 'reason', 'matched');
+  RETURN jsonb_build_object(
+    'matched', true,
+    'trip_id', v_trip.trip_id,
+    'reason', 'matched'
+  );
 END;
 $$;
 
@@ -233,7 +209,7 @@ GRANT EXECUTE ON FUNCTION public.match_alert_atomic(uuid, double precision, doub
 
 DO $$
 BEGIN
-  RAISE NOTICE '✅ 20261204170000: demand alert matching wired (columns + match_alert_atomic RPC)';
+  RAISE NOTICE '20261204170000: demand alerts aligned with canonical trip and alert keys';
 END $$;
 
 COMMIT;
