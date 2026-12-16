@@ -25,4 +25,4 @@ export {
   VALID_ROLES_DENO as VALID_ROLES,
   type AccessRole,
   type AccessPermission,
-} from '../../../packages/rbac/deno/index.ts';
+} from '../../../../packages/rbac/deno/index.ts';

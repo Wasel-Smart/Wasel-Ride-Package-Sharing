@@ -477,9 +477,20 @@ export function finalizeResponse ( request: Request, response: Response | undefi
   } );
 }
 
+function redactDiagnosticText ( value: unknown ): string | undefined {
+  if ( typeof value !== 'string' || !value ) {return undefined;}
+  return value
+    .replace( /Bearer\s+[^\s]+/gi, 'Bearer [REDACTED]' )
+    .replace( /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[REDACTED_EMAIL]' )
+    .replace( /\+?\d[\d\s().-]{7,}\d/g, '[REDACTED_PHONE]' )
+    .replace( /\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/gi, '[REDACTED_ID]' )
+    .slice( 0, 400 );
+}
+
 export function logUnhandledRouteError ( error: unknown, request: Request ): void {
   const { pathname } = new URL( request.url );
-  // Structured JSON line (parseable by log drains) -- message stays server-side.
+  const record = error && typeof error === 'object' ? error as Record<string, unknown> : {};
+  const message = error instanceof Error ? error.message : record.message ?? String( error );
   console.error( JSON.stringify( {
     ts: new Date().toISOString(),
     level: 'error',
@@ -487,8 +498,12 @@ export function logUnhandledRouteError ( error: unknown, request: Request ): voi
     event: 'unhandled_route_error',
     path: pathname,
     method: request.method,
-    message: error instanceof Error ? error.message : String( error ),
-    trace_id: request.headers.get( 'x-trace-id' ) ?? undefined,
+    error_code: redactDiagnosticText( record.code ),
+    message: redactDiagnosticText( message ),
+    details: redactDiagnosticText( record.details ),
+    hint: redactDiagnosticText( record.hint ),
+    request_id: redactDiagnosticText( request.headers.get( 'x-request-id' ) ?? undefined ),
+    trace_id: redactDiagnosticText( request.headers.get( 'x-trace-id' ) ?? undefined ),
   } ) );
 }
 
@@ -1099,8 +1114,8 @@ export function mapTripRow ( row: Record<string, unknown>, driverProfile?: Recor
     id: String( row.trip_id ?? '' ),
     from: String( row.origin_city ?? '' ),
     to: String( row.destination_city ?? '' ),
-    date: formatDate( row.departure_time, createdAt.slice( 0, 10 ) ),
-    time: formatTime( row.departure_time ),
+    date: typeof row.departure_date === 'string' ? row.departure_date : formatDate( row.created_at, createdAt.slice( 0, 10 ) ),
+    time: typeof row.departure_time === 'string' ? row.departure_time.slice( 0, 5 ) : formatTime( row.departure_time ),
     seats: toNumber( row.available_seats, 0 ),
     price: toNumber( row.price_per_seat, 0 ),
     driver: {

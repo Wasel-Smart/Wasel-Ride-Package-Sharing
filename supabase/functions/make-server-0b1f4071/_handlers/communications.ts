@@ -10,6 +10,7 @@ import {
     hasWorkerAccess,
     processQueuedDeliveries,
     consumeRateLimit,
+    logUnhandledRouteError,
 } from './shared.ts';
 
 import {
@@ -32,6 +33,7 @@ export async function handleGetCommunicationPreferences ( request: Request ) {
     .maybeSingle();
 
   if ( error ) {
+    logUnhandledRouteError( error, request );
     return json( { error: 'Internal server error' }, 500 );
   }
 
@@ -51,7 +53,7 @@ export async function handleGetCommunicationDeliveries ( request: Request ) {
     .limit( 100 );
 
   if ( error ) {
-    console.error( '[communications] delivery history lookup failed', { code: error.code } );
+    logUnhandledRouteError( error, request );
     return json( { error: 'Internal server error' }, 500 );
   }
 
@@ -87,6 +89,7 @@ export async function handlePatchCommunicationPreferences ( request: Request ) {
     .single();
 
   if ( error ) {
+    logUnhandledRouteError( error, request );
     return json( { error: 'Internal server error' }, 500 );
   }
 
@@ -174,6 +177,7 @@ export async function handleQueueCommunicationDeliveries ( request: Request ) {
     .select( '*' );
 
   if ( error ) {
+    logUnhandledRouteError( error, request );
     return json( { error: 'Internal server error' }, 500 );
   }
 

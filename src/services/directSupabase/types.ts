@@ -78,6 +78,7 @@ export type TripRow = {
   driver_id?: string;
   origin_city?: string | null;
   destination_city?: string | null;
+  departure_date?: string | null;
   departure_time?: string | null;
   available_seats?: number | string | null;
   price_per_seat?: number | string | null;

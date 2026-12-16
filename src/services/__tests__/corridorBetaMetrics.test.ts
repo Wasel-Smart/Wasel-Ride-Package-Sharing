@@ -7,8 +7,8 @@ import {
   recordCorridorBetaMetricsFromBookings,
   getCorridorBetaMetricSnapshot,
   getCorridorBetaMetricCorridors,
+  type CorridorBetaRideBookingSource,
 } from '../corridorBetaMetrics';
-import type { CorridorBetaRideBookingSource } from '../corridorBetaMetrics';
 
 const METRICS_KEY = 'wasel-corridor-beta-metrics';
 

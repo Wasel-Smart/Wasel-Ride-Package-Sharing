@@ -21,7 +21,7 @@ describe('withRetry', () => {
     let calls = 0;
     const fn = vi.fn().mockImplementation(() => {
       calls++;
-      if (calls < 3) throw new TypeError('Failed to fetch');
+      if (calls < 3) {throw new TypeError('Failed to fetch');}
       return Promise.resolve('success');
     });
 
@@ -51,8 +51,9 @@ describe('withRetry', () => {
     const fn = vi.fn().mockRejectedValue(new TypeError('Network error'));
 
     const promise = withRetry(fn, { maxAttempts: 3, initialDelayMs: 0, maxDelayMs: 0, backoffMultiplier: 1, jitterFactor: 0 });
+    const assertion = expect(promise).rejects.toThrow('Network error');
     await vi.runAllTimersAsync();
-    await expect(promise).rejects.toThrow('Network error');
+    await assertion;
     expect(fn).toHaveBeenCalledTimes(3);
   });
 
@@ -61,7 +62,7 @@ describe('withRetry', () => {
     let calls = 0;
     const fn = vi.fn().mockImplementation(() => {
       calls++;
-      if (calls < 2) throw new TypeError('Failed to fetch');
+      if (calls < 2) {throw new TypeError('Failed to fetch');}
       return Promise.resolve('done');
     });
 
@@ -82,7 +83,7 @@ describe('withRetry', () => {
     let calls = 0;
     const fn = vi.fn().mockImplementation(() => {
       calls++;
-      if (calls < 2) return Promise.reject({ status: 429 });
+      if (calls < 2) {return Promise.reject({ status: 429 });}
       return Promise.resolve('ok');
     });
 
@@ -98,8 +99,9 @@ describe('withRetry', () => {
     const fn400 = vi.fn().mockRejectedValue({ status: 400 });
 
     const p500 = withRetry(fn500, { maxAttempts: 2, initialDelayMs: 0, maxDelayMs: 0, backoffMultiplier: 1, jitterFactor: 0 });
+    const p500Assertion = expect(p500).rejects.toMatchObject({ status: 500 });
     await vi.runAllTimersAsync();
-    await expect(p500).rejects.toMatchObject({ status: 500 });
+    await p500Assertion;
     expect(fn500).toHaveBeenCalledTimes(2); // exhausted
 
     await expect(

@@ -15,15 +15,21 @@ vi.mock('../sanitization', () => ({ sanitizeLogMessage: (s: string) => s }));
 global.fetch = vi.fn().mockResolvedValue({ ok: true });
 
 // Import AFTER mocks so the module-level side-effect (configure) runs clean
-import securityAlertManager from '../securityAlerts';
-import type { SecurityAlertEvent } from '../securityAlerts';
+import securityAlertManager, { type SecurityAlertEvent } from '../securityAlerts';
 
 function flushAlerts() {
   // Drain the active alerts list by resolving all of them
   securityAlertManager.getActiveAlerts().forEach(a => securityAlertManager.resolve(a.id));
 }
 
+let testClock = 0;
+
 beforeEach(() => {
+  // Rule cooldowns are intentionally retained by the singleton. Advance fake
+  // time between tests so one test cannot suppress another test's alert.
+  testClock += 60 * 60 * 1000;
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(testClock));
   flushAlerts();
   vi.clearAllMocks();
 });

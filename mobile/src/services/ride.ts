@@ -166,15 +166,26 @@ export class RideLifecycleService {
     date?: string,
   ): Promise<AvailableTrip[] | null> {
     const now = new Date();
-    const dayStart = date ? new Date(`${date}T00:00:00`) : now;
-    const lowerBound = dayStart.getTime() > now.getTime() ? dayStart : now;
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:00`;
+    if (date && date < today) return [];
 
     let query = supabase
-      .from('v_trips_public')
-      .select('trip_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, driver_id, trip_status')
+      .from('trips')
+      .select('trip_id, origin_city, destination_city, departure_date, departure_time, available_seats, price_per_seat, driver_id, trip_status')
       .eq('trip_status', 'open')
-      .gte('available_seats', Math.max(1, seats))
-      .gte('departure_time', lowerBound.toISOString())
+      .is('deleted_at', null)
+      .gte('available_seats', Math.max(1, seats));
+
+    if (date) {
+      query = query.eq('departure_date', date);
+      if (date === today) query = query.gte('departure_time', currentTime);
+    } else {
+      query = query.or(`departure_date.gt.${today},and(departure_date.eq.${today},departure_time.gte.${currentTime})`);
+    }
+
+    query = query
+      .order('departure_date', { ascending: true })
       .order('departure_time', { ascending: true })
       .limit(20);
 
@@ -191,14 +202,13 @@ export class RideLifecycleService {
     const driverInfo = await this.loadDriverSummaries(driverIds);
 
     return rows.map(row => {
-      const departure = new Date(row.departure_time ?? Date.now());
       const info = driverInfo.get(row.driver_id ?? '');
       return {
         id: String(row.trip_id),
         from: row.origin_city ?? '',
         to: row.destination_city ?? '',
-        date: departure.toISOString().slice(0, 10),
-        time: departure.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
+        date: String(row.departure_date ?? ''),
+        time: String(row.departure_time ?? '').slice(0, 5),
         seats: Number(row.available_seats ?? 0),
         price: Number(row.price_per_seat ?? 0),
         driver: {
