@@ -208,6 +208,11 @@ jobs:
             TWILIO_AUTH_TOKEN
             TWILIO_VERIFY_SERVICE_SID
           )
+          # Observability is mandatory for production builds. Preview/staging
+          # builds may omit telemetry so pull requests can still be reviewed.
+          if [ "$DEPLOY_ENV" = "production" ]; then
+            required+=(VITE_SENTRY_DSN VITE_APP_INSIGHTS_CONNECTION_STRING)
+          fi
           missing=()
           for name in "${required[@]}"; do
             if ! grep -Fq "$name" "$secret_list"; then
