@@ -128,21 +128,15 @@ async function drainOutbox (): Promise<{ processed: number; succeeded: number; f
     const result = await dispatchEvent( event );
 
     if ( result.reason === 'no_worker_registered' ) {
-      // Unroutable event — move to DLQ immediately, no retries.
-      await sendToDlq( admin, event, `no_worker_registered:${ event.topic }`, 'Topic has no registered handler in TOPIC_FUNCTION_MAP' );
-      const { data: failedEvent, error: failError } = await admin
-        .from( 'event_outbox' )
-        .update( {
-          status: 'failed',
-          last_error: `no_worker_registered:${ event.topic }`,
-          claim_token: null,
-          locked_until: null,
-        } )
-        .eq( 'id', event.id )
-        .eq( 'claim_token', event.claim_token )
-        .select( 'id' )
-        .maybeSingle();
-      if ( failError || !failedEvent ) {throw new Error( `outbox unroutable-event update failed for ${ event.id }: ${ failError?.message ?? 'claim lost' }` );}
+      // Unroutable events exhaust their retry budget immediately. The database
+      // RPC atomically marks the event failed and records the DLQ entry.
+      const { error: failError } = await admin.rpc( 'outbox_record_failure', {
+        p_id: event.id,
+        p_claim_token: event.claim_token,
+        p_max_attempts: 1,
+        p_error: `no_worker_registered:${ event.topic }`,
+      } );
+      if ( failError ) {throw new Error( `outbox unroutable-event transition failed for ${ event.id }: ${ failError.message }` );}
       console.error( JSON.stringify( {
         level: 'error',
         service: 'outbox-worker',
@@ -170,9 +164,9 @@ async function drainOutbox (): Promise<{ processed: number; succeeded: number; f
       // logic is consistent regardless of which worker instance handles the row.
       const { error: failError } = await admin.rpc( 'outbox_record_failure', {
         p_id:           event.id,
+        p_claim_token:  event.claim_token,
         p_max_attempts: MAX_ATTEMPTS,
         p_error:        result.reason ?? null,
-        p_claim_token:  event.claim_token,
       } );
 
       if ( failError ) {
@@ -187,14 +181,16 @@ async function drainOutbox (): Promise<{ processed: number; succeeded: number; f
       }
 
       // Check if the event has been moved to DLQ (exhausted retries)
-      const { data: dlqEvent } = await admin
+      const { data: failedEvent, error: failedEventError } = await admin
         .from( 'event_outbox' )
         .select( 'status, attempts' )
         .eq( 'id', event.id )
         .maybeSingle();
-      
-      if ( dlqEvent?.status === 'dead_letter' ) {
-        await sendToDlq( admin, event, result.reason ?? 'unknown', undefined );
+      if ( failedEventError ) {
+        throw new Error( `outbox failure status lookup failed for ${ event.id }: ${ failedEventError.message }` );
+      }
+
+      if ( failedEvent?.status === 'failed' || failedEvent?.status === 'dead_letter' ) {
         console.error( JSON.stringify( {
           level: 'error',
           service: 'outbox-worker',
@@ -202,7 +198,7 @@ async function drainOutbox (): Promise<{ processed: number; succeeded: number; f
           eventId: event.id,
           topic: event.topic,
           traceId: event.trace_id,
-          attempts: dlqEvent.attempts,
+          attempts: failedEvent.attempts,
           reason: result.reason,
         } ) );
       } else {
