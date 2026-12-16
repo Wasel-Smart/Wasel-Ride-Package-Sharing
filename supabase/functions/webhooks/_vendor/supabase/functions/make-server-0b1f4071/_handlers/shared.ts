@@ -827,8 +827,8 @@ export function getFunctionBaseUrl ( request: Request ): string {
 export async function executeSqlStatements ( sql: string ) {
   const dbUrl = requireDbUrl( 'executeSqlStatements' );
   // Load the legacy Postgres driver only for the explicitly gated runtime-DDL
-  // path. Eager loading its Node compatibility layer on every API request can
-  // trigger Deno Edge Runtime beforeunload/runMicrotasks teardown warnings.
+  // path. Keep its compatibility shim out of the normal API request module graph
+  // so any Deno Edge Runtime teardown issue is isolated to that admin-only path.
   const { Client } = await import( 'https://deno.land/x/postgres@v0.19.3/mod.ts' );
   const client = new Client( dbUrl );
   await client.connect();
