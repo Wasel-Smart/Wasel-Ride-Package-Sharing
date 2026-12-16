@@ -13,7 +13,6 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 
 import {
-  InfoCard,
   PremiumPanel,
   ScreenShell,
   SectionHeader,
@@ -264,7 +263,6 @@ const quickActions: Array<{
   badge?: string;
   screen: keyof RootStackParamList;
 }> = [
-  { label: 'home.findRide', icon: 'search-outline', badge: 'home.quick', screen: 'AdvancedSearch' },
   { label: 'home.sendParcel', icon: 'cube-outline', badge: 'home.tracking247', screen: 'Packages' },
   { label: 'home.offerRide', icon: 'add-circle-outline', screen: 'Driver' },
 ];
@@ -421,41 +419,6 @@ const HomeScreen = React.memo(() => {
           onReserve={handleReserveRecommended}
           t={t}
         />
-
-        {/* Services Section */}
-        <SectionHeader
-          eyebrow={t('home.servicesEyebrow')}
-          title={t('home.servicesTitle')}
-          body={t('home.servicesBody')}
-        />
-
-        <View style={styles.infoCardsContainer}>
-          <InfoCard
-            icon="car-sport"
-            title={t('home.trustedRides')}
-            body={t('home.trustedRidesBody')}
-            tone={colors.teal}
-          />
-          <InfoCard
-            icon="cube"
-            title={t('home.trackedParcels')}
-            body={t('home.trackedParcelsBody')}
-            tone={colors.blue}
-          />
-          <InfoCard
-            icon="git-network"
-            title={t('home.sharedNetwork')}
-            body={t('home.sharedNetworkBody')}
-            tone={colors.green}
-          />
-          <InfoCard
-            icon="shield-checkmark"
-            title={t('home.safetyFirst')}
-            body={t('home.safetyFirstBody')}
-            tone={colors.lilac}
-            style={styles.lastCard}
-          />
-        </View>
 
         <PrimaryButton
           label={t('home.openSafety')}
