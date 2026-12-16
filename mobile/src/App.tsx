@@ -12,6 +12,7 @@ import { WaselThemeProvider, useTheme } from './providers/ThemeProvider';
 import { LanguageProvider } from './contexts/LanguageContext';
 import { AppNavigator } from './navigation/AppNavigator';
 import { navigationRef } from './navigation/ref';
+import { OfflineBanner } from './components/OfflineBanner';
 import { MobileErrorBoundary } from './components/MobileErrorBoundary';
 import { RTLProvider } from './utils/rtl';
 import { colors } from './theme';
@@ -133,6 +134,7 @@ function AppShell({ linking }: { linking: Parameters<typeof NavigationContainer>
         backgroundColor={themeColors.bg}
         barStyle={isDark ? 'light-content' : 'dark-content'}
       />
+      <OfflineBanner />
       <NavigationContainer linking={linking} fallback={<View style={{ flex: 1, backgroundColor: themeColors.bg }} />} {...({ ref: navigationRef } as any)}>
         <AppNavigator />
       </NavigationContainer>
