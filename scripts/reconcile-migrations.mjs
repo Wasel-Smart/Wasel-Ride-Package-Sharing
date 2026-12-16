@@ -91,12 +91,10 @@ if (LINKED) {
     const localOnly = [];
     const remoteOnly = [];
     for (const line of output.split('\n')) {
-      const versionMatch = line.match(/^\s*(\d{8,14})\b/);
-      if (!versionMatch) continue;
-      const version = versionMatch[1];
       const columns = line.split('|').map((part) => part.trim());
       const localColumn = columns[0] || '';
       const remoteColumn = columns[1] || '';
+      if (!/^\d{8,14}$/.test(localColumn) && !/^\d{8,14}$/.test(remoteColumn)) continue;
       if (/^\d{8,14}$/.test(remoteColumn)) appliedVersions.add(remoteColumn);
     }
 
