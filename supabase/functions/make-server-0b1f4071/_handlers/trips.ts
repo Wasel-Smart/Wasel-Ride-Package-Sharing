@@ -21,6 +21,7 @@ import {
   toNumber,
 } from '../_shared/pricing.ts';
 import { dispatchPushToUser } from '../_shared/expo-push.ts';
+import { isValidDateOnly, normalizeTimeOfDay, parsePositiveInteger } from '../_shared/trip-input.ts';
 
 
 export async function handleTripRequest ( request: Request, path: string ) {
@@ -56,8 +57,15 @@ export async function handleTripRequest ( request: Request, path: string ) {
     const escapeLike = ( s: string ) => s.replace( /[%_\\]/g, '\\$&' );
     if ( from ) {query = query.ilike( 'origin_city', `%${ escapeLike( from ) }%` );}
     if ( to ) {query = query.ilike( 'destination_city', `%${ escapeLike( to ) }%` );}
-    if ( date ) {query = query.gte( 'departure_time', `${ date }T00:00:00` ).lt( 'departure_time', `${ date }T23:59:59.999` );}
-    if ( seats ) {query = query.gte( 'available_seats', Number( seats ) );}
+    if ( date ) {
+      if ( !isValidDateOnly( date ) ) {return json( { error: 'date must be a valid YYYY-MM-DD calendar date.' }, 400 );}
+      query = query.eq( 'departure_date', date );
+    }
+    if ( seats ) {
+      const requestedSeats = parsePositiveInteger( seats );
+      if ( requestedSeats === null ) {return json( { error: 'seats must be a positive integer.' }, 400 );}
+      query = query.gte( 'available_seats', requestedSeats );
+    }
     const { data, error } = await query.in( 'trip_status', [ 'open', 'booked', 'in_progress' ] ).order( 'departure_time' );
     if ( error ) {
       logUnhandledRouteError( error, request );
@@ -140,7 +148,13 @@ export async function handleTripRequest ( request: Request, path: string ) {
     if ( driverWalletStatus === 'closed' ) {
       return json( { error: 'Your wallet is closed. Restore it before publishing rides.', code: 'wallet_closed' }, 403 );
     }
-    const departureTime = new Date( `${ body.date }T${ body.time }:00` ).toISOString();
+    const departureDate = body.date;
+    const departureTime = normalizeTimeOfDay( body.time );
+    if ( !isValidDateOnly( departureDate ) || !departureTime ) {
+      return json( { error: 'A valid departure date (YYYY-MM-DD) and local time (HH:mm) are required.' }, 400 );
+    }
+    const availableSeats = parsePositiveInteger( body.seats );
+    if ( availableSeats === null ) {return json( { error: 'Seats must be a positive integer.' }, 400 );}
     const vehicleParts = String( body.carModel ?? '' ).trim().split( /\s+/ ).filter( Boolean );
     const [ vehicleMake = null, ...vehicleRest ] = vehicleParts;
     const { data, error } = await auth.admin
@@ -150,8 +164,8 @@ export async function handleTripRequest ( request: Request, path: string ) {
         origin_city: body.from,
         destination_city: body.to,
         departure_time: departureTime,
-        departure_date: body.date,
-        available_seats: toNumber( body.seats, 1 ),
+        departure_date: departureDate,
+        available_seats: availableSeats,
         price_per_seat: toNumber( body.price, 0 ),
         trip_status: 'open',
         allow_packages: Boolean( body.acceptsPackages ),
@@ -269,9 +283,20 @@ export async function handleTripRequest ( request: Request, path: string ) {
     const patch: Record<string, unknown> = {};
     if ( body.from ) {patch.origin_city = body.from;}
     if ( body.to ) {patch.destination_city = body.to;}
-    if ( body.date || body.time ) {patch.departure_time = new Date( `${ body.date ?? new Date().toISOString().slice( 0, 10 ) }T${ body.time ?? '08:00' }:00` ).toISOString();}
-    if ( body.date ) {patch.departure_date = body.date;}
-    if ( typeof body.seats === 'number' ) {patch.available_seats = body.seats;}
+    if ( body.date !== undefined ) {
+      if ( !isValidDateOnly( body.date ) ) {return json( { error: 'date must be a valid YYYY-MM-DD calendar date.' }, 400 );}
+      patch.departure_date = body.date;
+    }
+    if ( body.time !== undefined ) {
+      const normalizedTime = normalizeTimeOfDay( body.time );
+      if ( !normalizedTime ) {return json( { error: 'time must use 24-hour HH:mm format.' }, 400 );}
+      patch.departure_time = normalizedTime;
+    }
+    if ( body.seats !== undefined ) {
+      const availableSeats = parsePositiveInteger( body.seats );
+      if ( availableSeats === null ) {return json( { error: 'Seats must be a positive integer.' }, 400 );}
+      patch.available_seats = availableSeats;
+    }
     if ( typeof body.price === 'number' ) {patch.price_per_seat = body.price;}
     if ( typeof body.status === 'string' ) {patch.trip_status = body.status === 'active' ? 'open' : body.status;}
     if ( typeof body.note === 'string' ) {patch.notes = body.note;}
