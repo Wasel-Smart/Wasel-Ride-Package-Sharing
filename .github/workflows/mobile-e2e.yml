@@ -10,6 +10,7 @@ on:
     branches: [master, main]
     paths:
       - 'mobile/**'
+      - '.github/workflows/mobile-e2e.yml'
 
 # Detox 20.51+ supports Node 22; Expo/Metro requires Node >=20.
 # Node 18 is too old for undici/sentry-cli in this Expo SDK version.
