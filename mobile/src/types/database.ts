@@ -245,13 +245,6 @@ export type Database = {
             referencedRelation: "trips"
             referencedColumns: ["trip_id"]
           },
-          {
-            foreignKeyName: "bookings_trip_id_fkey"
-            columns: ["trip_id"]
-            isOneToOne: false
-            referencedRelation: "v_trips_public"
-            referencedColumns: ["trip_id"]
-          },
         ]
       }
       campaigns: {
