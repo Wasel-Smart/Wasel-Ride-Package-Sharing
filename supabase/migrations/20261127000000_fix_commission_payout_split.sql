@@ -44,18 +44,65 @@ CREATE TABLE IF NOT EXISTS public.platform_fee_ledger (
     )
 );
 
+-- Reconcile installations that already have the earlier package-only ledger.
+-- CREATE TABLE IF NOT EXISTS alone does not add the booking settlement columns.
+ALTER TABLE public.platform_fee_ledger
+  ADD COLUMN IF NOT EXISTS booking_id uuid,
+  ADD COLUMN IF NOT EXISTS settled_at timestamptz NOT NULL DEFAULT timezone('utc', now());
+
+ALTER TABLE public.platform_fee_ledger
+  ALTER COLUMN package_id DROP NOT NULL;
+
+ALTER TABLE public.platform_fee_ledger
+  DROP CONSTRAINT IF EXISTS platform_fee_ledger_reference_type_check;
+ALTER TABLE public.platform_fee_ledger
+  ADD CONSTRAINT platform_fee_ledger_reference_type_check
+  CHECK (reference_type IN ('booking', 'package'));
+
+DO $
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.platform_fee_ledger'::regclass
+      AND conname = 'platform_fee_ledger_booking_id_fkey'
+  ) THEN
+    ALTER TABLE public.platform_fee_ledger
+      ADD CONSTRAINT platform_fee_ledger_booking_id_fkey
+      FOREIGN KEY (booking_id) REFERENCES public.bookings(booking_id) ON DELETE RESTRICT;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.platform_fee_ledger'::regclass
+      AND conname = 'chk_platform_fee_ledger_one_reference'
+  ) THEN
+    ALTER TABLE public.platform_fee_ledger
+      ADD CONSTRAINT chk_platform_fee_ledger_one_reference
+      CHECK (
+        (booking_id IS NOT NULL AND package_id IS NULL)
+        OR (package_id IS NOT NULL AND booking_id IS NULL)
+      );
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.platform_fee_ledger
+    WHERE booking_id IS NOT NULL
+    GROUP BY booking_id
+    HAVING count(*) > 1
+  ) THEN
+    RAISE EXCEPTION 'Duplicate booking rows exist in platform_fee_ledger; reconcile before unique index creation';
+  END IF;
+END
+$;
+
 COMMENT ON TABLE public.platform_fee_ledger IS
   'Append-only record of Wasel''s platform fee share on every settled booking or '
   'package delivery. Populated by app_credit_driver_earnings and '
   'app_confirm_package_delivery. Never delete rows.';
 
-CREATE INDEX IF NOT EXISTS idx_platform_fee_ledger_booking_id
+CREATE UNIQUE INDEX IF NOT EXISTS uq_platform_fee_ledger_booking_id
   ON public.platform_fee_ledger (booking_id)
   WHERE booking_id IS NOT NULL;
-
-CREATE INDEX IF NOT EXISTS idx_platform_fee_ledger_package_id
-  ON public.platform_fee_ledger (package_id)
-  WHERE package_id IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_platform_fee_ledger_settled_at
   ON public.platform_fee_ledger (settled_at DESC);
