@@ -252,6 +252,8 @@ jobs:
       # Applies every migration to a real Postgres, so this also proves the
       # migrations run cleanly from scratch.
       - run: supabase start
+      - name: Rebuild the local database and replay every migration from zero
+        run: supabase db reset --local
       - name: Tables, views, functions and policies are safe
         run: |
           DB_URL="$(supabase status -o env | sed -n 's/^DB_URL=//p' | tr -d '"')"
