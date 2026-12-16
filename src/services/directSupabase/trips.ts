@@ -175,9 +175,21 @@ export async function searchDirectTrips(
 
   if (from) {query = query.ilike('origin_city', `%${from}%`);}
   if (to) {query = query.ilike('destination_city', `%${to}%`);}
-  if (date) {query = query.eq('departure_date', date);}
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:00`;
+  if (date) {
+    if (date < today) return [];
+    query = query.eq('departure_date', date);
+    if (date === today) query = query.gte('departure_time', currentTime);
+  } else {
+    query = query.or(`departure_date.gt.${today},and(departure_date.eq.${today},departure_time.gte.${currentTime})`);
+  }
   if (seats) {query = query.gte('available_seats', seats);}
-  query = query.in('trip_status', ['open', 'booked', 'in_progress']).order('departure_time');
+  query = query
+    .in('trip_status', ['open', 'booked', 'in_progress'])
+    .order('departure_date')
+    .order('departure_time');
   if (signal) {query = query.abortSignal(signal);}
 
   const { data, error } = await query;
