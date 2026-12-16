@@ -3,6 +3,7 @@
 import { getDb, packageSizeFromWeight } from './helpers.js';
 import { buildUserContext } from './userContext';
 import { sanitizeHtml } from '../../utils/sanitization';
+import { apiRequest, API_ENDPOINTS } from '../../utils/api';
 import { calculatePackageQuote } from '../../shared/pricing/priceCalculator';
 import type {
   RawCommunicationDelivery,
