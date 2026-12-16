@@ -384,18 +384,47 @@ export async function handleCancelTrip ( request: Request ) {
 
   if ( bookingsError ) {return json( { error: bookingsError.message }, 500 );}
 
+  const activeBookings = bookings ?? [];
+  const refundBookings = activeBookings.filter((booking: Record<string, unknown>) =>
+    booking.payment_status === 'paid' || booking.payment_status === 'held'
+  );
+
+  // Refund first: app_refund_booking_on_cancel locks the booking and restores
+  // its seats. Marking bookings cancelled before this RPC would suppress the
+  // seat restoration. Any failed refund aborts trip cancellation.
+  for (const booking of refundBookings) {
+    const { error: refundError } = await admin.rpc('app_refund_booking_on_cancel', {
+      p_booking_id: String(booking.booking_id),
+    });
+    if (refundError) {
+      console.error('[trip-service] booking refund failed', { code: refundError.code });
+      return json({ error: 'A booking refund could not be completed. The trip remains active; retry after the refund issue is resolved.' }, 502);
+    }
+  }
+
   const { data: cancelledTrip, error: tripUpdateError } = await admin
-    .from( 'trips' )
-    .update( { trip_status: 'cancelled', deleted_at: new Date().toISOString(), updated_at: new Date().toISOString() } )
-    .eq( 'trip_id', tripId )
-    .eq( 'trip_status', trip.trip_status )
-    .select( 'trip_id' )
+    .from('trips')
+    .update({ trip_status: 'cancelled', deleted_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+    .eq('trip_id', tripId)
+    .eq('trip_status', trip.trip_status)
+    .select('trip_id')
     .maybeSingle();
 
-  if ( tripUpdateError ) {return json( { error: tripUpdateError.message }, 500 );}
-  if ( !cancelledTrip ) {return json( { error: 'Trip state changed; reload and try again.' }, 409 );}
+  if (tripUpdateError) {return json({ error: tripUpdateError.message }, 500);}
+  if (!cancelledTrip) {return json({ error: 'Trip state changed; reload and try again.' }, 409);}
 
-  const activeBookings = bookings ?? [];
+  const refundBookingIds = new Set(refundBookings.map((booking: Record<string, unknown>) => String(booking.booking_id)));
+  const unpaidBookingIds = activeBookings
+    .filter((booking: Record<string, unknown>) => !refundBookingIds.has(String(booking.booking_id)))
+    .map((booking: Record<string, unknown>) => String(booking.booking_id));
+
+  if (unpaidBookingIds.length > 0) {
+    const { error: bookingUpdateError } = await admin
+      .from('bookings')
+      .update({ booking_status: 'cancelled', updated_at: new Date().toISOString() })
+      .in('booking_id', unpaidBookingIds);
+    if (bookingUpdateError) {return json({ error: bookingUpdateError.message }, 500);}
+  }
   if ( activeBookings.length > 0 ) {
     const bookingIds = activeBookings.map( ( booking: Record<string, unknown> ) => String( booking.booking_id ) );
     const { error: bookingUpdateError } = await admin
@@ -407,17 +436,6 @@ export async function handleCancelTrip ( request: Request ) {
       .in( 'booking_id', bookingIds );
 
     if ( bookingUpdateError ) {return json( { error: bookingUpdateError.message }, 500 );}
-
-    // Trigger idempotent refunds for any paid bookings when trip is cancelled
-    for ( const booking of activeBookings as Array<Record<string, unknown>> ) {
-      if ( booking.payment_status === 'paid' || booking.payment_status === 'held' ) {
-        await Promise.resolve(
-          admin.rpc( 'app_refund_booking_on_cancel', {
-            p_booking_id: String( booking.booking_id ),
-          } ),
-        ).catch( () => undefined );
-      }
-    }
 
     await admin.from( 'notifications' ).insert(
       activeBookings.map( ( booking: Record<string, unknown> ) => ( {
@@ -443,7 +461,7 @@ export async function handleCancelTrip ( request: Request ) {
 
   return json( {
     ok: true,
-    refundRequired: activeBookings.some( ( booking: Record<string, unknown> ) => booking.payment_status === 'paid' || booking.payment_status === 'succeeded' ),
+    refundRequired: refundBookings.length > 0,
   } );
 }
 
