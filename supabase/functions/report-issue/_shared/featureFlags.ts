@@ -29,7 +29,7 @@ export {
   type EvaluationContext,
   type EvaluationResult,
   type FlagAuditEntry,
-} from '../src/utils/featureFlags.ts';
+} from '../../../../src/utils/featureFlags/core.ts';
 
 // Deno-specific: Server-side context builder
 export function buildServerContext(
