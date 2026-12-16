@@ -521,7 +521,6 @@ export function FindRideTripDetailModal({
                   {tx('findRideTripDetailModal.base')}{priceQuote.basePriceJod} {tx('findRideTripDetailModal.jod_save')}{priceQuote.discountJod} JOD
                 </div>
 
-                )}
               </div>
               <div
                 style={{
