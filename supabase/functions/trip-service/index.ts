@@ -88,8 +88,8 @@ function mapTripRow ( row: Record<string, unknown>, driverProfile?: Record<strin
     id: String( row.trip_id ?? '' ),
     from: String( row.origin_city ?? '' ),
     to: String( row.destination_city ?? '' ),
-    date: formatDate( row.departure_time, createdAt.slice( 0, 10 ) ),
-    time: formatTime( row.departure_time ),
+    date: typeof row.departure_date === 'string' ? row.departure_date : formatDate( row.created_at, createdAt.slice( 0, 10 ) ),
+    time: typeof row.departure_time === 'string' ? row.departure_time.slice( 0, 5 ) : formatTime( row.departure_time ),
     seats: toNumber( row.available_seats, 0 ),
     price: toNumber( row.price_per_seat, 0 ),
     driver: {
@@ -232,7 +232,7 @@ async function handleTripRequest ( request: Request, path: string ) {
     const validated = parseOrReject<TripSearch>( TripSearchSchema, { ...params, seats: params.seats ? Number( params.seats ) : undefined } );
     if ( validated instanceof Response ) { log.warn( 'trip.search.validation', { params } ); return validated; }
     log.info( 'trip.search', { from: validated.from, to: validated.to, date: validated.date, seats: validated.seats } );
-    let query = admin.from( 'trips' ).select( 'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' ).is( 'deleted_at', null );
+    let query = admin.from( 'trips' ).select( 'trip_id, driver_id, origin_city, destination_city, departure_date, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' ).is( 'deleted_at', null );
     const from = url.searchParams.get( 'from' );
     const to = url.searchParams.get( 'to' );
     const date = url.searchParams.get( 'date' );
@@ -289,7 +289,7 @@ async function handleTripRequest ( request: Request, path: string ) {
       log.warn( 'trip.create.unauthorized', { userId: auth.canonicalUser.id } );
       return json( { error: 'Driver approval is required before publishing rides' }, 403 );
     }
-    const departureTime = new Date( `${ validated.date }T${ validated.time }:00` ).toISOString();
+    const departureTime = `${ validated.time }:00`;
     const vehicleParts = String( validated.carModel ?? '' ).trim().split( /\s+/ ).filter( Boolean );
     const [ vehicleMake = null, ...vehicleRest ] = vehicleParts;
     const { data, error } = await auth.admin.from( 'trips' ).insert( {
@@ -332,7 +332,7 @@ async function handleTripRequest ( request: Request, path: string ) {
     const patch: Record<string, unknown> = {};
     if ( validated.from ) {patch.origin_city = validated.from;}
     if ( validated.to ) {patch.destination_city = validated.to;}
-    if ( validated.date || validated.time ) {patch.departure_time = new Date( `${ validated.date ?? new Date().toISOString().slice( 0, 10 ) }T${ validated.time ?? '08:00' }:00` ).toISOString();}
+    if ( validated.time ) {patch.departure_time = `${ validated.time }:00`;}
     if ( validated.date ) {patch.departure_date = validated.date;}
     if ( typeof validated.seats === 'number' ) {patch.available_seats = validated.seats;}
     if ( typeof validated.price === 'number' ) {patch.price_per_seat = validated.price;}
