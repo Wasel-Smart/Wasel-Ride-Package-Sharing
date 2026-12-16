@@ -1,7 +1,7 @@
 import { device, element, by, expect, waitFor } from 'detox';
 
 // testIDs are taken directly from the screen implementations:
-//   SignInScreen:        signin-email, signin-password, signin-submit, signin-phone, signin-signup, signin-forgot
+//   SignInScreen:        signin-email, signin-password, signin-submit, signin-signup, signin-forgot
 //   SignUpScreen:        signup-firstName, signup-lastName, signup-email, signup-phone, signup-password, signup-submit
 //   ForgotPasswordScreen: forgot-password-screen, forgot-email, forgot-reset-button
 //   PhoneAuthScreen:    phoneauth-phone, phoneauth-send, phoneauth-back
@@ -27,12 +27,11 @@ describe('Wasel Auth Flow', () => {
     await device.reloadReactNative();
   });
 
-  it('renders sign-in screen with all auth options', async () => {
+  it('renders email-first sign-in screen', async () => {
     await waitFor(element(by.id('signin-email'))).toBeVisible().withTimeout(8000);
     await expect(element(by.id('signin-email'))).toBeVisible();
     await expect(element(by.id('signin-password'))).toBeVisible();
     await expect(element(by.id('signin-submit'))).toBeVisible();
-    await expect(element(by.id('signin-phone'))).toBeVisible();
     await expect(element(by.id('signin-signup'))).toBeVisible();
     await expect(element(by.id('signin-forgot'))).toBeVisible();
   });
@@ -53,11 +52,4 @@ describe('Wasel Auth Flow', () => {
     await expect(element(by.id('forgot-reset-button'))).toBeVisible();
   });
 
-  it('opens the phone-auth screen from sign-in', async () => {
-    await waitFor(element(by.id('signin-phone'))).toBeVisible().withTimeout(8000);
-    await element(by.id('signin-phone')).tap();
-    await waitFor(element(by.id('phoneauth-phone'))).toBeVisible().withTimeout(5000);
-    await expect(element(by.id('phoneauth-phone'))).toBeVisible();
-    await expect(element(by.id('phoneauth-send'))).toBeVisible();
-  });
 });
