@@ -45,6 +45,7 @@ export default defineConfig( {
     pool: 'vmForks',
     maxWorkers: 2,
     environmentOptions: { url: 'http://localhost/' },
+    clearMocks: true,
     // A filter that matches nothing exits 0, which let an entire suite silently
     // disappear from CI without anyone noticing. Tests that are deliberately
     // not run belong in the exclude list below, not behind a pass-by-default.
