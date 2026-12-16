@@ -275,6 +275,27 @@ jobs:
         run: |
           DB_URL="$(supabase status -o env | sed -n 's/^DB_URL=//p' | tr -d '"')"
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/topup_refund_reversal.sql
+      - name: Communication schema and access contract
+        run: |
+          DB_URL="$(supabase status -o env | sed -n 's/^DB_URL=//p' | tr -d '"')"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/communications_schema.sql
+      - name: Communication migration replays safely
+        run: |
+          DB_URL="$(supabase status -o env | sed -n 's/^DB_URL=//p' | tr -d '"')"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261216080000_create_communications_runtime_tables.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/communications_schema.sql
+      - name: Canonical user bootstrap and driver identity
+        run: |
+          DB_URL="$(supabase status -o env | sed -n 's/^DB_URL=//p' | tr -d '"')"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/canonical_user_bootstrap.sql
+      - name: Rate-limit RPC contract and behavior
+        run: |
+          DB_URL="$(supabase status -o env | sed -n 's/^DB_URL=//p' | tr -d '"')"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rate_limit_rpc.sql
+      - name: Trip coordinate migration contract
+        run: |
+          DB_URL="$(supabase status -o env | sed -n 's/^DB_URL=//p' | tr -d '"')"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/trips_column_normalization.sql
       - if: always()
         run: supabase stop --no-backup
 
@@ -282,7 +303,7 @@ jobs:
     name: Build
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs: [lint, typecheck, test, mobile, oauth-check, edge-functions, route-contract, secrets-check, translations, deno-lint, rls-static]
+    needs: [lint, typecheck, test, mobile, oauth-check, edge-functions, route-contract, secrets-check, translations, deno-lint, rls-static, rls-live]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
