@@ -223,10 +223,6 @@ export function OfferRidePage() {
 
         </div>
 
-        <OfferRideIncomingRequests
-          incomingRequests={incomingRequests}
-          onStatusMessage={setDraftMessage}
-        />
       </PageShell>
     </Protected>
   );
