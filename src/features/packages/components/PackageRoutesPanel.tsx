@@ -29,12 +29,12 @@ interface PackageRoutesPanelProps {
 
 async function fetchRoutes(from: string, to: string, token: string): Promise<PackageRoute[]> {
   const params = new URLSearchParams();
-  if (from) params.set('from', from);
-  if (to) params.set('to', to);
+  if (from) { params.set('from', from); }
+  if (to) { params.set('to', to); }
   params.set('limit', '20');
   const url = `${import.meta.env.VITE_SUPABASE_URL ?? ''}/functions/v1/make-server-0b1f4071/package-routes?${params.toString()}`;
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-  if (!res.ok) throw new Error(await res.text());
+  if (!res.ok) { throw new Error(await res.text()); }
   return res.json() as Promise<PackageRoute[]>;
 }
 
@@ -56,7 +56,7 @@ async function publishRoute(payload: Record<string, unknown>, token: string): Pr
 export function PackageRoutesPanel({ onSelectRoute }: PackageRoutesPanelProps) {
   const { language } = useLanguage();
   const ar = language === 'ar';
-  const { user, session } = useLocalAuth() as { user: { id: string } | null; session: { access_token: string } | null };
+  const { session } = useLocalAuth() as { user: { id: string } | null; session: { access_token: string } | null };
 
   const [mode, setMode] = useState<'search' | 'publish'>('search');
   const [from, setFrom] = useState('');
@@ -79,7 +79,7 @@ export function PackageRoutesPanel({ onSelectRoute }: PackageRoutesPanelProps) {
   const token = session?.access_token ?? '';
 
   const handleSearch = async () => {
-    if (!from && !to) return;
+    if (!from && !to) { return; }
     setLoading(true);
     setError(null);
     try {
@@ -93,7 +93,7 @@ export function PackageRoutesPanel({ onSelectRoute }: PackageRoutesPanelProps) {
   };
 
   useEffect(() => {
-    if (from || to) void handleSearch();
+    if (from || to) { void handleSearch(); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -233,7 +233,7 @@ export function PackageRoutesPanel({ onSelectRoute }: PackageRoutesPanelProps) {
                   <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                     <Package size={12} /> {route.accepted_sizes.join(', ')}
                   </span>
-                  {route.price_per_kg_jod != null && (
+                  {route.price_per_kg_jod !== null && (
                     <span style={{ color: DS.gold, fontWeight: 700 }}>
                       {route.price_per_kg_jod.toFixed(2)} JOD/kg
                     </span>

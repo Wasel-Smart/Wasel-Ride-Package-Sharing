@@ -9,6 +9,8 @@ This document is the release control record for Wasel. A checklist item is **not
 - [ ] Confirm the repository and all forks/caches no longer expose the old credentials; treat old values as compromised even after deletion.
 - [ ] Run the full CI pipeline successfully on the release candidate.
 - [ ] Run staging end-to-end tests for authentication, driver verification, ride booking, package booking, cancellation, payment, payout/reconciliation, and Arabic RTL.
+- [ ] Reconcile and apply the ride-booking migrations on staging, then run `supabase/tests/ride_booking_reservation_hardening.sql` and capture successful output.
+- [ ] Verify package route matching, concurrent slot claims, failed-assignment compensation, pickup/delivery code limits, staff override audit reasons, and cancellation/refund behavior in staging.
 - [ ] Verify that riders can rate only a server-completed trip, can rate only its assigned driver, and cannot overwrite a previously submitted rating.
 - [ ] Reconcile and apply the driver verification decision migration on staging, then run the SQL success/conflict/privilege/rollback test before enabling the review workflow in production.
 - [ ] Complete an independent security review of Supabase RLS, Edge Function authorization, payment/webhook idempotency, storage access, and admin/operator privileges.
@@ -25,6 +27,12 @@ Driver verification decisions now use a service-role-only Postgres function that
 Post-ride reviews now require the database trip state to be `completed`, bind the rating to the rider's booking and assigned driver, and prevent changing an existing rating through repeated submissions. The policy test suite is local evidence only; staging must verify the booking relation, unique constraint, and end-to-end review sheet after the driver's completion transition.
 
 Communications provider callbacks now preserve Twilio's intermediate `processing` state and protect terminal `delivered`/`failed`/`cancelled` rows from out-of-order callback downgrades. Focused mapping tests pass locally. Production still needs evidence that the delivery worker is scheduled, provider credentials and callback endpoints are correct, a staging send/retry/status round trip succeeds, and delivery failures alert an owner.
+
+### Ride booking and package marketplace — 2026-12-17
+
+Local source now requires an open trip, verified phone, and a non-self-booking passenger in the atomic reservation RPC; multi-seat reservations select a contiguous block within capacity and retain pickup/drop-off notes. A separate migration adds the `pending_driver` enum value before the function migration. The SQL behavior test is written but not executed because Docker's Linux engine is unavailable and `psql` is absent. Do not apply these migrations until the documented DBA reconciliation plan has reconciled the production history.
+
+Package marketplace local evidence: the Deno Edge suite passes 27/27; `npm run edge:check` passes bundle self-containment and module graph checks for 17 functions, the deploy allowlist check, and Edge type checking with zero errors. The server constrains generic status transitions, requires staff override reasons, rate-limits delivery-code attempts, uses compare-and-set status updates, matches package/trip routes exactly, and compensates slot claims when assignment loses its race. Staging must still prove the database columns/RPC contract, worker retries, package cancellation/refunds, and sender/carrier handoff flows.
 
 Live-trip UI locale data had several English entries containing Arabic text and duplicated Arabic labels/toasts embedded beside translated strings. Those are corrected through the locale chunk; the generated English and Arabic catalogs now have 2,212 matching keys, and the repository translation verifier passes. This is a source-level locale check only; visual Arabic RTL and English device checks remain part of staging/device validation.
 

@@ -392,7 +392,7 @@ export function useFindRideController() {
         // P0 guard: without a backend ID we cannot settle payment. Cancel the
         // local record immediately and surface a clear error rather than leaving
         // an unpaid ghost booking in the user's trip list.
-        try { await updateRideBooking(booking.id, { status: 'cancelled' }); } catch (_) { /* best-effort */ }
+        try { await updateRideBooking(booking.id, { status: 'cancelled' }); } catch (_e) { /* best-effort */ }
         setRideBookings(getRideBookings());
         setBookingSuccess(null);
         setBookingMessageTone('error');
