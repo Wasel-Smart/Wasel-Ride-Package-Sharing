@@ -40,21 +40,8 @@ ALTER TABLE public.demand_alerts
   ADD COLUMN IF NOT EXISTS matched_trip_id uuid,
   ADD COLUMN IF NOT EXISTS matched_at timestamptz;
 
--- The canonical trip key is trip_id, not the legacy id column.
-ALTER TABLE public.demand_alerts
-  DROP CONSTRAINT IF EXISTS demand_alerts_matched_trip_id_fkey;
-
-UPDATE public.demand_alerts da
-   SET matched_trip_id = NULL
- WHERE da.matched_trip_id IS NOT NULL
-   AND NOT EXISTS (
-     SELECT 1 FROM public.trips t WHERE t.trip_id = da.matched_trip_id
-   );
-
-ALTER TABLE public.demand_alerts
-  ADD CONSTRAINT demand_alerts_matched_trip_id_fkey
-  FOREIGN KEY (matched_trip_id) REFERENCES public.trips(trip_id) ON DELETE SET NULL;
-
+-- Keep matched_trip_id as a soft reference here: some production databases
+-- receive trip_id in the later 20261214 canonical-column backfill migration.
 CREATE INDEX IF NOT EXISTS idx_demand_alerts_active_date
   ON public.demand_alerts (requested_date, created_at)
   WHERE status = 'active';
