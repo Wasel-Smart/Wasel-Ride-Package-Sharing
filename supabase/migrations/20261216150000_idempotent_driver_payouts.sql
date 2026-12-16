@@ -216,19 +216,19 @@ BEGIN
     UPDATE public.packages
        SET package_status = 'delivered',
            status = 'delivered',
-           escrow_status = 'released',
+           escrow_status = CASE WHEN escrow_status = 'escrowed' THEN 'released' ELSE escrow_status END,
            delivery_verified = true,
            delivered_at = coalesce(delivered_at, now()),
            delivery_verified_at = coalesce(delivery_verified_at, now()),
            updated_at = now()
      WHERE package_id = p_package_id;
 
-    IF NOT v_package.delivery_verified THEN
+    IF NOT coalesce(v_package.delivery_verified, false) THEN
       INSERT INTO public.package_events (
         package_id, event_type, event_status, notes, created_by
       ) VALUES (
         p_package_id, 'delivery_verified', 'delivered',
-        'Delivery verified and escrow settlement committed.', v_driver_user_id
+        'Delivery verified; existing settlement retained.', v_driver_user_id
       );
     END IF;
 
@@ -236,70 +236,72 @@ BEGIN
   END IF;
 
   IF lower(coalesce(v_package.status, '')) IN ('cancelled', 'disputed')
-     OR lower(coalesce(v_package.package_status, '')) IN ('cancelled', 'disputed') THEN
-    RAISE EXCEPTION 'Cannot settle a cancelled or disputed package' USING ERRCODE = '23514';
-  END IF;
-  IF v_package.escrow_status IS DISTINCT FROM 'escrowed' THEN
-    RAISE EXCEPTION 'Package funds are not held in escrow' USING ERRCODE = '23514';
+     OR lower(coalesce(v_package.package_status, '')) IN ('cancelled', 'disputed')
+     OR lower(coalesce(v_package.escrow_status, '')) IN ('cancelled', 'refunded') THEN
+    RAISE EXCEPTION 'Cannot complete a cancelled, disputed, or refunded package' USING ERRCODE = '23514';
   END IF;
   IF v_package.pickup_verified IS DISTINCT FROM true THEN
-    RAISE EXCEPTION 'Pickup must be verified before release' USING ERRCODE = '23514';
+    RAISE EXCEPTION 'Pickup must be verified before delivery completion' USING ERRCODE = '23514';
   END IF;
 
-  v_platform_fee := coalesce(v_package.platform_fee, 0);
-  v_driver_earning := coalesce(v_package.driver_earning, coalesce(v_package.fee_amount, 0) - v_platform_fee);
-  v_gross_amount := coalesce(v_package.fee_amount, v_driver_earning + v_platform_fee);
+  -- Packages without escrow are delivered without a wallet payout. Escrowed
+  -- packages release driver earnings and platform fees in this same transaction.
+  IF v_package.escrow_status = 'escrowed' THEN
+    v_platform_fee := coalesce(v_package.platform_fee, 0);
+    v_driver_earning := coalesce(v_package.driver_earning, coalesce(v_package.fee_amount, 0) - v_platform_fee);
+    v_gross_amount := coalesce(v_package.fee_amount, v_driver_earning + v_platform_fee);
 
-  IF v_driver_earning < 0 OR v_platform_fee < 0
-     OR v_driver_earning IN ('NaN'::numeric, 'Infinity'::numeric, '-Infinity'::numeric)
-     OR v_platform_fee IN ('NaN'::numeric, 'Infinity'::numeric, '-Infinity'::numeric)
-     OR (v_driver_earning = 0 AND v_platform_fee = 0) THEN
-    RAISE EXCEPTION 'Invalid package commission split' USING ERRCODE = '22023';
-  END IF;
-
-  IF v_driver_earning > 0 THEN
-    SELECT wallet_id
-      INTO v_wallet_id
-      FROM public.wallets
-     WHERE user_id = v_driver_user_id;
-    IF v_wallet_id IS NULL THEN
-      RAISE EXCEPTION 'Driver wallet not found' USING ERRCODE = 'P0002';
+    IF v_driver_earning < 0 OR v_platform_fee < 0
+       OR v_driver_earning IN ('NaN'::numeric, 'Infinity'::numeric, '-Infinity'::numeric)
+       OR v_platform_fee IN ('NaN'::numeric, 'Infinity'::numeric, '-Infinity'::numeric)
+       OR (v_driver_earning = 0 AND v_platform_fee = 0) THEN
+      RAISE EXCEPTION 'Invalid package commission split' USING ERRCODE = '22023';
     END IF;
 
-    v_transaction_id := public.wallet_post_transaction(
-      v_wallet_id,
-      v_driver_earning,
-      'driver_earning'::public.transaction_type_v2,
-      'wallet_balance'::public.payment_method_v2,
-      'credit',
-      'package',
-      p_package_id,
-      jsonb_build_object(
-        'package_id', p_package_id,
-        'gross_amount', v_gross_amount,
-        'driver_earning', v_driver_earning,
-        'platform_fee', v_platform_fee
-      )
-    );
-  END IF;
+    IF v_driver_earning > 0 THEN
+      SELECT wallet_id
+        INTO v_wallet_id
+        FROM public.wallets
+       WHERE user_id = v_driver_user_id;
+      IF v_wallet_id IS NULL THEN
+        RAISE EXCEPTION 'Driver wallet not found' USING ERRCODE = 'P0002';
+      END IF;
 
-  IF v_platform_fee > 0 THEN
-    INSERT INTO public.platform_fee_ledger (
-      package_id, amount, commission_pct, reference_type, metadata
-    ) VALUES (
-      p_package_id,
-      v_platform_fee,
-      CASE WHEN v_gross_amount > 0 THEN round((v_platform_fee / v_gross_amount) * 100, 2) ELSE NULL END,
-      'package',
-      jsonb_build_object('package_id', p_package_id, 'gross_amount', v_gross_amount, 'driver_earning', v_driver_earning)
-    )
-    ON CONFLICT (package_id, reference_type) DO NOTHING;
+      v_transaction_id := public.wallet_post_transaction(
+        v_wallet_id,
+        v_driver_earning,
+        'driver_earning'::public.transaction_type_v2,
+        'wallet_balance'::public.payment_method_v2,
+        'credit',
+        'package',
+        p_package_id,
+        jsonb_build_object(
+          'package_id', p_package_id,
+          'gross_amount', v_gross_amount,
+          'driver_earning', v_driver_earning,
+          'platform_fee', v_platform_fee
+        )
+      );
+    END IF;
+
+    IF v_platform_fee > 0 THEN
+      INSERT INTO public.platform_fee_ledger (
+        package_id, amount, commission_pct, reference_type, metadata
+      ) VALUES (
+        p_package_id,
+        v_platform_fee,
+        CASE WHEN v_gross_amount > 0 THEN round((v_platform_fee / v_gross_amount) * 100, 2) ELSE NULL END,
+        'package',
+        jsonb_build_object('package_id', p_package_id, 'gross_amount', v_gross_amount, 'driver_earning', v_driver_earning)
+      )
+      ON CONFLICT (package_id, reference_type) DO NOTHING;
+    END IF;
   END IF;
 
   UPDATE public.packages
      SET package_status = 'delivered',
          status = 'delivered',
-         escrow_status = 'released',
+         escrow_status = CASE WHEN escrow_status = 'escrowed' THEN 'released' ELSE escrow_status END,
          delivery_verified = true,
          delivered_at = coalesce(delivered_at, now()),
          delivery_verified_at = coalesce(delivery_verified_at, now()),
@@ -310,7 +312,9 @@ BEGIN
     package_id, event_type, event_status, notes, created_by
   ) VALUES (
     p_package_id, 'delivery_verified', 'delivered',
-    'Delivery verified and escrow settlement committed.', v_driver_user_id
+    CASE WHEN v_transaction_id IS NULL THEN 'Delivery verified without escrow payout.'
+         ELSE 'Delivery verified and escrow settlement committed.' END,
+    v_driver_user_id
   );
 
   RETURN v_transaction_id;
