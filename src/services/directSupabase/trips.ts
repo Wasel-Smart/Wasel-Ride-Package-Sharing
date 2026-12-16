@@ -169,16 +169,13 @@ export async function searchDirectTrips(
   let query = db
     .from('trips')
     .select(
-      'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at',
+      'trip_id, driver_id, origin_city, destination_city, departure_date, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at',
     )
     .is('deleted_at', null);
 
   if (from) {query = query.ilike('origin_city', `%${from}%`);}
   if (to) {query = query.ilike('destination_city', `%${to}%`);}
-  if (date)
-    {query = query
-      .gte('departure_time', `${date}T00:00:00`)
-      .lt('departure_time', `${date}T23:59:59.999`);}
+  if (date) {query = query.eq('departure_date', date);}
   if (seats) {query = query.gte('available_seats', seats);}
   query = query.in('trip_status', ['open', 'booked', 'in_progress']).order('departure_time');
   if (signal) {query = query.abortSignal(signal);}
@@ -197,7 +194,7 @@ export async function getDirectTripById(tripId: string): Promise<TripSearchResul
   const { data, error } = await db
     .from('trips')
     .select(
-      'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at',
+      'trip_id, driver_id, origin_city, destination_city, departure_date, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at',
     )
     .eq('trip_id', tripId)
     .maybeSingle();
@@ -216,7 +213,7 @@ export async function getDirectDriverTrips(userId: string): Promise<TripSearchRe
   const { data, error } = await db
     .from('trips')
     .select(
-      'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at',
+      'trip_id, driver_id, origin_city, destination_city, departure_date, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at',
     )
     .eq('driver_id', driver.driver_id)
     .order('departure_time', { ascending: false });
@@ -247,7 +244,9 @@ export async function createDirectTrip(
   const db = getDb();
   const vehicleParts = (tripData.carModel ?? '').trim().split(/\s+/).filter(Boolean);
   const [vehicleMake = null, ...vehicleRest] = vehicleParts;
-  const departureTime = new Date(`${tripData.date}T${tripData.time}:00`).toISOString();
+  const departureTime = /^\\d{2}:\\d{2}$/.test(tripData.time)
+    ? `${tripData.time}:00`
+    : tripData.time;
 
   const { data, error } = await db
     .from('trips')
@@ -255,6 +254,7 @@ export async function createDirectTrip(
       driver_id: driver.driver_id,
       origin_city: tripData.from,
       destination_city: tripData.to,
+      departure_date: tripData.date,
       departure_time: departureTime,
       available_seats: tripData.seats,
       price_per_seat: tripData.price,
@@ -267,7 +267,7 @@ export async function createDirectTrip(
       notes: buildTripNotes(tripData),
     })
     .select(
-      'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at',
+      'trip_id, driver_id, origin_city, destination_city, departure_date, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at',
     )
     .single();
   if (error) {throw error;}
@@ -283,11 +283,11 @@ export async function updateDirectTrip(
 
   if (updates.from) {payload.origin_city = updates.from;}
   if (updates.to) {payload.destination_city = updates.to;}
-  if (updates.date || updates.time) {
-    const current = await getDirectTripById(tripId);
-    const date = updates.date ?? current?.date ?? new Date().toISOString().slice(0, 10);
-    const time = updates.time ?? current?.time ?? '08:00';
-    payload.departure_time = new Date(`${date}T${time}:00`).toISOString();
+  if (updates.date) {payload.departure_date = updates.date;}
+  if (updates.time) {
+    payload.departure_time = /^\\d{2}:\\d{2}$/.test(updates.time)
+      ? `${updates.time}:00`
+      : updates.time;
   }
   if (typeof updates.seats === 'number') {payload.available_seats = updates.seats;}
   if (typeof updates.price === 'number') {payload.price_per_seat = updates.price;}
@@ -308,7 +308,7 @@ export async function updateDirectTrip(
     .update(payload)
     .eq('trip_id', tripId)
     .select(
-      'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at',
+      'trip_id, driver_id, origin_city, destination_city, departure_date, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at',
     )
     .single();
   if (error) {throw error;}
