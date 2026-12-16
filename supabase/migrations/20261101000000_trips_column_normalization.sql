@@ -109,90 +109,135 @@ END $$;
 -- Revoke the catch-all first.
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM authenticated;
 
--- Core user-facing tables: authenticated users need SELECT + limited DML.
-GRANT SELECT, INSERT, UPDATE ON public.profiles         TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.trips            TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.bookings         TO authenticated;
-GRANT SELECT, INSERT         ON public.reviews          TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.messages         TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.notifications    TO authenticated;
-GRANT SELECT                 ON public.trip_search_cache TO authenticated;
-GRANT SELECT                 ON public.trip_search_cache TO anon;
+-- Grant only on relations that exist in this installation. The canonical
+-- migration chain intentionally omits several optional/legacy tables that are
+-- still present in the schema snapshot and older production databases.
+DO $$
+DECLARE
+  r record;
+BEGIN
+  FOR r IN
+    SELECT * FROM (VALUES
+      ('profiles', 'SELECT, INSERT, UPDATE', 'authenticated'),
+      ('trips', 'SELECT, INSERT, UPDATE', 'authenticated'),
+      ('bookings', 'SELECT, INSERT, UPDATE', 'authenticated'),
+      ('reviews', 'SELECT, INSERT', 'authenticated'),
+      ('messages', 'SELECT, INSERT, UPDATE', 'authenticated'),
+      ('notifications', 'SELECT, INSERT, UPDATE', 'authenticated'),
+      ('trip_search_cache', 'SELECT', 'authenticated'),
+      ('trip_search_cache', 'SELECT', 'anon'),
+      ('wallet_transactions', 'SELECT', 'authenticated'),
+      ('transactions', 'SELECT', 'authenticated'),
+      ('subscriptions', 'SELECT', 'authenticated'),
+      ('payments', 'SELECT', 'authenticated'),
+      ('countries', 'SELECT', 'authenticated'),
+      ('currencies', 'SELECT', 'authenticated'),
+      ('exchange_rates', 'SELECT', 'authenticated'),
+      ('service_zones', 'SELECT', 'authenticated'),
+      ('country_services', 'SELECT', 'authenticated'),
+      ('country_feature_flags', 'SELECT', 'authenticated'),
+      ('universities', 'SELECT', 'authenticated'),
+      ('favorites', 'SELECT, INSERT, UPDATE, DELETE', 'authenticated'),
+      ('saved_searches', 'SELECT, INSERT, UPDATE, DELETE', 'authenticated'),
+      ('emergency_contacts', 'SELECT, INSERT, UPDATE, DELETE', 'authenticated'),
+      ('fcm_tokens', 'SELECT, INSERT, UPDATE, DELETE', 'authenticated'),
+      ('push_tokens', 'SELECT, INSERT, UPDATE, DELETE', 'authenticated'),
+      ('devices', 'SELECT, INSERT, UPDATE, DELETE', 'authenticated'),
+      ('ratings', 'SELECT, INSERT', 'authenticated'),
+      ('user_regional_preferences', 'SELECT, INSERT, UPDATE, DELETE', 'authenticated'),
+      ('reported_content', 'INSERT, SELECT', 'authenticated'),
+      ('safety_incidents', 'INSERT, SELECT', 'authenticated'),
+      ('analytics_events', 'INSERT', 'authenticated')
+    ) AS grants(table_name, privileges, role_name)
+  LOOP
+    IF to_regclass(format('public.%I', r.table_name)) IS NOT NULL THEN
+      EXECUTE format(
+        'GRANT %s ON TABLE public.%I TO %I',
+        r.privileges,
+        r.table_name,
+        r.role_name
+      );
+    ELSE
+      RAISE NOTICE 'Skipping grant for absent optional relation public.%', r.table_name;
+    END IF;
+  END LOOP;
+END $$;
 
--- Wallet: column-level grant already applied by 20261028000000; keep it.
--- (No table-level grant here — the column grant from that migration stands.)
-
--- Financial tables: read-only for authenticated; writes go through service_role.
-GRANT SELECT ON public.wallet_transactions  TO authenticated;
-GRANT SELECT ON public.transactions         TO authenticated;
-GRANT SELECT ON public.subscriptions        TO authenticated;
-GRANT SELECT ON public.payments             TO authenticated;
-
--- Reference / lookup tables: read-only.
-GRANT SELECT ON public.countries            TO authenticated;
-GRANT SELECT ON public.currencies           TO authenticated;
-GRANT SELECT ON public.exchange_rates       TO authenticated;
-GRANT SELECT ON public.service_zones        TO authenticated;
-GRANT SELECT ON public.country_services     TO authenticated;
-GRANT SELECT ON public.country_feature_flags TO authenticated;
-GRANT SELECT ON public.universities         TO authenticated;
-
--- User-owned tables: full DML scoped by RLS.
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.favorites          TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.saved_searches     TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.emergency_contacts TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.fcm_tokens         TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.push_tokens        TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.devices            TO authenticated;
-GRANT SELECT, INSERT                 ON public.ratings            TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_regional_preferences TO authenticated;
-
--- Reporting / moderation: insert-only for authenticated; reads via service_role.
-GRANT INSERT ON public.reported_content   TO authenticated;
-GRANT INSERT ON public.safety_incidents   TO authenticated;
-GRANT SELECT ON public.reported_content   TO authenticated;
-GRANT SELECT ON public.safety_incidents   TO authenticated;
-
--- Analytics: insert-only (no read-back needed from client).
-GRANT INSERT ON public.analytics_events   TO authenticated;
-
--- Audit / ops tables: service_role only — no authenticated grant.
--- (audit_logs, backup_logs, config_audit_log, api_logs, error_logs)
-
--- Sequences: authenticated needs USAGE for INSERT on tables with serial PKs.
+-- Wallet: column-level grant from 20261028000000 remains the only authenticated
+-- write path. Service role retains full access below.
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
-
--- Service role retains full access (bypasses RLS anyway).
-GRANT ALL ON ALL TABLES    IN SCHEMA public TO service_role;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
 GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
 
 -- ── 5. Partition-ready range indexes on high-volume append-only tables ────────
 -- These tables will be candidates for time-based range partitioning at the
--- 10k→100k MAU scaling tier. The BRIN indexes are cheap to maintain and
--- dramatically speed up retention deletes and time-range scans on large tables.
+-- 10k→100k MAU scaling tier. Create indexes only when the target relation and
+-- required columns exist in the active schema.
 
-CREATE INDEX IF NOT EXISTS idx_notifications_created_brin
-  ON public.notifications USING brin (created_at)
-  WITH (pages_per_range = 128);
+DO $$
+DECLARE
+  v_has_notifications_created boolean;
+  v_has_analytics_created boolean;
+  v_has_api_logs_created boolean;
+  v_has_error_logs_created boolean;
+  v_has_notification_covering boolean;
+BEGIN
+  SELECT count(*) = 1 INTO v_has_notifications_created
+    FROM information_schema.columns
+   WHERE table_schema = 'public' AND table_name = 'notifications'
+     AND column_name = 'created_at';
 
-CREATE INDEX IF NOT EXISTS idx_analytics_events_created_brin
-  ON public.analytics_events USING brin (created_at)
-  WITH (pages_per_range = 128);
+  IF v_has_notifications_created THEN
+    EXECUTE 'CREATE INDEX IF NOT EXISTS idx_notifications_created_brin
+      ON public.notifications USING brin (created_at)
+      WITH (pages_per_range = 128)';
+  END IF;
 
-CREATE INDEX IF NOT EXISTS idx_api_logs_created_brin
-  ON public.api_logs USING brin (created_at)
-  WITH (pages_per_range = 128);
+  SELECT count(*) = 1 INTO v_has_analytics_created
+    FROM information_schema.columns
+   WHERE table_schema = 'public' AND table_name = 'analytics_events'
+     AND column_name = 'created_at';
 
-CREATE INDEX IF NOT EXISTS idx_error_logs_created_brin
-  ON public.error_logs USING brin (created_at)
-  WITH (pages_per_range = 128);
+  IF v_has_analytics_created THEN
+    EXECUTE 'CREATE INDEX IF NOT EXISTS idx_analytics_events_created_brin
+      ON public.analytics_events USING brin (created_at)
+      WITH (pages_per_range = 128)';
+  END IF;
 
--- Composite covering index for the most common notification query pattern:
--- "unread notifications for user X, newest first"
-CREATE INDEX IF NOT EXISTS idx_notifications_user_unread_covering
-  ON public.notifications (user_id, created_at DESC)
-  INCLUDE (type, title, read)
-  WHERE read = FALSE;
+  SELECT count(*) = 1 INTO v_has_api_logs_created
+    FROM information_schema.columns
+   WHERE table_schema = 'public' AND table_name = 'api_logs'
+     AND column_name = 'created_at';
+
+  IF v_has_api_logs_created THEN
+    EXECUTE 'CREATE INDEX IF NOT EXISTS idx_api_logs_created_brin
+      ON public.api_logs USING brin (created_at)
+      WITH (pages_per_range = 128)';
+  END IF;
+
+  SELECT count(*) = 1 INTO v_has_error_logs_created
+    FROM information_schema.columns
+   WHERE table_schema = 'public' AND table_name = 'error_logs'
+     AND column_name = 'created_at';
+
+  IF v_has_error_logs_created THEN
+    EXECUTE 'CREATE INDEX IF NOT EXISTS idx_error_logs_created_brin
+      ON public.error_logs USING brin (created_at)
+      WITH (pages_per_range = 128)';
+  END IF;
+
+  SELECT count(*) = 5 INTO v_has_notification_covering
+    FROM information_schema.columns
+   WHERE table_schema = 'public' AND table_name = 'notifications'
+     AND column_name IN ('user_id', 'created_at', 'type', 'title', 'read');
+
+  IF v_has_notification_covering THEN
+    EXECUTE 'CREATE INDEX IF NOT EXISTS idx_notifications_user_unread_covering
+      ON public.notifications (user_id, created_at DESC)
+      INCLUDE (type, title, read)
+      WHERE read = FALSE';
+  END IF;
+END $$;
 
 DO $$
 BEGIN
