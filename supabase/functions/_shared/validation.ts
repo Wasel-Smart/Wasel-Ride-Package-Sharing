@@ -188,16 +188,84 @@ export function parseOrReject<T>(
   );
 }
 
+// ── Trip schemas ─────────────────────────────────────────────────────────────
+
+export const TripSearchSchema = z.object({
+  from:  safeText(100).optional(),
+  to:    safeText(100).optional(),
+  date:  z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD').optional(),
+  seats: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+export const TripCreateSchema = z.object({
+  from:            safeText(100),
+  to:              safeText(100),
+  date:            z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD'),
+  time:            z.string().regex(/^\d{2}:\d{2}$/, 'Must be HH:MM'),
+  seats:           z.number().int().min(1).max(100),
+  price:           z.number().finite().min(0).max(10_000),
+  carModel:        safeText(100).optional(),
+  acceptsPackages: z.boolean().optional(),
+  packageCapacity: z.enum(['small', 'medium', 'large']).optional(),
+  note:            safeText(1000).optional(),
+});
+
+export const TripUpdateSchema = z.object({
+  from:   safeText(100).optional(),
+  to:     safeText(100).optional(),
+  date:   z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD').optional(),
+  time:   z.string().regex(/^\d{2}:\d{2}$/, 'Must be HH:MM').optional(),
+  seats:  z.number().int().min(1).max(100).optional(),
+  price:  z.number().finite().min(0).max(10_000).optional(),
+  status: z.enum(['open', 'cancelled', 'completed', 'active']).optional(),
+  note:   safeText(1000).optional(),
+});
+
+export const TripPriceSchema = z.object({
+  type:        z.enum(['passenger', 'package']).optional(),
+  weight:      z.number().finite().min(0).max(10_000).optional(),
+  distance_km: z.number().finite().min(0).max(5_000).optional(),
+  base_price:  z.number().finite().min(0).max(10_000).optional(),
+});
+
+// ── Profile schemas ───────────────────────────────────────────────────────────
+
+export const ProfilePatchSchema = z.object({
+  email:              z.string().email().max(320).optional(),
+  full_name:          safeText(200).optional(),
+  phone_number:       z.string().regex(/^\+?[0-9]{7,15}$/, 'Invalid phone number').optional(),
+  phone:              z.string().regex(/^\+?[0-9]{7,15}$/, 'Invalid phone number').optional(),
+  avatar_url:         z.string().url().max(2048).optional(),
+  role:               z.enum(['passenger', 'driver', 'both', 'operator', 'admin', 'support', 'finance', 'trust']).optional(),
+  verification_level: z.string().max(50).optional(),
+  wallet_status:      z.enum(['active', 'frozen', 'suspended']).optional(),
+});
+
+// ── Mobility booking schema ───────────────────────────────────────────────────
+
+export const MobilityBookingSchema = z.object({
+  corridor_id: UUIDSchema,
+  type:        z.enum(['seat', 'cargo']),
+  quantity:    z.number().int().min(1).max(1_000),
+  timestamp:   z.string().datetime({ offset: true }).optional(),
+});
+
 // ── Type exports ──────────────────────────────────────────────────────────────
 // Previously these were all widened to `any`, which defeated the point of
 // validating with Zod in the first place — callers got no compile-time
 // guarantee that a "validated" booking actually has the shape the schema
 // enforces. Infer the real types from the schemas instead.
 
-export type BookingCreate   = z.infer<typeof BookingCreateSchema>;
-export type BookingUpdate   = z.infer<typeof BookingUpdateSchema>;
-export type RideRequest     = z.infer<typeof RideRequestSchema>;
-export type DemandAlert     = z.infer<typeof DemandAlertSchema>;
-export type LocationUpdate  = z.infer<typeof LocationUpdateSchema>;
-export type Rating          = z.infer<typeof RatingSchema>;
-export type GeoPoint        = z.infer<typeof GeoPointSchema>;
+export type BookingCreate     = z.infer<typeof BookingCreateSchema>;
+export type BookingUpdate     = z.infer<typeof BookingUpdateSchema>;
+export type RideRequest       = z.infer<typeof RideRequestSchema>;
+export type DemandAlert       = z.infer<typeof DemandAlertSchema>;
+export type LocationUpdate    = z.infer<typeof LocationUpdateSchema>;
+export type Rating            = z.infer<typeof RatingSchema>;
+export type GeoPoint          = z.infer<typeof GeoPointSchema>;
+export type TripCreate        = z.infer<typeof TripCreateSchema>;
+export type TripUpdate        = z.infer<typeof TripUpdateSchema>;
+export type TripPrice         = z.infer<typeof TripPriceSchema>;
+export type TripSearch        = z.infer<typeof TripSearchSchema>;
+export type ProfilePatch      = z.infer<typeof ProfilePatchSchema>;
+export type MobilityBooking   = z.infer<typeof MobilityBookingSchema>;

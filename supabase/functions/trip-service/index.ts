@@ -1,4 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
+import { log } from '../_shared/logger.ts';
+import { parseOrReject, TripSearchSchema, TripCreateSchema, TripUpdateSchema, TripPriceSchema } from '../_shared/validation.ts';
 
 const SUPABASE_URL = Deno.env.get( 'SUPABASE_URL' ) ?? '';
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get( 'SUPABASE_SERVICE_ROLE_KEY' ) ?? '';
@@ -226,6 +228,10 @@ async function handleTripRequest ( request: Request, path: string ) {
   const url = new URL( request.url );
 
   if ( request.method === 'GET' && path === '/trips/search' ) {
+    const params = Object.fromEntries( url.searchParams.entries() );
+    const validated = parseOrReject( TripSearchSchema, { ...params, seats: params.seats ? Number( params.seats ) : undefined } );
+    if ( validated instanceof Response ) { log.warn( 'trip.search.validation', { params } ); return validated; }
+    log.info( 'trip.search', { from: validated.from, to: validated.to, date: validated.date, seats: validated.seats } );
     let query = admin.from( 'trips' ).select( 'trip_id, driver_id, origin_city, destination_city, departure_time, available_seats, price_per_seat, trip_status, allow_packages, package_capacity, vehicle_make, vehicle_model, notes, created_at' ).is( 'deleted_at', null );
     const from = url.searchParams.get( 'from' );
     const to = url.searchParams.get( 'to' );
@@ -246,8 +252,10 @@ async function handleTripRequest ( request: Request, path: string ) {
 
   if ( request.method === 'POST' && path === '/trips/calculate-price' ) {
     const body = await request.json().catch( () => ( {} ) );
-    const type = body.type === 'package' ? 'package' : 'passenger';
-    return json( calculateDirectPrice( type, body.weight, body.distance_km, body.base_price ) );
+    const validated = parseOrReject( TripPriceSchema, body );
+    if ( validated instanceof Response ) { log.warn( 'trip.price.validation', { body } ); return validated; }
+    const type = validated.type === 'package' ? 'package' : 'passenger';
+    return json( calculateDirectPrice( type, validated.weight, validated.distance_km, validated.base_price ) );
   }
 
   const tripRoute = parseEntityRoute( path, 'trips' );
