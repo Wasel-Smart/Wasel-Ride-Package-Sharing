@@ -55,9 +55,7 @@ const SignUpScreen = ({ navigation }: SignUpScreenProps) => {
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
       newErrors.email = t('auth.emailInvalid');
     }
-    if (!formData.phone.trim()) {
-      newErrors.phone = t('auth.phoneRequired');
-    } else if (!/^\+?[1-9]\d{1,14}$/.test(formData.phone.replace(/\s/g, ''))) {
+    if (formData.phone.trim() && !/^\+?[1-9]\d{1,14}$/.test(formData.phone.replace(/\s/g, ''))) {
       newErrors.phone = t('auth.phoneInvalid');
     }
     if (!formData.password) {
@@ -83,12 +81,18 @@ const SignUpScreen = ({ navigation }: SignUpScreenProps) => {
     if (!validateForm()) return;
 
     try {
-      await signUp(
+      const result = await signUp(
         formData.email,
         formData.password,
         `${formData.firstName} ${formData.lastName}`,
-        formData.phone,
+        formData.phone.trim() || undefined,
       );
+      if (result.requiresEmailConfirmation) {
+        Alert.alert(
+          'Confirm your email',
+          `We sent a confirmation link to ${formData.email}. Open the link to activate your account, then sign in.\n\nأرسلنا رابط تأكيد إلى بريدك الإلكتروني. افتح الرابط لتفعيل حسابك ثم سجّل الدخول.`,
+        );
+      }
     } catch (err: any) {
       if (err.message?.includes('User already registered')) {
         setErrors({ email: t('auth.emailExists') });
