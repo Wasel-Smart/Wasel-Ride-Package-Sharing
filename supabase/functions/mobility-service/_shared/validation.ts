@@ -71,6 +71,11 @@ function safeText(maxLen: number) {
     );
 }
 
+const isoDateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD').refine( value => {
+  const parsed = new Date( `${ value }T00:00:00.000Z` );
+  return Number.isFinite( parsed.getTime() ) && parsed.toISOString().slice( 0, 10 ) === value;
+}, 'Must be a real calendar date' );
+
 // ── UUID ──────────────────────────────────────────────────────────────────────
 
 export const UUIDSchema = z
@@ -197,14 +202,14 @@ export function parseOrReject<T>(
 export const TripSearchSchema = z.object({
   from:  safeText(100).optional(),
   to:    safeText(100).optional(),
-  date:  z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD').optional(),
+  date:  isoDateOnly.optional(),
   seats: z.coerce.number().int().min(1).max(100).optional(),
 });
 
 export const TripCreateSchema = z.object({
   from:            safeText(100),
   to:              safeText(100),
-  date:            z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD'),
+  date:            isoDateOnly,
   time:            z.string().regex(/^\d{2}:\d{2}$/, 'Must be HH:MM'),
   seats:           z.number().int().min(1).max(100),
   price:           z.number().finite().min(0).max(10_000),
@@ -217,7 +222,7 @@ export const TripCreateSchema = z.object({
 export const TripUpdateSchema = z.object({
   from:   safeText(100).optional(),
   to:     safeText(100).optional(),
-  date:   z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD').optional(),
+  date:   isoDateOnly.optional(),
   time:   z.string().regex(/^\d{2}:\d{2}$/, 'Must be HH:MM').optional(),
   seats:  z.number().int().min(1).max(100).optional(),
   price:  z.number().finite().min(0).max(10_000).optional(),
