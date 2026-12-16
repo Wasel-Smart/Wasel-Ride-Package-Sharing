@@ -212,7 +212,8 @@ CREATE TRIGGER trg_sync_trip_geography
 
 DO $trip_cache_schedule$
 BEGIN
-  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron')
+     AND to_regclass('public.trip_search_cache') IS NOT NULL THEN
     -- Remove any stale schedule first (idempotent).
     PERFORM cron.unschedule('refresh-trip-search-cache')
       WHERE EXISTS (
@@ -321,7 +322,7 @@ DO $$
 BEGIN
   RAISE NOTICE '✅ 20261101000000: trips column normalization complete';
   RAISE NOTICE '   - Dropped redundant origin_lat/lng, destination_lat/lng, origin, destination columns';
-  RAISE NOTICE '   - Wired trip_search_cache pg_cron refresh (every 5 min)';
+  RAISE NOTICE '   - Deferred trip_search_cache refresh scheduling until its view exists';
   RAISE NOTICE '   - Replaced broad authenticated grant with explicit per-table grants';
   RAISE NOTICE '   - Added BRIN indexes on high-volume append-only tables';
 END $$;
