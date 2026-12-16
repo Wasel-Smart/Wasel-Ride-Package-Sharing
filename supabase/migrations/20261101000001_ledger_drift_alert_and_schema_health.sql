@@ -10,9 +10,8 @@
 --        a. A scheduled reconciliation job that computes the authoritative
 --           balance from the ledger and writes any discrepancy to a new
 --           wallet_drift_log table.
---        b. A CHECK constraint that prevents wallet_balance from exceeding
---           the ledger sum by more than a 1-cent rounding tolerance (belt-
---           and-suspenders on top of the trigger).
+--        b. A partial unique index that keeps one unresolved drift alert per
+--           user, preventing duplicate alerts on repeated reconciliation runs.
 --
 --   2. High-volume tables (notifications, analytics_events, api_logs,
 --      error_logs) have no automated retention enforcement. Without it they
