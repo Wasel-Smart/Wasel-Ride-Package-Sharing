@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  Bus,
-} from 'lucide-react';
+import { Bus } from 'lucide-react';
 import { useLocalAuth } from '../../contexts/LocalAuth';
 import {
   createBusBooking,
@@ -22,6 +20,7 @@ import {
   resolveCityCoord,
   SectionHead,
 } from '../shared/pageShared';
+import { SH } from '../../utils/wasel-ds';
 import { tx } from '../../locales/tx';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { canBookBusRoute } from '../../data/jordanBusNetwork';
@@ -494,7 +493,6 @@ export function BusPage() {
           onBookingComplete={() => setBookingComplete(false)}
         />
 
-        <ServiceFlowPlaybook focusService="bus" />
       </PageShell>
     </Protected>
   );
