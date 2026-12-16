@@ -714,6 +714,7 @@ export async function handleClaimWalletReward ( request: Request, requestedUserI
       rewardId: String( result.rewardId ?? rewardId ),
       amountJod: toMoneyNumber( result.amountJod ),
       transactionId: result.transactionId ?? null,
+      alreadyClaimed: result.alreadyClaimed === true,
     } );
   } catch ( error ) {
     return walletOperationFailed( 'claim-reward', error );
