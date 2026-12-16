@@ -429,6 +429,16 @@ export class RideLifecycleService {
     try {
       const { error } = await apiClient.post<void>('/ratings', payload);
       if (error) throw new Error(error);
+      // Also post a structured review if the passenger left written feedback
+      if (feedback && driverId && tripId) {
+        await apiClient.post<void>('/reviews', {
+          reviewee_id: driverId,
+          role: 'driver',
+          overall_rating: rating,
+          comment: feedback,
+          trip_id: tripId,
+        }).catch(() => { /* non-critical -- rating already saved */ });
+      }
       return {};
     } catch (error) {
       return { error: error as Error };

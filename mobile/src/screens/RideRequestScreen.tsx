@@ -1,4 +1,5 @@
-import React, { useCallback, useMemo, useState } from 'react';
+﻿import React, { useCallback, useMemo, useState } from 'react';
+import { useLanguage } from '../contexts/LanguageContext';
 import { Alert, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -24,6 +25,7 @@ type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
 const RideRequestScreen = React.memo(function RideRequestScreen() {
   const { isOnline, queueSize } = useOffline();
+  const { t } = useLanguage();
   const navigation = useNavigation<NavProp>();
   const [pickup, setPickup] = useState('');
   const [destination, setDestination] = useState('');

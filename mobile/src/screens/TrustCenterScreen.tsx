@@ -471,7 +471,7 @@ const TrustCenterScreen = React.memo(function TrustCenterScreen() {
         </View>
 
         <PrimaryButton
-          label={verificationStatus ? `Vehicle verification (${verificationStatus})` : 'Manage or add a vehicle'}
+          label={verificationStatus ? t('trustCenterExpanded.vehicleVerificationStatus', { status: verificationStatus }) : t('trustCenterExpanded.manageVehicle')}
           variant="outline"
           tone={colors.teal}
           onPress={() => navigation.navigate('VehicleForm', {})}

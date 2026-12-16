@@ -1,4 +1,5 @@
-import React, { useCallback, useMemo, useState } from 'react';
+﻿import React, { useCallback, useMemo, useState } from 'react';
+import { useLanguage } from '../contexts/LanguageContext';
 import {
   Alert,
   Platform,
@@ -143,6 +144,7 @@ interface ScheduledRideRequest {
 }
 
 const ScheduledRideScreen = React.memo(function ScheduledRideScreen() {
+  const { t } = useLanguage();
   const [pickupCity, setPickupCity]   = useState<City | null>(null);
   const [dropoffCity, setDropoffCity] = useState<City | null>(null);
   const [scheduledTime, setScheduledTime] = useState('');
@@ -336,7 +338,7 @@ const ScheduledRideScreen = React.memo(function ScheduledRideScreen() {
             <DateTimePicker
               value={pickerDate}
               mode="datetime"
-              display={Platform.OS === 'ios' ? 'inline' : 'default'}
+              display="default"
               minimumDate={new Date(Date.now() + 10 * 60 * 1000)}
               onChange={(_event, selected) => {
                 setShowPicker(false);

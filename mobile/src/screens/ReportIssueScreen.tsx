@@ -7,6 +7,7 @@ import type { RootStackParamList } from '../navigation/types';
 import { apiClient } from '../lib/api';
 import { offlineService } from '../services/offline';
 import { colors, spacing, typography } from '../theme';
+import { useLanguage } from '../contexts/LanguageContext';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 interface ReportIssueProps { route: { params?: Partial<RootStackParamList['ReportIssue']> }; navigation: NavProp; }
@@ -14,8 +15,18 @@ interface ReportIssueProps { route: { params?: Partial<RootStackParamList['Repor
 const ISSUES = ['تأخر السائق', 'تم احتساب أجرة غير صحيحة', 'تصرف السائق لم يكن مهنياً', 'حالة المركبة سيئة', 'ملاحظة أمان', 'أخرى'];
 
 export default function ReportIssueScreen({ route, navigation }: ReportIssueProps) {
+  const { t } = useLanguage();
   const { rideId } = (route.params as { rideId?: string }) || {};
   const [selectedIssue, setSelectedIssue] = useState('');
+
+  const ISSUES = [
+    t('reportIssue.issue0'),
+    t('reportIssue.issue1'),
+    t('reportIssue.issue2'),
+    t('reportIssue.issue3'),
+    t('reportIssue.issue4'),
+    t('reportIssue.issue5'),
+  ];
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [description, setDescription] = useState('');
 
