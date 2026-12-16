@@ -148,7 +148,8 @@
           "resizeMode": "contain"
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      "./plugins/withCocoaPodsModularHeaders"
     ],
     "extra": {
       "eas": {
