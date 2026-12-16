@@ -45,7 +45,7 @@ function constantTimeEqual ( a: string, b: string ): boolean {
   return result === 0;
 }
 
-async function sendToDlq ( admin: ReturnType<typeof getAdminClient>, event: OutboxRow, error: string, errorStack?: string ): Promise<void> {
+async function _sendToDlq ( admin: ReturnType<typeof getAdminClient>, event: OutboxRow, error: string, errorStack?: string ): Promise<void> {
   const { error: dlqError } = await admin.from( DLQ_TABLE ).insert( {
     original_topic: event.topic,
     original_id: event.id,
