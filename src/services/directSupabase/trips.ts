@@ -179,7 +179,7 @@ export async function searchDirectTrips(
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:00`;
   if (date) {
-    if (date < today) return [];
+    if (date < today) {return [];}
     query = query.eq('departure_date', date);
     if (date === today) query = query.gte('departure_time', currentTime);
   } else {
