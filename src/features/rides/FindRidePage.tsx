@@ -23,16 +23,12 @@ export function FindRidePage() {
     from, to, date, searched, setFrom, setTo, setDate, setSearched,
     inventoryLoading, inventoryError, setInventoryRefreshKey,
     results, sort, setSort,
-    nearbyCorridors, recommendedRides, bookedRides,
-    routeIntelligence, selectedSignal, featuredSignals,
+    nearbyCorridors, demandStats,
+    routeIntelligence, selectedSignal,
     bookedRideIds, selectedBooking, bookingInFlightId,
     searchError, bookingMessage, bookingMessageTone, bookingSuccess, waitlistMessage, retentionMessage,
     setBookingSuccess,
-    recentSearches,
-    savedReminders, recurringSuggestions, demandStats,
-    getRouteReminderForCorridor, formatRouteReminderSchedule,
     handleSearch, handleOpenRide, handleBook,
-    handleDemandCapture, handleSaveReminder,
     getRideBookingStatus, openMyTrips, resolveSignalForRoute,
   } = ctrl;
 
