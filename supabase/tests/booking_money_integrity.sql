@@ -20,7 +20,8 @@ BEGIN
 
   IF position('FOR UPDATE' IN v_refund) = 0
      OR position('already_refunded' IN v_refund) = 0
-     OR position('seats_booked' IN v_refund) = 0 THEN
+     OR position('seats_booked' IN v_refund) = 0
+     OR position('captured' IN v_refund) = 0 THEN
     RAISE EXCEPTION 'Refund RPC must lock, be idempotent, and restore held seats once';
   END IF;
 
