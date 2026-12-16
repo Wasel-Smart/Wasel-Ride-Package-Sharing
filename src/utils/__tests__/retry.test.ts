@@ -21,7 +21,7 @@ describe('withRetry', () => {
     let calls = 0;
     const fn = vi.fn().mockImplementation(() => {
       calls++;
-      if (calls < 3) throw new TypeError('Failed to fetch');
+      if (calls < 3) { throw new TypeError('Failed to fetch'); }
       return Promise.resolve('success');
     });
 
@@ -61,7 +61,7 @@ describe('withRetry', () => {
     let calls = 0;
     const fn = vi.fn().mockImplementation(() => {
       calls++;
-      if (calls < 2) throw new TypeError('Failed to fetch');
+      if (calls < 2) { throw new TypeError('Failed to fetch'); }
       return Promise.resolve('done');
     });
 
@@ -82,7 +82,7 @@ describe('withRetry', () => {
     let calls = 0;
     const fn = vi.fn().mockImplementation(() => {
       calls++;
-      if (calls < 2) return Promise.reject({ status: 429 });
+      if (calls < 2) { return Promise.reject({ status: 429 }); }
       return Promise.resolve('ok');
     });
 
