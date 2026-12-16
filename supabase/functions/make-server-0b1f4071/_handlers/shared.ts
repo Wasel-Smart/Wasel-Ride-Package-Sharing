@@ -480,10 +480,10 @@ export function finalizeResponse ( request: Request, response: Response | undefi
 function redactDiagnosticText ( value: unknown ): string | undefined {
   if ( typeof value !== 'string' || !value ) {return undefined;}
   return value
-    .replace( /Bearer\\s+[^\\s]+/gi, 'Bearer [REDACTED]' )
-    .replace( /[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, '[REDACTED_EMAIL]' )
-    .replace( /\\+?\\d[\\d\\s().-]{7,}\\d/g, '[REDACTED_PHONE]' )
-    .replace( /\\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\b/gi, '[REDACTED_ID]' )
+    .replace( /Bearer\s+[^\s]+/gi, 'Bearer [REDACTED]' )
+    .replace( /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[REDACTED_EMAIL]' )
+    .replace( /\+?\d[\d\s().-]{7,}\d/g, '[REDACTED_PHONE]' )
+    .replace( /\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/gi, '[REDACTED_ID]' )
     .slice( 0, 400 );
 }
 
