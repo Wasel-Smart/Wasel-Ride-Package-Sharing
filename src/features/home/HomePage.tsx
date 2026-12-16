@@ -180,37 +180,6 @@ function useCookieConsent () {
   };
 }
 
-interface StickyMobileCtaProps {
-  onNavigate: ( path: string, source?: string ) => void;
-  primaryTripPath: string;
-  t: ( key: string ) => string;
-}
-
-function StickyMobileCta ( { onNavigate, primaryTripPath, t }: StickyMobileCtaProps ) {
-  return (
-    <div className="wasel-home-sticky-cta">
-      <WaselButton
-        type="button"
-        variant="primary"
-        size="md"
-        fullWidth
-        onClick={ () => { void onNavigate( primaryTripPath, 'sticky_find' ); } }
-      >
-        { t( 'homeSections.findRideCTA' ) }
-      </WaselButton>
-      <WaselButton
-        type="button"
-        variant="outline"
-        size="md"
-        fullWidth
-        onClick={ () => { void onNavigate( '/offer-ride', 'sticky_offer' ); } }
-      >
-        { t( 'homeSections.offerRideCTA' ) }
-      </WaselButton>
-    </div>
-  );
-}
-
 interface RoleBannerProps {
   role: string;
   t: ( key: string ) => string;
@@ -313,37 +282,15 @@ function useHomeQuickActions ( role: string | undefined, t: ( key: string ) => s
         border: C.orangeDim,
         path: '/packages',
       },
-      {
-        icon: Bus,
-        kicker: t( 'homeSections.busFallbackKicker' ),
-        title: t( 'homeSections.busFallbackTitle' ),
-        desc: t( 'homeSections.busFallbackDesc' ),
-        outcome: t( 'homeSections.busFallbackOutcome' ),
-        color: C.green,
-        dim: C.greenDim,
-        border: C.greenDim,
-        path: '/bus',
-      },
-      {
-        icon: Calendar,
-        kicker: t( 'homeSections.scheduleKicker' ),
-        title: t( 'homeSections.scheduleTitle' ),
-        desc: t( 'homeSections.scheduleDesc' ),
-        outcome: t( 'homeSections.scheduleOutcome' ),
-        color: 'var(--primary)',
-        dim: C.cyanDim,
-        border: 'var(--border)',
-        path: '/schedule',
-      },
     ];
 
-    const [ first, second, third, fourth, fifth ] = base;
-    if ( !first || !second || !third || !fourth || !fifth ) { return base; }
+    const [ first, second, third ] = base;
+    if ( !first || !second || !third ) { return base; }
     if ( role === 'driver' || role === 'both' ) {
-      return [ second, first, third, fourth, fifth ];
+      return [ second, first, third ];
     }
     if ( role === 'admin' ) {
-      return [ first, third, second, fourth, fifth ];
+      return [ first, third, second ];
     }
     return base;
   }, [ role, t ] );
@@ -575,12 +522,6 @@ export function HomePage () {
             t={ t }
           />
         ) }
-
-        <StickyMobileCta
-          onNavigate={ handleNavigate }
-          primaryTripPath={ primaryTripPath }
-          t={ t }
-        />
 
         { /* WaselRoot already renders the page's single <main id="main-content"> landmark and the
              skip link that targets it. A second <main> here produced nested landmarks and a
