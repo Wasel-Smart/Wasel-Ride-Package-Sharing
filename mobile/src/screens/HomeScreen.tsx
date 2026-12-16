@@ -263,7 +263,7 @@ const quickActions: Array<{
   badge?: string;
   screen: keyof RootStackParamList;
 }> = [
-  { label: 'home.sendParcel', icon: 'cube-outline', badge: 'home.tracking247', screen: 'Packages' },
+  { label: 'home.sendParcel', icon: 'cube-outline', screen: 'Packages' },
   { label: 'home.offerRide', icon: 'add-circle-outline', screen: 'Driver' },
 ];
 
@@ -303,10 +303,6 @@ const RecommendedRideSection = React.memo(({
             title={t('home.bestOption')}
             body={t('home.bookBeforeFull')}
           />
-        </View>
-        <View style={styles.urgencyBadgePill}>
-          <Ionicons name="flame" size={12} color="#ff6b6b" />
-          <Text style={styles.urgencyBadgeText}>{t('home.highDemand')}</Text>
         </View>
       </View>
       <RideCard {...rideCardProps} />
