@@ -317,6 +317,10 @@ jobs:
         run: |
           DB_URL="$(supabase status -o env | sed -n 's/^DB_URL=//p' | tr -d '"')"
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/wallet_reward_claims.sql
+      - name: SECURITY DEFINER search paths are pinned
+        run: |
+          DB_URL="$(supabase status -o env | sed -n 's/^DB_URL=//p' | tr -d '"')"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/security_definer_search_path.sql
       - if: always()
         run: supabase stop --no-backup
 
