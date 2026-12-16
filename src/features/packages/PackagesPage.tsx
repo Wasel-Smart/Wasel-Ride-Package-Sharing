@@ -37,6 +37,7 @@ import { PackageReturnsPanel } from './components/PackageReturnsPanel';
 import { PackageSendPanel } from './components/PackageSendPanel';
 import { PackageTrackPanel } from './components/PackageTrackPanel';
 import { PackageDeliverPanel } from './components/PackageDeliverPanel';
+import { PackageRoutesPanel } from './components/PackageRoutesPanel';
 import { tx } from '../../locales/tx';
 
 function packageStatusMessage(
@@ -59,7 +60,7 @@ export function PackagesPage() {
   const ar = language === 'ar';
   const { user } = useLocalAuth();
   const { notify, requestPermission, permission } = usePushNotifications();
-  const [activeTab, setActiveTab] = useState<'send' | 'track' | 'raje3' | 'deliver'>('send');
+  const [activeTab, setActiveTab] = useState<'send' | 'track' | 'raje3' | 'deliver' | 'routes'>('send');
   const [pkg, setPkg] = useState(() => createPackageComposer());
   const [trackId, setTrackId] = useState('');
   const [trackedPackage, setTrackedPackage] = useState<PackageRequest | null>(
@@ -180,12 +181,19 @@ export function PackagesPage() {
             metadata: { trackingId: created.trackingId, from: created.from, to: created.to, weight: pkg.weight },
           });
         } catch (paymentError) {
-          console.error('[Wallet] package payment failed:', paymentError);
-          setTrackingMessage(
+          console.error('[Wallet] package payment failed — cancelling package:', paymentError);
+          // P0 fix: roll back the backend package so it is never live-but-unpaid.
+          try { await cancelConnectedPackage(created); } catch (_) { /* best-effort */ }
+          setTrackedPackage(null);
+          setTrackId('');
+          setPkg(previous => ({ ...previous, sent: false, trackingId: '' }));
+          refreshPackageSnapshot();
+          setCreateError(
             ar
-              ? `تم إنشاء طلب الطرد لكن الدفع لم يكتمل. لا تسلّم الطرد قبل تأكيد الدفع.`
-              : `Package request created, but payment did not complete. Do not hand over the package until payment is confirmed.`,
+              ? 'فشل الدفع وتم إلغاء طلب الطرد. تحقّق من رصيد المحفظة وأعد المحاولة.'
+              : 'Payment failed — the package request was cancelled. Check your wallet balance and try again.',
           );
+          return;
         }
       }
 
@@ -331,6 +339,7 @@ export function PackagesPage() {
     { key: 'track' as const, en: 'Track', ar: 'تتبع' },
     { key: 'raje3' as const, en: 'Returns', ar: 'إرجاع' },
     { key: 'deliver' as const, en: 'Deliver', ar: 'توصيل' },
+    { key: 'routes' as const, en: 'Routes', ar: 'مسارات' },
   ];
 
   const stats = [
@@ -536,6 +545,18 @@ export function PackagesPage() {
                     ? 'تم تحديث حالة الطرد بعد التحقق.'
                     : 'The package status was updated after verification.',
                 );
+              }}
+            />
+          )}
+          {activeTab === 'routes' && (
+            <PackageRoutesPanel
+              onSelectRoute={route => {
+                setPkg(prev => ({
+                  ...prev,
+                  from: route.origin_city,
+                  to: route.destination_city,
+                }));
+                setActiveTab('send');
               }}
             />
           )}

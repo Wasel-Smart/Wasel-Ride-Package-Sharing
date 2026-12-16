@@ -164,7 +164,7 @@ async function claimTripSlotAndAssign(
 ): Promise<{ assigned: boolean; tripId?: string; reason?: string }> {
   const { data: pkg, error: packageLookupError } = await admin
     .from('packages')
-    .select('origin_city, destination_city, status, trip_id')
+    .select('origin_name, destination_name, status, trip_id')
     .eq('package_id', packageId)
     .maybeSingle();
   if (packageLookupError) {throw new Error(packageLookupError.message);}
@@ -172,8 +172,8 @@ async function claimTripSlotAndAssign(
     return { assigned: false, reason: 'package_not_assignable' };
   }
   const normalizeCity = (value: unknown) => String(value ?? '').trim().toLocaleLowerCase();
-  if (normalizeCity(pkg.origin_city) !== normalizeCity(trip.origin_city) ||
-      normalizeCity(pkg.destination_city) !== normalizeCity(trip.destination_city)) {
+  if (normalizeCity(pkg.origin_name) !== normalizeCity(trip.origin_city) ||
+      normalizeCity(pkg.destination_name) !== normalizeCity(trip.destination_city)) {
     return { assigned: false, reason: 'route_mismatch' };
   }
 
@@ -203,8 +203,8 @@ async function claimTripSlotAndAssign(
     .eq('package_id', packageId)
     .eq('status', 'posted')
     .is('trip_id', null)
-    .eq('origin_city', pkg.origin_city)
-    .eq('destination_city', pkg.destination_city)
+    .eq('origin_name', pkg.origin_name)
+    .eq('destination_name', pkg.destination_name)
     .select('package_id')
     .maybeSingle();
   if (assignError || !assigned) {

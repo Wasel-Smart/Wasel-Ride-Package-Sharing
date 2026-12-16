@@ -156,6 +156,12 @@ export async function handlePackageRequest ( request: Request, path: string ) {
         platform_fee: platformFee,
         driver_earning: driverEarning,
         status: 'posted',
+        // P1 fix: persist the package type so returns are distinguishable from
+        // deliveries. The column is `package_type` (added in 20261206000003).
+        package_type: ( () => {
+          const pt = String( body.package_type ?? body.packageType ?? 'delivery' ).trim().toLowerCase();
+          return pt === 'return' ? 'return' : 'delivery';
+        } )(),
         pickup_verification_code: pickupHash,
         delivery_verification_code: deliveryHash,
         escrow_status: 'pending',
@@ -180,9 +186,45 @@ export async function handlePackageRequest ( request: Request, path: string ) {
     // literals and cannot be used as wildcard patterns.
     const escapeLike = ( s: string ) => s.replace( /[%_\\]/g, '\\$&' );
 
+    // P1 fix: auto-assign searches both `trips` (ride-sharing with package slots)
+    // AND `package_routes` (dedicated marketplace routes). `package_routes` is
+    // tried first so marketplace drivers who opted in are preferred over
+    // incidental trip-based carriers.
     type CarrierCandidate = { trip_id: string; driver_id: string; package_slots_remaining: number };
     let candidate: CarrierCandidate | null = null;
-    if ( originName && destName ) {
+
+    // ── 1. Try dedicated package_routes table first ──────────────────────────
+    if ( !candidate && originName && destName ) {
+      const { data: routeCandidate } = await auth.admin
+        .from( 'package_routes' )
+        .select( 'route_id, driver_id, available_slots' )
+        .eq( 'status', 'open' )
+        .gt( 'available_slots', 0 )
+        .ilike( 'origin_city', escapeLike( originName.trim() ) )
+        .ilike( 'destination_city', escapeLike( destName.trim() ) )
+        .order( 'departure_time', { ascending: true } )
+        .limit( 1 )
+        .maybeSingle();
+      if ( routeCandidate ) {
+        // Normalise to the same shape as trips candidate so the assignment block below is reused.
+        candidate = {
+          trip_id: String( ( routeCandidate as Record<string, unknown> ).route_id ?? '' ),
+          driver_id: String( ( routeCandidate as Record<string, unknown> ).driver_id ?? '' ),
+          package_slots_remaining: toNumber( ( routeCandidate as Record<string, unknown> ).available_slots, 0 ),
+        };
+        // Decrement the marketplace route slot
+        if ( candidate.trip_id ) {
+          await auth.admin
+            .from( 'package_routes' )
+            .update( { available_slots: Math.max( 0, candidate.package_slots_remaining - 1 ) } )
+            .eq( 'route_id', candidate.trip_id )
+            .eq( 'available_slots', candidate.package_slots_remaining );
+        }
+      }
+    }
+
+    // ── 2. Fall back to ride-sharing trips with spare package slots ──────────
+    if ( !candidate && originName && destName ) {
       const { data: exact } = await findOpenTrips()
         .ilike( 'origin_city', escapeLike( originName.trim() ) )
         .ilike( 'destination_city', escapeLike( destName.trim() ) )
@@ -337,9 +379,11 @@ export async function handlePackageRequest ( request: Request, path: string ) {
     );
     if ( limited ) {return limited;}
 
-    // Staff bypass the code check (admin override / dispute resolution).
+    const deliveryBody = await request.json().catch( () => ( {} ) );
+    const staffOverrideReason = String( deliveryBody.reason ?? '' ).trim().slice( 0, 500 );
+    // Staff can resolve an exception without a code, but the reason is part of
+    // the durable package event so the override remains auditable.
     if ( !isStaff ) {
-      const deliveryBody = await request.json().catch( () => ( {} ) );
       const submittedCode = String( deliveryBody.delivery_code ?? '' ).trim();
       if ( !submittedCode ) {
         return json( { error: 'delivery_code is required to confirm handoff.', code: 'CODE_REQUIRED' }, 400 );
@@ -350,6 +394,8 @@ export async function handlePackageRequest ( request: Request, path: string ) {
       if ( !constantTimeEquals( submittedHash, storedHash ) ) {
         return json( { error: 'Delivery code is incorrect.', code: 'CODE_INVALID' }, 403 );
       }
+    } else if ( !staffOverrideReason ) {
+      return json( { error: 'A reason is required for a staff delivery override.', code: 'override_reason_required' }, 400 );
     }
 
     const now = new Date().toISOString();
@@ -373,7 +419,11 @@ export async function handlePackageRequest ( request: Request, path: string ) {
       package_id: packageRoute.id,
       event_type: 'delivery_verified',
       event_status: 'delivered',
-      notes: JSON.stringify( { source: 'legacy-deliver-route' } ),
+      notes: JSON.stringify( {
+        source: 'legacy-deliver-route',
+        actor: isStaff ? 'staff_override' : 'carrier_code',
+        ...( isStaff ? { reason: staffOverrideReason } : {} ),
+      } ),
     } );
     return json( mapPackageRow( data ) );
   }
@@ -407,6 +457,10 @@ export async function handlePackageRequest ( request: Request, path: string ) {
         code: 'invalid_package_transition',
       }, 409 );
     }
+    const overrideReason = isStaff ? String( body.reason ?? '' ).trim().slice( 0, 500 ) : '';
+    if ( isStaff && !overrideReason ) {
+      return json( { error: 'A reason is required for a staff status override.', code: 'override_reason_required' }, 400 );
+    }
     const { data, error } = await auth.admin
       .from( 'packages' )
       .update( {
@@ -425,7 +479,7 @@ export async function handlePackageRequest ( request: Request, path: string ) {
       package_id: packageRoute.id,
       event_type: 'status_change',
       event_status: newStatus,
-      notes: JSON.stringify( { actor } ),
+      notes: JSON.stringify( { actor, ...( overrideReason ? { reason: overrideReason } : {} ) } ),
     } );
     // Notify sender of delivery progress (carrier and staff only change status)
     if ( isCarrier || isStaff ) {
@@ -733,16 +787,6 @@ export async function handlePackageRequest ( request: Request, path: string ) {
     const from  = ( url.searchParams.get( 'from' ) ?? '' ).trim();
     const to    = ( url.searchParams.get( 'to' ) ?? '' ).trim();
     const lim   = Math.min( 50, Math.max( 1, parseInt( url.searchParams.get( 'limit' ) ?? '20', 10 ) || 20 ) );
-    type RouteQuery = ReturnType<typeof auth.admin.from> extends { select: (...args: unknown[]) => infer Q } ? Q : unknown;
-    let query: RouteQuery = ( auth.admin
-      .from( 'package_routes' )
-      .select( 'route_id, driver_id, origin_city, destination_city, departure_time, available_weight_kg, max_weight_kg, available_slots, accepted_sizes, conditions, price_per_kg_jod, status, trip_id, created_at' )
-      .eq( 'status', 'open' )
-      .gt( 'available_slots', 0 )
-      .order( 'departure_time', { ascending: true } )
-      .limit( lim ) as unknown );
-    if ( from ) {( query as Parameters<typeof auth.admin.from>[0] extends string ? never : typeof query & { ilike: (col: string, pat: string) => typeof query } ).ilike?.( 'origin_city', `%${ from }%` );}
-    // Use direct chained query instead of generic type assignment
     const { data: routeData, error: routeErr } = await (
       from && to
         ? auth.admin.from( 'package_routes' ).select( 'route_id, driver_id, origin_city, destination_city, departure_time, available_weight_kg, max_weight_kg, available_slots, accepted_sizes, conditions, price_per_kg_jod, status, trip_id, created_at' ).eq( 'status', 'open' ).gt( 'available_slots', 0 ).ilike( 'origin_city', `%${ from }%` ).ilike( 'destination_city', `%${ to }%` ).order( 'departure_time', { ascending: true } ).limit( lim )

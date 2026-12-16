@@ -30,7 +30,7 @@ import { offlineService } from '../services/offline';
 import { colors, radii, spacing } from '../theme';
 import { validatePackageRequest } from '../utils/mobileValidation';
 
-type PackageTab = 'send' | 'track' | 'carrier';
+type PackageTab = 'send' | 'track' | 'carrier' | 'routes';
 
 interface PackageItem {
   id: string;
@@ -226,6 +226,7 @@ const PackagesScreen = React.memo(function PackagesScreen() {
             ['send', 'إرسال طرد'],
             ['track', `طرودي (${myPackages.length})`],
             ['carrier', `توصيل (${carrierPackages.length})`],
+            ['routes', 'مسارات'],
           ] as const).map(([key, label]) => {
             const active = tab === key;
             return (
@@ -342,6 +343,22 @@ const PackagesScreen = React.memo(function PackagesScreen() {
                 );
               })
             )}
+          </PremiumPanel>
+        )}
+
+        {tab === 'routes' && (
+          <PremiumPanel>
+            <SectionHeader
+              eyebrow="سوق المسارات"
+              title="مسارات مفتوحة بين المدن"
+              body="ابحث عن سائق يقبل طرودك على مسارك أو انشر مسارك كسائق."
+            />
+            <InfoCard
+              icon="map"
+              title="مسارات السائقين المتاحة"
+              body="افتح التطبيق على الحاسوب لعرض مسارات السائقين والبحث بالمدينة. دعم كامل للموبايل قريباً."
+              tone={colors.blue}
+            />
           </PremiumPanel>
         )}
       </ScrollView>
