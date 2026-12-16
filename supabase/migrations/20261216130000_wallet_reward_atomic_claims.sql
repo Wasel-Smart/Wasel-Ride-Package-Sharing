@@ -38,7 +38,7 @@ BEGIN
 END
 $$;
 
-DO $
+DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1
@@ -57,7 +57,7 @@ BEGIN
       ADD CONSTRAINT wallet_reward_claims_reward_user_key UNIQUE (reward_id, user_id);
   END IF;
 END
-$;
+$$;
 
 CREATE INDEX IF NOT EXISTS wallet_reward_claims_user_claimed_idx
   ON public.wallet_reward_claims (user_id, claimed_at DESC);
