@@ -55,30 +55,30 @@ export function OfferRidePage() {
           color={DS.blue}
         />
 
-        {/* ── Readiness / package gate banner ── */}
+        {/* Driver and package eligibility: keep the reason, progress and one next action visible. */}
         {(!offerGate.allowed || (form.acceptsPackages && !packageGate.allowed)) && (
           <div
             style={{
               marginBottom: 18,
               background: C.goldDim,
               border: `1px solid ${DS.gold}35`,
-              borderRadius: r(18),
-              padding: '16px 18px',
+              borderRadius: r(16),
+              padding: '14px 16px',
               color: 'var(--foreground)',
             }}
           >
-            <div style={{ fontWeight: 800, marginBottom: 6 }}>
+            <div style={{ fontWeight: 800, marginBottom: 5 }}>
               {!offerGate.allowed
                 ? readinessHeadline
                 : ar ? 'إكمال متطلبات الطرود' : 'Finish package requirements'}
             </div>
-            <div style={{ color: DS.sub, fontSize: '0.82rem', lineHeight: 1.55 }}>
+            <p style={{ color: DS.sub, fontSize: '0.82rem', lineHeight: 1.5, margin: 0 }}>
               {!offerGate.allowed
                 ? readinessDetail
                 : packageGate.reason ?? 'Finish the package checks before carrying packages.'}
-            </div>
+            </p>
             {!offerGate.allowed && (
-              <div style={{ marginTop: 12 }}>
+              <div style={{ marginTop: 10 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 6, fontSize: '0.75rem', color: DS.sub }}>
                   <span>{ar ? 'تقدم تفعيل السائق' : 'Driver activation progress'}</span>
                   <strong style={{ color: 'var(--foreground)', fontVariantNumeric: 'tabular-nums' }}>{driverReadiness.progressPercent}%</strong>
@@ -90,48 +90,33 @@ export function OfferRidePage() {
                   aria-valuemax={100}
                   aria-valuenow={driverReadiness.progressPercent}
                   aria-valuetext={`${driverReadiness.completedSteps} of ${driverReadiness.totalSteps} checks completed`}
-                  style={{ height: 8, borderRadius: 99, overflow: 'hidden', background: 'var(--secondary)' }}
+                  style={{ height: 7, borderRadius: 99, overflow: 'hidden', background: 'var(--secondary)' }}
                 >
-                  <div style={{ width: `${driverReadiness.progressPercent}%`, height: '100%', borderRadius: 99, background: `linear-gradient(90deg, ${DS.green}, ${DS.cyan})`, transition: 'width 220ms ease' }} />
-                </div>
-                <div style={{ color: DS.muted, fontSize: '0.68rem', marginTop: 5 }}>
-                  {ar
-                    ? 'هذه نسبة إكمال متطلبات تفعيل السائق، وليست درجة الثقة أو موافقة نهائية.'
-                    : 'This is completion of driver activation checks, not your trust score or final approval.'}
+                  <div style={{ width: `${driverReadiness.progressPercent}%`, height: '100%', borderRadius: 99, background: `linear-gradient(90deg, ${DS.green}, ${DS.cyan})` }} />
                 </div>
               </div>
             )}
-            {!offerGate.allowed && (
-              <div style={{ color: DS.sub, fontSize: '0.78rem', lineHeight: 1.5, marginTop: 8 }}>
-                {ar
-                  ? 'يتم حفظ تفاصيل المسار تلقائيًا على هذا الجهاز. يمكنك نشره فور اعتماد مستندات السائق.'
-                  : 'Your route details save automatically on this device. You can publish as soon as your driver documents are approved.'}
-              </div>
-            )}
-            )}
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
-              <button
-                aria-label={driverReadiness.status === 'pending_review'
-                  ? (ar ? 'متابعة حالة المراجعة' : 'Check approval status')
-                  : tx('offerRidePage.finish_checks')}
-                onClick={() => { void nav('/app/trust'); }}
-                style={{
-                  height: 40,
-                  padding: '0 16px',
-                  borderRadius: '99px',
-                  border: 'none',
-                  background: DS.gradG,
-                  color: 'var(--foreground)',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                {driverReadiness.status === 'pending_review'
-                  ? ar ? 'متابعة حالة المراجعة' : 'Check approval status'
-                  : tx('offerRidePage.finish_checks')}
-              </button>
-              </div>              </button>
-            </div>
+            <button
+              aria-label={driverReadiness.status === 'pending_review'
+                ? (ar ? 'متابعة حالة المراجعة' : 'Check approval status')
+                : tx('offerRidePage.finish_checks')}
+              onClick={() => { void nav('/app/trust'); }}
+              style={{
+                height: 40,
+                marginTop: 12,
+                padding: '0 16px',
+                borderRadius: '999px',
+                border: 'none',
+                background: DS.gradG,
+                color: 'var(--foreground)',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {driverReadiness.status === 'pending_review'
+                ? ar ? 'متابعة حالة المراجعة' : 'Check approval status'
+                : tx('offerRidePage.finish_checks')}
+            </button>
           </div>
         )}
 
@@ -237,8 +222,6 @@ export function OfferRidePage() {
           </div>
 
         </div>
-
-        {incomingRequests.length === 0        </div>
 
         {incomingRequests.length === 0 && (
           <OfferRideIncomingRequests
