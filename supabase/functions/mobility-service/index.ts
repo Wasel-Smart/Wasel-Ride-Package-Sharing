@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
 import { log } from './_shared/logger.ts';
-import { parseOrReject, MobilityBookingSchema } from './_shared/validation.ts';
+import { parseOrReject, MobilityBookingSchema, MobilityBooking } from './_shared/validation.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
@@ -65,6 +65,7 @@ async function authenticateRequest(request: Request) {
   return { admin, authUser: authData.user, canonicalUser };
 }
 
+// deno-lint-ignore no-unused-vars
 function toNumber(value: unknown, fallback = 0): number {
   const n = Number(value);
   return Number.isFinite(n) ? n : fallback;
@@ -140,7 +141,7 @@ async function handleMobilityRequest(request: Request, path: string) {
 
   if (request.method === 'POST' && path === '/mobility-os/booking/create') {
     const body = await request.json().catch(() => ({}));
-    const validated = parseOrReject(MobilityBookingSchema, { ...body, quantity: Number(body.quantity ?? 0) });
+    const validated = parseOrReject<MobilityBooking>(MobilityBookingSchema, { ...body, quantity: Number(body.quantity ?? 0) });
     if (validated instanceof Response) { log.warn('mobility.booking.validation', { userId: auth.canonicalUser.id }); return validated; }
     const corridorId = validated.corridor_id;
     const type = validated.type;
