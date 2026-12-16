@@ -107,6 +107,11 @@ export function PackagesPage() {
       setNetworkStats(getConnectedStats());
       setRecentPackages(list.slice(0, 4));
       setTrackedPackage(prev => prev ?? list[0] ?? null);
+    }).catch(() => {
+      if (!active) { return; }
+      // Non-fatal — the local cache already populated recentPackages above.
+      // Show a soft error only if the list is still empty after the fetch fails.
+      setRecentPackages(prev => prev.length > 0 ? prev : getConnectedPackages().slice(0, 4));
     });
     return () => { active = false; };
   }, [user?.id]);

@@ -39,6 +39,7 @@ import {
 import {
   createRideBooking,
   getRideBookings,
+  hydrateRideBookings,
   updateRideBooking,
   type RideBookingRecord,
 } from '../../../services/rideLifecycle';
@@ -240,6 +241,11 @@ export function useFindRideController() {
       onBookingsChange: setRideBookings,
     });
     void hydrateDemandAlerts(user.id);
+    // Hydrate bookings from backend on mount so the passenger sees real server
+    // state, not just the localStorage cache from a previous session.
+    void hydrateRideBookings(user.id, getConnectedRides()).then(() => {
+      setRideBookings(getRideBookings());
+    }).catch(() => {/* non-fatal — cache is the fallback */});
     return unsubscribe;
   }, [user?.id]);
 
