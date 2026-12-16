@@ -127,7 +127,7 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
-  IF p_direction NOT IN ('credit', 'debit') THEN
+  IF p_direction IS NULL OR p_direction NOT IN ('credit', 'debit') THEN
     RAISE EXCEPTION 'Unsupported wallet transaction direction'
       USING ERRCODE = '22023';
   END IF;
@@ -147,7 +147,7 @@ BEGIN
   -- Trusted backend calls use the service-role JWT. Every other caller must
   -- prove ownership of the wallet through the authenticated JWT subject.
   IF coalesce(auth.role(), '') <> 'service_role'
-     AND (auth.uid() IS NULL OR v_wallet_owner <> auth.uid()) THEN
+     AND (auth.uid() IS NULL OR v_wallet_owner IS DISTINCT FROM auth.uid()) THEN
     RAISE EXCEPTION 'wallet_access_denied: caller does not own this wallet'
       USING ERRCODE = '42501';
   END IF;
