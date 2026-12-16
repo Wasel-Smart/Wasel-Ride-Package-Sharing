@@ -23,7 +23,6 @@
  */
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
-const EXPO_RECEIPTS_URL = 'https://exp.host/--/api/v2/push/getReceipts';
 const MAX_BATCH_SIZE = 100;
 
 export interface PushPayload {
