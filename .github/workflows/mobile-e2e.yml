@@ -63,14 +63,15 @@ jobs:
         run: detox build --configuration ios.sim.release
 
       - name: Run Detox E2E tests
-        run: detox test --configuration ios.sim.release --headless --record-logs all
+        run: detox test --configuration ios.sim.release --headless --record-logs all --take-screenshots all
 
-      - name: Upload Detox artifacts on failure
-        if: failure()
+      - name: Upload Detox screenshots and artifacts
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: detox-ios-artifacts
           path: mobile/artifacts/
+          if-no-files-found: warn
           retention-days: 7
 
   detox-android:
@@ -117,12 +118,13 @@ jobs:
           api-level: 33
           arch: x86_64
           working-directory: mobile
-          script: detox test --configuration android.emu.release --headless --record-logs all
+          script: detox test --configuration android.emu.release --headless --record-logs all --take-screenshots all
 
-      - name: Upload Detox artifacts on failure
-        if: failure()
+      - name: Upload Detox screenshots and artifacts
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: detox-android-artifacts
           path: mobile/artifacts/
+          if-no-files-found: warn
           retention-days: 7
