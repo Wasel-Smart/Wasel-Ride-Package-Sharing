@@ -119,6 +119,10 @@ BEGIN
   END IF;
 END $trip_alias_backfill$;
 
+-- Replace the legacy full-text index before dropping its source columns.
+-- The old index depends on origin/destination and would otherwise block ALTER TABLE.
+DROP INDEX IF EXISTS public.idx_trips_search_text;
+
 -- ── 2. Drop redundant alias coordinate columns from trips ────────────────────
 -- These columns duplicate from_lat/from_lng and to_lat/to_lng. The GEOGRAPHY
 -- columns (from_location_geom / to_location_geom) are the canonical spatial
@@ -137,6 +141,13 @@ ALTER TABLE public.trips
 ALTER TABLE public.trips
   DROP COLUMN IF EXISTS origin,
   DROP COLUMN IF EXISTS destination;
+
+-- Preserve full-text route search on the canonical route columns.
+CREATE INDEX IF NOT EXISTS idx_trips_search_text
+  ON public.trips USING gin (
+    to_tsvector('english'::regconfig,
+      COALESCE(from_location, ''::text) || ' '::text || COALESCE(to_location, ''::text))
+  );
 
 -- ── 3. Keep the GEOGRAPHY columns in sync ────────────────────────────────────
 -- The trigger update_trip_geography() was defined in schema.sql but may not
