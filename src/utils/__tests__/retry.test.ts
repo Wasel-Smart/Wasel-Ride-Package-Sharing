@@ -51,8 +51,9 @@ describe('withRetry', () => {
     const fn = vi.fn().mockRejectedValue(new TypeError('Network error'));
 
     const promise = withRetry(fn, { maxAttempts: 3, initialDelayMs: 0, maxDelayMs: 0, backoffMultiplier: 1, jitterFactor: 0 });
+    const rejection = expect(promise).rejects.toThrow('Network error');
     await vi.runAllTimersAsync();
-    await expect(promise).rejects.toThrow('Network error');
+    await rejection;
     expect(fn).toHaveBeenCalledTimes(3);
   });
 
@@ -98,8 +99,9 @@ describe('withRetry', () => {
     const fn400 = vi.fn().mockRejectedValue({ status: 400 });
 
     const p500 = withRetry(fn500, { maxAttempts: 2, initialDelayMs: 0, maxDelayMs: 0, backoffMultiplier: 1, jitterFactor: 0 });
+    const rejection500 = expect(p500).rejects.toMatchObject({ status: 500 });
     await vi.runAllTimersAsync();
-    await expect(p500).rejects.toMatchObject({ status: 500 });
+    await rejection500;
     expect(fn500).toHaveBeenCalledTimes(2); // exhausted
 
     await expect(
