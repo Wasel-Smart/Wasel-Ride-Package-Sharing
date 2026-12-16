@@ -18,6 +18,7 @@ export function TripChat({ tripId, onClose }: TripChatProps) {
   const [newMessage, setNewMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -68,6 +69,7 @@ export function TripChat({ tripId, onClose }: TripChatProps) {
     if (!newMessage.trim() || sending) {return;}
 
     setSending(true);
+    setSendError(null);
     try {
       await chatService.sendMessage({
         tripId,
@@ -77,6 +79,7 @@ export function TripChat({ tripId, onClose }: TripChatProps) {
       inputRef.current?.focus();
     } catch (error) {
       console.error('Failed to send message:', error);
+      setSendError(error instanceof Error ? error.message : 'Unable to send message. Please try again.');
     } finally {
       setSending(false);
     }
