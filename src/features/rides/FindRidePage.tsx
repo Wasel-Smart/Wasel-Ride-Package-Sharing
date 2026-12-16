@@ -16,6 +16,24 @@ import { FindRideCard } from './components/FindRideCard';
 import { FindRideTripDetailModal } from './components/FindRideTripDetailModal';
 import { useFindRideController } from './hooks/useFindRideController';
 
+const CITY_LABELS_AR: Record<string, string> = {
+  Amman: 'عمّان',
+  Aqaba: 'العقبة',
+  Irbid: 'إربد',
+  Zarqa: 'الزرقاء',
+  'Dead Sea': 'البحر الميت',
+  Karak: 'الكرك',
+  Madaba: 'مادبا',
+  Petra: 'البتراء',
+  Jerash: 'جرش',
+  Mafraq: 'المفرق',
+  Salt: 'السلط',
+};
+
+function cityOptionLabel(city: string, ar: boolean): string {
+  return ar ? CITY_LABELS_AR[city] ?? city : city;
+}
+
 export function FindRidePage() {
   const ctrl = useFindRideController();
   const {
@@ -73,7 +91,7 @@ export function FindRidePage() {
                       id={`find-ride-${field.key}`}
                       value={field.value}
                       onChange={field.setter}
-                      options={CITIES.map(city => ({ value: city, label: city }))}
+                      options={CITIES.map(city => ({ value: city, label: cityOptionLabel(city, ar) }))}
                       containerStyle={{ gap: 0 }}
                       style={{ height: 46, paddingLeft: 42 }}
                     />
