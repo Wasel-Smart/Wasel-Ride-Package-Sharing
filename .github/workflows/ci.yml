@@ -296,6 +296,13 @@ jobs:
         run: |
           DB_URL="$(supabase status -o env | sed -n 's/^DB_URL=//p' | tr -d '"')"
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/trips_column_normalization.sql
+      # Keep privileged trip creation and wallet transfers behind the Edge API,
+      # while preserving the authenticated mobile booking RPC with its identity
+      # and phone-verification guards.
+      - name: Booking and sensitive RPC permission boundaries
+        run: |
+          DB_URL="$(supabase status -o env | sed -n 's/^DB_URL=//p' | tr -d '"')"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/booking_rpc_grants.sql
       - if: always()
         run: supabase stop --no-backup
 
