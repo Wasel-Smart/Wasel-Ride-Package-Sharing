@@ -104,23 +104,23 @@ describe('WaselError', () => {
 
 describe('factory helpers', () => {
   it('createAuthError produces an AUTH category error', () => {
-    const err = createAuthError('AUTH_001', 'Bad creds');
+    const err = createAuthError('AUTH_001');
     expect(err.category).toBe(ErrorCategory.AUTH);
     expect(err.code).toBe('AUTH_001');
   });
 
   it('createWalletError produces a WALLET category error', () => {
-    const err = createWalletError('WALLET_001', 'Low balance');
+    const err = createWalletError('WALLET_001');
     expect(err.category).toBe(ErrorCategory.WALLET);
   });
 
   it('createPaymentError produces a PAYMENT category error', () => {
-    const err = createPaymentError('PAYMENT_001', 'Declined');
+    const err = createPaymentError('PAYMENT_001');
     expect(err.category).toBe(ErrorCategory.PAYMENT);
   });
 
   it('createRideError produces a RIDE category error', () => {
-    const err = createRideError('RIDE_001', 'No drivers');
+    const err = createRideError('RIDE_001');
     expect(err.category).toBe(ErrorCategory.RIDE);
   });
 });

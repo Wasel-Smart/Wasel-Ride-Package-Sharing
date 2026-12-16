@@ -50,9 +50,10 @@ describe('recordCorridorBetaMetricsFromBookings', () => {
     const bookings = [
       makeBooking({ status: 'completed' }),
       makeBooking({ status: 'cancelled' }),
-      makeBooking({ status: 'pending' }),
+      makeBooking({ status: 'pending_driver' }),
     ];
     const snapshot = recordCorridorBetaMetricsFromBookings(bookings);
+    // pending_driver is neither completed nor cancelled — counted in neither bucket
     expect(snapshot.records[0]!.completedRides).toBe(1);
     expect(snapshot.records[0]!.cancelledRides).toBe(1);
   });
