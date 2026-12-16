@@ -166,7 +166,7 @@ function mapTripDriver(driverProfile?: RawProfile | null): TripSearchResult['dri
 
 export function mapTripRow(row: TripRow, driverProfile?: RawProfile | null): TripSearchResult {
   const createdAt = String(row.created_at ?? new Date().toISOString());
-  const date = formatDate(row.departure_time, createdAt.slice(0, 10));
+  const date = formatDate(row.departure_date, createdAt.slice(0, 10));
   return {
     id: String(row.trip_id ?? ''),
     from: String(row.origin_city ?? ''),
