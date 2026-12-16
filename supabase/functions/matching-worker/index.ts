@@ -105,10 +105,10 @@ async function runMatchingCycle(): Promise<MatchResult> {
     destination_city: string | null;
     requested_date: string;
     seats_or_slots: number | null;
-    origin_lat: number;
-    origin_lng: number;
-    destination_lat: number;
-    destination_lng: number;
+    origin_lat: number | null;
+    origin_lng: number | null;
+    destination_lat: number | null;
+    destination_lng: number | null;
   };
 
   const { data: rawAlerts, error: alertsError } = await admin
