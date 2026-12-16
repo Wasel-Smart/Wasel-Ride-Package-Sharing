@@ -28,7 +28,7 @@ export function FindRidePage() {
     bookedRideIds, selectedBooking, bookingInFlightId,
     searchError, bookingMessage, bookingMessageTone, bookingSuccess, waitlistMessage, retentionMessage,
     setBookingSuccess,
-    handleSearch, handleOpenRide, handleBook,
+    handleSearch, handleOpenRide, handleBook, handleDemandCapture,
     getRideBookingStatus, openMyTrips, resolveSignalForRoute,
   } = ctrl;
 
@@ -58,7 +58,6 @@ export function FindRidePage() {
         )}
 
         <>
-          <>
             {/* Search card */}
             <div className="wsl-card" style={{ marginBottom: '1.375rem' }}>
               <div className="wsl-search-grid">
@@ -153,18 +152,16 @@ export function FindRidePage() {
                   {t.bestPrice(selectedSignal.priceQuote.finalPriceJod)} · {t.nextDeparture(selectedSignal.nextWaveWindow)}
                 </div>
               )}
-              <div className="wsl-row" style={{ gap: '0.375rem' }}>
-                {(['price', 'time', 'rating'] as const).map((key, i) => (
-                  <WaselButton
-                    key={key}
-                    onClick={() => { void setSort(key); }}
-                    variant={sort === key ? 'primary' : 'outline'}
-                    size="sm"
-                  >
-                    {[t.cheapest, t.earliest, t.topRated][i]}
-                  </WaselButton>
-                ))}
-              </div>
+              <WaselSelect
+                value={sort}
+                onChange={setSort}
+                options={[
+                  { value: 'price', label: t.cheapest },
+                  { value: 'time', label: t.earliest },
+                  { value: 'rating', label: t.topRated },
+                ]}
+                containerStyle={{ width: 150, gap: 0 }}
+              />
             </div>
 
             {/* Results list */}
