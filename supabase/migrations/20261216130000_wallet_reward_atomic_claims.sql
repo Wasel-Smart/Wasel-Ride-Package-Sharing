@@ -38,8 +38,26 @@ BEGIN
 END
 $$;
 
-CREATE UNIQUE INDEX IF NOT EXISTS wallet_reward_claims_reward_user_uidx
-  ON public.wallet_reward_claims (reward_id, user_id);
+DO $
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint c
+    WHERE c.conrelid = 'public.wallet_reward_claims'::regclass
+      AND c.contype = 'u'
+      AND (
+        SELECT array_agg(a.attname ORDER BY key.ordinality)
+        FROM unnest(c.conkey) WITH ORDINALITY AS key(attnum, ordinality)
+        JOIN pg_attribute a
+          ON a.attrelid = c.conrelid
+         AND a.attnum = key.attnum
+      ) = ARRAY['reward_id', 'user_id']::name[]
+  ) THEN
+    ALTER TABLE public.wallet_reward_claims
+      ADD CONSTRAINT wallet_reward_claims_reward_user_key UNIQUE (reward_id, user_id);
+  END IF;
+END
+$;
 
 CREATE INDEX IF NOT EXISTS wallet_reward_claims_user_claimed_idx
   ON public.wallet_reward_claims (user_id, claimed_at DESC);
