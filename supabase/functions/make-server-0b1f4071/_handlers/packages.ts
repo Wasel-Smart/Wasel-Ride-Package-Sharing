@@ -11,7 +11,7 @@ import {
 import { hasPermission, resolveAccessRole } from '../_shared/rbac.ts';
 import { toNumber } from '../_shared/pricing.ts';
 import { calculatePackageCommission, calculatePackageDeliveryFee } from '../_shared/package-pricing.ts';
-import { canUpdatePackageStatus } from '../_shared/package-status-policy.ts';
+import { canUpdatePackageStatus, statusToLifecycle } from '../_shared/package-status-policy.ts';
 import { dispatchPushToUser } from '../_shared/expo-push.ts';
 
 
@@ -409,7 +409,10 @@ export async function handlePackageRequest ( request: Request, path: string ) {
     }
     const { data, error } = await auth.admin
       .from( 'packages' )
-      .update( { status: newStatus } )
+      .update( {
+        status: newStatus,
+        booking_lifecycle_status: statusToLifecycle( newStatus ),
+      } )
       .eq( 'package_id', packageRoute.id )
       .eq( 'status', pkg.status )
       .select( '*' )
@@ -667,6 +670,165 @@ export async function handlePackageRequest ( request: Request, path: string ) {
       notes: JSON.stringify( { photo: Boolean( photo ) } ),
     } );
     return json( mapPackageRow( data ) );
+  }
+
+  // ── Package routes: driver publishes an available intercity route ──────────
+  if ( request.method === 'POST' && path === '/package-routes' ) {
+    const driver = await getDriverForUser( auth.admin, auth.canonicalUser.id );
+    if ( !driver?.driver_id ) {
+      return json( { error: 'Only verified drivers may publish package routes.' }, 403 );
+    }
+    const body = await request.json().catch( () => ( {} ) );
+    const originCity = String( body.origin_city ?? body.from ?? '' ).trim().slice( 0, 160 );
+    const destCity   = String( body.destination_city ?? body.to ?? '' ).trim().slice( 0, 160 );
+    if ( !originCity || !destCity ) {
+      return json( { error: 'origin_city and destination_city are required.' }, 400 );
+    }
+    if ( originCity.toLowerCase() === destCity.toLowerCase() ) {
+      return json( { error: 'Origin and destination must be different.' }, 400 );
+    }
+    const departureRaw = String( body.departure_time ?? '' );
+    const departureMs  = Date.parse( departureRaw );
+    if ( !departureRaw || isNaN( departureMs ) ) {
+      return json( { error: 'A valid departure_time (ISO 8601) is required.' }, 400 );
+    }
+    const departureTime = new Date( departureMs ).toISOString();
+    const maxWeightKg = toNumber( body.max_weight_kg, 0 );
+    const maxSlots    = Math.floor( toNumber( body.max_slots, 1 ) );
+    if ( maxWeightKg <= 0 || maxSlots <= 0 ) {
+      return json( { error: 'max_weight_kg and max_slots must be positive.' }, 400 );
+    }
+    const limited = await consumeRateLimit(
+      auth.admin,
+      `pkg-route-publish:${ auth.canonicalUser.id }`,
+      5,
+      { windowSeconds: 3600, failClosed: true },
+    );
+    if ( limited ) {return limited;}
+    const { data, error } = await auth.admin
+      .from( 'package_routes' )
+      .insert( {
+        driver_id:           driver.driver_id,
+        origin_city:         originCity,
+        destination_city:    destCity,
+        departure_time:      departureTime,
+        available_weight_kg: maxWeightKg,
+        max_weight_kg:       maxWeightKg,
+        available_slots:     maxSlots,
+        max_slots:           maxSlots,
+        accepted_sizes:      Array.isArray( body.accepted_sizes ) ? body.accepted_sizes : [ 'small', 'medium', 'large' ],
+        conditions:          typeof body.conditions === 'string' ? body.conditions.slice( 0, 500 ) : null,
+        price_per_kg_jod:    toNumber( body.price_per_kg_jod, 0 ) || null,
+        trip_id:             typeof body.trip_id === 'string' ? body.trip_id : null,
+        status:              'open',
+      } )
+      .select( '*' )
+      .single();
+    if ( error ) {return packageServerError( 'publish-route', error );}
+    return json( { route: data }, 201 );
+  }
+
+  if ( request.method === 'GET' && path === '/package-routes' ) {
+    const url   = new URL( request.url );
+    const from  = ( url.searchParams.get( 'from' ) ?? '' ).trim();
+    const to    = ( url.searchParams.get( 'to' ) ?? '' ).trim();
+    const lim   = Math.min( 50, Math.max( 1, parseInt( url.searchParams.get( 'limit' ) ?? '20', 10 ) || 20 ) );
+    type RouteQuery = ReturnType<typeof auth.admin.from> extends { select: (...args: unknown[]) => infer Q } ? Q : unknown;
+    let query: RouteQuery = ( auth.admin
+      .from( 'package_routes' )
+      .select( 'route_id, driver_id, origin_city, destination_city, departure_time, available_weight_kg, max_weight_kg, available_slots, accepted_sizes, conditions, price_per_kg_jod, status, trip_id, created_at' )
+      .eq( 'status', 'open' )
+      .gt( 'available_slots', 0 )
+      .order( 'departure_time', { ascending: true } )
+      .limit( lim ) as unknown );
+    if ( from ) {( query as Parameters<typeof auth.admin.from>[0] extends string ? never : typeof query & { ilike: (col: string, pat: string) => typeof query } ).ilike?.( 'origin_city', `%${ from }%` );}
+    // Use direct chained query instead of generic type assignment
+    const { data: routeData, error: routeErr } = await (
+      from && to
+        ? auth.admin.from( 'package_routes' ).select( 'route_id, driver_id, origin_city, destination_city, departure_time, available_weight_kg, max_weight_kg, available_slots, accepted_sizes, conditions, price_per_kg_jod, status, trip_id, created_at' ).eq( 'status', 'open' ).gt( 'available_slots', 0 ).ilike( 'origin_city', `%${ from }%` ).ilike( 'destination_city', `%${ to }%` ).order( 'departure_time', { ascending: true } ).limit( lim )
+        : from
+        ? auth.admin.from( 'package_routes' ).select( 'route_id, driver_id, origin_city, destination_city, departure_time, available_weight_kg, max_weight_kg, available_slots, accepted_sizes, conditions, price_per_kg_jod, status, trip_id, created_at' ).eq( 'status', 'open' ).gt( 'available_slots', 0 ).ilike( 'origin_city', `%${ from }%` ).order( 'departure_time', { ascending: true } ).limit( lim )
+        : to
+        ? auth.admin.from( 'package_routes' ).select( 'route_id, driver_id, origin_city, destination_city, departure_time, available_weight_kg, max_weight_kg, available_slots, accepted_sizes, conditions, price_per_kg_jod, status, trip_id, created_at' ).eq( 'status', 'open' ).gt( 'available_slots', 0 ).ilike( 'destination_city', `%${ to }%` ).order( 'departure_time', { ascending: true } ).limit( lim )
+        : auth.admin.from( 'package_routes' ).select( 'route_id, driver_id, origin_city, destination_city, departure_time, available_weight_kg, max_weight_kg, available_slots, accepted_sizes, conditions, price_per_kg_jod, status, trip_id, created_at' ).eq( 'status', 'open' ).gt( 'available_slots', 0 ).order( 'departure_time', { ascending: true } ).limit( lim )
+    );
+    if ( routeErr ) {return packageServerError( 'list-routes', routeErr );}
+    return json( Array.isArray( routeData ) ? routeData : [] );
+  }
+
+  // ── Package timeline ───────────────────────────────────────────────────────
+  if ( request.method === 'GET' && packageRoute?.id && packageRoute.action === 'timeline' ) {
+    const { data: pkg, error: pkgErr } = await auth.admin
+      .from( 'packages' )
+      .select( 'package_id, sender_id, carrier_id' )
+      .eq( 'package_id', packageRoute.id )
+      .maybeSingle();
+    if ( pkgErr ) {return packageServerError( 'timeline-lookup', pkgErr );}
+    if ( !pkg ) {return json( { error: 'Package not found' }, 404 );}
+    const driver = await getDriverForUser( auth.admin, auth.canonicalUser.id );
+    const isOwner =
+      pkg.sender_id === auth.canonicalUser.id ||
+      pkg.carrier_id === auth.canonicalUser.id ||
+      ( Boolean( driver?.driver_id ) && pkg.carrier_id === driver.driver_id );
+    const isStaff = hasPermission( resolveAccessRole( auth.canonicalUser.role ), 'packages:read' );
+    if ( !isOwner && !isStaff ) {
+      return json( { error: 'Not authorized to view this package timeline.' }, 403 );
+    }
+    const { data: events, error: evtErr } = await auth.admin
+      .from( 'package_events' )
+      .select( 'package_event_id, event_type, event_status, notes, created_at, created_by' )
+      .eq( 'package_id', packageRoute.id )
+      .order( 'created_at', { ascending: true } );
+    if ( evtErr ) {return packageServerError( 'timeline-events', evtErr );}
+    return json( { events: Array.isArray( events ) ? events : [] } );
+  }
+
+  // ── Open a dispute ─────────────────────────────────────────────────────────
+  if ( request.method === 'POST' && packageRoute?.id && packageRoute.action === 'dispute' ) {
+    const { data: pkg, error: pkgErr } = await auth.admin
+      .from( 'packages' )
+      .select( 'package_id, sender_id, carrier_id, status' )
+      .eq( 'package_id', packageRoute.id )
+      .maybeSingle();
+    if ( pkgErr ) {return packageServerError( 'dispute-lookup', pkgErr );}
+    if ( !pkg ) {return json( { error: 'Package not found' }, 404 );}
+    const driver = await getDriverForUser( auth.admin, auth.canonicalUser.id );
+    const isSender  = pkg.sender_id === auth.canonicalUser.id;
+    const isCarrier = pkg.carrier_id === auth.canonicalUser.id ||
+      ( Boolean( driver?.driver_id ) && pkg.carrier_id === driver.driver_id );
+    if ( !isSender && !isCarrier ) {
+      return json( { error: 'Only the sender or carrier may open a dispute.' }, 403 );
+    }
+    if ( pkg.status === 'cancelled' || pkg.status === 'returned' ) {
+      return json( { error: `Cannot dispute a ${ pkg.status } package.` }, 409 );
+    }
+    const body = await request.json().catch( () => ( {} ) );
+    const reason = String( body.reason ?? '' ).trim();
+    if ( !reason || reason.length < 5 ) {
+      return json( { error: 'A reason of at least 5 characters is required.' }, 400 );
+    }
+    const limited = await consumeRateLimit(
+      auth.admin,
+      `pkg-dispute:${ packageRoute.id }`,
+      3,
+      { windowSeconds: 3600, failClosed: true },
+    );
+    if ( limited ) {return limited;}
+    const { data: disputeId, error: rpcErr } = await auth.admin.rpc( 'app_open_package_dispute', {
+      p_package_id: packageRoute.id,
+      p_raised_by:  auth.canonicalUser.id,
+      p_reason:     reason,
+    } );
+    if ( rpcErr ) {return packageServerError( 'open-dispute', rpcErr );}
+    const notifyId = isSender ? String( pkg.carrier_id ?? '' ) : pkg.sender_id;
+    if ( notifyId ) {
+      await dispatchPushToUser( auth.admin as never, notifyId, {
+        title: 'نزاع جديد على طرد',
+        body:  'تم فتح نزاع على أحد طرودك. راجع تفاصيله في التطبيق.',
+        data:  { type: 'package_dispute', packageId: packageRoute.id },
+      } ).catch( () => undefined );
+    }
+    return json( { ok: true, dispute_id: disputeId } );
   }
 
   return undefined;

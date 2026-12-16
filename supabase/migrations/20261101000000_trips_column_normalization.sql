@@ -1,4 +1,4 @@
--- ============================================================================
+﻿-- ============================================================================
 -- TRIPS COLUMN NORMALIZATION & SCHEMA HYGIENE
 -- Migration: 20261101000000_trips_column_normalization.sql
 --
@@ -264,6 +264,12 @@ GRANT SELECT ON public.country_services     TO authenticated;
 GRANT SELECT ON public.country_feature_flags TO authenticated;
 GRANT SELECT ON public.universities         TO authenticated;
 
+-- Ensure emergency_contacts exists before granting (full definition in 20261206000003).
+CREATE TABLE IF NOT EXISTS public.emergency_contacts (
+  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id    uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
 -- User-owned tables: full DML scoped by RLS.
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.favorites          TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.emergency_contacts TO authenticated;
