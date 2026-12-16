@@ -44,7 +44,7 @@ DROP POLICY IF EXISTS drivers_insert_pending_self ON public.drivers;
 CREATE POLICY drivers_insert_pending_self ON public.drivers
 FOR INSERT TO authenticated
 WITH CHECK (
-  user_id = (SELECT private.current_profile_id())
+  user_id = auth.uid()
   AND vehicle_id IS NULL
   AND driver_status = 'pending_approval'::driver_status_v2
   AND background_check_status = 'pending'::verification_status_v2
@@ -57,7 +57,7 @@ DROP POLICY IF EXISTS verification_records_insert_pending_self ON public.verific
 CREATE POLICY verification_records_insert_pending_self ON public.verification_records
 FOR INSERT TO authenticated
 WITH CHECK (
-  user_id = (SELECT private.current_profile_id())
+  user_id = auth.uid()
   AND document_status = 'pending'::verification_status_v2
   AND reviewer_admin_id IS NULL
   AND failure_reason IS NULL

@@ -97,9 +97,30 @@
     "decode-uri-component": "^0.2.2",
     "zod": "^3.25.76",
     "fast-uri": "^3.1.9",
-    "glob": "^14.0.6",
+    "glob": "^14.0.9",
     "detox": {
       "glob": "^9.3.5"
+    },
+    "@jest/core": {
+      "glob": "^14.0.9"
+    },
+    "@jest/reporters": {
+      "glob": "^14.0.9"
+    },
+    "jest-config": {
+      "glob": "^14.0.9"
+    },
+    "jest-runner": {
+      "glob": "^14.0.9"
+    },
+    "jest-runtime": {
+      "glob": "^14.0.9"
+    },
+    "jest-snapshot": {
+      "glob": "^14.0.9"
+    },
+    "rimraf": {
+      "glob": "^14.0.9"
     },
     "minimatch": {
       ".": "^11.0.8",
