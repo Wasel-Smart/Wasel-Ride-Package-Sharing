@@ -1,8 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
-
-const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
-const APP_BASE_URL = (Deno.env.get('APP_BASE_URL') ?? 'https://wasel14.online').replace(/\/$/, '');
+import { log } from '../_shared/logger.ts';
 const ADDITIONAL_ALLOWED_ORIGINS = Deno.env.get('ALLOWED_ORIGINS') ?? '';
 const ALLOW_LOCAL_ORIGINS = Deno.env.get('ALLOW_LOCAL_ORIGINS') === 'true';
 const DRIVER_DOCUMENT_TIMEOUT_HOURS = 72;
@@ -246,9 +243,11 @@ Deno.serve(async (request: Request) => {
   headers.set('X-Api-Version', 'v1');
   if (request.method === 'OPTIONS') {return new Response(null, { status: 204, headers });}
 
+  const startedAt = Date.now();
   try {
     const url = new URL(request.url);
     const path = url.pathname.replace(/^.*trust-service/, '') || '/';
+    log.info('trust-service.request', { method: request.method, path });
     // The route handlers return undefined when no sub-path matches so the router can
     // decide between a 404 and the next branch.
     let response: Response | undefined;
@@ -264,8 +263,11 @@ Deno.serve(async (request: Request) => {
 
     const finalHeaders = new Headers(response.headers);
     headers.forEach((value, key) => finalHeaders.set(key, value));
-    return new Response(response.body, { status: response.status, headers: finalHeaders });
-  } catch {
+    const finalResponse = new Response(response.body, { status: response.status, headers: finalHeaders });
+    log.info('trust-service.response', { status: response.status, durationMs: Date.now() - startedAt });
+    return finalResponse;
+  } catch (err) {
+    log.error('trust-service.unhandled', { error: err instanceof Error ? err.message : String(err) });
     const finalHeaders = new Headers({ 'Content-Type': 'application/json' });
     headers.forEach((value, key) => finalHeaders.set(key, value));
     return new Response(JSON.stringify({ error: 'Internal server error', requestId: crypto.randomUUID() }), { status: 500, headers: finalHeaders });
