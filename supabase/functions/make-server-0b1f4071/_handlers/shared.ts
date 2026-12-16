@@ -1,6 +1,5 @@
 
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
-import { Client } from 'https://deno.land/x/postgres@v0.19.3/mod.ts';
 import Stripe from 'https://esm.sh/stripe@12.12.0?target=deno';
 import {
     buildFailurePatch,
@@ -822,6 +821,10 @@ export function getFunctionBaseUrl ( request: Request ): string {
 
 export async function executeSqlStatements ( sql: string ) {
   const dbUrl = requireDbUrl( 'executeSqlStatements' );
+  // Load the legacy Postgres driver only for the explicitly gated runtime-DDL
+  // path. Eager loading its Node compatibility layer on every API request can
+  // trigger Deno Edge Runtime beforeunload/runMicrotasks teardown warnings.
+  const { Client } = await import( 'https://deno.land/x/postgres@v0.19.3/mod.ts' );
   const client = new Client( dbUrl );
   await client.connect();
   try {
