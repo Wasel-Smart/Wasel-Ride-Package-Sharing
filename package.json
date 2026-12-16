@@ -52,6 +52,7 @@
     "test:edge": "node scripts/run-edge-tests.mjs",
     "test:e2e": "playwright test",
     "test:e2e:smoke": "playwright test --grep @smoke",
+    "test:accessibility": "playwright test tests/e2e/auth-flow.spec.ts --grep @accessibility",
     "test:e2e:oauth": "playwright test --grep @oauth",
     "test:visual": "playwright test --grep @visual",
     "test:visual:update": "playwright test --grep @visual --update-snapshots",
