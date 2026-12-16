@@ -166,6 +166,7 @@ describe('auth.test.ts', () => {
   });
 
   it('signIn throws on supabase not configured', async () => {
+    vi.resetModules();
     vi.doMock('../../src/utils/supabase/client.ts', () => ({
       supabase: null,
       supabaseUrl: '',
