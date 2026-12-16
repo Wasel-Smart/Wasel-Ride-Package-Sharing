@@ -120,13 +120,29 @@ BEGIN
     RETURN jsonb_build_object('claimed', false, 'reason', 'not_available');
   END IF;
 
-  IF EXISTS (
-    SELECT 1
-      FROM public.wallet_reward_claims
-     WHERE reward_id = v_reward.reward_id
-       AND user_id = p_user_id
-  ) THEN
-    RETURN jsonb_build_object('claimed', false, 'reason', 'already_claimed');
+  SELECT claim_id
+    INTO v_claim_id
+    FROM public.wallet_reward_claims
+   WHERE reward_id = v_reward.reward_id
+     AND user_id = p_user_id;
+
+  IF FOUND THEN
+    SELECT transaction_id
+      INTO v_transaction_id
+      FROM public.transactions
+     WHERE metadata ->> 'claim_id' = v_claim_id::text
+       AND transaction_type = 'reward'::public.transaction_type_v2
+       AND direction = 'credit'
+     LIMIT 1;
+
+    RETURN jsonb_build_object(
+      'claimed', true,
+      'alreadyClaimed', true,
+      'rewardId', v_reward.reward_id,
+      'claimId', v_claim_id,
+      'transactionId', v_transaction_id,
+      'amountJod', v_reward.amount_jod
+    );
   END IF;
 
   SELECT count(*)
@@ -157,7 +173,30 @@ BEGIN
   RETURNING claim_id INTO v_claim_id;
 
   IF v_claim_id IS NULL THEN
-    RETURN jsonb_build_object('claimed', false, 'reason', 'already_claimed');
+    -- Another request won the unique-key race. Return its committed result so
+    -- a network retry is idempotent and never credits the wallet twice.
+    SELECT claim_id
+      INTO v_claim_id
+      FROM public.wallet_reward_claims
+     WHERE reward_id = v_reward.reward_id
+       AND user_id = p_user_id;
+
+    SELECT transaction_id
+      INTO v_transaction_id
+      FROM public.transactions
+     WHERE metadata ->> 'claim_id' = v_claim_id::text
+       AND transaction_type = 'reward'::public.transaction_type_v2
+       AND direction = 'credit'
+     LIMIT 1;
+
+    RETURN jsonb_build_object(
+      'claimed', true,
+      'alreadyClaimed', true,
+      'rewardId', v_reward.reward_id,
+      'claimId', v_claim_id,
+      'transactionId', v_transaction_id,
+      'amountJod', v_reward.amount_jod
+    );
   END IF;
 
   IF v_reward.amount_jod > 0 THEN
@@ -179,6 +218,7 @@ BEGIN
 
   RETURN jsonb_build_object(
     'claimed', true,
+    'alreadyClaimed', false,
     'rewardId', v_reward.reward_id,
     'claimId', v_claim_id,
     'transactionId', v_transaction_id,
