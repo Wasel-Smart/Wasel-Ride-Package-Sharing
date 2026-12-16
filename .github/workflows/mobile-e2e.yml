@@ -44,6 +44,9 @@ jobs:
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode_16.2.app || sudo xcode-select -s /Applications/Xcode_16.1.app || sudo xcode-select -s /Applications/Xcode_15.4.app || true
 
+      - name: Generate iOS native project and install CocoaPods
+        run: npx expo prebuild --platform ios --clean
+
       - name: Build Detox iOS app
         run: detox build --configuration ios.sim.release
 
