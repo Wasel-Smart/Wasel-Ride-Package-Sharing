@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
 import { z } from 'https://esm.sh/zod@3.23.8';
+import { log } from './_shared/logger.ts';
 import {
   decideBookingTransition,
   decidePassengerSettlement,
@@ -138,7 +139,7 @@ function safeRpcError(raw: string): { status: number; message: string } {
 function rpcFailure(error: unknown): Response {
   const raw = rpcErrorText(error);
   const mapped = safeRpcError(raw);
-  if (mapped.status >= 500) {console.error('Booking RPC failed:', raw);}
+  if (mapped.status >= 500) { log.error('booking.rpc.failed', { error: raw }); }
   return json({ error: mapped.message }, mapped.status);
 }
 
@@ -198,8 +199,12 @@ async function handleBookingRequest(request: Request, path: string) {
   if (request.method === 'POST' && path === '/bookings') {
     const rawBody = await request.json().catch(() => ({}));
     const parsed = createBookingSchema.safeParse(rawBody);
-    if (!parsed.success) {return zodErrorToResponse(parsed as { success: boolean; error: z.ZodError });}
+    if (!parsed.success) {
+      log.warn('booking.create.validation', { issues: parsed.error?.issues?.map((i: z.ZodIssue) => i.message) });
+      return zodErrorToResponse(parsed as { success: boolean; error: z.ZodError });
+    }
     const body = parsed.data;
+    log.info('booking.create', { tripId: body.trip_id, seats: body.seats_requested, method: body.payment_method });
     const tripId = body.trip_id;
     const seatsRequested = body.seats_requested;
     const paymentMethod = body.payment_method;

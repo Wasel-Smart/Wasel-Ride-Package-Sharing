@@ -25,6 +25,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
 import { checkRateLimit } from './_shared/rate-limiter.ts';
 import { idempotencyMiddleware } from './_shared/idempotency-middleware.ts';
+import { log } from './_shared/logger.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
@@ -210,10 +211,11 @@ async function handleEventRequest(request: Request): Promise<Response> {
 
   try {
     const result = await runMatchingCycle();
+    log.info('matching-worker.event.ok', { topic, matched: result.matched });
     return json({ ok: true, topic, ...result });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    console.error('[matching-worker] event cycle failed', JSON.stringify({ topic, message }));
+    log.error('matching-worker.event.failed', { topic, error: message });
     // 500 makes outbox-worker increment attempts and retry.
     return json({ error: 'Matching cycle failed' }, 500);
   }
@@ -259,13 +261,13 @@ Deno.serve(async (request) => {
     try {
       const result = await runMatchingCycle();
       response = json(result);
+      log.info('matching-worker.run.ok', { processed: result.processed, matched: result.matched, skipped: result.skipped_locked, errors: result.errors.length });
       await idempotencyMiddleware.store(request, 'worker', response.clone());
     } catch (error) {
       idempotencyMiddleware.release(request, 'worker');
-      response = json(
-        { error: error instanceof Error ? error.message : String(error) },
-        500,
-      );
+      const msg = error instanceof Error ? error.message : String(error);
+      log.error('matching-worker.run.failed', { error: msg });
+      response = json({ error: msg }, 500);
     }
     return response;
   }

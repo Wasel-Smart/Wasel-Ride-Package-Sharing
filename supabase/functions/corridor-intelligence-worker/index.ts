@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { log } from './_shared/logger.ts';
 
 interface DemandAlertRow {
   alert_id: string;

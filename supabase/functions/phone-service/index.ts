@@ -1,4 +1,5 @@
 import { proxyLegacyPhoneRequest } from './compat.ts';
+import { log } from './_shared/logger.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const APP_BASE_URL = (Deno.env.get('APP_BASE_URL') ?? 'https://wasel14.online').replace(/\/$/, '');
