@@ -31,6 +31,7 @@ import ChatScreen from '../screens/ChatScreen';
 import AdvancedSearchScreen from '../screens/AdvancedSearchScreen';
 import RateRideScreen from '../screens/RateRideScreen';
 import SignInScreen from '../screens/SignInScreen';
+import PasswordRecoveryScreen from '../screens/PasswordRecoveryScreen';
 import ScheduledRideScreen from '../screens/ScheduledRideScreen';
 import PaymentMethodsScreen from '../screens/PaymentMethodsScreen';
 import ReceiptScreen from '../screens/ReceiptScreen';
@@ -114,7 +115,7 @@ function TabNavigator() {
 const authBackOnly = { headerShown: true, title: '', headerTransparent: false } as const;
 
 export const AppNavigator = React.memo(function AppNavigator() {
-  const { user, loading } = useAuth();
+  const { user, loading, passwordRecovery } = useAuth();
   const [onboarded, setOnboarded] = useState<boolean | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const { t } = useLanguage();
@@ -183,6 +184,12 @@ export const AppNavigator = React.memo(function AppNavigator() {
           <Stack.Screen name="SignUp" component={SignUpScreen} options={authBackOnly} />
           <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} options={authBackOnly} />
         </>
+      ) : passwordRecovery ? (
+        <Stack.Screen
+          name="PasswordRecovery"
+          component={PasswordRecoveryScreen}
+          options={{ title: 'Reset password', headerShown: true, headerBackVisible: false }}
+        />
       ) : (
         <>
           <Stack.Screen name="Tabs" component={TabNavigator} options={{ headerShown: false }} />
