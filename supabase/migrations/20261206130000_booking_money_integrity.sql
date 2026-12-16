@@ -140,7 +140,7 @@ BEGIN
   END IF;
 
   v_holds_seats := v_booking.booking_status::text NOT IN ('cancelled', 'refunded', 'rejected');
-  v_amount := CASE WHEN v_booking.payment_status = 'paid' THEN COALESCE(v_booking.amount, 0) ELSE 0 END;
+  v_amount := CASE WHEN v_booking.payment_status IN ('paid', 'succeeded', 'settled', 'captured') THEN COALESCE(v_booking.amount, 0) ELSE 0 END;
 
   IF v_amount > 0 THEN
     SELECT wallet_id INTO v_wallet_id FROM public.wallets WHERE user_id = v_booking.passenger_id;
