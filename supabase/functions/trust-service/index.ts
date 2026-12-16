@@ -1,5 +1,9 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
 import { log } from '../_shared/logger.ts';
+
+const APP_BASE_URL = Deno.env.get('APP_BASE_URL') ?? Deno.env.get('SITE_URL') ?? 'https://wasel14.online';
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const ADDITIONAL_ALLOWED_ORIGINS = Deno.env.get('ALLOWED_ORIGINS') ?? '';
 const ALLOW_LOCAL_ORIGINS = Deno.env.get('ALLOW_LOCAL_ORIGINS') === 'true';
 const DRIVER_DOCUMENT_TIMEOUT_HOURS = 72;

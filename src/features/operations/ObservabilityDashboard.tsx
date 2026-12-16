@@ -22,7 +22,7 @@ export function ObservabilityDashboard() {
     const fetchMetrics = async () => {
       try {
         const response = await fetch('/api/metrics/summary');
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        if (!response.ok) { throw new Error(`HTTP ${response.status}`); }
         const data = await response.json() as SystemMetrics;
         setMetrics(data);
         setFetchError(null);
