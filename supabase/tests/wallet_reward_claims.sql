@@ -4,6 +4,7 @@ DO $$
 DECLARE
   v_function oid := 'public.app_claim_wallet_reward(uuid,text)'::regprocedure;
   v_definition text;
+  v_wallet_definition text;
   v_config text[];
 BEGIN
   IF to_regclass('public.wallet_rewards') IS NULL
@@ -79,6 +80,17 @@ BEGIN
       AND e.enumlabel = 'reward'
   ) THEN
     RAISE EXCEPTION 'transaction_type_v2 is missing the reward label';
+  END IF;
+
+  SELECT pg_get_functiondef(
+    'public.wallet_post_transaction(uuid,numeric,public.transaction_type_v2,public.payment_method_v2,text,text,uuid,jsonb)'::regprocedure
+  ) INTO v_wallet_definition;
+
+  IF position('UPDATE public.wallets' in v_wallet_definition) = 0
+     OR position('RETURNING transaction_id INTO v_transaction_id' in v_wallet_definition) = 0
+     OR position('FOR UPDATE' in v_wallet_definition) = 0
+     OR position('Infinity' in v_wallet_definition) = 0 THEN
+    RAISE EXCEPTION 'wallet_post_transaction must validate finite amounts and atomically post the ledger and wallet balance';
   END IF;
 END
 $$;
