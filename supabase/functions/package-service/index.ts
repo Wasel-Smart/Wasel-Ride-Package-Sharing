@@ -442,7 +442,23 @@ async function confirmDeliveryWithCode(
 
   const { isCarrier, driverId } = await isCarrierForPackage(admin, pkg.carrier_id, canonicalUserId);
   if (!isCarrier) {return json({ error: 'Only the assigned carrier may confirm delivery.' }, 403);}
-  if (pkg.delivery_verified) {return json({ error: 'Delivery already verified.' }, 409);}
+  if (pkg.delivery_verified) {
+    if (pkg.status === 'delivered') {
+      const { data: alreadyDelivered, error: reloadError } = await admin
+        .from('packages')
+        .select('*')
+        .eq('package_id', packageId)
+        .maybeSingle();
+      if (reloadError || !alreadyDelivered) {return json({ error: 'Internal server error' }, 500);}
+      return json({
+        ok: true,
+        alreadyDelivered: true,
+        package: mapPackageRow(alreadyDelivered),
+        payout: alreadyDelivered.escrow_status === 'released' ? 'released' : 'unpaid',
+      });
+    }
+    return json({ error: 'Delivery already verified.' }, 409);
+  }
   if (pkg.status === 'cancelled' || pkg.status === 'disputed') {
     return json({ error: `Cannot deliver a ${pkg.status} package.` }, 409);
   }
@@ -459,6 +475,16 @@ async function confirmDeliveryWithCode(
   const resolvedDriverId = driverId ?? await resolveDriverIdForUser(admin, String(pkg.carrier_id ?? ''));
   if (!resolvedDriverId) {return json({ error: 'Carrier driver record not found.' }, 409);}
 
+  // Persist optional delivery evidence before settlement; the payout RPC then
+  // commits escrow release, delivery state, and the audit event atomically.
+  if (photo) {
+    const { error: photoError } = await admin
+      .from('packages')
+      .update({ delivery_photo: photo })
+      .eq('package_id', packageId);
+    if (photoError) {return json({ error: 'Internal server error' }, 500);}
+  }
+
   let payoutStatus: 'released' | 'unpaid' = 'unpaid';
   if (pkg.escrow_status === 'escrowed') {
     const { error: settleErr } = await admin.rpc('app_confirm_package_delivery', {
@@ -469,6 +495,18 @@ async function confirmDeliveryWithCode(
     payoutStatus = 'released';
   }
 
+  if (payoutStatus === 'released') {
+    // The database RPC already committed delivery state, escrow release, and
+    // the audit event with the driver credit. Do not perform a second state write.
+    const { data: completed, error: reloadError } = await admin
+      .from('packages')
+      .select('*')
+      .eq('package_id', packageId)
+      .maybeSingle();
+    if (reloadError || !completed) {return json({ error: 'Internal server error' }, 500);}
+    return json({ ok: true, package: mapPackageRow(completed), payout: payoutStatus });
+  }
+
   const now = new Date().toISOString();
   const { data, error } = await admin
     .from('packages')
@@ -477,20 +515,19 @@ async function confirmDeliveryWithCode(
       status: 'delivered',
       delivered_at: now,
       delivery_verified_at: now,
-      ...(photo ? { delivery_photo: photo } : {}),
-      escrow_status: payoutStatus === 'released' ? 'released' : pkg.escrow_status,
     })
     .eq('package_id', packageId)
     .select('*')
     .single();
   if (error) {return json({ error: 'Internal server error' }, 500);}
 
-  await admin.from('package_events').insert({
+  const { error: eventError } = await admin.from('package_events').insert({
     package_id: packageId,
     event_type: 'delivery_verified',
     event_status: 'delivered',
     notes: JSON.stringify({ payout: payoutStatus, photo: Boolean(photo) }),
   });
+  if (eventError) {return json({ error: 'Internal server error' }, 500);}
 
   return json({ ok: true, package: mapPackageRow(data), payout: payoutStatus });
 }
