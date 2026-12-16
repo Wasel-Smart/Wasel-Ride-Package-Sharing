@@ -881,7 +881,7 @@ export async function authenticateAuthUser ( request: Request ) {
 export async function ensureCanonicalUserForAuth (
   admin: ReturnType<typeof getAdminClient>,
   authUser: Record<string, unknown>,
-  body: Record<string, unknown> = {},
+  body: Record<string, unknown>,
   accessToken: string,
 ) {
   const authUserId = typeof authUser.id === 'string' ? authUser.id.trim() : '';
