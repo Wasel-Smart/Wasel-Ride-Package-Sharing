@@ -10,6 +10,7 @@ import {
   StateNotice,
 } from '../components/MobilePrimitives';
 import { useAuth } from '../providers/AuthProvider';
+import { useLanguage } from '../contexts/LanguageContext';
 import type { RootStackParamList } from '../navigation/types';
 import { startPhoneVerification } from '../services/phoneVerification';
 import { colors, radii, spacing } from '../theme';
@@ -18,6 +19,7 @@ import { validateEmail, validatePhone } from '../utils/security';
 export default function ProfileEditScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { user, updateUser } = useAuth();
+  const { t } = useLanguage();
   const [name, setName] = useState(user?.user_metadata?.name ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
   const [phone, setPhone] = useState(user?.phone ?? '');
@@ -27,21 +29,21 @@ export default function ProfileEditScreen() {
 
   const handleSave = useCallback(async () => {
     setError(null);
-    if (!name.trim()) { setError('الاسم مطلوب.'); return; }
-    if (!email.trim()) { setError('البريد الإلكتروني مطلوب.'); return; }
-    if (!validateEmail(email)) { setError('بريد إلكتروني غير صحيح.'); return; }
-    if (phone.trim() && !validatePhone(phone)) { setError('رقم الهاتف غير صحيح.'); return; }
+    if (!name.trim()) { setError(t('profileEdit.nameRequired')); return; }
+    if (!email.trim()) { setError(t('profileEdit.emailRequired')); return; }
+    if (!validateEmail(email)) { setError(t('profileEdit.emailInvalid')); return; }
+    if (phone.trim() && !validatePhone(phone)) { setError(t('profileEdit.phoneInvalid')); return; }
     setLoading(true);
     try {
       const phoneChanged = phone.trim() !== (user?.phone ?? '').trim();
       if (phoneChanged && !phone.trim()) {
         // User cleared their phone — guide them to Trust Center to set a replacement first.
         Alert.alert(
-          'لا يمكن حذف رقم الهاتف هنا',
-          'لتغيير رقم هاتفك، أضف رقماً جديداً وتحقق منه في مركز الثقة.',
+          t('profileEdit.cannotDeletePhone'),
+          t('profileEdit.cannotDeletePhoneBody'),
           [
-            { text: 'إلغاء', style: 'cancel' },
-            { text: 'مركز الثقة', onPress: () => navigation.navigate('TrustCenter') },
+            { text: t('profileEdit.cancel'), style: 'cancel' },
+            { text: t('profileEdit.trustCenter'), onPress: () => navigation.navigate('TrustCenter') },
           ],
         );
         setLoading(false);
@@ -51,16 +53,16 @@ export default function ProfileEditScreen() {
       if (phoneChanged) {
         await startPhoneVerification(phone);
         Alert.alert(
-          'Verification code sent',
-          'Finish verifying your new phone number in Trust Center.',
-          [{ text: 'Continue', onPress: () => navigation.navigate('TrustCenter') }],
+          t('profileEdit.verificationSent'),
+          t('profileEdit.verificationBody'),
+          [{ text: t('profileEdit.continue'), onPress: () => navigation.navigate('TrustCenter') }],
         );
       } else {
-        Alert.alert('تم الحفظ', 'تم تحديث الملف الشخصي بنجاح.');
+        Alert.alert(t('profileEdit.saved'), t('profileEdit.savedBody'));
       }
       setSuccess(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'فشل تحديث الملف الشخصي.');
+      setError(err instanceof Error ? err.message : t('profileEdit.updateFailed'));
     } finally {
       setLoading(false);
     }

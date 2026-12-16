@@ -83,7 +83,12 @@ export default function WaselPlusPage() {
       } catch (error) {
         console.warn('[WaselPlusPage] Failed to load membership from API, using localStorage fallback:', error);
         if (mounted) {
-          setMembership({ ...getMovementMembershipSnapshot(), plusActive: false });
+          const cached = getMovementMembershipSnapshot();
+          // Only fall back if cache has a real membership record; otherwise leave plusActive unknown
+          setMembership(cached?.membershipId
+            ? { ...cached, plusActive: cached.plusActive ?? false }
+            : { ...cached, plusActive: false, _apiError: true }
+          );
         }
       } finally {
         if (mounted) {setLoading(false);}
@@ -198,6 +203,21 @@ export default function WaselPlusPage() {
           color={DS.gold}
           action={{ label: 'Find a route', onClick: () => nav('/app/find-ride') }}
         />
+
+        {/* API fallback warning */}
+        {(membership as (typeof membership & { _apiError?: boolean }))?._apiError && (
+          <div style={{
+            margin: '0 0 12px',
+            padding: '10px 16px',
+            borderRadius: 8,
+            background: 'color-mix(in srgb, var(--ds-warning, #f59e0b) 12%, transparent)',
+            border: '1px solid color-mix(in srgb, var(--ds-warning, #f59e0b) 30%, transparent)',
+            color: 'var(--ds-warning-fg, #92400e)',
+            fontSize: 13,
+          }}>
+            ⚠️ تعذّر تحديث حالة اشتراكك — المعروض قد لا يكون محدثاً. يُرجى إعادة المحاولة لاحقاً.
+          </div>
+        )}
 
         {/* ── Membership stats ── */}
         <div
