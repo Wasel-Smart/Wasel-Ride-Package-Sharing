@@ -485,51 +485,24 @@ async function confirmDeliveryWithCode(
     if (photoError) {return json({ error: 'Internal server error' }, 500);}
   }
 
-  let payoutStatus: 'released' | 'unpaid' = 'unpaid';
-  if (pkg.escrow_status === 'escrowed') {
-    const { error: settleErr } = await admin.rpc('app_confirm_package_delivery', {
-      p_package_id: packageId,
-      p_driver_id: resolvedDriverId,
-    });
-    if (settleErr) {return json({ error: 'Internal server error' }, 500);}
-    payoutStatus = 'released';
-  }
-
-  if (payoutStatus === 'released') {
-    // The database RPC already committed delivery state, escrow release, and
-    // the audit event with the driver credit. Do not perform a second state write.
-    const { data: completed, error: reloadError } = await admin
-      .from('packages')
-      .select('*')
-      .eq('package_id', packageId)
-      .maybeSingle();
-    if (reloadError || !completed) {return json({ error: 'Internal server error' }, 500);}
-    return json({ ok: true, package: mapPackageRow(completed), payout: payoutStatus });
-  }
-
-  const now = new Date().toISOString();
-  const { data, error } = await admin
-    .from('packages')
-    .update({
-      delivery_verified: true,
-      status: 'delivered',
-      delivered_at: now,
-      delivery_verified_at: now,
-    })
-    .eq('package_id', packageId)
-    .select('*')
-    .single();
-  if (error) {return json({ error: 'Internal server error' }, 500);}
-
-  const { error: eventError } = await admin.from('package_events').insert({
-    package_id: packageId,
-    event_type: 'delivery_verified',
-    event_status: 'delivered',
-    notes: JSON.stringify({ payout: payoutStatus, photo: Boolean(photo) }),
+  const { error: settleErr } = await admin.rpc('app_confirm_package_delivery', {
+    p_package_id: packageId,
+    p_driver_id: resolvedDriverId,
   });
-  if (eventError) {return json({ error: 'Internal server error' }, 500);}
+  if (settleErr) {
+    console.error('[package-service] delivery settlement failed:', settleErr.message);
+    return json({ error: 'Delivery settlement failed. Please retry.' }, 500);
+  }
 
-  return json({ ok: true, package: mapPackageRow(data), payout: payoutStatus });
+  const { data: completed, error: reloadError } = await admin
+    .from('packages')
+    .select('*')
+    .eq('package_id', packageId)
+    .maybeSingle();
+  if (reloadError || !completed) {return json({ error: 'Internal server error' }, 500);}
+
+  const payoutStatus = pkg.escrow_status === 'escrowed' ? 'released' : 'unpaid';
+  return json({ ok: true, package: mapPackageRow(completed), payout: payoutStatus });
 }
 
 // eslint-disable-next-line complexity
