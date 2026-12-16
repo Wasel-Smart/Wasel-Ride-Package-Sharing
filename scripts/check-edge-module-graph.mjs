@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, resolve, relative } from 'node:path';
 
 const FUNCTIONS_ROOT = 'supabase/functions';
+const SHARED_ROOT = resolve(FUNCTIONS_ROOT, '_shared');
 
 // `supabase functions deploy` uploads one directory at a time, so every
 // function is its own bundle and each one has to be checked independently.
@@ -58,7 +59,10 @@ for (const root of roots) {
       // module graph fails at boot and every route answers 503 BOOT_ERROR. This
       // used to `continue` silently, which is how a broken bundle shipped green.
       const rel = relative(root, target).split(/[\\/]/).join('/');
-      if (rel.startsWith('..')) {
+      // Supabase explicitly supports the conventional supabase/functions/_shared
+      // directory as a shared import root. Such imports are intentionally outside
+      // an individual function folder and must not be treated as dangling bundles.
+      if (rel.startsWith('..') && !isInside(target, SHARED_ROOT)) {
         console.log(`ESCAPES   ${f.replace(/\\/g, '/')} imports '${spec}' which resolves outside ${root.replace(/\\/g, '/')}`);
         problems++;
         continue;
