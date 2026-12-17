@@ -164,11 +164,12 @@ describe('MobileAuthService', () => {
     });
 
     it('normalizes the email and forwards metadata plus the redirect URL', async () => {
-      mockSupabaseAuth.signUp.mockResolvedValue({ error: null });
+      mockSupabaseAuth.signUp.mockResolvedValue({ data: { session: null, user: { identities: [{ identity_id: 'identity-1' }] } }, error: null });
 
       const result = await mobileAuth.signUpWithEmail('  A@B.com ', 'pw', { referralCode: 'X1' });
 
       expect(result.error).toBeUndefined();
+      expect(result.requiresEmailConfirmation).toBe(true);
       expect(mockSupabaseAuth.signUp).toHaveBeenCalledWith({
         email: 'a@b.com',
         password: 'pw',
@@ -241,6 +242,23 @@ describe('MobileAuthService', () => {
       const result = await mobileAuth.verifyOtp('0791234567', '000000');
 
       expect(result.error).toEqual({ message: 'Token has expired' });
+    });
+  });
+
+  describe('password recovery callback', () => {
+    it('opens the password recovery state after exchanging a recovery code', async () => {
+      mockSupabaseAuth.exchangeCodeForSession.mockResolvedValue({
+        data: { session: fakeSession() },
+        error: null,
+      });
+
+      const handled = await mobileAuth.completeAuthFromUrl(
+        'wasel://auth/callback?code=recovery-code&type=recovery',
+      );
+
+      expect(handled).toBe(true);
+      expect(mobileAuth.getState().passwordRecovery).toBe(true);
+      expect(mockSupabaseAuth.exchangeCodeForSession).toHaveBeenCalledWith('recovery-code');
     });
   });
 
