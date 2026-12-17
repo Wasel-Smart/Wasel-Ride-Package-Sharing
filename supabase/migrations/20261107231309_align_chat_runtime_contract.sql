@@ -6,6 +6,21 @@ ALTER TABLE public.messages
   ADD COLUMN IF NOT EXISTS type text NOT NULL DEFAULT 'text',
   ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb;
 
+-- conversation_members normalises the many-to-many participant relationship
+-- (replaces the old user1_id/user2_id columns on conversations).
+CREATE TABLE IF NOT EXISTS public.conversation_members (
+  id              uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+  conversation_id uuid        NOT NULL REFERENCES public.conversations(id) ON DELETE CASCADE,
+  user_id         uuid        NOT NULL REFERENCES public.profiles(id)      ON DELETE CASCADE,
+  joined_at       timestamptz NOT NULL DEFAULT now(),
+  last_read_at    timestamptz,
+  CONSTRAINT conversation_members_unique UNIQUE (conversation_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_conversation_members_user
+  ON public.conversation_members (user_id);
+ALTER TABLE public.conversation_members ENABLE ROW LEVEL SECURITY;
+CREATE POLICY conversation_members_own ON public.conversation_members
+  FOR ALL TO authenticated USING (user_id = (SELECT auth.uid()));
 ALTER TABLE public.conversation_members
   ADD COLUMN IF NOT EXISTS last_read_at timestamptz;
 
