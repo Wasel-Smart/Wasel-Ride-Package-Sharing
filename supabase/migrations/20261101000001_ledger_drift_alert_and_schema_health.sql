@@ -130,7 +130,7 @@ BEGIN
     PERFORM cron.schedule(
       'reconcile-wallet-balances',
       '30 3 * * *',   -- 03:30 UTC daily, after the wallet trigger window
-      $$SELECT public.reconcile_wallet_balances(false)$$
+      $job$SELECT public.reconcile_wallet_balances(false)$job$
     );
   END IF;
 END $$;
@@ -233,7 +233,7 @@ BEGIN
     PERFORM cron.schedule(
       'enforce-retention-policies',
       '0 2 * * *',
-      $$SELECT public.enforce_retention_policies()$$
+      $job$SELECT public.enforce_retention_policies()$job$
     );
   END IF;
 END $$;

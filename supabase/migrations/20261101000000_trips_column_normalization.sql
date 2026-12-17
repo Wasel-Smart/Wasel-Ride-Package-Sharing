@@ -266,7 +266,6 @@ GRANT SELECT ON public.universities         TO authenticated;
 
 -- User-owned tables: full DML scoped by RLS.
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.favorites          TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.emergency_contacts TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.fcm_tokens         TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.push_tokens        TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.devices            TO authenticated;
@@ -329,110 +328,5 @@ BEGIN
   RAISE NOTICE '   - Added BRIN indexes on high-volume append-only tables';
 END $$;
 
-    );
-  END IF;
-END $$;
-
--- ── 5. Replace broad authenticated grant with explicit per-table grants ───────
--- The GRANT ... ON ALL TABLES IN SCHEMA public TO authenticated issued in the
--- baseline gives authenticated users full DML on every table, including tables
--- that should be service-role-only (audit_logs, backup_logs, config_audit_log,
--- etc.). Revoke the broad grant and replace with explicit column-safe grants.
-
--- Revoke the catch-all first.
-REVOKE ALL ON ALL TABLES IN SCHEMA public FROM authenticated;
-
--- Core user-facing tables: authenticated users need SELECT + limited DML.
-GRANT SELECT, INSERT, UPDATE ON public.profiles         TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.trips            TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.bookings         TO authenticated;
-GRANT SELECT, INSERT         ON public.reviews          TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.messages         TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.notifications    TO authenticated;
-GRANT SELECT                 ON public.trip_search_cache TO authenticated;
-GRANT SELECT                 ON public.trip_search_cache TO anon;
-
--- Wallet: column-level grant already applied by 20261028000000; keep it.
--- (No table-level grant here — the column grant from that migration stands.)
-
--- Financial tables: read-only for authenticated; writes go through service_role.
-GRANT SELECT ON public.wallet_transactions  TO authenticated;
-GRANT SELECT ON public.transactions         TO authenticated;
-GRANT SELECT ON public.subscriptions        TO authenticated;
-GRANT SELECT ON public.payments             TO authenticated;
-
--- Reference / lookup tables: read-only.
-GRANT SELECT ON public.countries            TO authenticated;
-GRANT SELECT ON public.currencies           TO authenticated;
-GRANT SELECT ON public.exchange_rates       TO authenticated;
-GRANT SELECT ON public.service_zones        TO authenticated;
-GRANT SELECT ON public.country_services     TO authenticated;
-GRANT SELECT ON public.country_feature_flags TO authenticated;
-GRANT SELECT ON public.universities         TO authenticated;
-
--- User-owned tables: full DML scoped by RLS.
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.favorites          TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.emergency_contacts TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.fcm_tokens         TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.push_tokens        TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.devices            TO authenticated;
-GRANT SELECT, INSERT                 ON public.ratings            TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_regional_preferences TO authenticated;
-
--- Reporting / moderation: insert-only for authenticated; reads via service_role.
-GRANT INSERT ON public.reported_content   TO authenticated;
-GRANT INSERT ON public.safety_incidents   TO authenticated;
-GRANT SELECT ON public.reported_content   TO authenticated;
-GRANT SELECT ON public.safety_incidents   TO authenticated;
-
--- Analytics: insert-only (no read-back needed from client).
-GRANT INSERT ON public.analytics_events   TO authenticated;
-
--- Audit / ops tables: service_role only — no authenticated grant.
--- (audit_logs, backup_logs, config_audit_log, api_logs, error_logs)
-
--- Sequences: authenticated needs USAGE for INSERT on tables with serial PKs.
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
-
--- Service role retains full access (bypasses RLS anyway).
-GRANT ALL ON ALL TABLES    IN SCHEMA public TO service_role;
-GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
-
--- ── 6. Partition-ready range indexes on high-volume append-only tables ────────
--- These tables will be candidates for time-based range partitioning at the
--- 10k→100k MAU scaling tier. The BRIN indexes are cheap to maintain and
--- dramatically speed up retention deletes and time-range scans on large tables.
-
-CREATE INDEX IF NOT EXISTS idx_notifications_created_brin
-  ON public.notifications USING brin (created_at)
-  WITH (pages_per_range = 128);
-
-CREATE INDEX IF NOT EXISTS idx_analytics_events_created_brin
-  ON public.analytics_events USING brin (created_at)
-  WITH (pages_per_range = 128);
-
-CREATE INDEX IF NOT EXISTS idx_api_logs_created_brin
-  ON public.api_logs USING brin (created_at)
-  WITH (pages_per_range = 128);
-
-CREATE INDEX IF NOT EXISTS idx_error_logs_created_brin
-  ON public.error_logs USING brin (created_at)
-  WITH (pages_per_range = 128);
-
--- Composite covering index for the most common notification query pattern:
--- "unread notifications for user X, newest first"
-CREATE INDEX IF NOT EXISTS idx_notifications_user_unread_covering
-  ON public.notifications (user_id, created_at DESC)
-  INCLUDE (type, title, read)
-  WHERE read = FALSE;
-
-DO $$
-BEGIN
-  RAISE NOTICE '✅ 20261101000000: trips column normalization complete';
-  RAISE NOTICE '   - Dropped redundant origin_lat/lng, destination_lat/lng, origin, destination columns';
-  RAISE NOTICE '   - Wired trip_search_cache pg_cron refresh (every 5 min)';
-  RAISE NOTICE '   - Replaced broad authenticated grant with explicit per-table grants';
-  RAISE NOTICE '   - Added BRIN indexes on high-volume append-only tables';
-END $$;
 
 COMMIT;

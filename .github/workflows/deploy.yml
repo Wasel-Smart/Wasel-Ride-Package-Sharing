@@ -183,6 +183,8 @@ jobs:
             TWILIO_VERIFY_SERVICE_SID
             TWILIO_WEBHOOK_PUBLIC_URL
             PHONE_OTP_DEV_MODE
+            VITE_SENTRY_DSN
+            VITE_APP_INSIGHTS_CONNECTION_STRING
           )
           missing=()
           for name in "${required[@]}"; do
@@ -197,6 +199,20 @@ jobs:
             printf '::error::Refusing backend deployment; missing required Vercel %s environment variable names: %s\\n' "$vercel_target" "${missing[*]}"
             exit 1
           fi
+      - name: Verify production observability values from Vercel
+        if: steps.creds.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          observability_env="$RUNNER_TEMP/wasel-observability.env"
+          trap 'rm -f "$observability_env"' EXIT
+          if [ "$DEPLOY_ENV" = "staging" ]; then
+            vercel_target="preview"
+          else
+            vercel_target="production"
+          fi
+          vercel env pull "$observability_env" --environment "$vercel_target" --scope "$VERCEL_ORG_ID" --yes
+          node --env-file="$observability_env" scripts/check-observability-config.mjs
       - name: Enforce safe Twilio callback and production OTP mode
         if: steps.creds.outputs.ready == 'true'
         run: |
