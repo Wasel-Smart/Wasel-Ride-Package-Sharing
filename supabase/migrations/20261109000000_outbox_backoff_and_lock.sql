@@ -18,6 +18,40 @@
 -- Rollback: supabase/migrations/rollback/20261109000000_outbox_backoff_and_lock_rollback.sql
 -- ============================================================================
 
+-- event_outbox: transactional outbox for async event fan-out.
+-- Accessed only by outbox-worker via service role.
+CREATE TABLE IF NOT EXISTS public.event_outbox (
+  id           uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+  topic        text        NOT NULL,
+  payload      jsonb,
+  producer     text,
+  trace_id     text,
+  status       text        NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','processing','completed','failed')),
+  error        text,
+  attempts     integer     NOT NULL DEFAULT 0,
+  processed_at timestamptz,
+  created_at   timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_event_outbox_status_created
+  ON public.event_outbox (status, created_at ASC)
+  WHERE status = 'pending';
+ALTER TABLE public.event_outbox ENABLE ROW LEVEL SECURITY;
+-- Service role only; deny-all for anon/authenticated enforced by later migration.
+
+-- dead_letter_messages: failed events that exhausted retry budget.
+CREATE TABLE IF NOT EXISTS public.dead_letter_messages (
+  id             uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+  original_topic text,
+  original_id    text,
+  payload        jsonb,
+  error          text,
+  error_stack    text,
+  retry_count    integer,
+  trace_id       text,
+  worker         text,
+  created_at     timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.dead_letter_messages ENABLE ROW LEVEL SECURITY;
 -- ── 1. Add backoff columns to event_outbox ────────────────────────────────────
 
 ALTER TABLE public.event_outbox
