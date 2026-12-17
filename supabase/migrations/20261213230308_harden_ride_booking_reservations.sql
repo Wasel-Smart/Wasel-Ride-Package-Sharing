@@ -1,5 +1,10 @@
 -- Secure and serialize ride booking for the canonical Edge API and booking-service.
 -- Apply after 20261213230306_add_pending_driver_booking_status.sql.
+-- Preserve the optional pickup/drop-off details already accepted by both APIs.
+ALTER TABLE public.bookings
+  ADD COLUMN IF NOT EXISTS pickup_location text,
+  ADD COLUMN IF NOT EXISTS dropoff_location text;
+
 CREATE OR REPLACE FUNCTION public.app_create_ride_booking(
   p_trip_id         uuid,
   p_passenger_id    uuid,
@@ -112,10 +117,12 @@ BEGIN
 
   INSERT INTO public.bookings (
     trip_id, passenger_id, seat_number, seats_booked,
+    pickup_location, dropoff_location,
     booking_status, amount, platform_fee, driver_earning,
     payment_status, created_at, updated_at
   ) VALUES (
     p_trip_id, p_passenger_id, v_seat_number, p_seats_requested,
+    NULLIF(BTRIM(p_pickup), ''), NULLIF(BTRIM(p_dropoff), ''),
     p_booking_status::public.booking_status_v2, v_amount, v_platform_fee,
     v_driver_earning, 'unpaid', v_now, v_now
   ) RETURNING booking_id INTO v_booking_id;

@@ -32,7 +32,7 @@ import {
   getConnectedRides,
   getConnectedStats,
 } from '../../../services/journeyLogistics';
-import { getBookingsForDriver, type RideBookingRecord } from '../../../services/rideLifecycle';
+import { getBookingsForDriver, getRideBookings, hydrateRideBookings, type RideBookingRecord } from '../../../services/rideLifecycle';
 import { notificationsAPI } from '../../../services/notifications.js';
 import { subscribeToRideBookingRealtime } from '../../../services/rideRealtime';
 import { getDriverReadinessSummary } from '../../../services/driverOnboarding';
@@ -206,6 +206,15 @@ export function useOfferRideController() {
       rides: getConnectedRides(),
       onBookingsChange: setRideBookings,
     });
+  }, [user?.id]);
+
+  // Hydrate driver's incoming booking requests from the backend on mount so the
+  // driver sees pending passenger requests that arrived in a previous session.
+  useEffect(() => {
+    if (!user?.id) {return;}
+    void hydrateRideBookings(user.id, getConnectedRides()).then(() => {
+      setRideBookings(getRideBookings());
+    }).catch(() => {/* non-fatal — local cache is the fallback */});
   }, [user?.id]);
 
   // Draft persistence — write on every form change, restore on mount.

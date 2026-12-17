@@ -30,7 +30,7 @@ import { offlineService } from '../services/offline';
 import { colors, radii, spacing } from '../theme';
 import { validatePackageRequest } from '../utils/mobileValidation';
 
-type PackageTab = 'send' | 'track' | 'carrier';
+type PackageTab = 'send' | 'track' | 'carrier' | 'routes';
 
 interface PackageItem {
   id: string;
@@ -42,6 +42,18 @@ interface PackageItem {
   fee_amount: number;
   weight_kg: number;
   escrow_status?: string;
+}
+
+interface PackageRoute {
+  route_id: string;
+  origin_city: string;
+  destination_city: string;
+  departure_time: string;
+  available_weight_kg: number;
+  available_slots: number;
+  accepted_sizes: string[];
+  conditions?: string | null;
+  price_per_kg_jod?: number | null;
 }
 
 const PackagesScreen = React.memo(function PackagesScreen() {
@@ -67,6 +79,11 @@ const PackagesScreen = React.memo(function PackagesScreen() {
   const [carrierPackages, setCarrierPackages] = useState<PackageItem[]>([]);
   const [loadingLists, setLoadingLists] = useState(false);
   const [otpInputs, setOtpInputs] = useState<Record<string, string>>({});
+  const [routeFrom, setRouteFrom] = useState('عمّان');
+  const [routeTo, setRouteTo] = useState('إربد');
+  const [routes, setRoutes] = useState<PackageRoute[]>([]);
+  const [loadingRoutes, setLoadingRoutes] = useState(false);
+  const [routeError, setRouteError] = useState<string | null>(null);
 
   const validation = useMemo(
     () => validatePackageRequest(pickup, dropoff, weight),
@@ -96,6 +113,27 @@ const PackagesScreen = React.memo(function PackagesScreen() {
   useEffect(() => {
     void refreshLists();
   }, [refreshLists]);
+
+  const refreshRoutes = useCallback(async () => {
+    if (!isOnline || !routeFrom.trim() || !routeTo.trim()) return;
+    setLoadingRoutes(true);
+    setRouteError(null);
+    try {
+      const query = `package-routes?from=${encodeURIComponent(routeFrom.trim())}&to=${encodeURIComponent(routeTo.trim())}&limit=20`;
+      const response = await apiClient.get<PackageRoute[] | { routes?: PackageRoute[] }>(query);
+      if (response.error) throw new Error(response.error);
+      const data = response.data;
+      setRoutes(Array.isArray(data) ? data : data?.routes ?? []);
+    } catch (err) {
+      setRouteError(err instanceof Error ? err.message : 'تعذّر تحميل المسارات');
+    } finally {
+      setLoadingRoutes(false);
+    }
+  }, [isOnline, routeFrom, routeTo]);
+
+  useEffect(() => {
+    if (tab === 'routes') void refreshRoutes();
+  }, [refreshRoutes, tab]);
 
   useEffect(() => {
     const w = Number(weight);
@@ -226,6 +264,7 @@ const PackagesScreen = React.memo(function PackagesScreen() {
             ['send', 'إرسال طرد'],
             ['track', `طرودي (${myPackages.length})`],
             ['carrier', `توصيل (${carrierPackages.length})`],
+            ['routes', 'مسارات'],
           ] as const).map(([key, label]) => {
             const active = tab === key;
             return (
@@ -344,6 +383,36 @@ const PackagesScreen = React.memo(function PackagesScreen() {
             )}
           </PremiumPanel>
         )}
+
+        {tab === 'routes' && (
+          <PremiumPanel>
+            <SectionHeader
+              eyebrow="سوق المسارات"
+              title="مسارات مفتوحة بين المدن"
+              body="ابحث عن سائق يقبل طرودك على مسارك أو انشر مسارك كسائق."
+            />
+            <View style={styles.rowFields}>
+              <TextInput style={[styles.input, styles.half]} value={routeFrom} onChangeText={setRouteFrom} placeholder="من" placeholderTextColor={colors.muted} />
+              <TextInput style={[styles.input, styles.half]} value={routeTo} onChangeText={setRouteTo} placeholder="إلى" placeholderTextColor={colors.muted} />
+            </View>
+            <PrimaryButton label={loadingRoutes ? 'جارٍ البحث…' : 'ابحث عن مسار'} tone={colors.blue} loading={loadingRoutes} onPress={() => void refreshRoutes()} />
+            {routeError ? <StateNotice icon="alert-circle" title="تعذّر تحميل المسارات" body={routeError} tone={colors.amber} /> : null}
+            {!loadingRoutes && !routeError && routes.length === 0 ? (
+              <InfoCard icon="map" title="لا توجد مسارات متاحة" body="جرّب ممرّاً آخر أو عد لاحقاً." tone={colors.muted} />
+            ) : null}
+            {routes.map(route => (
+              <Pressable key={route.route_id} style={styles.routeCard} onPress={() => { setPickup(route.origin_city); setDropoff(route.destination_city); setTab('send'); }}>
+                <View style={styles.sectionHeaderRow}>
+                  <Text style={styles.pkgTitle}>{route.origin_city} ← {route.destination_city}</Text>
+                  <StatusBadge label={`${route.available_slots} خانات`} tone={colors.teal} />
+                </View>
+                <Text style={styles.pkgMeta}>{new Date(route.departure_time).toLocaleString('ar-JO')} • {route.available_weight_kg} كغ</Text>
+                <Text style={styles.pkgMeta}>{route.accepted_sizes.join(' • ')}{route.price_per_kg_jod !== null && route.price_per_kg_jod !== undefined ? ` • ${route.price_per_kg_jod.toFixed(2)} JOD/كغ` : ''}</Text>
+                {route.conditions ? <Text style={styles.routeConditions}>{route.conditions}</Text> : null}
+              </Pressable>
+            ))}
+          </PremiumPanel>
+        )}
       </ScrollView>
     </ScreenShell>
   );
@@ -385,6 +454,8 @@ const styles = StyleSheet.create({
   pkgTitle: { fontSize: 14, fontWeight: '700', color: colors.ink },
   pkgMeta: { fontSize: 12, color: colors.textMuted },
   otpRow: { flexDirection: 'row', gap: spacing.xs, alignItems: 'center', marginTop: 4 },
+  routeCard: { paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.line, gap: 5 },
+  routeConditions: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
 });
 
 export default PackagesScreen;
