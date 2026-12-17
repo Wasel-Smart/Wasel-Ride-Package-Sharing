@@ -4,9 +4,6 @@ import {
     authenticateRequest,
     getAdminClient,
     getFunctionBaseUrl,
-    executeSqlStatements,
-    COMMUNICATIONS_OPERATIONS_SQL,
-    COMMUNICATIONS_RUNTIME_SQL,
     deliveryEnv,
     getTwilioAuthPair,
     hasTwilioVerifyRuntime,
@@ -35,10 +32,31 @@ export async function handleGetCommunicationPreferences ( request: Request ) {
     .maybeSingle();
 
   if ( error ) {
+    console.error( '[communications] preference lookup failed', { code: error.code ?? 'unknown' } );
     return json( { error: 'Internal server error' }, 500 );
   }
 
   return json( { preferences: data ?? null } );
+}
+
+
+export async function handleGetCommunicationDeliveries ( request: Request ) {
+  const auth = await authenticateRequest( request );
+  if ( 'error' in auth ) {return auth.error;}
+
+  const { data, error } = await auth.admin
+    .from( 'communication_deliveries' )
+    .select( '*' )
+    .eq( 'user_id', auth.canonicalUser.id )
+    .order( 'created_at', { ascending: false } )
+    .limit( 100 );
+
+  if ( error ) {
+    console.error( '[communications] delivery history lookup failed', { code: error.code } );
+    return json( { error: 'Internal server error' }, 500 );
+  }
+
+  return json( { deliveries: data ?? [] } );
 }
 
 export async function handlePatchCommunicationPreferences ( request: Request ) {
@@ -70,6 +88,7 @@ export async function handlePatchCommunicationPreferences ( request: Request ) {
     .single();
 
   if ( error ) {
+    console.error( '[communications] preference update failed', { code: error.code ?? 'unknown' } );
     return json( { error: 'Internal server error' }, 500 );
   }
 
@@ -349,24 +368,4 @@ export async function handleProviderDiagnostics ( request: Request ) {
   }
 
   return json( diagnostics );
-}
-
-export async function handleApplyCommunicationMigrations ( request: Request ) {
-  const accessError = ensureRuntimeAdminAccess( request );
-  if ( accessError ) {return accessError;}
-
-  // See handleApplyModerationMigrations: DDL from a live function is opt-in only.
-  if ( Deno.env.get( 'ALLOW_RUNTIME_MIGRATIONS' ) !== 'true' ) {
-    return json( { error: 'Runtime migrations are disabled. Apply migrations with `supabase db push`.' }, 410 );
-  }
-
-  await executeSqlStatements( COMMUNICATIONS_RUNTIME_SQL );
-  await executeSqlStatements( COMMUNICATIONS_OPERATIONS_SQL );
-
-  return json( {
-    applied: [
-      '20260401223000_communications_runtime_contract.sql',
-      '20260401233000_communication_delivery_operations.sql',
-    ],
-  } );
 }

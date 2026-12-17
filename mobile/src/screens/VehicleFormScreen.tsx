@@ -1,12 +1,13 @@
 // VehicleFormScreen – allows driver to add or edit car information
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, StyleSheet, Alert, ScrollView } from 'react-native';
+import { View, Text, TextInput, StyleSheet, Alert, ScrollView, TouchableOpacity } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { apiClient } from '../lib/api';
 import { colors, spacing } from '../theme';
 import { useAuth } from '../providers/AuthProvider';
 import type { RootStackParamList } from '../navigation/types';
+import { useLanguage } from '../contexts/LanguageContext';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList, 'VehicleForm'>;
 
@@ -14,6 +15,7 @@ export default function VehicleFormScreen() {
   const navigation = useNavigation<NavProp>();
   const route = useRoute();
   const { user } = useAuth();
+  const { t } = useLanguage();
   const { vehicleId } = (route.params ?? {}) as RootStackParamList['VehicleForm'];
 
   const isEdit = Boolean(vehicleId);
@@ -98,7 +100,15 @@ export default function VehicleFormScreen() {
         <Text style={styles.label}>حالة التسجيل</Text>
         <Text style={styles.statusValue}>{registrationStatus}</Text>
       </View>
-      <Text style={styles.saveButton} onPress={submit}>حفظ</Text>
+      <TouchableOpacity
+        accessibilityLabel="حفظ بيانات المركبة"
+        accessibilityRole="button"
+        onPress={() => { void submit(); }}
+        style={styles.saveButton}
+        testID="vehicle-form-save-button"
+      >
+        <Text style={styles.saveButtonText}>حفظ</Text>
+      </TouchableOpacity>
     </ScrollView>
   );
 }
@@ -111,5 +121,6 @@ const styles = StyleSheet.create({
   label: { fontSize: 15, color: colors.muted, marginBottom: 4 },
   statusValue: { fontSize: 15, color: colors.text, paddingVertical: spacing.sm },
   input: { borderWidth: 1, borderColor: colors.line, borderRadius: 6, padding: spacing.sm, fontSize: 15, color: colors.text },
-  saveButton: { backgroundColor: colors.teal, color: '#FFFFFF', textAlign: 'center', padding: spacing.md, borderRadius: 6, marginTop: spacing.lg },
+  saveButton: { backgroundColor: colors.teal, borderRadius: 6, marginTop: spacing.lg, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md },
+  saveButtonText: { color: '#FFFFFF', textAlign: 'center', padding: spacing.md, fontSize: 15, fontWeight: '700' },
 });

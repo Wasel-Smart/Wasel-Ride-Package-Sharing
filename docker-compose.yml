@@ -22,8 +22,6 @@ services:
       - ENABLE_RUNTIME_ADMIN_ENDPOINTS=${ENABLE_RUNTIME_ADMIN_ENDPOINTS:-false}
       - ALLOW_LOCAL_ORIGINS=${ALLOW_LOCAL_ORIGINS:-false}
       - WASEL_ENV=${WASEL_ENV:-production}
-    volumes:
-      - ./dist:/usr/share/nginx/html:ro
     depends_on:
       wasel-redis:
         condition: service_healthy
@@ -38,8 +36,6 @@ services:
     container_name: wasel-redis
     restart: unless-stopped
     command: redis-server --appendonly yes
-    ports:
-      - '6379:6379'
     volumes:
       - redis-data:/data
     healthcheck:

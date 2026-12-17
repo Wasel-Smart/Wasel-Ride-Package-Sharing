@@ -5,8 +5,9 @@ import { authService, type AuthMetadata } from '../services/auth';
 interface AuthContextType {
   user: User | null;
   loading: boolean;
+  passwordRecovery: boolean;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string, fullName?: string, phone?: string) => Promise<void>;
+  signUp: (email: string, password: string, fullName?: string, phone?: string) => Promise<{ requiresEmailConfirmation: boolean }>;
   updateUser: (updates: { email?: string; password?: string; name?: string; data?: AuthMetadata }) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signInWithFacebook: () => Promise<void>;
@@ -24,11 +25,13 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
 
   useEffect(() => {
     const unsubscribe = authService.subscribe(state => {
       setUser(state.user);
       setLoading(state.loading);
+      setPasswordRecovery(state.passwordRecovery);
     });
 
     return unsubscribe;
@@ -41,11 +44,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const signUp = useCallback(async (email: string, password: string, fullName?: string, phone?: string) => {
-    const { error } = await authService.signUpWithEmail(email, password, {
+    const result = await authService.signUpWithEmail(email, password, {
       full_name: fullName,
-      phone_number: phone,
+      ...(phone ? { phone_number: phone } : {}),
     });
-    if (error) throw error;
+    if (result.error) throw result.error;
+    return { requiresEmailConfirmation: Boolean(result.requiresEmailConfirmation) };
   }, []);
 
   const updateUser = useCallback(async (updates: { email?: string; password?: string; name?: string; data?: AuthMetadata }) => {
@@ -117,8 +121,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, signIn, signUp, updateUser, signInWithGoogle, signInWithFacebook, signInWithPhone, verifyOtp, resetPassword, changePassword, updateEmail, signOutAllDevices, signOut }),
-    [loading, signIn, signUp, updateUser, signInWithGoogle, signInWithFacebook, signInWithPhone, verifyOtp, resetPassword, changePassword, updateEmail, signOutAllDevices, signOut, user],
+    () => ({ user, loading, passwordRecovery, signIn, signUp, updateUser, signInWithGoogle, signInWithFacebook, signInWithPhone, verifyOtp, resetPassword, changePassword, updateEmail, signOutAllDevices, signOut }),
+    [loading, passwordRecovery, signIn, signUp, updateUser, signInWithGoogle, signInWithFacebook, signInWithPhone, verifyOtp, resetPassword, changePassword, updateEmail, signOutAllDevices, signOut, user],
   );
 
   return (

@@ -1,4 +1,5 @@
-import React, { useCallback, useMemo, useState } from 'react';
+﻿import React, { useCallback, useMemo, useState } from 'react';
+import { useLanguage } from '../contexts/LanguageContext';
 import { Alert, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -24,6 +25,7 @@ type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
 const RideRequestScreen = React.memo(function RideRequestScreen() {
   const { isOnline, queueSize } = useOffline();
+  const { t } = useLanguage();
   const navigation = useNavigation<NavProp>();
   const [pickup, setPickup] = useState('');
   const [destination, setDestination] = useState('');
@@ -48,10 +50,13 @@ const RideRequestScreen = React.memo(function RideRequestScreen() {
     setMessage(null);
 
     // Offline: queue the request; it is matched when the connection returns.
+    // Coordinates are address-only here — the server geocodes them on dispatch.
+    // We deliberately omit lat/lng rather than sending 0,0 which would cause
+    // wrong matching. The server treats missing coordinates as "geocode needed".
     if (!isOnline) {
       const result = await rideLifecycle.requestRide({
-        origin: { latitude: 0, longitude: 0, address: pickup.trim() },
-        destination: { latitude: 0, longitude: 0, address: destination.trim() },
+        origin: { address: pickup.trim() },
+        destination: { address: destination.trim() },
         seats: Number(seats),
       });
       setMessage({

@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
 import { z } from 'https://esm.sh/zod@3.23.8';
+import { log } from './_shared/logger.ts';
 import { calculatePackageCommission, calculatePackageDeliveryFee } from './_shared/package-pricing.ts';
 import { checkDbRateLimit } from './_shared/rate-limiter.ts';
 
@@ -163,7 +164,7 @@ async function claimTripSlotAndAssign(
 ): Promise<{ assigned: boolean; tripId?: string; reason?: string }> {
   const { data: pkg, error: packageLookupError } = await admin
     .from('packages')
-    .select('origin_city, destination_city, status, trip_id')
+    .select('origin_name, destination_name, status, trip_id')
     .eq('package_id', packageId)
     .maybeSingle();
   if (packageLookupError) {throw new Error(packageLookupError.message);}
@@ -171,8 +172,8 @@ async function claimTripSlotAndAssign(
     return { assigned: false, reason: 'package_not_assignable' };
   }
   const normalizeCity = (value: unknown) => String(value ?? '').trim().toLocaleLowerCase();
-  if (normalizeCity(pkg.origin_city) !== normalizeCity(trip.origin_city) ||
-      normalizeCity(pkg.destination_city) !== normalizeCity(trip.destination_city)) {
+  if (normalizeCity(pkg.origin_name) !== normalizeCity(trip.origin_city) ||
+      normalizeCity(pkg.destination_name) !== normalizeCity(trip.destination_city)) {
     return { assigned: false, reason: 'route_mismatch' };
   }
 
@@ -202,8 +203,8 @@ async function claimTripSlotAndAssign(
     .eq('package_id', packageId)
     .eq('status', 'posted')
     .is('trip_id', null)
-    .eq('origin_city', pkg.origin_city)
-    .eq('destination_city', pkg.destination_city)
+    .eq('origin_name', pkg.origin_name)
+    .eq('destination_name', pkg.destination_name)
     .select('package_id')
     .maybeSingle();
   if (assignError || !assigned) {
@@ -862,9 +863,11 @@ Deno.serve(async (request: Request) => {
   headers.set('X-Api-Version', 'v1');
   if (request.method === 'OPTIONS') {return new Response(null, { status: 204, headers });}
 
+  const startedAt = Date.now();
   try {
     const url = new URL(request.url);
     const path = url.pathname.replace(/^.*package-service/, '') || '/';
+    log.info('package-service.request', { method: request.method, path });
     let response: Response | undefined;
 
     if (path === '/events') {
@@ -880,8 +883,11 @@ Deno.serve(async (request: Request) => {
 
     const finalHeaders = new Headers(response.headers);
     headers.forEach((value, key) => finalHeaders.set(key, value));
-    return new Response(response.body, { status: response.status, headers: finalHeaders });
-  } catch {
+    const finalResponse = new Response(response.body, { status: response.status, headers: finalHeaders });
+    log.info('package-service.response', { status: response.status, durationMs: Date.now() - startedAt });
+    return finalResponse;
+  } catch (err) {
+    log.error('package-service.unhandled', { error: err instanceof Error ? err.message : String(err) });
     const finalHeaders = new Headers({ 'Content-Type': 'application/json' });
     headers.forEach((value, key) => finalHeaders.set(key, value));
     return new Response(JSON.stringify({ error: 'Internal server error', requestId: crypto.randomUUID() }), { status: 500, headers: finalHeaders });

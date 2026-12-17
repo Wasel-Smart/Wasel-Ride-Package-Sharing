@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ScreenShell } from '../components/MobilePrimitives';
+import { useLanguage } from '../contexts/LanguageContext';
 import type { RootStackParamList } from '../navigation/types';
 import { useAuth } from '../providers/AuthProvider';
 import { colors, spacing, typography } from '../theme';
@@ -17,6 +18,7 @@ const initialPreferences: Preferences = { notificationsEnabled: true, locationSh
 export default function SettingsScreen() {
   const navigation = useNavigation<NavProp>();
   const { signOut } = useAuth();
+  const { t } = useLanguage();
   const [preferences, setPreferences] = useState<Preferences>(initialPreferences);
   const [isReady, setIsReady] = useState(false);
 
@@ -37,35 +39,35 @@ export default function SettingsScreen() {
     const next = { ...preferences, [key]: value };
     setPreferences(next);
     void AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(next)).catch(() => {
-      Alert.alert('تعذر حفظ الإعداد', 'تم تطبيق التغيير لهذه الجلسة فقط. حاول مرة أخرى لاحقاً.');
+      Alert.alert(t('settings.saveFailed'), t('settings.saveFailedBody'));
     });
   };
 
   const handleSignOut = () => {
-    Alert.alert('تسجيل الخروج', 'هل أنت متأكد أنك تريد تسجيل الخروج؟', [
-      { text: 'إلغاء', style: 'cancel' },
-      { text: 'تسجيل الخروج', style: 'destructive', onPress: () => void signOut() },
+    Alert.alert(t('settings.signOutTitle'), t('settings.signOutConfirm'), [
+      { text: t('settings.cancel'), style: 'cancel' },
+      { text: t('settings.signOut'), style: 'destructive', onPress: () => void signOut() },
     ]);
   };
 
   return (
     <ScreenShell testID="settings-screen">
       <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <Text style={styles.pageTitle}>الإعدادات</Text>
-        <Section title="الحساب">
-          <SettingsLink label="تعديل الملف الشخصي" testID="settings-profile" onPress={() => navigation.navigate('ProfileEdit')} />
-          <SettingsLink label="وسائل الدفع" testID="settings-payment-methods" onPress={() => navigation.navigate('PaymentMethods')} />
-          <SettingsLink label="إعدادات الأمان" testID="settings-security" onPress={() => navigation.navigate('SecuritySettings')} />
+        <Text style={styles.pageTitle}>{t('settings.title')}</Text>
+        <Section title={t('settings.account')}>
+          <SettingsLink label={t('settings.editProfile')} testID="settings-profile" onPress={() => navigation.navigate('ProfileEdit')} />
+          <SettingsLink label={t('settings.paymentMethods')} testID="settings-payment-methods" onPress={() => navigation.navigate('PaymentMethods')} />
+          <SettingsLink label={t('settings.securitySettings')} testID="settings-security" onPress={() => navigation.navigate('SecuritySettings')} />
         </Section>
-        <Section title="التفضيلات">
-          <SettingSwitch label="الإشعارات الفورية" value={preferences.notificationsEnabled} disabled={!isReady} onChange={value => updatePreference('notificationsEnabled', value)} testID="settings-notifications" />
-          <SettingSwitch label="مشاركة الموقع أثناء الرحلة" value={preferences.locationSharing} disabled={!isReady} onChange={value => updatePreference('locationSharing', value)} testID="settings-location-sharing" />
+        <Section title={t('settings.preferences')}>
+          <SettingSwitch label={t('settings.notifications')} value={preferences.notificationsEnabled} disabled={!isReady} onChange={value => updatePreference('notificationsEnabled', value)} testID="settings-notifications" />
+          <SettingSwitch label={t('settings.locationSharing')} value={preferences.locationSharing} disabled={!isReady} onChange={value => updatePreference('locationSharing', value)} testID="settings-location-sharing" />
         </Section>
-        <Section title="الدعم والسلامة">
-          <SettingsLink label="مركز الأمان" testID="settings-safety" onPress={() => navigation.navigate('Safety')} />
+        <Section title={t('settings.supportSafety')}>
+          <SettingsLink label={t('settings.safetyCenter')} testID="settings-safety" onPress={() => navigation.navigate('Safety')} />
         </Section>
-        <TouchableOpacity accessibilityLabel="تسجيل الخروج" accessibilityRole="button" onPress={handleSignOut} style={[styles.row, styles.signOut]} testID="settings-sign-out">
-          <Text style={styles.signOutText}>تسجيل الخروج</Text>
+        <TouchableOpacity accessibilityLabel={t('settings.signOut')} accessibilityRole="button" onPress={handleSignOut} style={[styles.row, styles.signOut]} testID="settings-sign-out">
+          <Text style={styles.signOutText}>{t('settings.signOut')}</Text>
         </TouchableOpacity>
       </ScrollView>
     </ScreenShell>

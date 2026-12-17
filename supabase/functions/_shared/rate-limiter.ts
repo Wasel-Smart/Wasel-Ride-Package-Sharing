@@ -137,14 +137,19 @@ export async function checkDbRateLimit(
     const admin = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { data, error } = await admin.rpc('check_rate_limit', {
-      p_user_id: userId,
-      p_operation: operation,
-      p_max_attempts: config.maxAttempts,
-      p_window_minutes: config.windowMinutes,
+    // The DB function is consume_rate_limit(key, limit, window_seconds).
+    // Key is scoped per user+operation so one user cannot exhaust another's budget.
+    const key = `rl:${userId}:${operation}`;
+    const windowSeconds = config.windowMinutes * 60;
+    const { data, error } = await admin.rpc('consume_rate_limit', {
+      p_key: key,
+      p_limit: config.maxAttempts,
+      p_window_seconds: windowSeconds,
     });
     if (error) {return { allowed: false };}
-    return { allowed: Boolean(data) };
+    // consume_rate_limit returns a setof (allowed boolean, remaining int, retry_after_seconds int)
+    const row = Array.isArray(data) ? (data[0] as { allowed?: boolean } | undefined) : (data as { allowed?: boolean } | null);
+    return { allowed: Boolean(row?.allowed) };
   } catch {
     // Fail closed: deny when DB is unreachable.
     return { allowed: false };

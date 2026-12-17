@@ -34,6 +34,7 @@ interface AuthState {
   session: Session | null;
   user: User | null;
   loading: boolean;
+  passwordRecovery: boolean;
 }
 
 export class MobileAuthService {
@@ -42,6 +43,7 @@ export class MobileAuthService {
     session: null,
     user: null,
     loading: true,
+    passwordRecovery: false,
   };
 
   private get supabase() {
@@ -60,11 +62,16 @@ export class MobileAuthService {
     });
 
     if (this.supabase?.auth?.onAuthStateChange) {
-      this.supabase.auth.onAuthStateChange((_event: string, session: Session | null) => {
+      this.supabase.auth.onAuthStateChange((event: string, session: Session | null) => {
         this.updateState({
           session,
           user: session?.user || null,
           loading: false,
+          passwordRecovery: event === 'PASSWORD_RECOVERY'
+            ? true
+            : event === 'SIGNED_OUT' || event === 'SIGNED_IN'
+              ? false
+              : this.currentState.passwordRecovery,
         });
       });
     }
@@ -148,7 +155,7 @@ export class MobileAuthService {
     email: string,
     password: string,
     metadata?: AuthMetadata,
-  ): Promise<{ error?: AuthError }> {
+  ): Promise<{ error?: AuthError; requiresEmailConfirmation?: boolean }> {
     if (!waselMobileConfig.hasSupabase) {
       return { error: new Error('Supabase auth is not configured.') as AuthError };
     }
@@ -160,13 +167,17 @@ export class MobileAuthService {
       options.data = metadata;
     }
 
-    const { error } = await this.supabase.auth.signUp({
+    const { data, error } = await this.supabase.auth.signUp({
       email: normalizeEmail(email),
       password,
       options,
     });
 
-    return error ? { error } : {};
+    if (error) return { error };
+    if (!data.session && !data.user?.identities?.length) {
+      return { error: new Error('Unable to create this account. Sign in or reset your password if you already registered.') as AuthError };
+    }
+    return { requiresEmailConfirmation: !data.session };
   }
 
   async signInWithPhone(phone: string): Promise<{ error?: AuthError }> {
@@ -213,6 +224,7 @@ export class MobileAuthService {
     const params = new URLSearchParams(combined);
 
     const code = params.get('code');
+    const isPasswordRecovery = params.get('type') === 'recovery';
     const errorCode = params.get('error') || params.get('error_code');
     const errorDescription =
       params.get('error_description') || 'An unknown OAuth error occurred.';
@@ -249,6 +261,7 @@ export class MobileAuthService {
       session: data.session,
       user: data.session.user,
       loading: false,
+      passwordRecovery: isPasswordRecovery || this.currentState.passwordRecovery,
     });
 
     return true;
@@ -329,7 +342,9 @@ export class MobileAuthService {
 
   async changePassword(nextPassword: string): Promise<{ error?: AuthError }> {
     const { error } = await this.supabase.auth.updateUser({ password: nextPassword });
-    return error ? { error } : {};
+    if (error) return { error };
+    this.updateState({ passwordRecovery: false });
+    return {};
   }
 
   async updateEmail(newEmail: string): Promise<{ error?: AuthError }> {

@@ -1,4 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
+import { log } from './_shared/logger.ts';
+import { parseOrReject, MobilityBookingSchema, MobilityBooking } from './_shared/validation.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
@@ -63,6 +65,7 @@ async function authenticateRequest(request: Request) {
   return { admin, authUser: authData.user, canonicalUser };
 }
 
+// deno-lint-ignore no-unused-vars
 function toNumber(value: unknown, fallback = 0): number {
   const n = Number(value);
   return Number.isFinite(n) ? n : fallback;
@@ -113,6 +116,7 @@ async function handleMobilityRequest(request: Request, path: string) {
   const admin = getAdminClient();
 
   if (request.method === 'GET' && path === '/mobility-os/public/snapshot') {
+    log.info('mobility.snapshot.public');
     try {
       await ensureMobilitySeed(admin);
       const { data, error } = await admin.from('mobility_corridors').select('*').order('demand_index', { ascending: false }).limit(12);
@@ -137,10 +141,12 @@ async function handleMobilityRequest(request: Request, path: string) {
 
   if (request.method === 'POST' && path === '/mobility-os/booking/create') {
     const body = await request.json().catch(() => ({}));
-    const corridorId = String(body.corridor_id ?? '');
-    const type: 'seat' | 'cargo' = body.type === 'cargo' ? 'cargo' : 'seat';
-    const quantity = Math.max(0, toNumber(body.quantity, 0));
-    if (!corridorId || quantity <= 0) {return json({ error: 'Invalid booking request.' }, 400);}
+    const validated = parseOrReject<MobilityBooking>(MobilityBookingSchema, { ...body, quantity: Number(body.quantity ?? 0) });
+    if (validated instanceof Response) { log.warn('mobility.booking.validation', { userId: auth.canonicalUser.id }); return validated; }
+    const corridorId = validated.corridor_id;
+    const type = validated.type;
+    const quantity = validated.quantity;
+    log.info('mobility.booking.create', { userId: auth.canonicalUser.id, corridorId, type, quantity });
 
     const { data: corridor, error } = await auth.admin.from('mobility_corridors').select('*').eq('id', corridorId).single();
     if (error) {return json({ error: error.message }, 500);}
@@ -150,7 +156,7 @@ async function handleMobilityRequest(request: Request, path: string) {
     const remaining = type === 'seat' ? projection?.seats_available : projection?.cargo_available_kg;
     if (!projection || quantity > remaining) {return json({ error: 'Not enough corridor capacity remains.' }, 409);}
 
-    const timestamp = String(body.timestamp ?? new Date().toISOString());
+    const timestamp = String(validated.timestamp ?? new Date().toISOString());
     const traceId = `trace-${crypto.randomUUID()}`;
     const nextCorridor = advanceCorridorAfterBooking(corridor as MobilityCorridorRow, type, quantity);
     const unitPrice = type === 'seat' ? projection.dynamic_seat_price : projection.dynamic_cargo_price;
@@ -160,7 +166,7 @@ async function handleMobilityRequest(request: Request, path: string) {
       unit_price: unitPrice, total_price: Number((unitPrice * quantity).toFixed(2)),
       booking_timestamp: timestamp, trace_id: traceId,
     }).select('booking_id').single();
-    if (bookingError) {return json({ error: bookingError.message }, 500);}
+    if (bookingError) { log.error('mobility.booking.db', { userId: auth.canonicalUser.id, error: bookingError.message }); return json({ error: bookingError.message }, 500);}
 
     await auth.admin.from('mobility_corridors').update({
       seats_booked: nextCorridor.seats_booked, cargo_booked_kg: nextCorridor.cargo_booked_kg,
@@ -174,6 +180,7 @@ async function handleMobilityRequest(request: Request, path: string) {
       });
     } catch { /* Outbox write should not fail an already accepted booking */ }
 
+    log.info('mobility.booking.ok', { userId: auth.canonicalUser.id, bookingId: booking.booking_id, traceId });
     return json({ booking_id: booking.booking_id, status: 'accepted', trace_id: traceId }, 201);
   }
 

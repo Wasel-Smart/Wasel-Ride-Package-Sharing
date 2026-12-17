@@ -15,6 +15,8 @@ DECLARE
   v_fragmented_trip uuid := 'd3200000-0000-4000-8000-000000000002';
   v_draft_trip uuid := 'd3200000-0000-4000-8000-000000000003';
   v_result jsonb;
+  v_pickup text;
+  v_dropoff text;
   v_failed boolean;
 BEGIN
   INSERT INTO public.users (id, full_name, phone_number, email, phone_verified_at)
@@ -36,11 +38,20 @@ BEGIN
     (v_draft_trip, v_driver_id, 'Amman', 'Salt', now() + interval '4 days', 4, 4, 5, 'draft');
 
   -- A multi-seat request reserves a contiguous range and persists its size.
-  v_result := public.app_create_ride_booking(v_multi_trip, v_rider, 2, NULL, NULL, 'pending_driver', 0);
+  v_result := public.app_create_ride_booking(
+    v_multi_trip, v_rider, 2, '  North station  ', '  Aqaba center  ', 'pending_driver', 0
+  );
   IF (v_result->>'seat_number')::integer < 1 OR (v_result->>'seat_number')::integer > 3
      OR (v_result->>'seats_booked')::integer <> 2
      OR v_result->>'booking_status' <> 'pending_driver' THEN
     RAISE EXCEPTION 'multi-seat booking response is inconsistent: %', v_result;
+  END IF;
+  SELECT pickup_location, dropoff_location
+    INTO v_pickup, v_dropoff
+    FROM public.bookings
+   WHERE booking_id = (v_result->>'booking_id')::uuid;
+  IF v_pickup <> 'North station' OR v_dropoff <> 'Aqaba center' THEN
+    RAISE EXCEPTION 'pickup/drop-off details were not persisted as normalized text';
   END IF;
 
   -- Two free seats in aggregate are insufficient if no adjacent block exists.

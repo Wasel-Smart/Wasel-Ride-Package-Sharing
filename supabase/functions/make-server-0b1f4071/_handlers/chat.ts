@@ -3,6 +3,7 @@ import {
     authenticateRequest,
     assertTripParticipant,
 } from './shared.ts';
+import { dispatchPushToUser } from '../_shared/expo-push.ts';
 
 type AuthSuccess = Extract<Awaited<ReturnType<typeof authenticateRequest>>, { admin: unknown }>;
 type AdminClient = AuthSuccess['admin'];
@@ -204,6 +205,46 @@ export async function handleSendChatMessage(request: Request, path: string) {
       console.error('[chat] Failed to persist trip message', error);
       return json({ error: 'Could not send trip message' }, 500);
     }
+    // Dispatch push notifications to all other trip participants (fire-and-forget)
+    void (async () => {
+      try {
+        const { data: trip } = await auth.admin
+          .from('trips')
+          .select('driver_id, bookings(passenger_id)')
+          .eq('id', tripId)
+          .maybeSingle();
+        if (!trip) {return;}
+        const participantIds = new Set<string>();
+        if (trip.driver_id) {participantIds.add(String(trip.driver_id));}
+        const bookings = Array.isArray(trip.bookings) ? trip.bookings : [];
+        for (const b of bookings) {
+          if (b && typeof b === 'object' && 'passenger_id' in b && b.passenger_id) {
+            participantIds.add(String(b.passenger_id));
+          }
+        }
+        participantIds.delete(auth.canonicalUser.id);
+        const senderName = auth.canonicalUser.full_name ?? 'مستخدم واصل';
+        const preview = content.length > 60 ? `${content.slice(0, 57)}...` : content;
+        await Promise.allSettled(
+          [...participantIds].map(uid =>
+            dispatchPushToUser(auth.admin as never, uid, {
+              title: `💬 ${senderName}`,
+              body: preview,
+              data: {
+                type: 'chat_message',
+                tripId,
+                messageId: (data as ChatRow).message_id,
+              },
+              sound: 'default',
+              priority: 'high',
+            }),
+          ),
+        );
+      } catch (pushErr) {
+        console.warn('[chat] push dispatch failed (non-fatal)', pushErr);
+      }
+    })();
+
     return json({ message: mapMessage(data as ChatRow, tripId, auth.authUser.id) }, 201);
   } catch (error) {
     console.error('[chat] Failed to prepare trip conversation', error);

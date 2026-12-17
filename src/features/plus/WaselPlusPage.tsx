@@ -39,6 +39,7 @@ export default function WaselPlusPage() {
   const [savedReminders, setSavedReminders] = useState(() => getRouteReminders());
   const [retentionMessage, setRetentionMessage] = useState<string | null>(null);
   const [membershipMessage, setMembershipMessage] = useState<string | null>(null);
+  const [membershipApiError, setMembershipApiError] = useState(false);
   const [loading, setLoading] = useState(true);
   const canStartCheckout = getWalletCapabilities().subscription;
 
@@ -83,7 +84,17 @@ export default function WaselPlusPage() {
       } catch (error) {
         console.warn('[WaselPlusPage] Failed to load membership from API, using localStorage fallback:', error);
         if (mounted) {
-          setMembership({ ...getMovementMembershipSnapshot(), plusActive: false });
+          const cached = getMovementMembershipSnapshot();
+          setMembership({
+            plusActive: cached.plusActive,
+            commuterPassRouteId: cached.commuterPassRouteId,
+            movementCredits: cached.movementCredits,
+            streakDays: cached.streakDays,
+            dailyRouteId: cached.dailyRouteId,
+            loyaltyTier: cached.loyaltyTier,
+            lastActivityDate: cached.lastActivityDate,
+          });
+          setMembershipApiError(true);
         }
       } finally {
         if (mounted) {setLoading(false);}
@@ -198,6 +209,21 @@ export default function WaselPlusPage() {
           color={DS.gold}
           action={{ label: 'Find a route', onClick: () => nav('/app/find-ride') }}
         />
+
+        {/* API fallback warning */}
+        {membershipApiError && (
+          <div style={{
+            margin: '0 0 12px',
+            padding: '10px 16px',
+            borderRadius: 8,
+            background: 'color-mix(in srgb, var(--ds-warning, #f59e0b) 12%, transparent)',
+            border: '1px solid color-mix(in srgb, var(--ds-warning, #f59e0b) 30%, transparent)',
+            color: 'var(--ds-warning-fg, #92400e)',
+            fontSize: 13,
+          }}>
+            ⚠️ تعذّر تحديث حالة اشتراكك — المعروض قد لا يكون محدثاً. يُرجى إعادة المحاولة لاحقاً.
+          </div>
+        )}
 
         {/* ── Membership stats ── */}
         <div

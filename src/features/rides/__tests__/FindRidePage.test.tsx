@@ -46,6 +46,7 @@ const stable = vi.hoisted(() => {
 vi.mock('../../../services/rideLifecycle', () => ({
   createRideBooking: vi.fn(),
   getRideBookings: vi.fn(() => stable.emptyList),
+  hydrateRideBookings: vi.fn(() => Promise.resolve()),
   updateRideBooking: vi.fn(),
 }));
 

@@ -4,8 +4,11 @@ import {
   consumeRateLimit,
   parseEntityRoute,
   sanitizePlainText,
+  hasWorkerAccess,
+  getAdminClient,
 } from './shared.ts';
 import { hasPermission, resolveAccessRole } from '../_shared/rbac.ts';
+import { dispatchPushToUser } from '../_shared/expo-push.ts';
 
 const ALLOWED_ITEM_TYPES = new Set([ 'ride', 'package' ]);
 const ALLOWED_PATTERNS = new Set([ 'once', 'daily', 'weekdays', 'weekly' ]);
@@ -302,4 +305,70 @@ export async function handleSosDispatch( request: Request ) {
     notifiedContactsCount: contactList.length,
     createdAt: incident.created_at,
   }, 201 );
+}
+
+/**
+ * Internal worker endpoint: POST /scheduled-pickups/dispatch
+ * Called by pg_cron every minute to process due scheduled pickups.
+ * Requires x-communication-worker-secret header.
+ *
+ * For each pickup where scheduled_at <= NOW() and status = 'scheduled':
+ *  1. Updates status to 'active'
+ *  2. Pushes a reminder notification to the user's phone
+ */
+export async function handleDispatchScheduledPickups( request: Request ) {
+  if ( !hasWorkerAccess( request ) ) {
+    return json( { error: 'Unauthorized' }, 401 );
+  }
+
+  const admin = getAdminClient();
+  const now = new Date().toISOString();
+
+  const { data: duePickups, error } = await admin
+    .from( 'scheduled_pickups' )
+    .select( 'id, user_id, pickup_location, dropoff_location, scheduled_at, item_type, recurring_pattern' )
+    .eq( 'status', 'scheduled' )
+    .lte( 'scheduled_at', now )
+    .limit( 50 );
+
+  if ( error ) {
+    console.error( '[dispatch-pickups] fetch failed', error );
+    return json( { error: 'Failed to query scheduled pickups' }, 500 );
+  }
+
+  const pickups = Array.isArray( duePickups ) ? duePickups : [];
+  if ( pickups.length === 0 ) {
+    return json( { dispatched: 0 } );
+  }
+
+  const ids = pickups.map( ( p: Record<string, unknown> ) => String( p.id ) );
+
+  // Mark all as active atomically
+  const { error: updateErr } = await admin
+    .from( 'scheduled_pickups' )
+    .update( { status: 'active', updated_at: now } )
+    .in( 'id', ids );
+
+  if ( updateErr ) {
+    console.error( '[dispatch-pickups] status update failed', updateErr );
+    return json( { error: 'Failed to update pickup statuses' }, 500 );
+  }
+
+  // Fire-and-forget push per user
+  await Promise.allSettled(
+    pickups.map( async ( p: Record<string, unknown> ) => {
+      const userId = String( p.user_id );
+      const pickup = String( p.pickup_location );
+      const dropoff = p.dropoff_location ? ` → ${ String( p.dropoff_location ) }` : '';
+      await dispatchPushToUser( admin as never, userId, {
+        title: '🚗 موعد رحلتك المجدولة',
+        body: `${ pickup }${ dropoff }`,
+        data: { type: 'scheduled_pickup', pickupId: String( p.id ) },
+        sound: 'default',
+        priority: 'high',
+      } );
+    } ),
+  );
+
+  return json( { dispatched: pickups.length } );
 }

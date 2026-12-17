@@ -28,6 +28,14 @@ UPDATE public.trips SET
   destination     = to_location
 WHERE from_lat IS NOT NULL;
 
+-- Restore the legacy full-text index against the restored alias columns.
+DROP INDEX IF EXISTS public.idx_trips_search_text;
+CREATE INDEX idx_trips_search_text
+  ON public.trips USING gin (
+    to_tsvector('english'::regconfig,
+      COALESCE(origin, ''::text) || ' '::text || COALESCE(destination, ''::text))
+  );
+
 -- 2. Remove the pg_cron schedule added by the forward migration.
 DO $$
 BEGIN
@@ -43,11 +51,10 @@ END $$;
 DROP TRIGGER IF EXISTS trg_sync_trip_geography ON public.trips;
 DROP FUNCTION IF EXISTS public.sync_trip_geography();
 
--- 4. Restore the broad authenticated grant.
--- NOTE: This re-opens the catch-all grant that the forward migration replaced
--- with explicit per-table grants. Review carefully before applying in production.
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
+-- 4. Keep the explicit least-privilege grants established by the forward
+-- migration. Do NOT restore the historical schema-wide authenticated DML grant:
+-- that would reopen service-only tables. A privilege rollback requires a
+-- table-by-table authorization review and a separately approved migration.
 
 -- 5. Drop the BRIN indexes added by the forward migration.
 DROP INDEX IF EXISTS public.idx_notifications_created_brin;

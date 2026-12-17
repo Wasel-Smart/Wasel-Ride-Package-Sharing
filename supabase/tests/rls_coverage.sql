@@ -14,6 +14,7 @@ DO $$
 DECLARE
   allow   text[] := string_to_array(coalesce(nullif(current_setting('app.rls_allow', true), ''), ''), ',');
   r       record;
+  server_only_table text;
   problems text[] := '{}';
 BEGIN
   -- 1. Tables without RLS (extension-owned tables such as PostGIS' spatial_ref_sys are ignored)
@@ -106,26 +107,55 @@ BEGIN
   -- and payment-provider fields. RLS alone is not column-level security, so
   -- profile access must remain server-only for both anonymous and signed-in
   -- Data API roles.
-  IF has_table_privilege('anon', 'public.profiles', 'SELECT')
-     OR has_any_column_privilege('anon', 'public.profiles', 'SELECT') THEN
-    problems := problems || 'anon has direct SELECT access to public.profiles';
-  END IF;
-  IF has_table_privilege('authenticated', 'public.profiles', 'SELECT')
-     OR has_any_column_privilege('authenticated', 'public.profiles', 'SELECT') THEN
-    problems := problems || 'authenticated has direct SELECT access to public.profiles';
-  END IF;
-  IF has_table_privilege('anon', 'public.profiles', 'INSERT,UPDATE')
-     OR has_any_column_privilege('anon', 'public.profiles', 'INSERT')
-     OR has_any_column_privilege('anon', 'public.profiles', 'UPDATE') THEN
-    problems := problems || 'anon has direct write access to public.profiles';
-  END IF;
-  IF has_table_privilege('authenticated', 'public.profiles', 'INSERT,UPDATE')
-     OR has_any_column_privilege('authenticated', 'public.profiles', 'INSERT')
-     OR has_any_column_privilege('authenticated', 'public.profiles', 'UPDATE') THEN
-    problems := problems || 'authenticated has direct write access to public.profiles';
+  IF to_regclass('public.profiles') IS NOT NULL THEN
+    IF has_table_privilege('anon', 'public.profiles', 'SELECT')
+       OR has_any_column_privilege('anon', 'public.profiles', 'SELECT') THEN
+      problems := problems || 'anon has direct SELECT access to public.profiles';
+    END IF;
+    IF has_table_privilege('authenticated', 'public.profiles', 'SELECT')
+       OR has_any_column_privilege('authenticated', 'public.profiles', 'SELECT') THEN
+      problems := problems || 'authenticated has direct SELECT access to public.profiles';
+    END IF;
+    IF has_table_privilege('anon', 'public.profiles', 'INSERT')
+       OR has_table_privilege('anon', 'public.profiles', 'UPDATE')
+       OR has_any_column_privilege('anon', 'public.profiles', 'INSERT')
+       OR has_any_column_privilege('anon', 'public.profiles', 'UPDATE') THEN
+      problems := problems || 'anon has direct write access to public.profiles';
+    END IF;
+    IF has_table_privilege('authenticated', 'public.profiles', 'INSERT')
+       OR has_table_privilege('authenticated', 'public.profiles', 'UPDATE')
+       OR has_any_column_privilege('authenticated', 'public.profiles', 'INSERT')
+       OR has_any_column_privilege('authenticated', 'public.profiles', 'UPDATE') THEN
+      problems := problems || 'authenticated has direct write access to public.profiles';
+    END IF;
+    IF (
+    has_table_privilege('anon', 'public.profiles', 'DELETE')
+    OR has_table_privilege('authenticated', 'public.profiles', 'DELETE')
+    OR has_any_column_privilege('anon', 'public.profiles', 'REFERENCES')
+    OR has_any_column_privilege('authenticated', 'public.profiles', 'REFERENCES')
+    ) THEN
+      problems := problems || 'client roles retain DELETE or REFERENCES access to public.profiles';
+    END IF;
   END IF;
 
-  -- 7. Privileged-column guards must exist: RLS self-update policies are not
+  -- 7. Outbox mutation RPCs must be service-role-only. In particular, every
+  -- failure transition must supply a live claim token, enforced in the function.
+  IF to_regprocedure('public.consume_outbox_batch(integer)') IS NOT NULL AND (
+    has_function_privilege('anon', 'public.consume_outbox_batch(integer)', 'EXECUTE')
+    OR has_function_privilege('authenticated', 'public.consume_outbox_batch(integer)', 'EXECUTE')
+    OR NOT has_function_privilege('service_role', 'public.consume_outbox_batch(integer)', 'EXECUTE')
+  ) THEN
+    problems := problems || 'consume_outbox_batch is not restricted to service_role';
+  END IF;
+  IF to_regprocedure('public.outbox_record_failure(uuid,integer,text,uuid)') IS NOT NULL AND (
+    has_function_privilege('anon', 'public.outbox_record_failure(uuid,integer,text,uuid)', 'EXECUTE')
+    OR has_function_privilege('authenticated', 'public.outbox_record_failure(uuid,integer,text,uuid)', 'EXECUTE')
+    OR NOT has_function_privilege('service_role', 'public.outbox_record_failure(uuid,integer,text,uuid)', 'EXECUTE')
+  ) THEN
+    problems := problems || 'outbox_record_failure is not restricted to service_role';
+  END IF;
+
+  -- 8. Privileged-column guards must exist: RLS self-update policies are not
   -- column-level, so without these triggers a user could set their own role.
   IF to_regclass('public.users') IS NOT NULL AND NOT EXISTS (
     SELECT 1 FROM pg_trigger WHERE tgrelid = 'public.users'::regclass
@@ -145,6 +175,32 @@ BEGIN
   ) THEN
     problems := problems || 'authenticated can write public.wallets directly';
   END IF;
+
+  -- These tables are deliberately server-owned; no Data API role may read or write them.
+  FOREACH server_only_table IN ARRAY ARRAY['business_accounts', 'event_outbox'] LOOP
+    IF to_regclass(format('public.%I', server_only_table)) IS NOT NULL THEN
+      IF has_table_privilege('anon', format('public.%I', server_only_table), 'SELECT')
+         OR has_table_privilege('anon', format('public.%I', server_only_table), 'INSERT')
+         OR has_table_privilege('anon', format('public.%I', server_only_table), 'UPDATE')
+         OR has_table_privilege('anon', format('public.%I', server_only_table), 'DELETE')
+         OR has_any_column_privilege('anon', format('public.%I', server_only_table), 'SELECT')
+         OR has_any_column_privilege('anon', format('public.%I', server_only_table), 'INSERT')
+         OR has_any_column_privilege('anon', format('public.%I', server_only_table), 'UPDATE')
+         OR has_any_column_privilege('anon', format('public.%I', server_only_table), 'REFERENCES') THEN
+        problems := problems || format('anon has direct access to server-only table public.%I', server_only_table);
+      END IF;
+      IF has_table_privilege('authenticated', format('public.%I', server_only_table), 'SELECT')
+         OR has_table_privilege('authenticated', format('public.%I', server_only_table), 'INSERT')
+         OR has_table_privilege('authenticated', format('public.%I', server_only_table), 'UPDATE')
+         OR has_table_privilege('authenticated', format('public.%I', server_only_table), 'DELETE')
+         OR has_any_column_privilege('authenticated', format('public.%I', server_only_table), 'SELECT')
+         OR has_any_column_privilege('authenticated', format('public.%I', server_only_table), 'INSERT')
+         OR has_any_column_privilege('authenticated', format('public.%I', server_only_table), 'UPDATE')
+         OR has_any_column_privilege('authenticated', format('public.%I', server_only_table), 'REFERENCES') THEN
+        problems := problems || format('authenticated has direct access to server-only table public.%I', server_only_table);
+      END IF;
+    END IF;
+  END LOOP;
 
   IF array_length(problems, 1) IS NOT NULL THEN
     RAISE EXCEPTION E'RLS coverage check failed (% problem(s)):\n  - %',

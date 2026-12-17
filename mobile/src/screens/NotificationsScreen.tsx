@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View, Pressable } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useLanguage } from '../contexts/LanguageContext';
 import {
   InfoCard,
   PrimaryButton,
@@ -56,6 +57,7 @@ function NotificationsSkeleton() {
 
 export default function NotificationsScreen() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const queryClient = useQueryClient();
 
   const { data: fetchedNotifications, isLoading, error } = useQuery({

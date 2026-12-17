@@ -5,6 +5,7 @@ import {
   hasAnyPermission,
   isPlainObject,
 } from './shared.ts';
+import { dispatchPushToUser } from '../_shared/expo-push.ts';
 
 /**
  * `/notifications` — the in-app notification feed the bell menu renders.
@@ -162,6 +163,13 @@ export async function handleSendPushNotification ( request: Request ) {
     .single();
 
   if ( error ) {return json( { error: 'Internal server error' }, 500 );}
+
+  // Fire push notification to the recipient's registered devices.
+  void dispatchPushToUser( auth.admin as never, recipientId, {
+    title,
+    body: message,
+    data: { type: sanitizePlainText( body.type ?? 'general', 64 ), notificationId: String( data?.id ?? '' ) },
+  } );
 
   return json( {
     ok: true,

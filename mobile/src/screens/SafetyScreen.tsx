@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useLanguage } from '../contexts/LanguageContext';
 import {
   InfoCard,
   PremiumPanel,
@@ -43,6 +44,7 @@ function normalizeJordanPhone(input: string): string {
 
 const SafetyScreen = React.memo(function SafetyScreen() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [sosStage, setSosStage] = useState<SosStage>('idle');
   const [sosResult, setSosResult] = useState<SosResult | null>(null);
   const [contacts, setContacts] = useState<EmergencyContact[]>([]);
