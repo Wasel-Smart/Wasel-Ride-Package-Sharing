@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { log } from './_shared/logger.ts';
 
 interface DemandAlertRow {
   alert_id: string;
@@ -14,6 +15,7 @@ interface DriverAvailabilityRow {
 }
 
 Deno.serve(async (req) => {
+  log.info('corridor-intelligence-worker.request', { method: req.method });
   if (req.method !== 'POST' && req.method !== 'GET') {
     return new Response(JSON.stringify({ error: 'Method not allowed' }), {
       status: 405,

@@ -20,6 +20,7 @@ import {
   calculateDirectPrice,
   toNumber,
 } from '../_shared/pricing.ts';
+import { dispatchPushToUser } from '../_shared/expo-push.ts';
 
 
 export async function handleTripRequest ( request: Request, path: string ) {
@@ -404,6 +405,15 @@ export async function handleCancelTrip ( request: Request ) {
         is_read: false,
       } ) ),
     );
+
+    // Fire push to every affected passenger.
+    for ( const booking of activeBookings as Array<Record<string, unknown>> ) {
+      void dispatchPushToUser( admin as never, String( booking.passenger_id ), {
+        title: 'Trip Cancelled',
+        body: `Your trip has been cancelled by the driver. Reason: ${ reason }`,
+        data: { type: 'trip_cancelled', bookingId: String( booking.booking_id ), tripId },
+      } );
+    }
   }
 
   return json( {

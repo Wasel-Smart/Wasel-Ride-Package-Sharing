@@ -21,13 +21,13 @@ export type RideStatus =
 
 export interface RideRequest {
   origin: {
-    latitude: number;
-    longitude: number;
+    latitude?: number;
+    longitude?: number;
     address: string;
   };
   destination: {
-    latitude: number;
-    longitude: number;
+    latitude?: number;
+    longitude?: number;
     address: string;
   };
   seats: number;
@@ -60,13 +60,13 @@ export interface Ride {
   driverName?: string;
   vehicleId?: string;
   origin: {
-    latitude: number;
-    longitude: number;
+    latitude?: number;
+    longitude?: number;
     address: string;
   };
   destination: {
-    latitude: number;
-    longitude: number;
+    latitude?: number;
+    longitude?: number;
     address: string;
   };
   status: RideStatus;
@@ -429,6 +429,16 @@ export class RideLifecycleService {
     try {
       const { error } = await apiClient.post<void>('/ratings', payload);
       if (error) throw new Error(error);
+      // Also post a structured review if the passenger left written feedback
+      if (feedback && driverId && tripId) {
+        await apiClient.post<void>('/reviews', {
+          reviewee_id: driverId,
+          role: 'driver',
+          overall_rating: rating,
+          comment: feedback,
+          trip_id: tripId,
+        }).catch(() => { /* non-critical -- rating already saved */ });
+      }
       return {};
     } catch (error) {
       return { error: error as Error };
@@ -639,8 +649,8 @@ export class RideLifecycleService {
       driverName: driver.name ? String(driver.name) : undefined,
       vehicleId: vehicle.id ? String(vehicle.id) : undefined,
       rating: undefined,
-      origin: { latitude: 0, longitude: 0, address: String(payload.from ?? '') },
-      destination: { latitude: 0, longitude: 0, address: String(payload.to ?? '') },
+      origin: { address: String(payload.from ?? '') },
+      destination: { address: String(payload.to ?? '') },
       status: this.mapActiveTripStatus(String(payload.status ?? '')),
       fare: Number(payload.price ?? 0),
       distance: undefined,

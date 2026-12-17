@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import { seedDemoSession } from '../../e2e/helpers/session';
 
@@ -31,7 +32,7 @@ test( 'landing page loads and contains Wasel branding @smoke', async ( { page } 
   await expect( page ).toHaveTitle( /wasel/i );
 } );
 
-test( 'unauthenticated /app renders the public landing surface @smoke', async ( { page } ) => {
+test( 'unauthenticated /app renders the public landing surface @smoke @accessibility', async ( { page } ) => {
   await gotoStable( page, '/app' );
   await expect( page.getByRole( 'heading', { name: LANDING_HEADING } ) ).toBeVisible();
   await expect( page.getByRole( 'button', { name: /sign in/i } ).first() ).toBeVisible();
@@ -45,6 +46,19 @@ test( 'unauthenticated /app renders the public landing surface @smoke', async ( 
   await page.setViewportSize( { width: 375, height: 812 } );
   await expect( proofPill.locator( 'strong' ) ).toHaveCSS( 'display', 'block' );
   await expect( proofPill.locator( 'small' ) ).toHaveCSS( 'display', 'block' );
+
+  const axeSource = readFileSync(
+    new URL( '../../node_modules/axe-core/axe.min.js', import.meta.url ),
+    'utf8',
+  );
+  await page.addScriptTag( { content: axeSource } );
+  const accessibility = await page.evaluate( async () => {
+    const axeWindow = window as Window & {
+      axe?: { run: (context: Document) => Promise<{ violations: Array<{ id: string; impact: string | null }> }> };
+    };
+    return axeWindow.axe?.run( document );
+  } );
+  expect( accessibility?.violations ?? [] ).toEqual( [] );
 } );
 
 test( 'auth page renders email and password fields @smoke', async ( { page } ) => {

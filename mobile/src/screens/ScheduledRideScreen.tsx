@@ -1,12 +1,15 @@
-import React, { useCallback, useMemo, useState } from 'react';
+﻿import React, { useCallback, useMemo, useState } from 'react';
+import { useLanguage } from '../contexts/LanguageContext';
 import {
   Alert,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import {
   InfoCard,
   PremiumPanel,
@@ -141,12 +144,15 @@ interface ScheduledRideRequest {
 }
 
 const ScheduledRideScreen = React.memo(function ScheduledRideScreen() {
+  const { t } = useLanguage();
   const [pickupCity, setPickupCity]   = useState<City | null>(null);
   const [dropoffCity, setDropoffCity] = useState<City | null>(null);
   const [scheduledTime, setScheduledTime] = useState('');
   const [loading,   setLoading]   = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error,     setError]     = useState<string | null>(null);
+  const [showPicker, setShowPicker] = useState(false);
+  const [pickerDate, setPickerDate] = useState<Date>(new Date(Date.now() + 60 * 60 * 1000));
   const { isOnline } = useOffline();
 
   const quickTimes = useMemo(() => buildQuickTimes(), []);
@@ -318,6 +324,30 @@ const ScheduledRideScreen = React.memo(function ScheduledRideScreen() {
                 hour12: true,
               })}
             </Text>
+          )}
+          <TouchableOpacity
+            style={styles.customTimeBtn}
+            onPress={() => setShowPicker(true)}
+            accessibilityRole="button"
+            accessibilityLabel="اختر وقتاً مخصصاً"
+            testID="custom-time-picker-button"
+          >
+            <Text style={styles.customTimeBtnText}>🗓 اختر وقتاً مخصصاً</Text>
+          </TouchableOpacity>
+          {showPicker && (
+            <DateTimePicker
+              value={pickerDate}
+              mode="datetime"
+              display="default"
+              minimumDate={new Date(Date.now() + 10 * 60 * 1000)}
+              onChange={(_event, selected) => {
+                setShowPicker(false);
+                if (selected) {
+                  setPickerDate(selected);
+                  setScheduledTime(selected.toISOString());
+                }
+              }}
+            />
           )}
         </PremiumPanel>
 

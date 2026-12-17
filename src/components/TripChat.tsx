@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Send, Loader2 } from 'lucide-react';
 import { chatService, type Message } from '@/services/chat';
 import { Button } from '@/components/ui/button';
@@ -12,53 +12,84 @@ interface TripChatProps {
   onClose?: () => void;
 }
 
+function useTripChatMessages(tripId: string, userId?: string) {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [chatError, setChatError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+
+    const initialize = async () => {
+      setLoading(true);
+      setChatError(null);
+      try {
+        const data = await chatService.getMessages(tripId);
+        if (!active) {return;}
+        setMessages(data);
+
+        const unreadIds = data
+          .filter(message => message.sender_id !== (userId ?? '') && !message.read_by.includes(userId ?? ''))
+          .map(message => message.id);
+        if (unreadIds.length > 0) {
+          void chatService.markAsRead(unreadIds).catch(() => {
+            console.error('Failed to mark trip messages as read.');
+          });
+        }
+      } catch {
+        console.error('Failed to load trip messages.');
+        if (active) {setChatError(tx('tripChat.failed_to_load_messages'));}
+      } finally {
+        if (active) {setLoading(false);}
+      }
+
+      if (!active) {return;}
+      try {
+        const stop = chatService.subscribeToTrip(
+          tripId,
+          message => {
+            setMessages(previous => [...previous, message]);
+            if (message.sender_id !== userId) {
+              void chatService.markAsRead([message.id]).catch(() => {
+                console.error('Failed to mark trip message as read.');
+              });
+            }
+          },
+          () => {
+            console.error('Trip chat subscription failed.');
+            setChatError(tx('tripChat.failed_to_load_messages'));
+          },
+        );
+        if (active) {unsubscribe = stop;}
+        else {stop();}
+      } catch {
+        console.error('Failed to subscribe to trip chat.');
+        if (active) {setChatError(tx('tripChat.failed_to_load_messages'));}
+      }
+    };
+
+    void initialize();
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [tripId, userId]);
+
+  return { messages, loading, chatError, setChatError };
+}
+
 export function TripChat({ tripId, onClose }: TripChatProps) {
   const { user } = useAuth();
-  const [messages, setMessages] = useState<Message[]>([]);
+  const { messages, loading, chatError, setChatError } = useTripChatMessages(tripId, user?.id);
   const [newMessage, setNewMessage] = useState('');
-  const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-   const loadMessages = useCallback(async () => {
-      try {
-        const data = await chatService.getMessages(tripId);
-        setMessages(data);
-
-        const unreadIds = data
-          .filter(m => m.sender_id !== user?.id && !m.read_by.includes(user?.id || ''))
-          .map(m => m.id);
-
-        if (unreadIds.length > 0) {
-          await chatService.markAsRead(unreadIds);
-        }
-      } catch (error) {
-        console.error('Failed to load messages:', error);
-      } finally {
-        setLoading(false);
-      }
-    }, [tripId, user?.id]);
-
-   const scrollToBottom = () => {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    };
-
-  useEffect(() => {
-    const run = async () => {
-      await loadMessages();
-      const unsubscribe = chatService.subscribeToTrip(tripId, message => {
-        setMessages(prev => [...prev, message]);
-        if (message.sender_id !== user?.id) {
-          chatService.markAsRead([message.id]);
-        }
-      });
-      return unsubscribe;
-    };
-    let unsub: (() => void) | undefined;
-    run().then(u => { unsub = u; });
-    return () => { unsub?.(); };
-  }, [loadMessages, tripId, user?.id]);
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth' });
+  };
 
    useEffect(() => {
      scrollToBottom();
@@ -68,6 +99,7 @@ export function TripChat({ tripId, onClose }: TripChatProps) {
     if (!newMessage.trim() || sending) {return;}
 
     setSending(true);
+    setChatError(null);
     try {
       await chatService.sendMessage({
         tripId,
@@ -75,8 +107,9 @@ export function TripChat({ tripId, onClose }: TripChatProps) {
       });
       setNewMessage('');
       inputRef.current?.focus();
-    } catch (error) {
-      console.error('Failed to send message:', error);
+    } catch {
+      console.error('Failed to send trip message.');
+      setChatError(tx('tripChat.failed_to_send_message'));
     } finally {
       setSending(false);
     }
@@ -102,7 +135,7 @@ export function TripChat({ tripId, onClose }: TripChatProps) {
       <div className="flex items-center justify-between p-4 border-b">
         <h3 className="font-semibold">{tx('tripChat.trip_chat')}</h3>
         {onClose && (
-          <button onClick={() => { void onClose(); }} className="text-[var(--wasel-text-dim)] hover:text-[var(--wasel-text)]">
+          <button aria-label={tx('common.close')} onClick={() => { void onClose(); }} className="text-[var(--wasel-text-dim)] hover:text-[var(--wasel-text)]">
             ✕
           </button>
         )}
@@ -150,6 +183,9 @@ export function TripChat({ tripId, onClose }: TripChatProps) {
       </div>
 
       <div className="p-4 border-t">
+        {chatError && (
+          <p className="text-xs text-destructive mb-2" role="alert">{chatError}</p>
+        )}
         <div className="flex gap-2">
           <input
             ref={inputRef}
@@ -161,7 +197,7 @@ export function TripChat({ tripId, onClose }: TripChatProps) {
             className="flex-1 px-4 py-2 border rounded-lg focus:ring-2 focus:ring-[var(--wasel-cyan)] focus:border-transparent"
             disabled={sending}
           />
-          <Button onClick={() => { void handleSend(); }} disabled={!newMessage.trim() || sending} className="px-4">
+          <Button aria-label={tx('common.sendMessage')} onClick={() => { void handleSend(); }} disabled={!newMessage.trim() || sending} className="px-4">
             {sending ? <Loader2 className="animate-spin" size={20} /> : <Send size={20} />}
           </Button>
         </div>

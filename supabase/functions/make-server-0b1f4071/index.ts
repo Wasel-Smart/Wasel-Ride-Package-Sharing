@@ -99,7 +99,7 @@ import {
 } from './_handlers/gdpr.ts';
 
 import {
-  handleApplyCommunicationMigrations,
+  handleGetCommunicationDeliveries,
   handleGetCommunicationPreferences,
   handlePatchCommunicationPreferences,
   handleProcessCommunicationQueue,
@@ -159,6 +159,7 @@ import {
 import {
   handleSafetyContactsRequest,
   handleScheduledPickupsRequest,
+  handleDispatchScheduledPickups,
   handleSosDispatch,
 } from './_handlers/schedulingAndSafety.ts';
 import {
@@ -295,6 +296,12 @@ const ROUTES: RouteDescriptor[] = [
     id: 'bus',
     test: ( path ) => path === '/bus/routes' || path === '/bus/bookings',
     handle: ( request, path ) => handleBusRequest( request, path ),
+  },
+  {
+    id: 'scheduled-pickups-dispatch',
+    methods: [ 'POST' ],
+    test: ( path ) => path === '/scheduled-pickups/dispatch',
+    handle: ( request ) => handleDispatchScheduledPickups( request ),
   },
   {
     id: 'scheduled-pickups',
@@ -472,6 +479,12 @@ const ROUTES: RouteDescriptor[] = [
     handle: ( request, path ) => handleWalletDispatch( request, path ),
   },
   {
+    id: 'communications-deliveries-get',
+    methods: [ 'GET' ],
+    test: ( path ) => path === '/communications/deliveries',
+    handle: ( request ) => handleGetCommunicationDeliveries( request ),
+  },
+  {
     id: 'communications-preferences-get',
     methods: [ 'GET' ],
     test: ( path ) => path === '/communications/preferences',
@@ -554,12 +567,6 @@ const ROUTES: RouteDescriptor[] = [
     methods: [ 'GET' ],
     test: ( path ) => path === '/communications/admin/provider-diagnostics',
     handle: ( request ) => handleProviderDiagnostics( request ),
-  },
-  {
-    id: 'communications-admin-apply-migrations',
-    methods: [ 'POST' ],
-    test: ( path ) => path === '/communications/admin/apply-migrations',
-    handle: ( request ) => handleApplyCommunicationMigrations( request ),
   },
   {
     id: 'moderation-admin-apply-migrations',

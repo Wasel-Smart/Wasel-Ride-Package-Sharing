@@ -39,6 +39,7 @@ import {
 import {
   createRideBooking,
   getRideBookings,
+  hydrateRideBookings,
   updateRideBooking,
   type RideBookingRecord,
 } from '../../../services/rideLifecycle';
@@ -240,6 +241,11 @@ export function useFindRideController() {
       onBookingsChange: setRideBookings,
     });
     void hydrateDemandAlerts(user.id);
+    // Hydrate bookings from backend on mount so the passenger sees real server
+    // state, not just the localStorage cache from a previous session.
+    void hydrateRideBookings(user.id, getConnectedRides()).then(() => {
+      setRideBookings(getRideBookings());
+    }).catch(() => {/* non-fatal — cache is the fallback */});
     return unsubscribe;
   }, [user?.id]);
 
@@ -336,6 +342,22 @@ export function useFindRideController() {
     const bookingUser = verifyBookingEligibility(ride);
     if (!bookingUser) {return;}
 
+    // P0 guard: network_inventory rides must have a real Supabase UUID as their
+    // id. Seed/local-only rides carry short alphanumeric ids that the backend RPC
+    // rejects with "trip not found". Block the booking rather than let it fail
+    // silently with a confusing error.
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!UUID_RE.test(ride.id)) {
+      setBookingMessageTone('error');
+      setBookingMessage(
+        ar
+          ? 'هذه الرحلة غير متاحة للحجز الآن. جرّب بحثاً جديداً.'
+          : 'This ride is not available to book right now. Try a fresh search.',
+      );
+      setSelected(null);
+      return;
+    }
+
     const rideSignal     = resolveSignalForRoute(ride.from, ride.to);
     const ridePriceQuote = getMovementPriceQuote({
       basePriceJod: ride.pricePerSeat,
@@ -366,6 +388,21 @@ export function useFindRideController() {
       // driver's later "complete" action can then trigger the payout RPC
       // against a genuinely paid booking.
       let effectiveStatus = booking.status;
+      if (!booking.backendBookingId) {
+        // P0 guard: without a backend ID we cannot settle payment. Cancel the
+        // local record immediately and surface a clear error rather than leaving
+        // an unpaid ghost booking in the user's trip list.
+        try { await updateRideBooking(booking.id, { status: 'cancelled' }); } catch { /* best-effort */ }
+        setRideBookings(getRideBookings());
+        setBookingSuccess(null);
+        setBookingMessageTone('error');
+        setBookingMessage(
+          ar
+            ? 'تعذّر تأكيد الحجز مع الخادم. تحقّق من الاتصال وأعد المحاولة.'
+            : 'Booking could not be confirmed with the server. Check your connection and try again.',
+        );
+        return;
+      }
       if (booking.backendBookingId) {
         try {
           const settlement = await bookingsAPI.settlePayment(booking.backendBookingId, {

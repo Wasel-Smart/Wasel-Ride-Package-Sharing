@@ -19,6 +19,7 @@ import {
   type VerificationDecision,
   type RiskSignal,
 } from '../_shared/verification-engine.ts';
+import { dispatchPushToUser } from '../_shared/expo-push.ts';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Constants
@@ -912,6 +913,27 @@ export async function handleAdminVerificationReview(request: Request, runId: str
     if (error.code === '22023') {return json({ error: 'The requested review decision is invalid for this run.' }, 400);}
     console.error('[verification] atomic admin review failed', { code: error.code ?? 'unknown' });
     return json({ error: 'Unable to apply the verification decision.' }, 500);
+  }
+  // Notify driver of the verification outcome
+  const { data: runData } = await auth.admin
+    .from('verification_runs')
+    .select('user_id')
+    .eq('run_id', runId)
+    .maybeSingle();
+  if (runData?.user_id) {
+    if (decision === 'approved') {
+      await dispatchPushToUser(auth.admin as never, runData.user_id, {
+        title: 'تهانينا! تم قبول حسابك',
+        body: 'تم التحقق من هويتك. يمكنك الآن نشر الرحلات وقبول الركاب.',
+        data: { type: 'verification_approved' },
+      });
+    } else {
+      await dispatchPushToUser(auth.admin as never, runData.user_id, {
+        title: 'تعذّر قبول الحساب',
+        body: note || 'بعض المستندات تحتاج إلى مراجعة. افتح مركز الثقة لإعادة الرفع.',
+        data: { type: 'verification_rejected', note: note || null },
+      });
+    }
   }
   return json({ runId, status: decision });
 }

@@ -5,6 +5,8 @@ import {
 } from './_shared/rbac.ts';
 import { isHighPrivilegeRole } from './_vendor/packages/rbac/deno/index.ts';
 import { satisfiesRequiredAal } from './_shared/auth-assurance.ts';
+import { log } from './_shared/logger.ts';
+import { parseOrReject, ProfilePatchSchema } from './_shared/validation.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
@@ -179,6 +181,12 @@ async function handleProfileRequest(request: Request, path: string) {
   const profileRoute = parseEntityRoute(path, 'profile');
   const body = request.method === 'GET' ? {} : await request.json().catch(() => ({}));
   const user = auth.canonicalUser;
+
+  // Validate PATCH body early
+  if (request.method === 'PATCH') {
+    const validated = parseOrReject(ProfilePatchSchema, body);
+    if (validated instanceof Response) { log.warn('profile.patch.validation', { userId: user.id }); return validated; }
+  }
   const requestedUserId = profileRoute?.id ?? String(user.id);
 
   if (requestedUserId !== String(user.id) && requestedUserId !== String(user.auth_user_id)) {
@@ -186,11 +194,13 @@ async function handleProfileRequest(request: Request, path: string) {
   }
 
   if (request.method === 'POST') {
+    log.info('profile.fetch', { userId: user.id });
     return json(await buildProfilePayload(auth.admin, user));
   }
 
   if (request.method === 'PATCH') {
     if (requestsUnverifiedPhoneChange(body, user.phone_number)) {
+      log.warn('profile.patch.phone-unverified', { userId: user.id });
       return json(
         {
           error: 'Phone numbers must be changed and verified through Trust Center.',
@@ -240,8 +250,9 @@ async function handleProfileRequest(request: Request, path: string) {
     }
 
     if (Object.keys(patch).length > 0) {
+      log.info('profile.patch', { userId: user.id, fields: Object.keys(patch) });
       const { error } = await auth.admin.from('users').update(patch).eq('id', user.id);
-      if (error) {return json({ error: 'Internal server error' }, 500);}
+      if (error) { log.error('profile.patch.db', { userId: user.id, error: error.message }); return json({ error: 'Internal server error' }, 500);}
     }
 
     if (isAdmin && typeof body.wallet_status === 'string') {

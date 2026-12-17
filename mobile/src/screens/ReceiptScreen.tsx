@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { RootStackParamList } from '../navigation/types';
+import { useLanguage } from '../contexts/LanguageContext';
 import { useAuth } from '../providers/AuthProvider';
 import { paymentService } from '../services/payments';
 import { colors } from '../theme';
@@ -23,6 +24,7 @@ interface ReceiptScreenProps {
 
 export default function ReceiptScreen({ route }: ReceiptScreenProps) {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const params = route.params ?? {};
   const [receiptData, setReceiptData] = useState<ReceiptData | undefined>(params.receiptData);
   const [loading, setLoading] = useState(Boolean(!params.receiptData && params.paymentId));
@@ -39,7 +41,7 @@ export default function ReceiptScreen({ route }: ReceiptScreenProps) {
         if (!mounted) return;
         const match = list.find(tx => tx.id === params.paymentId);
         if (match) {
-          setReceiptData({
+        setReceiptData({
             rideId: match.id,
             date: new Date(match.createdAt).toLocaleDateString(),
             origin: match.description,
@@ -71,55 +73,55 @@ export default function ReceiptScreen({ route }: ReceiptScreenProps) {
   return (
     <ScrollView style={styles.container}>
       <View style={styles.card}>
-        <Text style={styles.title}>الإيصال</Text>
+        <Text style={styles.title}>{t('receiptScreen.title')}</Text>
 
         <View style={styles.section}>
-          <Text style={styles.label}>رقم العملية / المشوار</Text>
-          <Text style={styles.value}>{receiptData?.rideId || params.paymentId || 'غير متوفر'}</Text>
+          <Text style={styles.label}>{t('receiptScreen.transactionId')}</Text>
+          <Text style={styles.value}>{receiptData?.rideId || params.paymentId || t('receiptScreen.notAvailable')}</Text>
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.label}>التاريخ</Text>
+          <Text style={styles.label}>{t('receiptScreen.date')}</Text>
           <Text style={styles.value}>{receiptData?.date || new Date().toLocaleDateString()}</Text>
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.label}>الوصف / الانطلاق</Text>
-          <Text style={styles.value}>{receiptData?.origin || 'عملية محفظة'}</Text>
+          <Text style={styles.label}>{t('receiptScreen.descriptionOrigin')}</Text>
+          <Text style={styles.value}>{receiptData?.origin || t('receiptScreen.walletOperation')}</Text>
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.label}>الحالة / الوجهة</Text>
-          <Text style={styles.value}>{receiptData?.destination || 'مكتمل'}</Text>
+          <Text style={styles.label}>{t('receiptScreen.statusDestination')}</Text>
+          <Text style={styles.value}>{receiptData?.destination || t('receiptScreen.completed')}</Text>
         </View>
 
         <View style={styles.divider} />
 
         <View style={styles.section}>
-          <Text style={styles.label}>الأجرة الأساسية</Text>
+          <Text style={styles.label}>{t('receiptScreen.baseFare')}</Text>
           <Text style={styles.value}>JOD {receiptData?.baseFare ?? receiptData?.total ?? '0.00'}</Text>
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.label}>المسافة</Text>
+          <Text style={styles.label}>{t('receiptScreen.distance')}</Text>
           <Text style={styles.value}>JOD {receiptData?.distanceFare || '0.00'}</Text>
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.label}>الوقت</Text>
+          <Text style={styles.label}>{t('receiptScreen.time')}</Text>
           <Text style={styles.value}>JOD {receiptData?.timeFare || '0.00'}</Text>
         </View>
 
         <View style={styles.divider} />
 
         <View style={styles.section}>
-          <Text style={styles.totalLabel}>المجموع</Text>
+          <Text style={styles.totalLabel}>{t('receiptScreen.total')}</Text>
           <Text style={styles.totalValue}>JOD {receiptData?.total || '0.00'}</Text>
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.label}>وسيلة الدفع</Text>
-          <Text style={styles.value}>{receiptData?.paymentMethod || 'المحفظة'}</Text>
+          <Text style={styles.label}>{t('receiptScreen.paymentMethod')}</Text>
+          <Text style={styles.value}>{receiptData?.paymentMethod || t('receiptScreen.walletPayment')}</Text>
         </View>
       </View>
     </ScrollView>

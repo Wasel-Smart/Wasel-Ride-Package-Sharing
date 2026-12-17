@@ -9,6 +9,7 @@ import {
   type CanonicalUserRow,
 } from './shared.ts';
 import { hasPermission, resolveAccessRole, type AccessPermission } from '../_shared/rbac.ts';
+import { dispatchPushToUser } from '../_shared/expo-push.ts';
 
 const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 100;
@@ -401,6 +402,24 @@ export async function handleAdminTransitionWalletWithdrawal ( request: Request, 
   if ( error || !data ) {return json( { error: 'Withdrawal changed, but its updated record could not be loaded.' }, 500 );}
   const withEvents = await attachWithdrawalEvents( auth.admin, [ data as unknown as Record<string, unknown> ] );
   if ( !withEvents ) {return json( { error: 'Withdrawal changed, but its audit history could not be loaded.' }, 500 );}
+  // Notify user about the withdrawal outcome
+  const userId = ( data as Record<string, unknown> ).user_id as string | undefined;
+  if ( userId ) {
+    const pushMessages: Record<string, { title: string; body: string }> = {
+      approved:  { title: 'تم قبول طلب السحب',  body: 'تمت الموافقة على طلب سحبك وسيُعالج قريباً.' },
+      rejected:  { title: 'تم رفض طلب السحب',   body: note || 'رُفض طلب سحبك. للاستفسار تواصل مع الدعم.' },
+      completed: { title: 'تم صرف المبلغ',       body: 'تم تحويل مبلغ السحب إلى حسابك بنجاح.' },
+      failed:    { title: 'فشل صرف المبلغ',      body: note || 'تعذّر صرف مبلغ السحب. تواصل مع الدعم.' },
+    };
+    const msg = pushMessages[ nextStatus ];
+    if ( msg ) {
+      await dispatchPushToUser( auth.admin as never, userId, {
+        title: msg.title,
+        body: msg.body,
+        data: { type: 'withdrawal_update', requestId, status: nextStatus },
+      } );
+    }
+  }
   return json( { data: withEvents[ 0 ], replayed: Boolean( transitionRow?.replayed ) } );
 }
 

@@ -2,6 +2,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0';
 import { checkRateLimit } from './_shared/rate-limiter.ts';
 import { resolveCorsOrigin } from './_shared/cors.ts';
+import { log } from './_shared/logger.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
@@ -48,6 +49,7 @@ async function authenticateToken(token: string): Promise<{ userId: string } | nu
 }
 
 Deno.serve(async (request: Request) => {
+  log.info('rate-limited-api.request', { method: request.method, path: new URL(request.url).pathname });
   if (request.method === 'OPTIONS') {
     const allowedOrigin = resolveCorsOrigin(
       request.headers.get('origin'),

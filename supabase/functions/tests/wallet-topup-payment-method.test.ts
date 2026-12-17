@@ -142,6 +142,7 @@ function makeAuthSuccess ( admin: ReturnType<typeof makeAdminStub>, userId: stri
       verification_level: 'level_1', phone_verified_at: null,
       profile_status: 'active', updated_at: null,
     } as never,
+    token: 'test-bearer-token',
   };
 }
 

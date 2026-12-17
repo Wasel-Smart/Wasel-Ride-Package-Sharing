@@ -1,4 +1,4 @@
-# Wasel — work status and remaining items (updated 2026-12-14)
+# Wasel — work status and remaining items (updated 2026-12-17)
 
 Entries below include dated historical updates; use the latest update and the [9+ production-readiness gates](production-readiness/9-plus-release-gates.md) for current evidence. Do NOT run `supabase db push` from this checkout (see `supabase/SUPABASE_BLOCKERS.md`) — migrations must go through the reconciled DBA/staging plan.
 
@@ -19,13 +19,19 @@ Entries below include dated historical updates; use the latest update and the [9
 ## Open items — each needs a decision or a reviewed design, not blind code
 1. **Wallet withdrawals (finance)** — local source now includes finance-only AAL2 list/transition routes and UI, an atomic wallet-ledger reservation/refund migration with idempotency, append-only request events, payout-reference capture, and customer-visible web/mobile status history. The database migration and SQL behavior test are not verified against a live/local Postgres instance; Docker is unavailable in this environment, production migration history is already drifted, and no payout-provider integration is configured. Keep withdrawals behind deployment until the migration is reconciled, the SQL test passes on staging, and finance validates the manual payout procedure.
 2. **Driver verification review (admin)** — the shipped review page uses `/verification/admin/*` handlers protected by the `identity:review` permission. The separate legacy `/admin/drivers/...` handlers remain behind the disabled runtime-admin/worker-secret gate and are not the page's data path. Automated and human decisions now use a service-role-only, row-locked database transaction for run/check/driver/user/record/audit changes; manual review is limited to escalated runs. The migration and injected-write-failure SQL test still need to pass on a reconciled local/staging database before release.
-3. **Driver matching / package operations** — no matching or dispatch code audited yet (`dispatchRide` exists in adminApi.ts only).
+3. **Driver matching / package operations** — package marketplace route/capacity rules and carrier handoff status paths are audited and hardened in source. Remaining: dispatch ownership and matching-worker behavior under staging load, exact route alias data, SQL migration execution, and sender/carrier lifecycle E2E.
 4. **Wasel Plus / loyalty** — `src/features/plus`, `src/services/movementMembership.ts` not yet audited; `movementMembership` has a 20261206000002 migration.
 5. **Search & discovery** — `searchTrips` exists; corridors/popular not audited.
 6. **Ratings / verification flows** — the immediate post-ride review endpoint now verifies server-side `trip_status=completed`, only resolves the authenticated rider's own booking and actual assigned driver, and treats identical retries as success while rejecting rating edits. Policy tests pass; verify the live review table constraints and rider/driver completion journey on staging.
 7. **Email / push delivery** — queued email/SMS/WhatsApp delivery and provider callbacks audited. Intermediate Twilio states now remain `processing`, and terminal `delivered`/`failed` states cannot be downgraded by late callbacks. The worker still needs a configured live scheduler, provider credentials, staging delivery/retry evidence, and alerting validation; push and in-app remain separate delivery paths.
 8. **i18n** — fixed English strings that were incorrectly Arabic in the live-trip locale chunk and replaced duplicated bilingual inline labels/toasts with locale keys. Generated `en`/`ar` catalogs balance at 2,212 keys; continue the wider RTL and text-overflow audit on real device sizes.
 9. **Design 10/10** — needs rendered screenshots (`npm run test:visual`).
+
+### Ride booking and package marketplace hardening — 2026-12-17
+
+The ride reservation RPC now requires an open trip and a verified phone, rejects driver self-booking, finds a contiguous seat block within vehicle capacity, and persists pickup/drop-off notes. A preceding migration adds the `pending_driver` booking enum value required by the web request path. `supabase/tests/ride_booking_reservation_hardening.sql` covers successful multi-seat reservation, fragmented capacity, phone verification, self-booking, and draft-trip rejection. This SQL behavior test has not run: Docker Desktop's Linux engine is unavailable and `psql` is not installed. The migrations remain unapplied until DBA reconciliation because production migration history is drifted.
+
+Package lifecycle work closes generic status shortcuts around assignment, cancellation, and delivery; pickup and delivery codes remain rate-limited and compare-and-set protected. Automatic/manual assignment now requires an exact route, claims trip capacity conditionally, and restores capacity if the package row changes. Staff bypasses require a reason recorded in the package event. The package marketplace Edge suite passes (27/27), and `npm run edge:check` passes across 17 functions with zero type errors. These checks do not verify the live database, worker retries, or customer/carrier journeys on staging.
 
 ### Mobile wallet retry safety — 2026-12-14
 

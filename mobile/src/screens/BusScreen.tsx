@@ -11,6 +11,7 @@ import {
   StateNotice,
   StatusPill,
 } from '../components/MobilePrimitives';
+import { useLanguage } from '../contexts/LanguageContext';
 import { useOffline } from '../hooks/useOffline';
 import { apiClient } from '../lib/api';
 import { offlineService } from '../services/offline';
@@ -62,6 +63,7 @@ async function fetchBusRoutes(): Promise<BusRoute[]> {
 }
 
 const BusScreen = React.memo(function BusScreen() {
+  const { t } = useLanguage();
   const { isOnline, queueSize } = useOffline();
   const [routes, setRoutes] = useState<BusRoute[]>([]);
   const [fetchState, setFetchState] = useState<FetchState>('idle');
@@ -164,10 +166,10 @@ const BusScreen = React.memo(function BusScreen() {
   }, [isOnline]);
 
   const statusLabel =
-    fetchState === 'loading' ? 'جاري تحميل الخطوط...' :
-    fetchState === 'success' ? 'مواعيد مباشرة' :
-    fetchState === 'cached' ? 'خطوط محفوظة' :
-    fetchState === 'error' ? 'بيانات تجريبية' : 'جاري التحقق...';
+    fetchState === 'loading' ? t('busScreen.loadingLabel') :
+    fetchState === 'success' ? t('busScreen.liveLabel') :
+    fetchState === 'cached' ? t('busScreen.cachedLabel') :
+    fetchState === 'error' ? t('busScreen.errorLabel') : t('busScreen.loadingLabel');
 
   const statusTone =
     fetchState === 'loading' ? colors.blue :
@@ -185,16 +187,16 @@ const BusScreen = React.memo(function BusScreen() {
             icon={fetchState === 'loading' ? 'cloud-download' : fetchState === 'success' ? 'bus' : 'archive'}
           />
           <StatusPill
-            label={`${filtered.length} خطوط`}
+            label={t('busScreen.countLabel').replace('{count}', String(filtered.length))}
             tone={colors.teal}
             icon="map"
           />
         </View>
 
         <SectionHeader
-          eyebrow="حجز باص"
-          title="خطوط الباصات بين المحافظات"
-          body="احجز مقعد باص موثق على أهم خطوط الأردن. البيانات بتوصل مباشرة من مشغلين موثوقين."
+          eyebrow={t('busScreen.eyebrow')}
+          title={t('busScreen.title')}
+          body={t('busScreen.body')}
         />
 
         <View style={styles.metrics}>
@@ -226,7 +228,7 @@ const BusScreen = React.memo(function BusScreen() {
         <View style={styles.searchRow}>
           <PremiumPanel style={styles.searchPanel}>
             <TextInput
-              placeholder="ابحث عن مدينة أو مشغل أو رمز خط..."
+              placeholder={t('busScreen.searchPlaceholder')}
               placeholderTextColor={colors.muted}
               style={styles.input}
               value={search}
@@ -248,8 +250,8 @@ const BusScreen = React.memo(function BusScreen() {
         {booked ? (
           <StateNotice
             icon="checkmark-circle"
-            title="تم تأكيد الحجز"
-            body="حجز الباص محفوظ وبتزامن لما يرجع الاتصال."
+            title={t('busScreen.confirmedTitle')}
+            body={t('busScreen.confirmedBody')}
             tone={colors.green}
             testID="bus-booking-confirmed"
           />
@@ -265,7 +267,7 @@ const BusScreen = React.memo(function BusScreen() {
             />
             <View style={styles.bookRow}>
               <PrimaryButton
-                label={booking ? 'جاري الحجز...' : 'تأكيد الحجز'}
+                label={booking ? t('busScreen.loadingLabel') : t('busScreen.confirmButton')}
                 icon="checkmark"
                 tone={colors.teal}
                 loading={booking}
@@ -273,7 +275,7 @@ const BusScreen = React.memo(function BusScreen() {
                 testID="confirm-bus-booking"
               />
               <PrimaryButton
-                label="إلغاء"
+                label={t('busScreen.cancelButton')}
                 icon="close"
                 tone={colors.muted}
                 onPress={() => setSelectedRoute(null)}
@@ -285,8 +287,8 @@ const BusScreen = React.memo(function BusScreen() {
         {filtered.length === 0 && fetchState !== 'loading' ? (
           <StateNotice
             icon="bus"
-            title="ما لقينا خطوط"
-            body="جرّب اسم مدينة أو مشغل أو رمز خط مختلف."
+            title={t('busScreen.emptyTitle')}
+            body={t('busScreen.emptyBody')}
             tone={colors.muted}
           />
         ) : null}

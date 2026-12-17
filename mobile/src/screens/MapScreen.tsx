@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLanguage } from '../contexts/LanguageContext';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, Polyline, PROVIDER_DEFAULT } from 'react-native-maps';
 import { Ionicons } from '@expo/vector-icons';
@@ -66,6 +67,7 @@ function findCityCoord(cityName: string): CityNode | undefined {
 
 const MapScreen = React.memo(function MapScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const { t } = useLanguage();
   const [selectedCity, setSelectedCity] = useState<CityNode>(JORDAN_CITIES[0]);
   const [corridors, setCorridors] = useState<LiveCorridor[]>([]);
   const [openTripCount, setOpenTripCount] = useState<number>(0);

@@ -48,7 +48,7 @@ function NavItem({ item, isActive, isArabic, navigate }: {
     <a
       href={toAppHref(item.path)}
       onClick={event => handleSpaLinkClick(event, () => { void navigate(item.path); })}
-      aria-label={isArabic ? item.labelAr : item.label}
+      aria-label={isArabic ? item.labelAr : item.id === 'mobility-os' ? 'Network' : item.label}
       aria-current={isActive ? 'page' : undefined}
       style={{
         flex: 1,

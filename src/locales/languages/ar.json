@@ -1322,6 +1322,8 @@
   "would_you_like_to_extend_your_session": ". هل ترغب بتمديد جلستك؟",
   "trip_chat": "محادثة الرحلة",
   "no_messages_yet_start_the_conversation": "لا توجد رسائل بعد. ابدأ المحادثة!",
+  "failed_to_load_messages": "تعذّر تحميل الرسائل. حاول مرة أخرى.",
+  "failed_to_send_message": "تعذّر إرسال الرسالة. حاول مرة أخرى.",
   "m_left": "م متبقٍ",
   "connected": "متصل",
   "oauth_connections_are_managed_securely_through_supabase_disconnecting_will_not_delete_your_account": "تُدار اتصالات OAuth بأمان عبر Supabase. قطع الاتصال لا يحذف حسابك.",

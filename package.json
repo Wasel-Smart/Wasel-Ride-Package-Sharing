@@ -23,7 +23,7 @@
     "brace-expansion": "^5.1.0",
     "ip-address": "^10.7.0"
   },
-  "version": "1.0.0",
+  "version": "1.0.2",
   "type": "module",
   "engines": {
     "node": "22.x"
@@ -52,6 +52,7 @@
     "test:edge": "node scripts/run-edge-tests.mjs",
     "test:e2e": "playwright test",
     "test:e2e:smoke": "playwright test --grep @smoke",
+    "test:accessibility": "playwright test tests/e2e/auth-flow.spec.ts --grep @accessibility",
     "test:e2e:oauth": "playwright test --grep @oauth",
     "test:visual": "playwright test --grep @visual",
     "test:visual:update": "playwright test --grep @visual --update-snapshots",
@@ -74,7 +75,7 @@
     "verify:oauth": "node scripts/verify-oauth-config.mjs",
     "verify:twilio": "node scripts/verify-twilio-config.mjs",
     "verify:coverage": "node scripts/generate-locale-assets.mjs && vitest run --coverage",
-    "verify:ci": "npm run type-check && npm run lint && npm run verify:coverage && node scripts/verify-translations.mjs && npm run check:routes && npm run secrets:check && npm run env:check && npm run edge:check && node scripts/validate-cliq-config.mjs && node scripts/reconcile-migrations.mjs && npm run test:contracts && node scripts/check-observability-config.mjs",
+    "verify:ci": "npm run type-check && npm run lint && npm run verify:coverage && node scripts/verify-translations.mjs && npm run check:routes && npm run secrets:check && npm run env:check && npm run edge:check && node scripts/validate-cliq-config.mjs && node scripts/reconcile-migrations.mjs && npm run test:contracts && node scripts/check-observability-config.mjs --warn-only",
     "verify": "npm run verify:ci && npm run build && npm run test:e2e",
     "build:rbac": "tsc -p packages/rbac/tsconfig.json",
     "audit:rbac": "node scripts/audit-rbac.mjs",

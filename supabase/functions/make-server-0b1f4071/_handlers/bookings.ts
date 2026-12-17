@@ -14,6 +14,7 @@ import { decidePassengerSettlement } from '../_shared/booking-policy.ts';
 import {
   toNumber,
 } from '../_shared/pricing.ts';
+import { dispatchPushToUser } from '../_shared/expo-push.ts';
 
 
 type BookingAuth = Extract<Awaited<ReturnType<typeof authenticateRequest>>, { admin: unknown }>;
@@ -189,6 +190,44 @@ async function createBooking ( request: Request, auth: BookingAuth ): Promise<Re
 
   const bookingId = String( data.booking_id ?? data.id ?? '' );
 
+  // Notify the driver about the new booking request (fire-and-forget).
+  if ( bookingId && tripId ) {
+    void ( async () => {
+      try {
+        const { data: tripRow } = await auth.admin
+          .from( 'trips' )
+          .select( 'driver_id' )
+          .eq( 'trip_id', tripId )
+          .maybeSingle() as unknown as { data: { driver_id: string } | null };
+        if ( tripRow?.driver_id ) {
+          const { data: driverRow } = await auth.admin
+            .from( 'drivers' )
+            .select( 'user_id' )
+            .eq( 'driver_id', tripRow.driver_id )
+            .maybeSingle() as unknown as { data: { user_id: string } | null };
+          if ( driverRow?.user_id ) {
+            await auth.admin.from( 'notifications' ).insert( {
+              user_id: driverRow.user_id,
+              type: 'booking_request',
+              title: 'New Booking Request',
+              message: `A passenger requested ${ seatsRequested } seat${ seatsRequested !== 1 ? 's' : '' } on your trip.`,
+              metadata: { bookingId, tripId },
+              read: false,
+              is_read: false,
+            } );
+            void dispatchPushToUser( auth.admin as never, driverRow.user_id, {
+              title: 'New Booking Request',
+              body: `A passenger requested ${ seatsRequested } seat${ seatsRequested !== 1 ? 's' : '' } on your trip.`,
+              data: { type: 'booking_request', bookingId, tripId },
+            } );
+          }
+        }
+      } catch {
+        // Never surface booking-notification errors to the caller.
+      }
+    } )();
+  }
+
   // Bus bookings carry schedule + seat-preference metadata that the
   // seat-reservation RPC does not store. Persist them as a best-effort follow-up so
   // a bus ticket keeps its schedule date and seat choice server-side. This is
@@ -332,6 +371,24 @@ async function updateBooking ( request: Request, auth: BookingAuth, bookingId: s
       actor_id: auth.canonicalUser.id,
       trip_id: data.trip_id ?? null,
     } );
+    // Notify the passenger that their booking was confirmed.
+    if ( bookingRow.passenger_id ) {
+      void auth.admin.from( 'notifications' ).insert( {
+        user_id: bookingRow.passenger_id,
+        type: 'booking_confirmed',
+        title: 'Booking Confirmed',
+        message: 'Your booking has been confirmed by the driver.',
+        metadata: { bookingId, tripId: data.trip_id ?? null },
+        read: false,
+        is_read: false,
+      } ).then( () => {
+        void dispatchPushToUser( auth.admin as never, String( bookingRow.passenger_id ), {
+          title: 'Booking Confirmed',
+          body: 'Your booking has been confirmed by the driver.',
+          data: { type: 'booking_confirmed', bookingId, tripId: String( data.trip_id ?? '' ) },
+        } );
+      } );
+    }
   } else if ( status === 'completed' ) {
     logEvent( 'bookings', 'info', 'booking_completed', {
       booking_id: bookingId,
@@ -438,6 +495,12 @@ export async function handleSubmitRating ( request: Request ) {
   } );
   if ( notifyError ) {
     console.warn( '[ratings] driver notification failed', { code: notifyError.code ?? 'unknown' } );
+  } else {
+    void dispatchPushToUser( admin as never, driver.user_id, {
+      title: 'New Rating',
+      body: `You received a ${ rating }-star rating`,
+      data: { type: 'rating_received', bookingId, tripId, rating },
+    } );
   }
 
   return json( { ok: true }, 201 );
@@ -552,6 +615,12 @@ export async function handleCancelBooking ( request: Request ) {
       } );
       if ( notifyError ) {
         console.warn( '[bookings] cancellation notification failed', { code: notifyError.code ?? 'unknown' } );
+      } else {
+        void dispatchPushToUser( auth.admin as never, driver.user_id, {
+          title: 'Booking Cancelled',
+          body: 'A passenger cancelled their booking.',
+          data: { type: 'booking_cancelled', bookingId, tripId: String( result.trip_id ?? '' ) },
+        } );
       }
     }
   }

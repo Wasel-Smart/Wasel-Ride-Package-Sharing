@@ -34,6 +34,7 @@ Deno.serve(async (request: Request) => {
   // Webhook callers (Stripe, Twilio, etc.) send from their own origins, not
   // from the Wasel app origin. Skip the origin allow-list for this function.
   // Each handler enforces its own provider signature check instead.
+  console.info('[webhooks] request', { method: request.method, url: request.url });
 
   if (request.method === 'OPTIONS') {
     return finalizeResponse(request, new Response(null, { status: 204 }));

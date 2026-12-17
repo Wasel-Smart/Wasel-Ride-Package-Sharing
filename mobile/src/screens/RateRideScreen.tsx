@@ -7,6 +7,7 @@ import { InfoCard, PremiumPanel, PrimaryButton, ScreenShell, SectionHeader, Stat
 import type { RootStackParamList } from '../navigation/types';
 import { rideLifecycle } from '../services/ride';
 import { colors, spacing } from '../theme';
+import { useLanguage } from '../contexts/LanguageContext';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 const STARS = [1, 2, 3, 4, 5];
@@ -22,6 +23,7 @@ const FEEDBACK_TAGS = [
 const RateRideScreen = React.memo(function RateRideScreen() {
   const route = useRoute<RootStackParamList['RateRide']>();
   const navigation = useNavigation<NavProp>();
+  const { t } = useLanguage();
   const { rideId = '', driverName = '', driverId, tripId } = route.params ?? {};
   const [rating, setRating] = useState(0);
   const [submitted, setSubmitted] = useState(false);

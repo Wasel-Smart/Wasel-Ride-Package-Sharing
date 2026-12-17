@@ -114,7 +114,9 @@ const RouteErrorFallback = memo(() => {
   const error = useRouteError();
   const message = isRouteErrorResponse(error)
     ? `${error.status} ${error.statusText}`
-    : copy.routeFallback_error_default_message;
+    : error instanceof Error
+      ? `${copy.routeFallback_error_default_message}: ${error.message}`
+      : copy.routeFallback_error_default_message;
 
   const isHookError = isInvalidHookCallError(message);
 
