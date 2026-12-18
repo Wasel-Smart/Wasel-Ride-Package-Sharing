@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   BadgeCheck,
   Clock,
+  CircleDollarSign,
   MapPinned,
   Pause,
   PackageCheck,
