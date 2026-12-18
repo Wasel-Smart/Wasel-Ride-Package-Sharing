@@ -128,7 +128,7 @@ const HomeHeader = React.memo(({
   );
 });
 
-// --- Smart Search Hero with Location Swap & Map Overlay ---
+// --- Single-action ride search entry point ---
 const SmartSearch = React.memo(({ onPress, t }: { onPress: () => void; t: (key: string) => string }) => (
   <Pressable
     style={({ pressed }: { pressed: boolean }) => [styles.searchContainer, pressed && styles.searchContainerPressed]}
@@ -415,96 +415,8 @@ const styles = StyleSheet.create({
     opacity: 0.94,
     transform: [{ scale: 0.99 }],
   },
-  mapBackgroundPreview: {
-    ...StyleSheet.absoluteFillObject,
-    opacity: 0.12,
-    backgroundColor: '#1b2a38',
-  },
-  mapGridLineHorizontal1: {
-    position: 'absolute',
-    top: '30%',
-    left: 0,
-    right: 0,
-    height: 2,
-    backgroundColor: colors.teal,
-  },
-  mapGridLineHorizontal2: {
-    position: 'absolute',
-    top: '70%',
-    left: 0,
-    right: 0,
-    height: 1.5,
-    backgroundColor: colors.textMuted,
-  },
-  mapGridLineVertical: {
-    position: 'absolute',
-    left: '25%',
-    top: 0,
-    bottom: 0,
-    width: 2,
-    backgroundColor: colors.teal,
-  },
-  mapRoutePathLine: {
-    position: 'absolute',
-    left: '25%',
-    top: '30%',
-    width: '50%',
-    height: 3,
-    backgroundColor: colors.cyan,
-    borderRadius: radii.pill,
-    transform: [{ rotate: '-12deg' }],
-  },
-  mapPickupDot: {
-    position: 'absolute',
-    left: '23%',
-    top: '28%',
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: colors.teal,
-    borderWidth: 2,
-    borderColor: '#fff',
-  },
-  mapDestinationPin: {
-    position: 'absolute',
-    right: '25%',
-    top: '20%',
-  },
-  searchCardContent: {
-    zIndex: 1,
-  },
 
   // Search Inputs & Swap
-  searchInputs: {
-    marginTop: spacing.lg,
-    backgroundColor: colors.bg,
-    borderRadius: radii.lg,
-    padding: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  inputGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    gap: spacing.sm,
-  },
-  inputDotOrigin: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.teal,
-  },
-  inputDotDestination: {
-    width: 8,
-    height: 8,
-    borderRadius: 2,
-    backgroundColor: colors.primary,
-  },
-  inputTextFields: {
-    flex: 1,
-  },
   inputLabel: {
     ...typography.label,
     color: colors.textMuted,
@@ -514,35 +426,6 @@ const styles = StyleSheet.create({
     ...typography.body,
     fontWeight: '600',
     color: colors.textPrimary,
-  },
-  inputFieldPlaceholder: {
-    color: colors.textMuted,
-    fontWeight: '400',
-  },
-  inputSeparatorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginHorizontal: spacing.md,
-  },
-  inputSeparator: {
-    flex: 1,
-    height: 1,
-    backgroundColor: colors.line,
-  },
-  swapButton: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.surfaceElevated,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.line,
-    marginHorizontal: spacing.xs,
-  },
-  searchArrow: {
-    alignItems: 'flex-end',
-    marginTop: spacing.sm,
   },
 
   // Quick actions
@@ -565,20 +448,6 @@ const styles = StyleSheet.create({
   quickActionPressed: {
     backgroundColor: colors.surfaceElevated,
     transform: [{ scale: 0.98 }],
-  },
-  actionBadgeTag: {
-    position: 'absolute',
-    top: -6,
-    right: 8,
-    backgroundColor: colors.primary,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: radii.pill,
-  },
-  actionBadgeTagText: {
-    color: '#fff',
-    fontSize: 9,
-    fontWeight: '800',
   },
   quickActionIcon: {
     width: 56,
@@ -608,29 +477,8 @@ const styles = StyleSheet.create({
   recommendationHeaderText: {
     flex: 1,
   },
-  urgencyBadgePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(255, 107, 107, 0.12)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 107, 107, 0.3)',
-    marginTop: 4,
-  },
-  urgencyBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#ff6b6b',
-  },
 
   // Info cards
-  infoCardsContainer: {
-    gap: spacing.md,
-  },
-  lastCard: { marginBottom: spacing.xs },
 
   // Skeleton
   skeletonContainer: {
