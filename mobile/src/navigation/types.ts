@@ -20,6 +20,7 @@ export type RootStackParamList = {
   Safety: undefined;
   Trips: undefined;
   Bus: undefined;
+  BusTab: undefined;
   Driver: undefined;
   Notifications: undefined;
   Tabs: undefined;
