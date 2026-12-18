@@ -117,7 +117,7 @@ describe('HomeScreen', () => {
     expect(mockNavigate.mock.calls.map(call => call[0])).toEqual([
       'AdvancedSearch',
       'Packages',
-      'Bus',
+      'BusTab',
       'Notifications',
       'Safety',
     ]);
