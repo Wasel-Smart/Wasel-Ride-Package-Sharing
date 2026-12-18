@@ -52,7 +52,8 @@ export function QuickActionsSection({ quickActions, onNavigate }: QuickActionsSe
               <div className="wasel-home-action-card-header">
                 <div className="wasel-home-action-icon" style={{ background: action.dim, border: `1px solid ${action.border}` }}>
                   <Icon size={20} color={action.color} aria-hidden="true" />
-                </div>              </div>
+                </div>
+              </div>
 
               <div className="wasel-home-action-title">{action.title}</div>
               <div className="wasel-home-action-desc">{action.desc}</div>
