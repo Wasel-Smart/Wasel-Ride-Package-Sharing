@@ -87,7 +87,7 @@ describe('HomeScreen', () => {
     expect(r.getByTestId('home-screen')).toBeTruthy();
     expect(r.getByLabelText('Search for a destination')).toBeTruthy();
     expect(r.getByLabelText('Send a parcel')).toBeTruthy();
-    expect(r.getByLabelText('Offer a ride')).toBeTruthy();
+    expect(r.getByLabelText('Find a bus')).toBeTruthy();
     expect(r.getByTestId('home-safety-center')).toBeTruthy();
   });
 
@@ -106,17 +106,17 @@ describe('HomeScreen', () => {
     expect(mockSearchTrips).not.toHaveBeenCalled();
   });
 
-  it('routes search, parcel, ride-offer, notifications and safety actions', async () => {
+  it('routes search, parcel, bus, notifications and safety actions', async () => {
     const r = await render(<HomeScreen />);
     await fireEvent.press(r.getByLabelText('Search for a destination'));
     await fireEvent.press(r.getByLabelText('Send a parcel'));
-    await fireEvent.press(r.getByLabelText('Offer a ride'));
+    await fireEvent.press(r.getByLabelText('Find a bus'));
     await fireEvent.press(r.getByLabelText('Notifications'));
     await fireEvent.press(r.getByTestId('home-safety-center'));
     expect(mockNavigate.mock.calls.map(call => call[0])).toEqual([
       'AdvancedSearch',
       'Packages',
-      'Driver',
+      'Bus',
       'Notifications',
       'Safety',
     ]);
@@ -127,7 +127,7 @@ describe('HomeScreen', () => {
     const r = await render(<HomeScreen />);
     expect(r.getByLabelText('ابحث عن وجهة')).toBeTruthy();
     expect(r.getByLabelText('أرسل طرد')).toBeTruthy();
-    expect(r.getByLabelText('اعرض رحلة')).toBeTruthy();
+    expect(r.getByLabelText('ابحث عن حافلة')).toBeTruthy();
     expect(r.getByText('افتح مركز الأمان')).toBeTruthy();
     expect(r.queryByLabelText('Search for a destination')).toBeNull();
   });
