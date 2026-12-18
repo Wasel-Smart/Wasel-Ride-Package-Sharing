@@ -1,12 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  ArrowLeftRight,
-  Bus,
-  CreditCard,
-  Route,
-  TimerReset,
-  Users,
-} from 'lucide-react';
+import { Bus } from 'lucide-react';
 import { useLocalAuth } from '../../contexts/LocalAuth';
 import {
   createBusBooking,
@@ -19,7 +12,6 @@ import { createSupportTicket } from '../../services/supportInbox';
 import { notificationsAPI } from '../../services/notifications.js';
 import {
   CITIES,
-  CoreExperienceBanner,
   DS,
   midpoint,
   PageShell,
@@ -28,8 +20,7 @@ import {
   resolveCityCoord,
   SectionHead,
 } from '../shared/pageShared';
-import { ServiceFlowPlaybook } from '../shared/ServiceFlowPlaybook';
-import { SH  } from '../../utils/wasel-ds';
+import { SH } from '../../utils/wasel-ds';
 import { tx } from '../../locales/tx';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { canBookBusRoute } from '../../data/jordanBusNetwork';
@@ -45,13 +36,6 @@ const CITY_LABELS_AR: Record<string, string> = {
 };
 const cityLabel = (city: string, ar: boolean) => (ar ? CITY_LABELS_AR[city] ?? city : city);
 
-const JOURNEY_PRESETS = [
-  { from: 'Amman', to: 'Aqaba', label: 'Amman to Aqaba' },
-  { from: 'Amman', to: 'Irbid', label: 'Amman to Irbid' },
-  { from: 'Amman', to: 'Petra', label: 'Amman to Petra' },
-  { from: 'Amman', to: 'Wadi Rum', label: 'Amman to Wadi Rum' },
-  { from: 'Irbid', to: 'Amman', label: 'Irbid to Amman' },
-];
 const DEFAULT_BUS_ROUTE = ((): BusRoute => {
   const route =
     getOfficialBusRoutes({ from: 'Amman', to: 'Aqaba' })[0] ?? getOfficialBusRoutes()[0];
@@ -201,11 +185,6 @@ export function BusPage() {
   const dropoffCoord = resolveCityCoord(activeBus.to);
   const routeCenter = midpoint(pickupCoord, dropoffCoord);
   const totalPrice = activeBus.price * passengers;
-  const totalOpenSeats = busRoutes.reduce((sum, route) => sum + route.seats, 0);
-  const exactRouteCount = busRoutes.filter(route =>
-    isExactRoute(route, origin, destination),
-  ).length;
-  const operatorCount = new Set(busRoutes.map(route => route.company)).size;
   const bookingDisabled =
     bookingBusy ||
     routesLoading ||
@@ -314,12 +293,6 @@ export function BusPage() {
           sub={tx('busPage.see_schedules_fares_and_seats')}
           color={DS.green}
         />
-        <CoreExperienceBanner
-          title={tx('busPage.official_schedules_first')}
-          detail={tx('busPage.choose_a_route_and_book_the_best_departure')}
-          tone={DS.green}
-        />
-
         <div
           style={{
             background: 'var(--card)',
@@ -330,51 +303,6 @@ export function BusPage() {
             boxShadow: SH.card,
           }}
         >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 12,
-              flexWrap: 'wrap',
-              marginBottom: 14,
-            }}
-          >
-            <div>
-              <div style={{ color: 'var(--foreground)', fontWeight: 800, letterSpacing: 0 }}>
-                {tx('busPage.trip_details')}
-              </div>
-              <div style={{ color: DS.sub, fontSize: '0.82rem', marginTop: 4 }}>
-                {tx('busPage.choose_route_and_date')}
-              </div>
-            </div>
-            <button
-              onClick={() => {
-                setOrigin(destination);
-                setDestination(origin);
-                setBookingComplete(false);
-                setBookingSource(null);
-              }}
-              type="button"
-              style={{
-                height: 42,
-                padding: '0 16px',
-                borderRadius: '99px',
-                border: `1px solid ${DS.border}`,
-                background: DS.card2,
-                color: 'var(--foreground)',
-                fontWeight: 800,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 8,
-                boxShadow: SH.sm,
-              }}
-            >
-              <ArrowLeftRight size={16} />
-              {tx('busPage.swap_cities')}
-            </button>
-          </div>
           <div
             className="sp-search-grid"
             style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }}
@@ -474,114 +402,6 @@ export function BusPage() {
               />
             </div>
           </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
-            {JOURNEY_PRESETS.map(preset => {
-              const active = origin === preset.from && destination === preset.to;
-              return (
-                <button
-                  key={preset.label}
-                  type="button"
-                  onClick={() => {
-                    setOrigin(preset.from);
-                    setDestination(preset.to);
-                    setBookingComplete(false);
-                    setBookingSource(null);
-                  }}
-                  style={{
-                    borderRadius: r(14),
-                    border: `1px solid ${active ? DS.green : DS.border}`,
-                    background: active ? `${DS.green}12` : DS.card2,
-                    padding: '10px 14px',
-                    color: 'var(--foreground)',
-                    cursor: 'pointer',
-                    fontWeight: 800,
-                  }}
-                >
-                  {cityLabel(preset.from, ar)} {ar ? 'إلى' : 'to'} {cityLabel(preset.to, ar)}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div
-          className="sp-4col"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(4,1fr)',
-            gap: 14,
-            marginBottom: 18,
-          }}
-        >
-          {[
-            {
-              label: local('Routes', 'المسارات'),
-              value: `${exactRouteCount}/${busRoutes.length}`,
-              detail: local('Exact matches first', 'المطابقات الدقيقة أولاً'),
-              icon: <Route size={18} />,
-              color: DS.green,
-            },
-            {
-              label: local('Seats', 'المقاعد'),
-              value: `${totalOpenSeats}`,
-              detail: local('Visible now', 'المتاح الآن'),
-              icon: <Users size={18} />,
-              color: activeBus.color ?? DS.cyan,
-            },
-            {
-              label: local('Best fare', 'أفضل سعر'),
-              value: `${Math.min(...busRoutes.map(route => route.price))} JOD`,
-              detail: local('Lowest on screen', 'الأقل في النتائج'),
-              icon: <CreditCard size={18} />,
-              color: DS.cyan,
-            },
-            {
-              label: local('Operators', 'المشغّلون'),
-              value: `${operatorCount}`,
-              detail: local('Shown now', 'المعروض الآن'),
-              icon: <TimerReset size={18} />,
-              color: DS.gold,
-            },
-          ].map(item => (
-            <div
-              key={item.label}
-              style={{
-                background: 'var(--card)',
-                border: `1px solid ${DS.border}`,
-                borderRadius: r(18),
-                padding: '18px 18px 16px',
-                boxShadow: SH.card,
-              }}
-            >
-              <div
-                style={{
-                  width: 42,
-                  height: 42,
-                  borderRadius: r(12),
-                  background: `${item.color}16`,
-                  border: `1px solid ${item.color}30`,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: item.color,
-                  marginBottom: 14,
-                }}
-              >
-                {item.icon}
-              </div>
-              <div
-                style={{ color: item.color, fontWeight: 800, fontSize: '1.05rem', marginBottom: 4 }}
-              >
-                {item.value}
-              </div>
-              <div style={{ color: 'var(--foreground)', fontWeight: 700, fontSize: '0.86rem' }}>
-                {item.label}
-              </div>
-              <div style={{ color: DS.muted, fontSize: '0.74rem', marginTop: 4 }}>
-                {item.detail}
-              </div>
-            </div>
-          ))}
         </div>
 
         {(routesLoading || routesInfo) && (
@@ -673,7 +493,6 @@ export function BusPage() {
           onBookingComplete={() => setBookingComplete(false)}
         />
 
-        <ServiceFlowPlaybook focusService="bus" />
       </PageShell>
     </Protected>
   );
