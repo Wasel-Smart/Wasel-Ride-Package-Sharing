@@ -128,7 +128,7 @@ const HomeHeader = React.memo(({
 });
 
 // --- Single-action ride search entry point ---
-const SmartSearch = React.memo(({ onPress, t }: { onPress: () => void; t: (key: string) => string }) => (
+const SmartSearch = React.memo(({ onPress, t, isRTL }: { onPress: () => void; t: (key: string) => string; isRTL: boolean }) => (
   <Pressable
     style={({ pressed }: { pressed: boolean }) => [styles.searchContainer, pressed && styles.searchContainerPressed]}
     onPress={onPress}
@@ -144,7 +144,7 @@ const SmartSearch = React.memo(({ onPress, t }: { onPress: () => void; t: (key: 
         <Text style={styles.inputLabel}>{t('home.startYourTrip')}</Text>
         <Text style={styles.inputField}>{t('home.whereTo')}</Text>
       </View>
-      <Ionicons name="arrow-forward-circle" size={30} color={colors.teal} />
+      <Ionicons name={isRTL ? 'arrow-back-circle' : 'arrow-forward-circle'} size={30} color={colors.teal} />
     </View>
   </Pressable>
 ));
@@ -281,7 +281,7 @@ const HomeScreen = React.memo(() => {
         />
 
         {/* Smart Search with Location Swap & Map Overlay */}
-        <SmartSearch onPress={handleSearchPress} t={t} />
+        <SmartSearch onPress={handleSearchPress} t={t} isRTL={language === 'ar'} />
 
         {/* Quick Actions with Micro Badges */}
         <View style={styles.quickActionsContainer}>
