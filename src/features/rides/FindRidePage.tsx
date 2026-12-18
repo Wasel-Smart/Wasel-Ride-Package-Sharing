@@ -93,7 +93,7 @@ export function FindRidePage() {
                       onChange={field.setter}
                       options={CITIES.map(city => ({ value: city, label: cityOptionLabel(city, ar) }))}
                       containerStyle={{ gap: 0 }}
-                      style={{ height: 46, paddingLeft: 42 }}
+                      style={{ height: 46, paddingInlineStart: 42 }}
                     />
                   </div>
                 ))}
@@ -239,7 +239,7 @@ export function FindRidePage() {
                       </p>
                     )}
                     {nearbyCorridors.length > 0 && (
-                      <div style={{ marginTop: '1.25rem', textAlign: 'left' }}>
+                      <div style={{ marginTop: '1.25rem', textAlign: ar ? 'right' : 'left' }}>
                         <div className="wsl-heading" style={{ marginBottom: '0.625rem' }}>
                           {t.nearbyCorridors}
                         </div>
