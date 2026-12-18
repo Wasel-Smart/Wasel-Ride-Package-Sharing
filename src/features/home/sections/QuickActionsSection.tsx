@@ -61,7 +61,6 @@ export function QuickActionsSection({ quickActions, onNavigate }: QuickActionsSe
 
               <div className="wasel-home-action-title">{action.title}</div>
               <div className="wasel-home-action-desc">{action.desc}</div>
-              <div className="wasel-home-action-outcome">{action.outcome}</div>
 
               <div className="wasel-home-action-cta" style={{ color: action.color }}>
                 {tx('homeSections.quickActionsCTA')}
