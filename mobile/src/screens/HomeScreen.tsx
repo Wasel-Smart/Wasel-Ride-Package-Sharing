@@ -129,91 +129,36 @@ const HomeHeader = React.memo(({
 });
 
 // --- Smart Search Hero with Location Swap & Map Overlay ---
-const SmartSearch = React.memo(({ onPress, t }: { onPress: () => void; t: (key: string) => string }) => {
-  const [swapped, setSwapped] = useState(false);
-
-  const handleSwap = useCallback((e: any) => {
-    e.stopPropagation();
-    setSwapped(prev => !prev);
-  }, []);
-
-  const originText = swapped ? t('home.chooseDestination') : t('home.currentLocation');
-  const destText = swapped ? t('home.currentLocation') : t('home.chooseDestination');
-
-  return (
-    <Pressable
-      style={({ pressed }: { pressed: boolean }) => [styles.searchContainer, pressed && styles.searchContainerPressed]}
-      onPress={onPress}
-      accessible
-      accessibilityRole="button"
-      accessibilityLabel={t('home.searchDestination')}
-    >
-      {/* Visual Map Background Preview Overlay (Uber/Careem style) */}
-      <View style={styles.mapBackgroundPreview} pointerEvents="none">
-        <View style={styles.mapGridLineHorizontal1} />
-        <View style={styles.mapGridLineHorizontal2} />
-        <View style={styles.mapGridLineVertical} />
-        <View style={styles.mapRoutePathLine} />
-        <View style={styles.mapPickupDot} />
-        <View style={styles.mapDestinationPin}>
-          <Ionicons name="location" size={18} color={colors.teal} />
-        </View>
+const SmartSearch = React.memo(({ onPress, t }: { onPress: () => void; t: (key: string) => string }) => (
+  <Pressable
+    style={({ pressed }: { pressed: boolean }) => [styles.searchContainer, pressed && styles.searchContainerPressed]}
+    onPress={onPress}
+    accessible
+    accessibilityRole="button"
+    accessibilityLabel={t('home.searchDestination')}
+  >
+    <View style={styles.searchPromptRow}>
+      <View style={styles.searchPromptIcon}>
+        <Ionicons name="search-outline" size={22} color={colors.teal} />
       </View>
-
-      <View style={styles.searchCardContent}>
-        <SectionHeader eyebrow={t('home.startYourTrip')} title={t('home.whereTo')} tone="dark" />
-        <View style={styles.searchInputs}>
-          <View style={styles.inputGroup}>
-            <View style={styles.inputDotOrigin} />
-            <View style={styles.inputTextFields}>
-              <Text style={styles.inputLabel}>{t('home.from')}</Text>
-              <Text style={swapped ? [styles.inputField, styles.inputFieldPlaceholder] : styles.inputField}>
-                {originText}
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.inputSeparatorRow}>
-            <View style={styles.inputSeparator} />
-            <Pressable
-              style={styles.swapButton}
-              onPress={handleSwap}
-              accessible
-              accessibilityRole="button"
-              accessibilityLabel={t('home.swapLocations')}
-            >
-              <Ionicons name="swap-vertical" size={16} color={colors.teal} />
-            </Pressable>
-          </View>
-
-          <View style={styles.inputGroup}>
-            <View style={styles.inputDotDestination} />
-            <View style={styles.inputTextFields}>
-              <Text style={styles.inputLabel}>{t('home.to')}</Text>
-              <Text style={!swapped ? [styles.inputField, styles.inputFieldPlaceholder] : styles.inputField}>
-                {destText}
-              </Text>
-            </View>
-          </View>
-        </View>
-        <View style={styles.searchArrow}>
-          <Ionicons name="arrow-forward-circle" size={32} color={colors.teal} />
-        </View>
+      <View style={styles.searchPromptText}>
+        <Text style={styles.inputLabel}>{t('home.startYourTrip')}</Text>
+        <Text style={styles.inputField}>{t('home.whereTo')}</Text>
       </View>
-    </Pressable>
-  );
-});
+      <Ionicons name="arrow-forward-circle" size={30} color={colors.teal} />
+    </View>
+  </Pressable>
+));
 
-// --- Quick Action Card with Micro Badge ---
+// --- Quick Action Card ---
+
 const QuickActionCard = React.memo(({
   label,
   icon,
-  badge,
   onPress,
 }: {
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
-  badge?: string;
   onPress: () => void;
 }) => (
   <Pressable
@@ -223,13 +168,8 @@ const QuickActionCard = React.memo(({
     accessibilityRole="button"
     accessibilityLabel={label}
   >
-    {badge && (
-      <View style={styles.actionBadgeTag}>
-        <Text style={styles.actionBadgeTagText}>{badge}</Text>
-      </View>
-    )}
     <View style={styles.quickActionIcon}>
-      <Ionicons name={icon} size={28} color={colors.primary} />
+      <Ionicons name={icon} size={26} color={colors.primary} />
     </View>
     <Text style={styles.quickActionLabel}>{label}</Text>
   </Pressable>
@@ -241,8 +181,13 @@ const quickActions: Array<{
   badge?: string;
   screen: keyof RootStackParamList;
 }> = [
+  { label: 'home.sendParconst quickActions: Array<{
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  screen: keyof RootStackParamList;
+}> = [
   { label: 'home.sendParcel', icon: 'cube-outline', screen: 'Packages' },
-  { label: 'home.offerRide', icon: 'add-circle-outline', screen: 'Driver' },
+  { label: 'home.findBus', icon: 'bus-outline', screen: 'Bus' },
 ];
 
 // --- Recommended Ride section with Live Demand Scarcity Tag ---
@@ -352,7 +297,6 @@ const HomeScreen = React.memo(() => {
               key={action.screen}
               label={t(action.label)}
               icon={action.icon}
-              badge={action.badge ? t(action.badge) : undefined}
               onPress={() => navigation.navigate(action.screen)}
             />
           ))}
@@ -445,7 +389,24 @@ const styles = StyleSheet.create({
     lineHeight: 12,
   },
 
-  // Search Container & Map Background Preview
+  // Search Container
+  searchPromptRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  searchPromptIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceElevated,
+  },
+  searchPromptText: {
+    flex: 1,
+    gap: 3,
+  },
   searchContainer: {
     backgroundColor: colors.surface,
     borderRadius: radii.xl,
