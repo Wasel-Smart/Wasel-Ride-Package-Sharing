@@ -33,7 +33,7 @@ export default function DriverPage() {
     };
   } | null;
 
-  // Restore the saved availability so a refresh never shows a stale "online" state.
+  // Restore the saved availability so a refresh never shows a stale paused state.
   useEffect(() => {
     if (!db || !user) {return;}
     let active = true;
@@ -63,7 +63,7 @@ export default function DriverPage() {
     setSavingAvailability(true);
     try {
       if (db) {
-        const { error } = await db.rpc('app_set_driver_availability', { p_online: !next });
+        const { error } = await db.rpc('app_set_driver_availability', { p_online: !nextPaused });
         if (error) {throw new Error(error.message);}
       }
     } catch (err) {
@@ -304,7 +304,8 @@ export default function DriverPage() {
                   background: DS.gradC,
                   color: 'var(--background)',
                   fontWeight: 800,
-                  cursor: 'pointer',
+                  cursor: savingAvailability ? 'wait' : 'pointer',
+                  opacity: savingAvailability ? 0.65 : 1,
                 }}
               >
                 {t('driverPageExpanded.openRoute')}
@@ -388,6 +389,9 @@ export default function DriverPage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 16 }}>
               <button
                 onClick={handleAvailabilityToggle}
+                disabled={savingAvailability}
+                aria-pressed={isPaused}
+                aria-busy={savingAvailability}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
