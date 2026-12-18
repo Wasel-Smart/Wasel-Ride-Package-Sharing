@@ -30,7 +30,6 @@ import {
   StructuredData,
   TrustPagesSection,
   type CorridorCard,
-  type HeroTickerItem,
   type QuickAction,
 } from './HomePageSections';
 
@@ -306,22 +305,7 @@ function useCorridorCards ( ar: boolean, svc: CurrencyService, t: ( key: string 
     } ) );
   }, [ ar, svc, t, liveCorridors, corridorsLoading ] );
 
-  return { cards, isLive: !corridorsLoading && liveCorridors.length > 0 };
-}
-
-function useHeroTickerItems ( corridorCards: CorridorCard[] ): HeroTickerItem[] {
-  return useMemo<HeroTickerItem[]>(
-    () =>
-      corridorCards
-        .filter( card => card.priceLabel )
-        .map( card => ( {
-          key: card.key,
-          route: card.title,
-          price: card.priceLabel ?? '',
-          stat: card.statLabel ?? card.meta,
-        } ) ),
-    [ corridorCards ],
-  );
+  return { cards };
 }
 
 type HomePageAudienceSectionsProps = {
@@ -403,11 +387,8 @@ export function HomePage () {
   const { cookieConsented, cookieDeclined, cookieBannerRef, acceptCookies, declineCookies } =
     useCookieConsent();
 
-  const { cards: corridorCards, isLive: corridorsLive } = useCorridorCards( ar, svc, t );
+  const { cards: corridorCards } = useCorridorCards( ar, svc, t );
   const quickActions = useHomeQuickActions( t );
-  // The ticker is labelled "live", so it only renders from the real snapshot,
-  // never from the static popular-routes fallback.
-  const heroTickerItems = useHeroTickerItems( corridorsLive ? corridorCards : [] );
 
   useEffect( () => {
     if ( typeof window !== 'undefined' && 'performance' in window ) {
@@ -472,7 +453,6 @@ export function HomePage () {
             firstName={ firstName }
             onNavigate={ handleNavigate }
             primaryTripPath={ primaryTripPath }
-            tickerItems={ heroTickerItems }
           />
 
           <CoverageSection ar={ ar } onNavigate={ handleNavigate } />
