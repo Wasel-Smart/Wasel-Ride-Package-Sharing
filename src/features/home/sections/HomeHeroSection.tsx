@@ -232,7 +232,7 @@ export function HomeHeroSection ( {
             iconEnd={ ar ? <ArrowLeft size={ 16 } /> : <ArrowRight size={ 16 } /> }
           >
             { tx( 'homeHeroSection.cta_find_route' ) }
-          </Was
+          </WaselButton>
 
         </div>
 
