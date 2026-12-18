@@ -55,7 +55,7 @@ const iconByRoute: Record<string, [keyof typeof Ionicons.glyphMap, keyof typeof 
   Home: ['home-outline', 'home'],
   Rides: ['car-outline', 'car'],
   Packages: ['cube-outline', 'cube'],
-  Wallet: ['card-outline', 'card'],
+  Bus: ['bus-outline', 'bus'],
   More: ['grid-outline', 'grid'],
 };
 
@@ -86,8 +86,7 @@ const getTabScreenOptions = ({ route }: { route: { name: string } }, bottomInset
   },
 });
 
-// Five tabs is the usable maximum on a phone. Map and Networks stay reachable
-// from Home (quick action + service card) via the stack below.
+// Keep the three customer services visible. Wallet and account tools stay in More.
 function TabNavigator() {
   const { t } = useLanguage();
   const insets = useSafeAreaInsets();
@@ -104,7 +103,7 @@ function TabNavigator() {
       />
       <Tab.Screen name="Rides" component={RideRequestScreen} options={{ title: t('nav.rides'), tabBarButtonTestID: 'rides-tab' }} />
       <Tab.Screen name="Packages" component={PackagesScreen} options={{ title: t('nav.packages'), tabBarButtonTestID: 'packages-tab' }} />
-      <Tab.Screen name="Wallet" component={WalletScreen} options={{ title: t('nav.wallet'), tabBarButtonTestID: 'wallet-tab' }} />
+      <Tab.Screen name="Bus" component={BusScreen} options={{ title: t('nav.bus'), tabBarButtonTestID: 'bus-tab' }} />
       <Tab.Screen name="More" component={MoreScreen} options={{ title: t('nav.more'), tabBarButtonTestID: 'more-tab', headerShown: false }} />
     </Tab.Navigator>
   );
@@ -198,6 +197,7 @@ export const AppNavigator = React.memo(function AppNavigator() {
           <Stack.Screen name="Safety" component={SafetyScreen} options={{ title: t('nav.safety') }} />
           <Stack.Screen name="Trips" component={TripsScreen} options={{ title: t('nav.trips') }} />
           <Stack.Screen name="Bus" component={BusScreen} options={{ title: t('nav.bus') }} />
+          <Stack.Screen name="Wallet" component={WalletScreen} options={{ title: t('nav.wallet') }} />
           <Stack.Screen name="Driver" component={DriverScreen} options={{ title: t('nav.driver') }} />
           <Stack.Screen name="VehicleForm" component={VehicleFormScreen} options={{ title: t('nav.vehicleForm') }} />
           <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: t('nav.notifications') }} />
