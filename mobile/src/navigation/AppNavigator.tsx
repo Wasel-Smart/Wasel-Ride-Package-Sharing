@@ -55,7 +55,7 @@ const iconByRoute: Record<string, [keyof typeof Ionicons.glyphMap, keyof typeof 
   Home: ['home-outline', 'home'],
   Rides: ['car-outline', 'car'],
   Packages: ['cube-outline', 'cube'],
-  Bus: ['bus-outline', 'bus'],
+  BusTab: ['bus-outline', 'bus'],
   More: ['grid-outline', 'grid'],
 };
 
@@ -103,7 +103,7 @@ function TabNavigator() {
       />
       <Tab.Screen name="Rides" component={RideRequestScreen} options={{ title: t('nav.rides'), tabBarButtonTestID: 'rides-tab' }} />
       <Tab.Screen name="Packages" component={PackagesScreen} options={{ title: t('nav.packages'), tabBarButtonTestID: 'packages-tab' }} />
-      <Tab.Screen name="Bus" component={BusScreen} options={{ title: t('nav.bus'), tabBarButtonTestID: 'bus-tab' }} />
+      <Tab.Screen name="BusTab" component={BusScreen} options={{ title: t('nav.bus'), tabBarButtonTestID: 'bus-tab' }} />
       <Tab.Screen name="More" component={MoreScreen} options={{ title: t('nav.more'), tabBarButtonTestID: 'more-tab', headerShown: false }} />
     </Tab.Navigator>
   );
@@ -196,6 +196,7 @@ export const AppNavigator = React.memo(function AppNavigator() {
           <Stack.Screen name="Networks" component={NetworksScreen} options={{ title: t('nav.networks') }} />
           <Stack.Screen name="Safety" component={SafetyScreen} options={{ title: t('nav.safety') }} />
           <Stack.Screen name="Trips" component={TripsScreen} options={{ title: t('nav.trips') }} />
+          <Stack.Screen name="Bus" component={BusScreen} options={{ title: t('nav.bus') }} />
           <Stack.Screen name="Wallet" component={WalletScreen} options={{ title: t('nav.wallet') }} />
           <Stack.Screen name="Driver" component={DriverScreen} options={{ title: t('nav.driver') }} />
           <Stack.Screen name="VehicleForm" component={VehicleFormScreen} options={{ title: t('nav.vehicleForm') }} />
