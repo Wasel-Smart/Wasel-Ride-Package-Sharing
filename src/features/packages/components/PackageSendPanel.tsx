@@ -635,7 +635,7 @@ export function PackageSendPanel({
                   key={item.trackingId}
                   onClick={() => { void onOpenRecent(item); }}
                   style={{
-                    textAlign: 'left',
+                    textAlign: 'start',
                     borderRadius: r(12),
                     border: `1px solid ${DS.border}`,
                     padding: '12px 13px',
