@@ -180,7 +180,7 @@ const quickActions: Array<{
   screen: keyof RootStackParamList;
 }> = [
   { label: 'home.sendParcel', icon: 'cube-outline', screen: 'Packages' },
-  { label: 'home.findBus', icon: 'bus-outline', screen: 'Bus' },
+  { label: 'home.findBus', icon: 'bus-outline', screen: 'BusTab' },
 ];
 
 // --- Recommended Ride section with Live Demand Scarcity Tag ---
