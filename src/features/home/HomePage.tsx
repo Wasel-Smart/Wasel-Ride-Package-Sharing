@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Search, Car, Package, Bus, Calendar } from 'lucide-react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { Search, Package, Bus } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useIframeSafeNavigate } from '../../hooks/useIframeSafeNavigate';
@@ -34,15 +33,6 @@ import {
   type HeroTickerItem,
   type QuickAction,
 } from './HomePageSections';
-
-// BRAND_GUIDELINES.md motion rules: 150/200/280ms durations, standard easing
-// cubic-bezier(0.4, 0, 0.2, 1), opacity/position only (no glow animation).
-// Applied via whileInView so sections settle in once as they scroll into
-// view, and skipped outright for prefers-reduced-motion via useReducedMotion
-// below — previously these were framer-motion components with no motion at
-// all (`initial={false}`, no animate/whileInView), which cost bundle weight
-// and a wrapper element for zero visible effect.
-const sectionRiseTransition = { duration: 0.28, ease: [0.4, 0, 0.2, 1] as const };
 
 const CorridorGlobeSection = lazy( () =>
   import( './sections/CorridorGlobeSection' ).then( m => ( { default: m.CorridorGlobeSection } ) ),
@@ -198,155 +188,46 @@ function StickyMobileCta ( { onNavigate, primaryTripPath, t }: StickyMobileCtaPr
       >
         { t( 'homeSections.findRideCTA' ) }
       </WaselButton>
-      <WaselButton
-        type="button"
-        variant="outline"
-        size="md"
-        fullWidth
-        onClick={ () => { void onNavigate( '/offer-ride', 'sticky_offer' ); } }
-      >
-        { t( 'homeSections.offerRideCTA' ) }
-      </WaselButton>
     </div>
   );
 }
 
-interface RoleBannerProps {
-  role: string;
-  t: ( key: string ) => string;
-}
-
-function RoleBanner ( { role, t }: RoleBannerProps ) {
-  const reduceMotion = useReducedMotion();
-  const roleLetter = role === 'admin' ? 'A' : role === 'driver' ? 'D' : role === 'both' ? 'B' : 'R';
-  const roleTitleKey = role === 'admin'
-    ? 'homeSections.roleBannerAdmin'
-    : role === 'driver'
-      ? 'homeSections.roleBannerDriver'
-      : role === 'both'
-        ? 'homeSections.roleBannerBoth'
-        : 'homeSections.roleBannerRider';
-  const roleDescKey = role === 'admin'
-    ? 'homeSections.roleBannerAdminDesc'
-    : role === 'driver'
-      ? 'homeSections.roleBannerDriverDesc'
-      : role === 'both'
-        ? 'homeSections.roleBannerBothDesc'
-        : 'homeSections.roleBannerRiderDesc';
-
-  return (
-    <motion.div
-      initial={ reduceMotion ? false : { opacity: 0, y: 8 } }
-      animate={ { opacity: 1, y: 0 } }
-      transition={ sectionRiseTransition }
-      className="wasel-home-section"
-      style={ {
-        display: 'flex',
-        alignItems: 'center',
-        gap: 12,
-        padding: '14px 18px',
-        borderRadius: 16,
-        background: C.cyanDim,
-        border: `1px solid ${ 'var(--border)' }`,
-      } }
-    >
-      <div
-        style={ {
-          width: 36,
-          height: 36,
-          borderRadius: 10,
-          background: C.brandBlue,
-          color: 'var(--foreground)',
-          display: 'grid',
-          placeItems: 'center',
-          fontWeight: TYPE.weight.black,
-          fontSize: TYPE.size.sm,
-        } }
-      >
-        { roleLetter }
-      </div>
-      <div style={ { flex: 1 } }>
-        <div style={ { fontWeight: TYPE.weight.black, fontSize: TYPE.size.base, color: 'var(--foreground)' } }>
-          { t( roleTitleKey ) }
-        </div>
-        <div style={ { fontSize: TYPE.size.xs, color: 'var(--muted-foreground)', marginTop: 2 } }>
-          { t( roleDescKey ) }
-        </div>
-      </div>
-    </motion.div>
-  );
-}
-
-function useHomeQuickActions ( role: string | undefined, t: ( key: string ) => string ) {
-  return useMemo<QuickAction[]>( () => {
-    const base: QuickAction[] = [
-      {
-        icon: Search,
-        kicker: t( 'homeSections.findRideKicker' ),
-        title: t( 'homeSections.findRideTitle' ),
-        desc: t( 'homeSections.findRideDesc' ),
-        outcome: t( 'homeSections.findRideOutcome' ),
-        color: 'var(--primary)',
-        dim: C.cyanDim,
-        border: 'var(--border)',
-        path: '/find-ride',
-      },
-      {
-        icon: Car,
-        kicker: t( 'homeSections.offerRideKicker' ),
-        title: t( 'homeSections.offerRideTitle' ),
-        desc: t( 'homeSections.offerRideDesc' ),
-        outcome: t( 'homeSections.offerRideOutcome' ),
-        color: 'var(--primary)',
-        dim: C.cyanDim,
-        border: 'var(--border)',
-        path: '/offer-ride',
-      },
-      {
-        icon: Package,
-        kicker: t( 'homeSections.sendPackageKicker' ),
-        title: t( 'homeSections.sendPackageTitle' ),
-        desc: t( 'homeSections.sendPackageDesc' ),
-        outcome: t( 'homeSections.sendPackageOutcome' ),
-        color: C.orange,
-        dim: C.orangeDim,
-        border: C.orangeDim,
-        path: '/packages',
-      },
-      {
-        icon: Bus,
-        kicker: t( 'homeSections.busFallbackKicker' ),
-        title: t( 'homeSections.busFallbackTitle' ),
-        desc: t( 'homeSections.busFallbackDesc' ),
-        outcome: t( 'homeSections.busFallbackOutcome' ),
-        color: C.green,
-        dim: C.greenDim,
-        border: C.greenDim,
-        path: '/bus',
-      },
-      {
-        icon: Calendar,
-        kicker: t( 'homeSections.scheduleKicker' ),
-        title: t( 'homeSections.scheduleTitle' ),
-        desc: t( 'homeSections.scheduleDesc' ),
-        outcome: t( 'homeSections.scheduleOutcome' ),
-        color: 'var(--primary)',
-        dim: C.cyanDim,
-        border: 'var(--border)',
-        path: '/schedule',
-      },
-    ];
-
-    const [ first, second, third, fourth, fifth ] = base;
-    if ( !first || !second || !third || !fourth || !fifth ) { return base; }
-    if ( role === 'driver' || role === 'both' ) {
-      return [ second, first, third, fourth, fifth ];
-    }
-    if ( role === 'admin' ) {
-      return [ first, third, second, fourth, fifth ];
-    }
-    return base;
-  }, [ role, t ] );
+function useHomeQuickActions ( t: ( key: string ) => string ) {
+  return useMemo<QuickAction[]>( () => [
+    {
+      icon: Search,
+      kicker: t( 'homeSections.findRideKicker' ),
+      title: t( 'homeSections.findRideTitle' ),
+      desc: t( 'homeSections.findRideDesc' ),
+      outcome: t( 'homeSections.findRideOutcome' ),
+      color: 'var(--primary)',
+      dim: C.cyanDim,
+      border: 'var(--border)',
+      path: '/find-ride',
+    },
+    {
+      icon: Package,
+      kicker: t( 'homeSections.sendPackageKicker' ),
+      title: t( 'homeSections.sendPackageTitle' ),
+      desc: t( 'homeSections.sendPackageDesc' ),
+      outcome: t( 'homeSections.sendPackageOutcome' ),
+      color: C.orange,
+      dim: C.orangeDim,
+      border: C.orangeDim,
+      path: '/packages',
+    },
+    {
+      icon: Bus,
+      kicker: t( 'homeSections.busFallbackKicker' ),
+      title: t( 'homeSections.busFallbackTitle' ),
+      desc: t( 'homeSections.busFallbackDesc' ),
+      outcome: t( 'homeSections.busFallbackOutcome' ),
+      color: C.green,
+      dim: C.greenDim,
+      border: C.greenDim,
+      path: '/bus',
+    },
+  ], [ t ] );
 }
 
 function useCorridorCards ( ar: boolean, svc: CurrencyService, t: ( key: string ) => string ) {
@@ -476,7 +357,6 @@ function HomePageAudienceSections ( props: HomePageAudienceSectionsProps ) {
     return <>
       { !user && <ProofSection ar={ languageIsArabic } onNavigate={ onNavigate } /> }
       { user && <ActiveTripsBanner onNavigate={ onNavigate } /> }
-      { user && role && <RoleBanner role={ role } t={ t } /> }
     </>;
   }
   if ( placement === 'after-actions' ) {
@@ -524,7 +404,7 @@ export function HomePage () {
     useCookieConsent();
 
   const { cards: corridorCards, isLive: corridorsLive } = useCorridorCards( ar, svc, t );
-  const quickActions = useHomeQuickActions( role, t );
+  const quickActions = useHomeQuickActions( t );
   // The ticker is labelled "live", so it only renders from the real snapshot,
   // never from the static popular-routes fallback.
   const heroTickerItems = useHeroTickerItems( corridorsLive ? corridorCards : [] );
