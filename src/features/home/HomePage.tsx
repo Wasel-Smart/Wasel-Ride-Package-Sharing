@@ -318,7 +318,7 @@ export function HomePage () {
 
           <QuickActionsSection quickActions={ quickActions } onNavigate={ handleNavigate } />
 
-          <CorridorsSection corridorCards={ corridorCards } onNavigate={ handleNavigate } />
+          <CorridorsSection ar={ ar } corridorCards={ corridorCards } onNavigate={ handleNavigate } />
 
           <LandingLegalFooter ar={ ar } onNavigate={ handleNavigate } />
         </div>
