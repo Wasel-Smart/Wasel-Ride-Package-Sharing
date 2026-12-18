@@ -196,7 +196,6 @@ export const AppNavigator = React.memo(function AppNavigator() {
           <Stack.Screen name="Networks" component={NetworksScreen} options={{ title: t('nav.networks') }} />
           <Stack.Screen name="Safety" component={SafetyScreen} options={{ title: t('nav.safety') }} />
           <Stack.Screen name="Trips" component={TripsScreen} options={{ title: t('nav.trips') }} />
-          <Stack.Screen name="Bus" component={BusScreen} options={{ title: t('nav.bus') }} />
           <Stack.Screen name="Wallet" component={WalletScreen} options={{ title: t('nav.wallet') }} />
           <Stack.Screen name="Driver" component={DriverScreen} options={{ title: t('nav.driver') }} />
           <Stack.Screen name="VehicleForm" component={VehicleFormScreen} options={{ title: t('nav.vehicleForm') }} />
