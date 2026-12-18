@@ -284,8 +284,8 @@ export function HomeHeroSection ( {
             iconEnd={ ar ? <ArrowLeft size={ 16 } /> : <ArrowRight size={ 16 } /> }
           >
             { tx( 'homeHeroSection.cta_find_route' ) }
-          </WaselButton>
-elButton>
+          </Was
+
         </div>
 
       </div>
@@ -319,7 +319,6 @@ export function HomeHeroSection ( {
   firstName,
   onNavigate,
   primaryTripPath,
-  tickerItems = [],
 }: HomeHeroSectionProps ) {
   const proofItems = heroProof;
 
@@ -397,11 +396,10 @@ export function HomeHeroSection ( {
             iconEnd={ ar ? <ArrowLeft size={ 16 } /> : <ArrowRight size={ 16 } /> }
           >
             { tx( 'homeHeroSection.cta_find_route' ) }
-          </WaselButton>
-elButton>
+          </Was
+
         </div>
 
-        <CorridorTicker items={ tickerItems } ar={ ar } />
       </div>
 
       <div className="wasel-home-hero-aside">
