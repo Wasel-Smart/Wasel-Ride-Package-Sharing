@@ -10,6 +10,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { buildLivePreview, STATIC_PREVIEW } from '@/features/home/sections/livePreview';
+import { CORE_NAV_ITEMS } from '@/config/user-navigation';
 
 // ─── Pure math helpers re-exported for testing ───────────────────────────────
 // We test the pure functions directly without mounting the canvas component.
@@ -290,7 +291,7 @@ describe('MobileBottomNav', () => {
         <MobileBottomNav />
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getByRole('link', { name: 'Find Ride' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Rides' }));
     expect(mockNavigate).toHaveBeenCalledWith('/find-ride');
   });
 
@@ -312,11 +313,11 @@ describe('MobileBottomNav', () => {
 
 describe('HomePage — core service navigation', () => {
   it('exposes exactly the three customer services in a stable order', () => {
-    expect(['find', 'packages', 'bus']).toEqual(['find', 'packages', 'bus']);
+    expect(CORE_NAV_ITEMS.map(item => item.id)).toEqual(['find', 'packages', 'bus']);
   });
 
   it('does not expose Offer Ride, schedule, or network tools as primary tabs', () => {
-    const primaryServices = ['find', 'packages', 'bus'];
+    const primaryServices = CORE_NAV_ITEMS.map(item => item.id);
     expect(primaryServices).not.toContain('post');
     expect(primaryServices).not.toContain('schedule');
     expect(primaryServices).not.toContain('mobility-os');
