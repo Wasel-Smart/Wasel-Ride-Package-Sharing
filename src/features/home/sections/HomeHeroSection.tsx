@@ -4,7 +4,6 @@ import {
   ArrowRight,
   ArrowLeft,
   BadgeCheck,
-  CircleDollarSign,
   Clock,
   MapPinned,
   Pause,
@@ -402,16 +401,7 @@ export function HomeHeroSection ( {
           >
             { tx( 'homeHeroSection.cta_find_route' ) }
           </WaselButton>
-          <WaselButton
-            type="button"
-            onClick={ () => onNavigate( '/offer-ride', 'hero_offer_seats' ) }
-            variant="outline"
-            size="lg"
-            icon={ <CircleDollarSign size={ 17 } /> }
-            style={ { background: 'var(--secondary)', color: 'var(--foreground)' } }
-          >
-            { tx( 'homeHeroSection.cta_offer_seats' ) }
-          </WaselButton>
+elButton>
         </div>
 
         <CorridorTicker items={ tickerItems } ar={ ar } />
