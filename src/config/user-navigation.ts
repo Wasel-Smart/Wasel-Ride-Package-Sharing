@@ -8,50 +8,10 @@ export interface CoreNavItem {
   accent: 'cyan' | 'gold';
 }
 
+// Keep primary navigation focused on the three services plus the user's trip activity.
+// Offering a ride is a contextual action inside Rides, not a separate top-level destination.
 export const CORE_NAV_ITEMS: CoreNavItem[] = [
-  {
-    id: 'find',
-    label: 'Find Ride',
-    labelAr: 'احجز مشوار',
-    path: '/find-ride',
-    description: 'Search live shared rides by city, date, and price',
-    descriptionAr: 'ابحث عن المشاوير المشتركة حسب المدينة والتاريخ والسعر',
-    accent: 'cyan',
-  },
-  {
-    id: 'post',
-    label: 'Offer Ride',
-    labelAr: 'اعرض مشوار',
-    path: '/offer-ride',
-    description: 'Post seats and package space on your route',
-    descriptionAr: 'انشر المقاعد ومساحة الطرود على مسارك',
-    accent: 'gold',
-  },
-  {
-    id: 'packages',
-    label: 'Packages',
-    labelAr: 'الطرود',
-    path: '/packages',
-    description: 'Send, track, or return parcels on trusted routes',
-    descriptionAr: 'أرسل الطرود أو تتبعها أو أعدها عبر مسارات موثوقة',
-    accent: 'gold',
-  },
-  {
-    id: 'mobility-os',
-    label: 'Mobility OS (Network)',
-    labelAr: 'شبكة التنقل',
-    path: '/mobility-os',
-    description: 'Explore the live mobility network and connected corridors',
-    descriptionAr: 'استكشف شبكة التنقل المباشرة والمسارات المتصلة',
-    accent: 'cyan',
-  },
-  {
-    id: 'bus',
-    label: 'Bus',
-    labelAr: 'الحافلات',
-    path: '/bus',
-    description: 'Book scheduled bus departures across Jordan',
-    descriptionAr: 'احجز رحلات الحافلات المجدولة في أنحاء الأردن',
-    accent: 'cyan',
-  },
-];
+  { id: 'find', label: 'Rides', labelAr: 'المشاوير', path: '/find-ride', description: 'Find a shared ride or offer available seats', descriptionAr: 'ابحث عن مشوار مشترك أو اعرض المقاعد المتاحة', accent: 'cyan' },
+  { id: 'packages', label: 'Packages', labelAr: 'الطرود', path: '/packages', description: 'Send, carry, or track a package', descriptionAr: 'أرسل طرداً أو انقله أو تتبّع مساره', accent: 'gold' },
+  { id: 'bus', label: 'Buses', labelAr: 'الحافلات', path: '/bus', description: 'Find and book scheduled bus journeys', descriptionAr: 'ابحث عن رحلات الحافلات المجدولة واحجزها', accent: 'cyan' },
+  { id: 'trips', label: 'My Trips', labelAr: 'رحلاتي', path: '/my-trips', description: 'View your bookings and trip activity', descriptionAr: 'تابع حجوزاتك ونشاط رحلاتك', accent: 'gold' },
