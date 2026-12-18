@@ -178,12 +178,6 @@ const QuickActionCard = React.memo(({
 const quickActions: Array<{
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
-  badge?: string;
-  screen: keyof RootStackParamList;
-}> = [
-  { label: 'home.sendParconst quickActions: Array<{
-  label: string;
-  icon: keyof typeof Ionicons.glyphMap;
   screen: keyof RootStackParamList;
 }> = [
   { label: 'home.sendParcel', icon: 'cube-outline', screen: 'Packages' },
