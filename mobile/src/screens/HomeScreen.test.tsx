@@ -88,6 +88,7 @@ describe('HomeScreen', () => {
     expect(r.getByLabelText('Search for a destination')).toBeTruthy();
     expect(r.getByLabelText('Send a parcel')).toBeTruthy();
     expect(r.getByLabelText('Find a bus')).toBeTruthy();
+    expect(r.queryByLabelText('Offer a ride')).toBeNull();
     expect(r.getByTestId('home-safety-center')).toBeTruthy();
   });
 
