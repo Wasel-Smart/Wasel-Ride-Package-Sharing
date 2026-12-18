@@ -1,5 +1,4 @@
 import { useId } from 'react';
-import { motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Route } from 'lucide-react';
 import { C } from '../HomePageShared';
 import type { CorridorCard } from './types';
@@ -120,7 +119,7 @@ export function CorridorsSection({ ar, corridorCards, onNavigate }: CorridorsSec
   const ArrowIcon = ar ? ArrowLeft : ArrowRight;
   const ChevronIcon = ar ? ChevronLeft : ChevronRight;
   return (
-    <motion.section initial={false} className="wasel-home-section">
+    <section className="wasel-home-section">
       <div className="wasel-home-section-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <div className="wasel-home-section-icon">
@@ -183,6 +182,6 @@ export function CorridorsSection({ ar, corridorCards, onNavigate }: CorridorsSec
           </a>
         ))}
       </div>
-    </motion.section>
+    </section>
   );
 }
