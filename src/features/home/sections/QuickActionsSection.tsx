@@ -1,5 +1,4 @@
-﻿import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Route } from 'lucide-react';
+﻿import { ArrowLeft, ArrowRight, Route } from 'lucide-react';
 import type { QuickAction } from './types';
 import { tx } from '../../../locales/tx';
 import { useLanguage } from '../../../contexts/LanguageContext';
@@ -13,11 +12,9 @@ interface QuickActionsSectionProps {
 
 export function QuickActionsSection({ quickActions, onNavigate }: QuickActionsSectionProps) {
   const { dir } = useLanguage();
-  const reduceMotion = useReducedMotion();
   const ArrowIcon = dir === 'rtl' ? ArrowLeft : ArrowRight;
   return (
-    <motion.section
-      initial={false}
+    <section
       className="wasel-home-section"
       aria-labelledby="quick-actions-heading"
     >
@@ -35,7 +32,7 @@ export function QuickActionsSection({ quickActions, onNavigate }: QuickActionsSe
         {quickActions.map(action => {
           const Icon = action.icon;
           return (
-            <motion.a
+            <a
               key={action.path}
               href={toAppHref(action.path)}
               onClick={event =>
@@ -46,7 +43,6 @@ export function QuickActionsSection({ quickActions, onNavigate }: QuickActionsSe
                   ),
                 )
               }
-              whileHover={reduceMotion ? undefined : { y: -2 }}
               className="wasel-home-action-card"
             >
               <div className="wasel-home-action-card-header">
@@ -62,10 +58,10 @@ export function QuickActionsSection({ quickActions, onNavigate }: QuickActionsSe
                 {tx('homeSections.quickActionsCTA')}
                 <ArrowIcon size={13} aria-hidden="true" />
               </div>
-            </motion.a>
+            </a>
           );
         })}
       </div>
-    </motion.section>
+    </section>
   );
 }
