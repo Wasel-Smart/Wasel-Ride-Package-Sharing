@@ -53,7 +53,6 @@ const HomeSkeleton = React.memo(({ label }: { label: string }) => (
     <View style={styles.skeletonRow}>
       <View style={styles.skeletonCardSmall} />
       <View style={styles.skeletonCardSmall} />
-      <View style={styles.skeletonCardSmall} />
     </View>
     <View style={styles.skeletonCard} />
     <View style={styles.skeletonCard} />
