@@ -442,14 +442,14 @@ export function FindRideTripDetailModal({
                   </span>
                   {ride.intermediateStops.map(stop => (
                     <span key={stop} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      {ar ? <ChevronLeft size={12} color={DS.muted} /> : <ChevronRight size={12} color={DS.muted} />}
+                      {ar ? <ChevronLeft size={12} color={DS.muted} /> : {ar ? <ChevronLeft size={12} color={DS.muted} /> : <ChevronRight size={12} color={DS.muted} />}}
                       <span style={{ color: DS.cyan, fontWeight: 600, fontSize: '0.82rem' }}>
                         {stop}
                       </span>
                     </span>
                   ))}
                   <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <ChevronRight size={12} color={DS.muted} />
+                    {ar ? <ChevronLeft size={12} color={DS.muted} /> : <ChevronRight size={12} color={DS.muted} />}
                     <span style={{ color: 'var(--foreground)', fontWeight: 600, fontSize: '0.82rem' }}>
                       {cityLabel(ride.to)}
                     </span>
