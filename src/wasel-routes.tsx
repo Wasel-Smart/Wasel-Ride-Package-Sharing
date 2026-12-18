@@ -218,8 +218,8 @@ const buildMainChildren = (): RouteObject[] => [
       { path: 'activity/trips', Component: () => <RedirectTo to="/app/my-trips" /> },
       { path: 'activity/packages', Component: () => <RedirectTo to="/app/packages" /> },
       { path: 'activity/wallet', Component: () => <RedirectTo to="/app/wallet" /> },
-      // Primary bottom-nav tab for every signed-in user (see CORE_NAV_ITEMS) —
-      // must NOT sit behind `operations:read`.
+      // Secondary network surface, reached contextually rather than through primary navigation —
+      // keep it available to signed-in customers without requiring `operations:read`.
       { path: 'mobility-os', lazy: lazy(() => import('./features/mobility-os')) },
       { path: 'packages', lazy: lazy(() => import('./features/packages/PackagesPage')) },
       { path: 'awasel/send', Component: () => <RedirectTo to="/app/packages" /> },
