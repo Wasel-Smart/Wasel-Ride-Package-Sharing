@@ -14,6 +14,7 @@ import { API_URL } from '../../../services/core';
 import { buildLivePreview, STATIC_PREVIEW, type LivePreviewData, type PublicSnapshot } from './livePreview';
 
 import { C } from '../HomePageShared';
+import { useLanguage } from '../../../contexts/LanguageContext';
 
 const MobilityOSLandingMap = lazy( () =>
   import( '../MobilityOSLandingMap' ).then( m => ( { default: m.MobilityOSLandingMap } ) ),
@@ -244,23 +245,8 @@ export function HomeHeroSection ( {
   );
 }
 
-function LangToggle () {
-  return (
-    <button
-      type="button"
-      onClick={ () => setLanguage( ar ? 'en' : 'ar' ) }
-      title={ tx( 'homeHeroSection.lang_toggle_title' ) }
-      className="wasel-home-section-action"
-      style={ { height: 34, padding: '0 12px', fontSize: '0.8125rem' } }
-    >
-      { ar ? 'EN' : 'AR' }
-    </button>
-  );
-}
-
 export function HomeHeroSection ( {
   ar,
-  user,
   firstName,
   onNavigate,
   primaryTripPath,
@@ -275,35 +261,6 @@ export function HomeHeroSection ( {
       <span className="wasel-home-aurora wasel-home-aurora-gold" aria-hidden="true" />
 
       <div className="wasel-home-hero-copy">
-        <div className="wasel-home-nav">
-          <div className="wasel-home-nav-left">
-            <div className="wasel-home-brand-stack">
-              <div className="wasel-home-eyebrow">
-                <Shield size={ 13 } color={ 'var(--primary)' } />
-                { tx( 'homeHeroSection.eyebrow_network' ) }
-              </div>
-              { /* No explicit theme: the wordmark asset must follow the page theme. A hardcoded
-                   "light" asset is the white wordmark, which vanishes on the light-mode hero. */ }
-              <WaselLogo size={ 44 } variant="full" />
-            </div>
-          </div>
-          <div className="wasel-home-nav-actions">
-            <LangToggle />
-            <ThemeToggle ar={ ar } />
-            { user ? <InlineCurrencySwitcher ar={ ar } /> : null }
-          </div>
-        </div>
-
-        <div style={ { marginTop: 26 } }>
-          <span className="wasel-first-only-badge">
-            <span className="wasel-first-only-badge-dot" aria-hidden="true" />
-            <span className="wasel-first-only-badge-label">
-              <ShieldCheck size={ 14 } color={ 'var(--primary)' } aria-hidden="true" />
-              <strong>{ tx( 'homeHeroSection.first_only_badge' ) }</strong>
-            </span>
-          </span>
-        </div>
-
         <h1 className="wasel-home-title wasel-home-hero-title">
           { tx( 'homeHeroSection.hero_title' ) }
         </h1>
