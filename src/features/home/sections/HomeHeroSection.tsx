@@ -1,5 +1,4 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { motion } from 'framer-motion';
 import {
   ArrowRight,
   ArrowLeft,
@@ -188,7 +187,7 @@ export function HomeHeroSection ( {
   const proofItems = heroProof;
 
   return (
-    <motion.section className="wasel-home-hero" initial={ false }>
+    <section className="wasel-home-hero">
       <span className="wasel-home-aurora wasel-home-aurora-cyan" aria-hidden="true" />
       <span className="wasel-home-aurora wasel-home-aurora-green" aria-hidden="true" />
       <span className="wasel-home-aurora wasel-home-aurora-orange" aria-hidden="true" />
@@ -241,6 +240,6 @@ export function HomeHeroSection ( {
       <div className="wasel-home-hero-aside">
         <ProductCommandPreview ar={ ar } />
       </div>
-    </motion.section>
+    </section>
   );
 }
