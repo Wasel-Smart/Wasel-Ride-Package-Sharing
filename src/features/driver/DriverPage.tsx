@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { supabase } from '../../utils/supabase/client';
-import { AlertTriangle, ArrowRight, Brain, Clock, Network, ShieldCheck, Truck, Wifi, WifiOff } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Brain, Clock, Network, PauseCircle, PlayCircle, ShieldCheck, Truck } from 'lucide-react';
 import { ProtectedPagePreview } from '../../components/system/ProtectedPagePreview';
 import { useLocalAuth } from '../../contexts/LocalAuth';
 import { useIframeSafeNavigate } from '../../hooks/useIframeSafeNavigate';
@@ -20,7 +20,7 @@ export default function DriverPage() {
   const navigate = useIframeSafeNavigate();
   const { t } = useLanguage();
 
-  const [offlineMode, setOfflineMode] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const [savingAvailability, setSavingAvailability] = useState(false);
 
   // The generated Database types predate app_set_driver_availability / driver_availability.
@@ -33,7 +33,7 @@ export default function DriverPage() {
     };
   } | null;
 
-  // Restore the saved availability so a refresh never shows a stale "online" state.
+  // Restore the saved availability so a refresh never shows a stale paused state.
   useEffect(() => {
     if (!db || !user) {return;}
     let active = true;
@@ -43,7 +43,7 @@ export default function DriverPage() {
       .maybeSingle()
       .then(({ data }) => {
         if (active && data && typeof data.is_online === 'boolean') {
-          setOfflineMode(!data.is_online);
+          setIsPaused(!data.is_online);
         }
       })
       .catch(() => undefined);
@@ -55,19 +55,19 @@ export default function DriverPage() {
 
   const persistAvailability = async () => {
     if (savingAvailability) {return;}
-    const next = !offlineMode;
-    const currentState: DriverAvailabilityState = offlineMode ? 'offline' : 'available';
-    const nextState: DriverAvailabilityState = next ? 'offline' : 'available';
+    const nextPaused = !isPaused;
+    const currentState: DriverAvailabilityState = isPaused ? 'offline' : 'available';
+    const nextState: DriverAvailabilityState = nextPaused ? 'offline' : 'available';
     if (!canTransitionDriverAvailability(currentState, nextState)) {return;}
-    setOfflineMode(next);
+    setIsPaused(nextPaused);
     setSavingAvailability(true);
     try {
       if (db) {
-        const { error } = await db.rpc('app_set_driver_availability', { p_online: !next });
+        const { error } = await db.rpc('app_set_driver_availability', { p_online: !nextPaused });
         if (error) {throw new Error(error.message);}
       }
     } catch (err) {
-      setOfflineMode(!next); // roll back: the server did not accept the change
+      setIsPaused(!nextPaused); // roll back: the server did not accept the change
       toast.error('Could not update your availability', {
         description: err instanceof Error ? err.message : 'Please try again.',
       });
@@ -79,14 +79,14 @@ export default function DriverPage() {
       domainEventBus.publish(
         createDomainEvent('DriverAvailabilityChanged', {
           driverId: user.id,
-          previousStatus: offlineMode ? 'offline' : 'online',
-          nextStatus: next ? 'offline' : 'online',
+          previousStatus: isPaused ? 'offline' : 'online',
+          nextStatus: nextPaused ? 'offline' : 'online',
         }, 'driver-page'),
       );
     }
   };
 
-  const handleOfflineToggle = () => {
+  const handleAvailabilityToggle = () => {
     void persistAvailability();
   };
 
@@ -157,7 +157,7 @@ export default function DriverPage() {
           }}
         />
 
-        <DriverLiveShare disabled={offlineMode} />
+        <DriverLiveShare disabled={isPaused} />
 
         {/* ── Pending review banner ── */}
         {readiness.status === 'pending_review' && (
@@ -304,7 +304,8 @@ export default function DriverPage() {
                   background: DS.gradC,
                   color: 'var(--background)',
                   fontWeight: 800,
-                  cursor: 'pointer',
+                  cursor: savingAvailability ? 'wait' : 'pointer',
+                  opacity: savingAvailability ? 0.65 : 1,
                 }}
               >
                 {t('driverPageExpanded.openRoute')}
@@ -387,7 +388,10 @@ export default function DriverPage() {
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 16 }}>
               <button
-                onClick={handleOfflineToggle}
+                onClick={handleAvailabilityToggle}
+                disabled={savingAvailability}
+                aria-pressed={isPaused}
+                aria-busy={savingAvailability}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -395,23 +399,18 @@ export default function DriverPage() {
                   padding: '8px 14px',
                   borderRadius: 8,
                   border: `1px solid ${DS.border}`,
-                  background: offlineMode ? `${DS.gold}16` : 'var(--secondary)',
-                  color: offlineMode ? DS.gold : 'var(--foreground)',
+                  background: isPaused ? `${DS.gold}16` : `${DS.green}16`,
+                  color: isPaused ? DS.gold : DS.green,
                   fontSize: '0.78rem',
                   fontWeight: 700,
                   cursor: 'pointer',
                 }}
               >
-                {offlineMode ? <WifiOff size={14} /> : <Wifi size={14} />}
-                {offlineMode
-                  ? t('driverPageExpanded.offlineMode')
-                  : t('driverPageExpanded.onlineMode')}
+                {isPaused ? <PlayCircle size={15} /> : <PauseCircle size={15} />}
+                {isPaused
+                  ? t('driverPageExpanded.startAcceptingRides')
+                  : t('driverPageExpanded.pauseRideRequests')}
               </button>
-              <span style={{ color: DS.muted, fontSize: '0.72rem' }}>
-                {offlineMode
-                  ? t('driverPageExpanded.localSyncOnly')
-                  : t('driverPageExpanded.liveUpdatesActive')}
-              </span>
             </div>
 
             <div style={{ display: 'grid', gap: 10 }}>

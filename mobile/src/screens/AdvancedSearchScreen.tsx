@@ -201,11 +201,24 @@ const AdvancedSearchScreen = React.memo(function AdvancedSearchScreen() {
           />
         </View>
 
-        <SectionHeader
-          eyebrow="بحث ذكي"
-          title="دور على المشوار الأنسب إلك"
-          body="فلتر حسب السعر والتقييم والمقاعد وغيرها لتلاقي أفضل خيار."
-        />
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <SectionHeader
+              eyebrow="بحث ذكي"
+              title="دور على المشوار الأنسب إلك"
+              body="فلتر حسب السعر والتقييم والمقاعد وغيرها لتلاقي أفضل خيار."
+            />
+          </View>
+          <Pressable
+            onPress={() => navigation.navigate('Driver')}
+            accessibilityRole="button"
+            accessibilityLabel={t('home.offerRide')}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 9, paddingHorizontal: 11, borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface }}
+          >
+            <Ionicons name="add-circle-outline" size={16} color={colors.teal} />
+            <Text style={{ color: colors.teal, fontSize: 12, fontWeight: '700' }}>{t('home.offerRide')}</Text>
+          </Pressable>
+        </View>
 
         {/* Search Inputs */}
         <PremiumPanel>

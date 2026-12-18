@@ -7,10 +7,6 @@ import { C,  SH  } from '../../../utils/wasel-ds';
 import type { PackageRequest } from '../../../services/journeyLogistics';
 import { calculatePackageQuote } from '../../../shared/pricing/priceCalculator';
 import {
-  PACKAGE_EXCELLENCE_POINTS_AR,
-  PACKAGE_EXCELLENCE_POINTS,
-  PACKAGE_SEND_STEPS_AR,
-  PACKAGE_SEND_STEPS,
   PACKAGE_WEIGHT_OPTIONS,
 } from '../packagesContent';
 import { tx } from '../../../locales/tx';
@@ -80,8 +76,6 @@ export function PackageSendPanel({
 }: PackageSendPanelProps) {
   const { language } = useLanguage();
   const ar = language === 'ar';
-  const sendSteps = ar ? PACKAGE_SEND_STEPS_AR : PACKAGE_SEND_STEPS;
-  const excellencePoints = ar ? PACKAGE_EXCELLENCE_POINTS_AR : PACKAGE_EXCELLENCE_POINTS;
   const weightKg = parseFloat(pkg.weight.match(/\d+(?:\.\d+)?/)?.[0] || '0.5');
   const estimatedQuote = calculatePackageQuote({
     originName: pkg.from,
@@ -543,52 +537,6 @@ export function PackageSendPanel({
             {ar ? `التكلفة التقديرية: ${estimatedQuote.price.toFixed(2)} د.أ` : `Estimated fee: ${estimatedQuote.price.toFixed(2)} JOD`}
           </span>
         </div>
-        <div
-          style={{
-            gridColumn: '1/-1',
-            background: 'var(--secondary)',
-            borderRadius: r(14),
-            padding: '16px 18px',
-            border: `1px solid ${DS.border}`,
-          }}
-        >
-          <div style={{ color: 'var(--foreground)', fontWeight: 800, marginBottom: 6 }}>
-            {tx('packageSendPanel.connected_flow')}
-          </div>
-          <div style={{ color: DS.sub, fontSize: '0.82rem', lineHeight: 1.6 }}>
-            {tx(
-              'packageSendPanel.every_package_request_checks_live_posted_rides_first_if_a_matching_ride_accepts_parcels_the_request_attaches_to_that_route_and_tracking_starts_from_the_same_network',
-            )}
-          </div>
-        </div>
-        <div
-          style={{
-            gridColumn: '1/-1',
-            display: 'grid',
-            gap: 10,
-            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-          }}
-          className="pkg-steps-grid"
-        >
-          {sendSteps.map(item => (
-            <div
-              key={item.title}
-              style={{
-                borderRadius: r(12),
-                border: `1px solid ${DS.border}`,
-                padding: '12px 13px',
-                background: 'var(--secondary)',
-              }}
-            >
-              <div style={{ color: 'var(--foreground)', fontSize: '0.82rem', fontWeight: 700 }}>
-                {item.title}
-              </div>
-              <div style={{ color: DS.muted, fontSize: '0.74rem', marginTop: 4, lineHeight: 1.5 }}>
-                {item.desc}
-              </div>
-            </div>
-          ))}
-        </div>
         {errorDisplay}
         <button
           data-testid="package-create-request"
@@ -677,39 +625,6 @@ export function PackageSendPanel({
             boxShadow: SH.card,
           }}
         >
-          <div style={{ color: 'var(--foreground)', fontWeight: 800, fontSize: '0.95rem', marginBottom: 12 }}>
-            {tx('packageSendPanel.what_great_looks_like')}
-          </div>
-          <div style={{ display: 'grid', gap: 10 }}>
-            {excellencePoints.map(item => (
-              <div
-                key={item.title}
-                style={{
-                  borderRadius: r(12),
-                  border: `1px solid ${DS.border}`,
-                  padding: '12px 13px',
-                  background: 'var(--secondary)',
-                }}
-              >
-                <div style={{ color: 'var(--foreground)', fontSize: '0.84rem', fontWeight: 700 }}>
-                  {item.title}
-                </div>
-                <div style={{ color: DS.muted, fontSize: '0.75rem', marginTop: 4 }}>
-                  {item.desc}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-        <div
-          style={{
-            background: 'var(--secondary)',
-            borderRadius: r(16),
-            padding: '18px 18px 16px',
-            border: `1px solid ${DS.border}`,
-            boxShadow: SH.card,
-          }}
-        >
           <div style={{ color: 'var(--foreground)', fontWeight: 800, fontSize: '0.95rem', marginBottom: 10 }}>
             {tx('packageSendPanel.recent_requests')}
           </div>
@@ -720,7 +635,7 @@ export function PackageSendPanel({
                   key={item.trackingId}
                   onClick={() => { void onOpenRecent(item); }}
                   style={{
-                    textAlign: 'left',
+                    textAlign: 'start',
                     borderRadius: r(12),
                     border: `1px solid ${DS.border}`,
                     padding: '12px 13px',

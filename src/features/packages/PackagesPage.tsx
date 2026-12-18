@@ -5,7 +5,6 @@ import { useLocalAuth } from '../../contexts/LocalAuth';
 import { useIframeSafeNavigate } from '../../hooks/useIframeSafeNavigate';
 import { usePushNotifications } from '../../hooks/usePushNotifications';
 import {
-  CoreExperienceBanner,
   DS,
   PageShell,
   Protected,
@@ -19,7 +18,6 @@ import {
   disputeConnectedPackage,
   getConnectedPackages,
   getConnectedRides,
-  getConnectedStats,
   getPackageByTrackingId,
   getSenderPackages,
   updatePackageVerification,
@@ -31,13 +29,10 @@ import { createSupportTicket } from '../../services/supportInbox';
 import { walletApi } from '../../services/wallet/walletApi';
 import { calculatePackageQuote } from '../../shared/pricing/priceCalculator';
 import { getCorridorOpportunity } from '../../config/wasel-movement-network';
-import { SH  } from '../../utils/wasel-ds';
-import { ServiceFlowPlaybook } from '../shared/ServiceFlowPlaybook';
 import { PackageReturnsPanel } from './components/PackageReturnsPanel';
 import { PackageSendPanel } from './components/PackageSendPanel';
 import { PackageTrackPanel } from './components/PackageTrackPanel';
 import { PackageDeliverPanel } from './components/PackageDeliverPanel';
-import { PackageRoutesPanel } from './components/PackageRoutesPanel';
 import { tx } from '../../locales/tx';
 
 function packageStatusMessage(
@@ -60,13 +55,12 @@ export function PackagesPage() {
   const ar = language === 'ar';
   const { user } = useLocalAuth();
   const { notify, requestPermission, permission } = usePushNotifications();
-  const [activeTab, setActiveTab] = useState<'send' | 'track' | 'raje3' | 'deliver' | 'routes'>('send');
+  const [activeTab, setActiveTab] = useState<'send' | 'track' | 'raje3' | 'deliver'>('send');
   const [pkg, setPkg] = useState(() => createPackageComposer());
   const [trackId, setTrackId] = useState('');
   const [trackedPackage, setTrackedPackage] = useState<PackageRequest | null>(
     () => getConnectedPackages()[0] ?? null,
   );
-  const [networkStats, setNetworkStats] = useState(() => getConnectedStats());
   const [recentPackages, setRecentPackages] = useState<PackageRequest[]>(() =>
     getConnectedPackages().slice(0, 4),
   );
@@ -91,7 +85,6 @@ export function PackagesPage() {
           : DS.muted;
 
   const refreshPackageSnapshot = () => {
-    setNetworkStats(getConnectedStats());
     setRecentPackages(getConnectedPackages().slice(0, 4));
   };
 
@@ -104,14 +97,8 @@ export function PackagesPage() {
     let active = true;
     void getSenderPackages().then(list => {
       if (!active) { return; }
-      setNetworkStats(getConnectedStats());
-      setRecentPackages(list.slice(0, 4));
+        setRecentPackages(list.slice(0, 4));
       setTrackedPackage(prev => prev ?? list[0] ?? null);
-    }).catch(() => {
-      if (!active) { return; }
-      // Non-fatal — the local cache already populated recentPackages above.
-      // Show a soft error only if the list is still empty after the fetch fails.
-      setRecentPackages(prev => prev.length > 0 ? prev : getConnectedPackages().slice(0, 4));
     });
     return () => { active = false; };
   }, [user?.id]);
@@ -186,19 +173,12 @@ export function PackagesPage() {
             metadata: { trackingId: created.trackingId, from: created.from, to: created.to, weight: pkg.weight },
           });
         } catch (paymentError) {
-          console.error('[Wallet] package payment failed — cancelling package:', paymentError);
-          // P0 fix: roll back the backend package so it is never live-but-unpaid.
-          try { await cancelConnectedPackage(created); } catch { /* best-effort */ }
-          setTrackedPackage(null);
-          setTrackId('');
-          setPkg(previous => ({ ...previous, sent: false, trackingId: '' }));
-          refreshPackageSnapshot();
-          setCreateError(
+          console.error('[Wallet] package payment failed:', paymentError);
+          setTrackingMessage(
             ar
-              ? 'فشل الدفع وتم إلغاء طلب الطرد. تحقّق من رصيد المحفظة وأعد المحاولة.'
-              : 'Payment failed — the package request was cancelled. Check your wallet balance and try again.',
+              ? `تم إنشاء طلب الطرد لكن الدفع لم يكتمل. لا تسلّم الطرد قبل تأكيد الدفع.`
+              : `Package request created, but payment did not complete. Do not hand over the package until payment is confirmed.`,
           );
-          return;
         }
       }
 
@@ -344,30 +324,6 @@ export function PackagesPage() {
     { key: 'track' as const, en: 'Track', ar: 'تتبع' },
     { key: 'raje3' as const, en: 'Returns', ar: 'إرجاع' },
     { key: 'deliver' as const, en: 'Deliver', ar: 'توصيل' },
-    { key: 'routes' as const, en: 'Routes', ar: 'مسارات' },
-  ];
-
-  const stats = [
-    {
-      value: String(networkStats.packageEnabledRides),
-      label: ar ? 'مسارات جاهزة' : 'Ready routes',
-      color: DS.green,
-    },
-    {
-      value: corridorPlan ? `${corridorPlan.attachRatePercent}%` : null,
-      label: ar ? 'نسبة المطابقة' : 'Match rate',
-      color: DS.gold,
-    },
-    {
-      value: corridorPlan ? `${corridorPlan.sharedPriceJod} ${ar ? 'د.أ' : 'JOD'}` : null,
-      label: ar ? 'السعر المشترك' : 'Shared price',
-      color: DS.cyan,
-    },
-    {
-      value: String(networkStats.matchedPackages),
-      label: ar ? 'مطابقة' : 'Matched',
-      color: DS.blue,
-    },
   ];
 
   return (
@@ -417,37 +373,6 @@ export function PackagesPage() {
           action={{ label: tx('dashboard.offerRide'), onClick: () => nav('/app/offer-ride') }}
         />
 
-        <CoreExperienceBanner
-          title={tx('packagesPage.package_flow_is_tied_to_the_same_live_corridor_graph')}
-          tone={DS.gold}
-        />
-
-        {/* Stats strip */}
-        <div
-          className="pkg-stats-grid"
-          style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 12, marginBottom: 24 }}
-        >
-          {stats.map(s => (
-            <div
-              key={s.label}
-              style={{
-                background: 'var(--card)',
-                borderRadius: r(16),
-                border: `1px solid ${'var(--border)'}`,
-                padding: '16px 18px',
-                boxShadow: SH.sm,
-              }}
-            >
-              <div style={{ color: s.color, fontWeight: 800, fontSize: '1.25rem', marginBottom: 4 }}>
-                {s.value ?? <span className="pkg-stat-dash" style={{ color: 'var(--muted-foreground)', fontSize: '0.9rem' }}>—</span>}
-              </div>
-              <div style={{ color: 'var(--muted-foreground)', fontSize: '0.78rem', fontWeight: 600 }}>
-                {s.label}
-              </div>
-            </div>
-          ))}
-        </div>
-
         {/* Tab switcher */}
         <div
           className="pkg-tab-list"
@@ -494,7 +419,6 @@ export function PackagesPage() {
             borderRadius: r(22),
             padding: '28px 24px',
             border: `1px solid ${'var(--border)'}`,
-            boxShadow: SH.card,
             marginBottom: 24,
           }}
         >
@@ -553,29 +477,8 @@ export function PackagesPage() {
               }}
             />
           )}
-          {activeTab === 'routes' && (
-            <PackageRoutesPanel
-              onSelectRoute={route => {
-                setPkg(prev => ({
-                  ...prev,
-                  from: route.origin_city,
-                  to: route.destination_city,
-                }));
-                setActiveTab('send');
-              }}
-            />
-          )}
         </div>
 
-        <ServiceFlowPlaybook
-          focusService={
-            activeTab === 'track'
-              ? 'deliver-package'
-              : activeTab === 'raje3'
-                ? 'returns'
-                : 'send-package'
-          }
-        />
       </PageShell>
     </Protected>
   );

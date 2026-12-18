@@ -1,5 +1,5 @@
 export interface CoreNavItem {
-  id: string;
+  id: 'find' | 'packages' | 'bus';
   label: string;
   labelAr: string;
   path: string;
@@ -11,47 +11,29 @@ export interface CoreNavItem {
 export const CORE_NAV_ITEMS: CoreNavItem[] = [
   {
     id: 'find',
-    label: 'Find Ride',
-    labelAr: 'احجز مشوار',
+    label: 'Rides',
+    labelAr: 'المشاوير',
     path: '/find-ride',
-    description: 'Search live shared rides by city, date, and price',
-    descriptionAr: 'ابحث عن المشاوير المشتركة حسب المدينة والتاريخ والسعر',
+    description: 'Find a shared ride or offer available seats',
+    descriptionAr: 'ابحث عن مشوار مشترك أو اعرض المقاعد المتاحة',
     accent: 'cyan',
-  },
-  {
-    id: 'post',
-    label: 'Offer Ride',
-    labelAr: 'اعرض مشوار',
-    path: '/offer-ride',
-    description: 'Post seats and package space on your route',
-    descriptionAr: 'انشر المقاعد ومساحة الطرود على مسارك',
-    accent: 'gold',
   },
   {
     id: 'packages',
     label: 'Packages',
     labelAr: 'الطرود',
     path: '/packages',
-    description: 'Send, track, or return parcels on trusted routes',
-    descriptionAr: 'أرسل الطرود أو تتبعها أو أعدها عبر مسارات موثوقة',
+    description: 'Send, carry, or track a package',
+    descriptionAr: 'أرسل طرداً أو انقله أو تتبّع مساره',
     accent: 'gold',
   },
   {
-    id: 'mobility-os',
-    label: 'Mobility OS (Network)',
-    labelAr: 'شبكة التنقل',
-    path: '/mobility-os',
-    description: 'Explore the live mobility network and connected corridors',
-    descriptionAr: 'استكشف شبكة التنقل المباشرة والمسارات المتصلة',
-    accent: 'cyan',
-  },
-  {
     id: 'bus',
-    label: 'Bus',
+    label: 'Buses',
     labelAr: 'الحافلات',
     path: '/bus',
-    description: 'Book scheduled bus departures across Jordan',
-    descriptionAr: 'احجز رحلات الحافلات المجدولة في أنحاء الأردن',
+    description: 'Find and book scheduled bus journeys',
+    descriptionAr: 'ابحث عن رحلات الحافلات المجدولة واحجزها',
     accent: 'cyan',
   },
 ];

@@ -24,9 +24,8 @@ interface MoreRow {
 }
 
 /**
- * Everything that used to live in the Wallet / Profile tabs (and the Home
- * quick links) is reachable from here, so no feature lost its entry point when
- * the tab bar became Dashboard / Find Ride / Offer Ride / Packages / More.
+ * Account and utility destinations stay here; the three core services have
+ * dedicated tabs, while Offer Ride is contextual to the Rides journey.
  */
 const ROWS: MoreRow[] = [
   { screen: 'Wallet', icon: 'wallet-outline', labelKey: 'nav.wallet' },
@@ -34,7 +33,6 @@ const ROWS: MoreRow[] = [
   { screen: 'Trips', icon: 'time-outline', labelKey: 'nav.trips' },
   { screen: 'Map', icon: 'map-outline', labelKey: 'nav.map' },
   { screen: 'Networks', icon: 'git-network-outline', labelKey: 'nav.networks' },
-  { screen: 'Bus', icon: 'bus-outline', labelKey: 'nav.bus' },
   { screen: 'Notifications', icon: 'notifications-outline', labelKey: 'nav.notifications' },
   { screen: 'Safety', icon: 'shield-checkmark-outline', labelKey: 'nav.safety' },
   { screen: 'TrustCenter', icon: 'ribbon-outline', labelKey: 'nav.trustCenter' },

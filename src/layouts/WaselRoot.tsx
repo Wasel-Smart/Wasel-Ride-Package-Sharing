@@ -17,7 +17,7 @@ import { WaselRouteTransition } from '../components/wasel-ui/WaselRouteTransitio
 import { ThemeToggle } from '../components/wasel-ui/ThemeToggle';
 import { resetBodyScrollLock } from '../utils/bodyScrollLock';
 import { useSeo, OrganizationJsonLd, WebSiteJsonLd } from '../utils/seo';
-import { CurrencySwitcher, LangToggle, OnlineToggle } from './waselRootParts';
+import { CurrencySwitcher, LangToggle } from './waselRootParts';
 import { MobileDrawer, UserMenu } from './root-parts/accessible-overlays';
 
 const AvailabilityBanner = lazy( () => import( '../components/system/AvailabilityBanner' ) );
@@ -295,9 +295,7 @@ const WaselRootInner = memo( () => {
             <nav className="wrl-desk-nav" aria-label={ shellCopy.mainNav }>
               { CORE_NAV_ITEMS.map( item => {
                 const active = isNavPathActive( item.path, location.pathname );
-                const label = item.id === 'mobility-os'
-                  ? ( ar ? item.labelAr : 'Network' )
-                  : ( ar ? item.labelAr : item.label );
+                const label = ar ? item.labelAr : item.label;
                 return (
                   <a
                     key={ item.id }
@@ -376,7 +374,6 @@ const WaselRootInner = memo( () => {
               <LangToggle />
               <ThemeToggle ar={ ar } />
               { user ? <CurrencySwitcher ar={ ar } /> : null }
-              { user && isDriverMode ? <OnlineToggle ar={ ar } /> : null }
 
               { user ? (
                 <>

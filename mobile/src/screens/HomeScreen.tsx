@@ -13,12 +13,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 
 import {
-  InfoCard,
-  PremiumPanel,
   ScreenShell,
   SectionHeader,
-  StateNotice,
-  StatusPill,
   PrimaryButton,
 } from '../components/MobilePrimitives';
 import { RideCard, type RideCardProps } from '../components/domain/RideCard';
@@ -26,7 +22,6 @@ import { useOffline } from '../hooks/useOffline';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useAuth } from '../providers/AuthProvider';
 import { rideLifecycle, type AvailableTrip } from '../services/ride';
-import { apiClient } from '../lib/api';
 import { colors, spacing, radii, typography, shadows } from '../theme';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -58,7 +53,6 @@ const HomeSkeleton = React.memo(({ label }: { label: string }) => (
     <View style={styles.skeletonRow}>
       <View style={styles.skeletonCardSmall} />
       <View style={styles.skeletonCardSmall} />
-      <View style={styles.skeletonCardSmall} />
     </View>
     <View style={styles.skeletonCard} />
     <View style={styles.skeletonCard} />
@@ -71,18 +65,14 @@ const HomeHeader = React.memo(({
   displayName,
   avatarUrl,
   unreadCount,
-  trustScore,
   onNotificationsPress,
-  onTrustPress,
   t,
 }: {
   displayName: string;
   avatarUrl?: string | null;
   unreadCount: number;
   /** null = loading, undefined = unavailable */
-  trustScore: number | null | undefined;
   onNotificationsPress: () => void;
-  onTrustPress: () => void;
   t: (key: string, params?: Record<string, string | number>) => string;
 }) => {
   const greeting = useMemo(() => getTimeBasedGreeting(t), [t]);
@@ -115,20 +105,6 @@ const HomeHeader = React.memo(({
         <Text style={styles.welcomeText}>{greeting}</Text>
         <View style={styles.displayNameRow}>
           <Text style={styles.displayName}>{displayName}</Text>
-          <Pressable
-            style={styles.trustBadgePill}
-            onPress={onTrustPress}
-            accessible
-            accessibilityRole="button"
-            accessibilityLabel={
-              typeof trustScore === 'number' ? `${t('home.trustCenter')} - ${t('home.trusted', { score: trustScore })}` : t('home.trustCenter')
-            }
-          >
-            <Ionicons name="shield-checkmark" size={12} color={colors.teal} />
-            <Text style={styles.trustBadgeText}>
-              {typeof trustScore === 'number' ? t('home.trusted', { score: trustScore }) : t('home.trustedShort')}
-            </Text>
-          </Pressable>
         </View>
       </View>
       <Pressable
@@ -151,92 +127,37 @@ const HomeHeader = React.memo(({
   );
 });
 
-// --- Smart Search Hero with Location Swap & Map Overlay ---
-const SmartSearch = React.memo(({ onPress, t }: { onPress: () => void; t: (key: string) => string }) => {
-  const [swapped, setSwapped] = useState(false);
-
-  const handleSwap = useCallback((e: any) => {
-    e.stopPropagation();
-    setSwapped(prev => !prev);
-  }, []);
-
-  const originText = swapped ? t('home.chooseDestination') : t('home.currentLocation');
-  const destText = swapped ? t('home.currentLocation') : t('home.chooseDestination');
-
-  return (
-    <Pressable
-      style={({ pressed }: { pressed: boolean }) => [styles.searchContainer, pressed && styles.searchContainerPressed]}
-      onPress={onPress}
-      accessible
-      accessibilityRole="button"
-      accessibilityLabel={t('home.searchDestination')}
-    >
-      {/* Visual Map Background Preview Overlay (Uber/Careem style) */}
-      <View style={styles.mapBackgroundPreview} pointerEvents="none">
-        <View style={styles.mapGridLineHorizontal1} />
-        <View style={styles.mapGridLineHorizontal2} />
-        <View style={styles.mapGridLineVertical} />
-        <View style={styles.mapRoutePathLine} />
-        <View style={styles.mapPickupDot} />
-        <View style={styles.mapDestinationPin}>
-          <Ionicons name="location" size={18} color={colors.teal} />
-        </View>
+// --- Single-action ride search entry point ---
+const SmartSearch = React.memo(({ onPress, t, isRTL }: { onPress: () => void; t: (key: string) => string; isRTL: boolean }) => (
+  <Pressable
+    style={({ pressed }: { pressed: boolean }) => [styles.searchContainer, pressed && styles.searchContainerPressed]}
+    onPress={onPress}
+    accessible
+    accessibilityRole="button"
+    accessibilityLabel={t('home.searchDestination')}
+  >
+    <View style={styles.searchPromptRow}>
+      <View style={styles.searchPromptIcon}>
+        <Ionicons name="search-outline" size={22} color={colors.teal} />
       </View>
-
-      <View style={styles.searchCardContent}>
-        <SectionHeader eyebrow={t('home.startYourTrip')} title={t('home.whereTo')} tone="dark" />
-        <View style={styles.searchInputs}>
-          <View style={styles.inputGroup}>
-            <View style={styles.inputDotOrigin} />
-            <View style={styles.inputTextFields}>
-              <Text style={styles.inputLabel}>{t('home.from')}</Text>
-              <Text style={swapped ? [styles.inputField, styles.inputFieldPlaceholder] : styles.inputField}>
-                {originText}
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.inputSeparatorRow}>
-            <View style={styles.inputSeparator} />
-            <Pressable
-              style={styles.swapButton}
-              onPress={handleSwap}
-              accessible
-              accessibilityRole="button"
-              accessibilityLabel={t('home.swapLocations')}
-            >
-              <Ionicons name="swap-vertical" size={16} color={colors.teal} />
-            </Pressable>
-          </View>
-
-          <View style={styles.inputGroup}>
-            <View style={styles.inputDotDestination} />
-            <View style={styles.inputTextFields}>
-              <Text style={styles.inputLabel}>{t('home.to')}</Text>
-              <Text style={!swapped ? [styles.inputField, styles.inputFieldPlaceholder] : styles.inputField}>
-                {destText}
-              </Text>
-            </View>
-          </View>
-        </View>
-        <View style={styles.searchArrow}>
-          <Ionicons name="arrow-forward-circle" size={32} color={colors.teal} />
-        </View>
+      <View style={styles.searchPromptText}>
+        <Text style={styles.inputLabel}>{t('home.startYourTrip')}</Text>
+        <Text style={styles.inputField}>{t('home.whereTo')}</Text>
       </View>
-    </Pressable>
-  );
-});
+      <Ionicons name={isRTL ? 'arrow-back-circle' : 'arrow-forward-circle'} size={30} color={colors.teal} />
+    </View>
+  </Pressable>
+));
 
-// --- Quick Action Card with Micro Badge ---
+// --- Quick Action Card ---
+
 const QuickActionCard = React.memo(({
   label,
   icon,
-  badge,
   onPress,
 }: {
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
-  badge?: string;
   onPress: () => void;
 }) => (
   <Pressable
@@ -246,13 +167,8 @@ const QuickActionCard = React.memo(({
     accessibilityRole="button"
     accessibilityLabel={label}
   >
-    {badge && (
-      <View style={styles.actionBadgeTag}>
-        <Text style={styles.actionBadgeTagText}>{badge}</Text>
-      </View>
-    )}
     <View style={styles.quickActionIcon}>
-      <Ionicons name={icon} size={28} color={colors.primary} />
+      <Ionicons name={icon} size={26} color={colors.primary} />
     </View>
     <Text style={styles.quickActionLabel}>{label}</Text>
   </Pressable>
@@ -261,12 +177,10 @@ const QuickActionCard = React.memo(({
 const quickActions: Array<{
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
-  badge?: string;
   screen: keyof RootStackParamList;
 }> = [
-  { label: 'home.findRide', icon: 'search-outline', badge: 'home.quick', screen: 'AdvancedSearch' },
-  { label: 'home.sendParcel', icon: 'cube-outline', badge: 'home.tracking247', screen: 'Packages' },
-  { label: 'home.offerRide', icon: 'add-circle-outline', screen: 'Driver' },
+  { label: 'home.sendParcel', icon: 'cube-outline', screen: 'Packages' },
+  { label: 'home.findBus', icon: 'bus-outline', screen: 'BusTab' },
 ];
 
 // --- Recommended Ride section with Live Demand Scarcity Tag ---
@@ -306,10 +220,6 @@ const RecommendedRideSection = React.memo(({
             body={t('home.bookBeforeFull')}
           />
         </View>
-        <View style={styles.urgencyBadgePill}>
-          <Ionicons name="flame" size={12} color="#ff6b6b" />
-          <Text style={styles.urgencyBadgeText}>{t('home.highDemand')}</Text>
-        </View>
       </View>
       <RideCard {...rideCardProps} />
     </View>
@@ -324,7 +234,6 @@ const HomeScreen = React.memo(() => {
   const { t, language } = useLanguage();
   const navigation = useNavigation<NavProp>();
   const [recommendedTrip, setRecommendedTrip] = useState<AvailableTrip | null>(null);
-  const [trustScore, setTrustScore] = useState<number | null | undefined>(null);
 
   const displayName = useMemo(
     () => user?.user_metadata?.name || user?.email?.split('@')[0] || t('home.fallbackName'),
@@ -343,38 +252,12 @@ const HomeScreen = React.memo(() => {
     return () => { cancelled = true; };
   }, [isOnline, language]);
 
-  // Fetch real trust score from the backend.
-  useEffect(() => {
-    if (!user?.id || !isOnline) {
-      setTrustScore(undefined);
-      return;
-    }
-    let cancelled = false;
-    apiClient.get<{ completedSteps: number; totalSteps: number }>('trust/status')
-      .then(res => {
-        if (cancelled) return;
-        if (res.data && res.data.totalSteps > 0) {
-          setTrustScore(Math.round((res.data.completedSteps / res.data.totalSteps) * 100));
-        } else {
-          setTrustScore(undefined);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setTrustScore(undefined);
-      });
-    return () => { cancelled = true; };
-  }, [user?.id, isOnline]);
-
   const handleReserveRecommended = useCallback(() => {
     navigation.navigate('AdvancedSearch');
   }, [navigation]);
 
   const handleNotificationsPress = useCallback(() => {
     navigation.navigate('Notifications');
-  }, [navigation]);
-
-  const handleTrustPress = useCallback(() => {
-    navigation.navigate('TrustCenter');
   }, [navigation]);
 
   const handleSearchPress = useCallback(() => {
@@ -393,14 +276,12 @@ const HomeScreen = React.memo(() => {
           displayName={displayName}
           avatarUrl={user?.user_metadata?.avatar_url}
           unreadCount={0}
-          trustScore={trustScore}
           onNotificationsPress={handleNotificationsPress}
-          onTrustPress={handleTrustPress}
           t={t}
         />
 
         {/* Smart Search with Location Swap & Map Overlay */}
-        <SmartSearch onPress={handleSearchPress} t={t} />
+        <SmartSearch onPress={handleSearchPress} t={t} isRTL={language === 'ar'} />
 
         {/* Quick Actions with Micro Badges */}
         <View style={styles.quickActionsContainer}>
@@ -409,7 +290,6 @@ const HomeScreen = React.memo(() => {
               key={action.screen}
               label={t(action.label)}
               icon={action.icon}
-              badge={action.badge ? t(action.badge) : undefined}
               onPress={() => navigation.navigate(action.screen)}
             />
           ))}
@@ -421,41 +301,6 @@ const HomeScreen = React.memo(() => {
           onReserve={handleReserveRecommended}
           t={t}
         />
-
-        {/* Services Section */}
-        <SectionHeader
-          eyebrow={t('home.servicesEyebrow')}
-          title={t('home.servicesTitle')}
-          body={t('home.servicesBody')}
-        />
-
-        <View style={styles.infoCardsContainer}>
-          <InfoCard
-            icon="car-sport"
-            title={t('home.trustedRides')}
-            body={t('home.trustedRidesBody')}
-            tone={colors.teal}
-          />
-          <InfoCard
-            icon="cube"
-            title={t('home.trackedParcels')}
-            body={t('home.trackedParcelsBody')}
-            tone={colors.blue}
-          />
-          <InfoCard
-            icon="git-network"
-            title={t('home.sharedNetwork')}
-            body={t('home.sharedNetworkBody')}
-            tone={colors.green}
-          />
-          <InfoCard
-            icon="shield-checkmark"
-            title={t('home.safetyFirst')}
-            body={t('home.safetyFirstBody')}
-            tone={colors.lilac}
-            style={styles.lastCard}
-          />
-        </View>
 
         <PrimaryButton
           label={t('home.openSafety')}
@@ -512,22 +357,6 @@ const styles = StyleSheet.create({
     ...typography.subtitle,
     color: colors.textPrimary,
   },
-  trustBadgePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: 'rgba(20, 184, 166, 0.12)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: 'rgba(20, 184, 166, 0.3)',
-  },
-  trustBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: colors.teal,
-  },
   notificationButton: {
     padding: spacing.sm,
     position: 'relative',
@@ -553,7 +382,24 @@ const styles = StyleSheet.create({
     lineHeight: 12,
   },
 
-  // Search Container & Map Background Preview
+  // Search Container
+  searchPromptRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  searchPromptIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceElevated,
+  },
+  searchPromptText: {
+    flex: 1,
+    gap: 3,
+  },
   searchContainer: {
     backgroundColor: colors.surface,
     borderRadius: radii.xl,
@@ -568,96 +414,8 @@ const styles = StyleSheet.create({
     opacity: 0.94,
     transform: [{ scale: 0.99 }],
   },
-  mapBackgroundPreview: {
-    ...StyleSheet.absoluteFillObject,
-    opacity: 0.12,
-    backgroundColor: '#1b2a38',
-  },
-  mapGridLineHorizontal1: {
-    position: 'absolute',
-    top: '30%',
-    left: 0,
-    right: 0,
-    height: 2,
-    backgroundColor: colors.teal,
-  },
-  mapGridLineHorizontal2: {
-    position: 'absolute',
-    top: '70%',
-    left: 0,
-    right: 0,
-    height: 1.5,
-    backgroundColor: colors.textMuted,
-  },
-  mapGridLineVertical: {
-    position: 'absolute',
-    left: '25%',
-    top: 0,
-    bottom: 0,
-    width: 2,
-    backgroundColor: colors.teal,
-  },
-  mapRoutePathLine: {
-    position: 'absolute',
-    left: '25%',
-    top: '30%',
-    width: '50%',
-    height: 3,
-    backgroundColor: colors.cyan,
-    borderRadius: radii.pill,
-    transform: [{ rotate: '-12deg' }],
-  },
-  mapPickupDot: {
-    position: 'absolute',
-    left: '23%',
-    top: '28%',
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: colors.teal,
-    borderWidth: 2,
-    borderColor: '#fff',
-  },
-  mapDestinationPin: {
-    position: 'absolute',
-    right: '25%',
-    top: '20%',
-  },
-  searchCardContent: {
-    zIndex: 1,
-  },
 
   // Search Inputs & Swap
-  searchInputs: {
-    marginTop: spacing.lg,
-    backgroundColor: colors.bg,
-    borderRadius: radii.lg,
-    padding: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  inputGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    gap: spacing.sm,
-  },
-  inputDotOrigin: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.teal,
-  },
-  inputDotDestination: {
-    width: 8,
-    height: 8,
-    borderRadius: 2,
-    backgroundColor: colors.primary,
-  },
-  inputTextFields: {
-    flex: 1,
-  },
   inputLabel: {
     ...typography.label,
     color: colors.textMuted,
@@ -667,35 +425,6 @@ const styles = StyleSheet.create({
     ...typography.body,
     fontWeight: '600',
     color: colors.textPrimary,
-  },
-  inputFieldPlaceholder: {
-    color: colors.textMuted,
-    fontWeight: '400',
-  },
-  inputSeparatorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginHorizontal: spacing.md,
-  },
-  inputSeparator: {
-    flex: 1,
-    height: 1,
-    backgroundColor: colors.line,
-  },
-  swapButton: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.surfaceElevated,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.line,
-    marginHorizontal: spacing.xs,
-  },
-  searchArrow: {
-    alignItems: 'flex-end',
-    marginTop: spacing.sm,
   },
 
   // Quick actions
@@ -718,20 +447,6 @@ const styles = StyleSheet.create({
   quickActionPressed: {
     backgroundColor: colors.surfaceElevated,
     transform: [{ scale: 0.98 }],
-  },
-  actionBadgeTag: {
-    position: 'absolute',
-    top: -6,
-    right: 8,
-    backgroundColor: colors.primary,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: radii.pill,
-  },
-  actionBadgeTagText: {
-    color: '#fff',
-    fontSize: 9,
-    fontWeight: '800',
   },
   quickActionIcon: {
     width: 56,
@@ -761,29 +476,8 @@ const styles = StyleSheet.create({
   recommendationHeaderText: {
     flex: 1,
   },
-  urgencyBadgePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(255, 107, 107, 0.12)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 107, 107, 0.3)',
-    marginTop: 4,
-  },
-  urgencyBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#ff6b6b',
-  },
 
   // Info cards
-  infoCardsContainer: {
-    gap: spacing.md,
-  },
-  lastCard: { marginBottom: spacing.xs },
 
   // Skeleton
   skeletonContainer: {

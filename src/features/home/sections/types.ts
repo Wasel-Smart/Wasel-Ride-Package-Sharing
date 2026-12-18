@@ -5,10 +5,8 @@ export type TripMode = 'one-way' | 'round';
 export interface QuickAction {
   badge?: string;
   icon: LucideIcon;
-  kicker: string;
   title: string;
   desc: string;
-  outcome: string;
   color: string;
   dim: string;
   border: string;

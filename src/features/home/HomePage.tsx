@@ -1,52 +1,27 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Search, Car, Package, Bus, Calendar } from 'lucide-react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Package, Bus } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useIframeSafeNavigate } from '../../hooks/useIframeSafeNavigate';
 import { WaselButton } from '../../components/wasel-ui/WaselButton';
-import { useLiveUserStats } from '../../services/liveDataService';
-import { buildCorridorBetaPlan } from '../../services/corridorBeta';
 import { CurrencyService } from '../../utils/currency';
 import { trackUserAction } from '../../utils/monitoring';
 import { API_URL } from '../../services/core';
 import { WaselErrorBoundary } from '../../components/ErrorBoundary';
 import { readCookieDecision, saveCookieDecision } from '../../utils/analyticsConsent';
 import { ActiveTripsBanner } from '../../components/TripProgressCard';
-import { C, F, POPULAR_ROUTES, TYPE } from './HomePageShared';
+import { C, F, POPULAR_ROUTES } from './HomePageShared';
 import cookieBannerStyles from './sections/CookieBanner.module.css';
 import {
   CorridorsSection,
-  CorridorBetaFocusSection,
-  CoverageSection,
-  FinalCtaBanner,
   HomeHeroSection,
   HomePageStyles,
   LandingLegalFooter,
-  LandingSections,
-  OnboardingDemoSection,
-  ProofSection,
   QuickActionsSection,
-  SignedInUtilitySection,
   StructuredData,
-  TrustPagesSection,
   type CorridorCard,
-  type HeroTickerItem,
   type QuickAction,
 } from './HomePageSections';
-
-// BRAND_GUIDELINES.md motion rules: 150/200/280ms durations, standard easing
-// cubic-bezier(0.4, 0, 0.2, 1), opacity/position only (no glow animation).
-// Applied via whileInView so sections settle in once as they scroll into
-// view, and skipped outright for prefers-reduced-motion via useReducedMotion
-// below — previously these were framer-motion components with no motion at
-// all (`initial={false}`, no animate/whileInView), which cost bundle weight
-// and a wrapper element for zero visible effect.
-const sectionRiseTransition = { duration: 0.28, ease: [0.4, 0, 0.2, 1] as const };
-
-const CorridorGlobeSection = lazy( () =>
-  import( './sections/CorridorGlobeSection' ).then( m => ( { default: m.CorridorGlobeSection } ) ),
-);
 
 interface LiveCorridor {
   id: string;
@@ -180,173 +155,27 @@ function useCookieConsent () {
   };
 }
 
-interface StickyMobileCtaProps {
-  onNavigate: ( path: string, source?: string ) => void;
-  primaryTripPath: string;
-  t: ( key: string ) => string;
-}
-
-function StickyMobileCta ( { onNavigate, primaryTripPath, t }: StickyMobileCtaProps ) {
-  return (
-    <div className="wasel-home-sticky-cta">
-      <WaselButton
-        type="button"
-        variant="primary"
-        size="md"
-        fullWidth
-        onClick={ () => { void onNavigate( primaryTripPath, 'sticky_find' ); } }
-      >
-        { t( 'homeSections.findRideCTA' ) }
-      </WaselButton>
-      <WaselButton
-        type="button"
-        variant="outline"
-        size="md"
-        fullWidth
-        onClick={ () => { void onNavigate( '/offer-ride', 'sticky_offer' ); } }
-      >
-        { t( 'homeSections.offerRideCTA' ) }
-      </WaselButton>
-    </div>
-  );
-}
-
-interface RoleBannerProps {
-  role: string;
-  t: ( key: string ) => string;
-}
-
-function RoleBanner ( { role, t }: RoleBannerProps ) {
-  const reduceMotion = useReducedMotion();
-  const roleLetter = role === 'admin' ? 'A' : role === 'driver' ? 'D' : role === 'both' ? 'B' : 'R';
-  const roleTitleKey = role === 'admin'
-    ? 'homeSections.roleBannerAdmin'
-    : role === 'driver'
-      ? 'homeSections.roleBannerDriver'
-      : role === 'both'
-        ? 'homeSections.roleBannerBoth'
-        : 'homeSections.roleBannerRider';
-  const roleDescKey = role === 'admin'
-    ? 'homeSections.roleBannerAdminDesc'
-    : role === 'driver'
-      ? 'homeSections.roleBannerDriverDesc'
-      : role === 'both'
-        ? 'homeSections.roleBannerBothDesc'
-        : 'homeSections.roleBannerRiderDesc';
-
-  return (
-    <motion.div
-      initial={ reduceMotion ? false : { opacity: 0, y: 8 } }
-      animate={ { opacity: 1, y: 0 } }
-      transition={ sectionRiseTransition }
-      className="wasel-home-section"
-      style={ {
-        display: 'flex',
-        alignItems: 'center',
-        gap: 12,
-        padding: '14px 18px',
-        borderRadius: 16,
-        background: C.cyanDim,
-        border: `1px solid ${ 'var(--border)' }`,
-      } }
-    >
-      <div
-        style={ {
-          width: 36,
-          height: 36,
-          borderRadius: 10,
-          background: C.brandBlue,
-          color: 'var(--foreground)',
-          display: 'grid',
-          placeItems: 'center',
-          fontWeight: TYPE.weight.black,
-          fontSize: TYPE.size.sm,
-        } }
-      >
-        { roleLetter }
-      </div>
-      <div style={ { flex: 1 } }>
-        <div style={ { fontWeight: TYPE.weight.black, fontSize: TYPE.size.base, color: 'var(--foreground)' } }>
-          { t( roleTitleKey ) }
-        </div>
-        <div style={ { fontSize: TYPE.size.xs, color: 'var(--muted-foreground)', marginTop: 2 } }>
-          { t( roleDescKey ) }
-        </div>
-      </div>
-    </motion.div>
-  );
-}
-
-function useHomeQuickActions ( role: string | undefined, t: ( key: string ) => string ) {
-  return useMemo<QuickAction[]>( () => {
-    const base: QuickAction[] = [
-      {
-        icon: Search,
-        kicker: t( 'homeSections.findRideKicker' ),
-        title: t( 'homeSections.findRideTitle' ),
-        desc: t( 'homeSections.findRideDesc' ),
-        outcome: t( 'homeSections.findRideOutcome' ),
-        color: 'var(--primary)',
-        dim: C.cyanDim,
-        border: 'var(--border)',
-        path: '/find-ride',
-      },
-      {
-        icon: Car,
-        kicker: t( 'homeSections.offerRideKicker' ),
-        title: t( 'homeSections.offerRideTitle' ),
-        desc: t( 'homeSections.offerRideDesc' ),
-        outcome: t( 'homeSections.offerRideOutcome' ),
-        color: 'var(--primary)',
-        dim: C.cyanDim,
-        border: 'var(--border)',
-        path: '/offer-ride',
-      },
-      {
-        icon: Package,
-        kicker: t( 'homeSections.sendPackageKicker' ),
-        title: t( 'homeSections.sendPackageTitle' ),
-        desc: t( 'homeSections.sendPackageDesc' ),
-        outcome: t( 'homeSections.sendPackageOutcome' ),
-        color: C.orange,
-        dim: C.orangeDim,
-        border: C.orangeDim,
-        path: '/packages',
-      },
-      {
-        icon: Bus,
-        kicker: t( 'homeSections.busFallbackKicker' ),
-        title: t( 'homeSections.busFallbackTitle' ),
-        desc: t( 'homeSections.busFallbackDesc' ),
-        outcome: t( 'homeSections.busFallbackOutcome' ),
-        color: C.green,
-        dim: C.greenDim,
-        border: C.greenDim,
-        path: '/bus',
-      },
-      {
-        icon: Calendar,
-        kicker: t( 'homeSections.scheduleKicker' ),
-        title: t( 'homeSections.scheduleTitle' ),
-        desc: t( 'homeSections.scheduleDesc' ),
-        outcome: t( 'homeSections.scheduleOutcome' ),
-        color: 'var(--primary)',
-        dim: C.cyanDim,
-        border: 'var(--border)',
-        path: '/schedule',
-      },
-    ];
-
-    const [ first, second, third, fourth, fifth ] = base;
-    if ( !first || !second || !third || !fourth || !fifth ) { return base; }
-    if ( role === 'driver' || role === 'both' ) {
-      return [ second, first, third, fourth, fifth ];
-    }
-    if ( role === 'admin' ) {
-      return [ first, third, second, fourth, fifth ];
-    }
-    return base;
-  }, [ role, t ] );
+function useHomeQuickActions ( t: ( key: string ) => string ) {
+  return useMemo<QuickAction[]>( () => [
+    {
+      icon: Package,
+      title: t( 'homeSections.sendPackageTitle' ),
+      desc: t( 'homeSections.sendPackageDesc' ),
+      color: C.orange,
+      dim: C.orangeDim,
+      border: C.orangeDim,
+      path: '/packages',
+    },
+    {
+      icon: Bus,
+      title: t( 'homeSections.busFallbackTitle' ),
+      desc: t( 'homeSections.busFallbackDesc' ),
+      color: C.green,
+      dim: C.greenDim,
+      border: C.greenDim,
+      path: '/bus',
+    },
+  ], [ t ] );
 }
 
 function useCorridorCards ( ar: boolean, svc: CurrencyService, t: ( key: string ) => string ) {
@@ -425,109 +254,23 @@ function useCorridorCards ( ar: boolean, svc: CurrencyService, t: ( key: string 
     } ) );
   }, [ ar, svc, t, liveCorridors, corridorsLoading ] );
 
-  return { cards, isLive: !corridorsLoading && liveCorridors.length > 0 };
-}
-
-function useHeroTickerItems ( corridorCards: CorridorCard[] ): HeroTickerItem[] {
-  return useMemo<HeroTickerItem[]>(
-    () =>
-      corridorCards
-        .filter( card => card.priceLabel )
-        .map( card => ( {
-          key: card.key,
-          route: card.title,
-          price: card.priceLabel ?? '',
-          stat: card.statLabel ?? card.meta,
-        } ) ),
-    [ corridorCards ],
-  );
-}
-
-type HomePageAudienceSectionsProps = {
-  placement: 'before-actions' | 'after-actions' | 'closing';
-  user: ReturnType<typeof useAuth>['user'];
-  role: NonNullable<ReturnType<typeof useAuth>['waselUser']>['role'] | undefined;
-  waselUser: ReturnType<typeof useAuth>['waselUser'];
-  languageIsArabic: boolean;
-  liveStats: ReturnType<typeof useLiveUserStats>['stats'];
-  loading: boolean;
-  formatCurrency: (amount: number) => string;
-  trustScore: number | null;
-  t: ReturnType<typeof useLanguage>['t'];
-  onNavigate: (path: string, source?: string) => void;
-};
-
-function HomePageAudienceSections ( props: HomePageAudienceSectionsProps ) {
-  const {
-    placement,
-    user,
-    role,
-    waselUser,
-    languageIsArabic,
-    liveStats,
-    loading,
-    formatCurrency,
-    trustScore,
-    t,
-    onNavigate,
-  } = props;
-
-  if ( placement === 'before-actions' ) {
-    return <>
-      { !user && <ProofSection ar={ languageIsArabic } onNavigate={ onNavigate } /> }
-      { user && <ActiveTripsBanner onNavigate={ onNavigate } /> }
-      { user && role && <RoleBanner role={ role } t={ t } /> }
-    </>;
-  }
-  if ( placement === 'after-actions' ) {
-    return !user ? <OnboardingDemoSection ar={ languageIsArabic } onNavigate={ onNavigate } /> : null;
-  }
-  return <>
-    { !user && <FinalCtaBanner ar={ languageIsArabic } onNavigate={ onNavigate } /> }
-    { user && (
-      <SignedInUtilitySection
-        ar={ languageIsArabic }
-        loading={ loading }
-        walletBalance={ formatCurrency( liveStats?.walletBalance ?? 0 ) }
-        trustScore={ trustScore }
-        user={ waselUser ? {
-          emailVerified: waselUser.emailVerified,
-          phoneVerified: waselUser.phoneVerified,
-          verified: waselUser.verified,
-          trips: waselUser.trips,
-          rating: waselUser.rating,
-        } : undefined }
-      />
-    ) }
-  </>;
+  return { cards };
 }
 
 export function HomePage () {
   const { language, dir, t } = useLanguage();
-  const { user, waselUser } = useAuth();
+  const { user } = useAuth();
   const navigate = useIframeSafeNavigate();
-  const { stats: liveStats, loading } = useLiveUserStats();
 
   const ar = language === 'ar';
   const svc = CurrencyService.getInstance();
   const firstName = user?.user_metadata?.name?.split( ' ' )[ 0 ] || user?.email?.split( '@' )[ 0 ] || '';
-  const role = waselUser?.role;
-  const corridorBetaPlan = useMemo( () => buildCorridorBetaPlan(), [] );
-  const trustScore = waselUser?.trustScore ?? null;
-  // One-way only: `parseFindRideParams` (src/pages/waselCorePageHelpers.ts) reads
-  // only from/to/date/search, so a `?mode=round` link produced an identical
-  // one-way search. The round-trip control was removed rather than left doing
-  // nothing.
   const primaryTripPath = '/find-ride';
 
   const { cookieConsented, cookieDeclined, cookieBannerRef, acceptCookies, declineCookies } =
     useCookieConsent();
-
-  const { cards: corridorCards, isLive: corridorsLive } = useCorridorCards( ar, svc, t );
-  const quickActions = useHomeQuickActions( role, t );
-  // The ticker is labelled "live", so it only renders from the real snapshot,
-  // never from the static popular-routes fallback.
-  const heroTickerItems = useHeroTickerItems( corridorsLive ? corridorCards : [] );
+  const { cards: corridorCards } = useCorridorCards( ar, svc, t );
+  const quickActions = useHomeQuickActions( t );
 
   useEffect( () => {
     if ( typeof window !== 'undefined' && 'performance' in window ) {
@@ -548,19 +291,6 @@ export function HomePage () {
     navigate( path );
   };
 
-  const audienceSectionProps = {
-    user,
-    role,
-    waselUser,
-    languageIsArabic: ar,
-    liveStats,
-    loading,
-    formatCurrency: ( amount: number ) => svc.formatFromJOD( amount ),
-    trustScore,
-    t,
-    onNavigate: handleNavigate,
-  };
-
   return (
     <WaselErrorBoundary>
       <div className="wasel-home-shell" dir={ dir } style={ { color: 'var(--foreground)', fontFamily: F } }>
@@ -576,64 +306,21 @@ export function HomePage () {
           />
         ) }
 
-        <StickyMobileCta
-          onNavigate={ handleNavigate }
-          primaryTripPath={ primaryTripPath }
-          t={ t }
-        />
-
-        { /* WaselRoot already renders the page's single <main id="main-content"> landmark and the
-             skip link that targets it. A second <main> here produced nested landmarks and a
-             duplicate id, so this wrapper is a plain container. */ }
         <div className="wasel-home-container relative z-10">
           <HomeHeroSection
             ar={ ar }
-            user={ user }
             firstName={ firstName }
             onNavigate={ handleNavigate }
             primaryTripPath={ primaryTripPath }
-            tickerItems={ heroTickerItems }
           />
 
-          <CoverageSection ar={ ar } onNavigate={ handleNavigate } />
-
-          <HomePageAudienceSections { ...audienceSectionProps } placement="before-actions" />
+          { user && <ActiveTripsBanner onNavigate={ handleNavigate } /> }
 
           <QuickActionsSection quickActions={ quickActions } onNavigate={ handleNavigate } />
 
-          <HomePageAudienceSections { ...audienceSectionProps } placement="after-actions" />
-
-          { /* Internal beta-planning metrics (e.g. "0/120 rides/week") — admins only, not public visitors. */ }
-          { role === 'admin' && (
-            <CorridorBetaFocusSection ar={ ar } plan={ corridorBetaPlan } onNavigate={ handleNavigate } />
-          ) }
-
-          <CorridorsSection corridorCards={ corridorCards } onNavigate={ handleNavigate } />
-
-          <Suspense fallback={ null }>
-            <CorridorGlobeSection ar={ ar } />
-          </Suspense>
-
-          <TrustPagesSection ar={ ar } onNavigate={ handleNavigate } />
-
-          <HomePageAudienceSections { ...audienceSectionProps } placement="closing" />
-
-          <LandingSections ar={ ar } onNavigate={ handleNavigate } />
+          <CorridorsSection ar={ ar } corridorCards={ corridorCards } onNavigate={ handleNavigate } />
 
           <LandingLegalFooter ar={ ar } onNavigate={ handleNavigate } />
-
-          { /* Accent policy (BRAND_GUIDELINES.md): cyan = primary actions, orange =
-               parcels, green = bus/success. Quick actions follow it.
-
-               Removed from the signed-out page:
-               - TestimonialsSection: the quotes are hardcoded, not sourced from real
-                 riders. Put it back once they are real, attributable testimonials.
-               - SignedOutCtaSection: a second closing CTA that repeated
-                 FinalCtaBanner directly above it.
-
-               HowItWorksSection / StatsStrip were removed earlier for restating
-               OnboardingDemoSection / ProofSection. FinalCtaBanner's second button
-               is "Register", so it stays scoped to !user. */ }
         </div>
       </div>
     </WaselErrorBoundary>

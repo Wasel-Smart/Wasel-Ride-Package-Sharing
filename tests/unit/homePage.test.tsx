@@ -10,6 +10,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { buildLivePreview, STATIC_PREVIEW } from '@/features/home/sections/livePreview';
+import { CORE_NAV_ITEMS } from '@/config/user-navigation';
 
 // ─── Pure math helpers re-exported for testing ───────────────────────────────
 // We test the pure functions directly without mounting the canvas component.
@@ -214,9 +215,9 @@ vi.mock('@/hooks/useIframeSafeNavigate', () => ({
 
 vi.mock('@/config/user-navigation', () => ({
   CORE_NAV_ITEMS: [
-    { id: 'find', label: 'Find Ride', labelAr: 'ابحث', path: '/find-ride', accent: 'cyan' },
-    { id: 'post', label: 'Offer', labelAr: 'اعرض', path: '/offer-ride', accent: 'gold' },
-    { id: 'packages', label: 'Packages', labelAr: 'طرود', path: '/packages', accent: 'cyan' },
+    { id: 'find', label: 'Rides', labelAr: 'المشاوير', path: '/find-ride', accent: 'cyan' },
+    { id: 'packages', label: 'Packages', labelAr: 'الطرود', path: '/packages', accent: 'gold' },
+    { id: 'bus', label: 'Buses', labelAr: 'الحافلات', path: '/bus', accent: 'cyan' },
   ],
 }));
 
@@ -233,9 +234,9 @@ describe('MobileBottomNav', () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole('navigation')).toBeDefined();
-    expect(screen.getByRole('link', { name: 'Find Ride' }).getAttribute('href')).toBe('/app/find-ride');
-    expect(screen.getByRole('link', { name: 'Offer' }).getAttribute('href')).toBe('/app/offer-ride');
+    expect(screen.getByRole('link', { name: 'Rides' }).getAttribute('href')).toBe('/app/find-ride');
     expect(screen.getByRole('link', { name: 'Packages' }).getAttribute('href')).toBe('/app/packages');
+    expect(screen.getByRole('link', { name: 'Buses' }).getAttribute('href')).toBe('/app/bus');
   });
 
   it('marks the active route with aria-current="page"', async () => {
@@ -245,7 +246,7 @@ describe('MobileBottomNav', () => {
         <MobileBottomNav />
       </MemoryRouter>,
     );
-    const activeLink = screen.getByRole('link', { name: 'Find Ride' });
+    const activeLink = screen.getByRole('link', { name: 'Rides' });
     expect(activeLink.getAttribute('aria-current')).toBe('page');
   });
 
@@ -290,7 +291,7 @@ describe('MobileBottomNav', () => {
         <MobileBottomNav />
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getByRole('link', { name: 'Find Ride' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Rides' }));
     expect(mockNavigate).toHaveBeenCalledWith('/find-ride');
   });
 
@@ -304,53 +305,22 @@ describe('MobileBottomNav', () => {
         <MobileBottomNav language="ar" />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('link', { name: 'ابحث' })).toBeDefined();
+    expect(screen.getByRole('link', { name: 'المشاوير' })).toBeDefined();
   });
 });
 
-// ─── HomePage quick-action ordering ──────────────────────────────────────────
-// Test the role-based reordering logic in isolation without mounting the full page.
+// ─── Core service navigation ─────────────────────────────────────────────────
 
-type Role = 'driver' | 'both' | 'admin' | 'user' | undefined;
-
-function getQuickActionOrder(role: Role): string[] {
-  const base = ['find', 'offer', 'packages', 'bus', 'schedule'];
-  if (role === 'driver' || role === 'both') {return ['offer', 'find', 'packages', 'bus', 'schedule'];}
-  if (role === 'admin') {return ['find', 'packages', 'offer', 'bus', 'schedule'];}
-  return base;
-}
-
-describe('HomePage — quick action ordering', () => {
-  it('default order starts with find-ride', () => {
-    expect(getQuickActionOrder(undefined)[0]).toBe('find');
+describe('HomePage — core service navigation', () => {
+  it('exposes exactly the three customer services in a stable order', () => {
+    expect(CORE_NAV_ITEMS.map(item => item.id)).toEqual(['find', 'packages', 'bus']);
   });
 
-  it('driver role puts offer-ride first', () => {
-    expect(getQuickActionOrder('driver')[0]).toBe('offer');
-  });
-
-  it('both role puts offer-ride first', () => {
-    expect(getQuickActionOrder('both')[0]).toBe('offer');
-  });
-
-  it('admin role puts find-ride first and packages second', () => {
-    const order = getQuickActionOrder('admin');
-    expect(order[0]).toBe('find');
-    expect(order[1]).toBe('packages');
-  });
-
-  it('all roles produce exactly 5 actions', () => {
-    for (const role of ['driver', 'both', 'admin', 'user', undefined] as Role[]) {
-      expect(getQuickActionOrder(role)).toHaveLength(5);
-    }
-  });
-
-  it('all roles include all 5 action types', () => {
-    const expected = new Set(['find', 'offer', 'packages', 'bus', 'schedule']);
-    for (const role of ['driver', 'both', 'admin', 'user', undefined] as Role[]) {
-      const order = new Set(getQuickActionOrder(role));
-      expect(order).toEqual(expected);
-    }
+  it('does not expose Offer Ride, schedule, or network tools as primary tabs', () => {
+    const primaryServices = CORE_NAV_ITEMS.map(item => item.id);
+    expect(primaryServices).not.toContain('post');
+    expect(primaryServices).not.toContain('schedule');
+    expect(primaryServices).not.toContain('mobility-os');
   });
 });
 

@@ -1,6 +1,5 @@
 import { useId } from 'react';
-import { motion } from 'framer-motion';
-import { ArrowRight, ChevronRight, Route } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Route } from 'lucide-react';
 import { C } from '../HomePageShared';
 import type { CorridorCard } from './types';
 import { tx } from '../../../locales/tx';
@@ -8,6 +7,7 @@ import { toAppHref } from '../../../hooks/useIframeSafeNavigate';
 import { handleSpaLinkClick } from '../../../utils/linkNavigation';
 
 interface CorridorsSectionProps {
+  ar: boolean;
   corridorCards: CorridorCard[];
   onNavigate: ( path: string, source?: string ) => void;
 }
@@ -115,9 +115,11 @@ function DestinationScenery( { title }: { title: string } ) {
   );
 }
 
-export function CorridorsSection({ corridorCards, onNavigate }: CorridorsSectionProps) {
+export function CorridorsSection({ ar, corridorCards, onNavigate }: CorridorsSectionProps) {
+  const ArrowIcon = ar ? ArrowLeft : ArrowRight;
+  const ChevronIcon = ar ? ChevronLeft : ChevronRight;
   return (
-    <motion.section initial={false} className="wasel-home-section">
+    <section className="wasel-home-section">
       <div className="wasel-home-section-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <div className="wasel-home-section-icon">
@@ -130,10 +132,10 @@ export function CorridorsSection({ corridorCards, onNavigate }: CorridorsSection
         <a
           href={toAppHref('/find-ride')}
           className="wasel-home-section-action"
-          onClick={event => handleSpaLinkClick(event, () => { void onNavigate('/app/find-ride', 'corridors_browse_all'); })}
+          onClick={event => handleSpaLinkClick(event, () => { void onNavigate('/find-ride', 'corridors_browse_all'); })}
         >
           {tx('homeSections.browseRides')}
-          <ChevronRight size={12} color={'var(--primary)'} />
+          <ChevronIcon size={12} color={'var(--primary)'} />
         </a>
       </div>
       <div className="wasel-home-corridors">
@@ -174,12 +176,12 @@ export function CorridorsSection({ corridorCards, onNavigate }: CorridorsSection
               ) : null}
               <div className="wasel-home-corridor-cta" style={{ color: card.accent }}>
                 {tx('homeSections.openCorridor')}
-                <ArrowRight size={13} />
+                <ArrowIcon size={13} />
               </div>
             </div>
           </a>
         ))}
       </div>
-    </motion.section>
+    </section>
   );
 }
