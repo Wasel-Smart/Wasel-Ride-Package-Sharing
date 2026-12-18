@@ -132,7 +132,7 @@ export function CorridorsSection({ ar, corridorCards, onNavigate }: CorridorsSec
         <a
           href={toAppHref('/find-ride')}
           className="wasel-home-section-action"
-          onClick={event => handleSpaLinkClick(event, () => { void onNavigate('/app/find-ride', 'corridors_browse_all'); })}
+          onClick={event => handleSpaLinkClick(event, () => { void onNavigate('/find-ride', 'corridors_browse_all'); })}
         >
           {tx('homeSections.browseRides')}
           <ChevronIcon size={12} color={'var(--primary)'} />
