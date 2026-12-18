@@ -139,12 +139,12 @@ a.wasel-home-section-action {
   background: rgba(8,29,57,0.72); border: 1px solid rgba(0,229,255,0.14); cursor: pointer; text-align: start; font-family: inherit;
   transition: transform 150ms var(--wasel-ease), border-color 150ms var(--wasel-ease), box-shadow 150ms var(--wasel-ease);
 }
-.wasel-home-action-card { gap: 12px; }
+.wasel-home-action-card { gap: 10px; }
 .wasel-home-corridor { gap: 10px; }
 .wasel-home-action-card:hover,
 .wasel-home-corridor:hover { transform: translateY(-2px); border-color: rgba(0,229,255,0.3); box-shadow: 0 8px 24px rgba(8,29,57,0.28); }
 
-.wasel-home-action-card-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.wasel-home-action-card-header { display: flex; align-items: center; justify-content: flex-start; gap: 12px; }
 .wasel-home-action-icon { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; }
 .wasel-home-action-kicker { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; font-weight: 800; color: rgba(248,251,255,0.72); }
 .wasel-home-action-kicker-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
