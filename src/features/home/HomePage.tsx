@@ -1,11 +1,9 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Search, Package, Bus } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Package, Bus } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useIframeSafeNavigate } from '../../hooks/useIframeSafeNavigate';
 import { WaselButton } from '../../components/wasel-ui/WaselButton';
-import { useLiveUserStats } from '../../services/liveDataService';
-import { buildCorridorBetaPlan } from '../../services/corridorBeta';
 import { CurrencyService } from '../../utils/currency';
 import { trackUserAction } from '../../utils/monitoring';
 import { API_URL } from '../../services/core';
@@ -32,10 +30,6 @@ import {
   type CorridorCard,
   type QuickAction,
 } from './HomePageSections';
-
-const CorridorGlobeSection = lazy( () =>
-  import( './sections/CorridorGlobeSection' ).then( m => ( { default: m.CorridorGlobeSection } ) ),
-);
 
 interface LiveCorridor {
   id: string;
@@ -169,39 +163,8 @@ function useCookieConsent () {
   };
 }
 
-interface StickyMobileCtaProps {
-  onNavigate: ( path: string, source?: string ) => void;
-  primaryTripPath: string;
-  t: ( key: string ) => string;
-}
-
-function StickyMobileCta ( { onNavigate, primaryTripPath, t }: StickyMobileCtaProps ) {
-  return (
-    <div className="wasel-home-sticky-cta">
-      <WaselButton
-        type="button"
-        variant="primary"
-        size="md"
-        fullWidth
-        onClick={ () => { void onNavigate( primaryTripPath, 'sticky_find' ); } }
-      >
-        { t( 'homeSections.findRideCTA' ) }
-      </WaselButton>
-    </div>
-  );
-}
-
 function useHomeQuickActions ( t: ( key: string ) => string ) {
   return useMemo<QuickAction[]>( () => [
-    {
-      icon: Search,
-      title: t( 'homeSections.findRideTitle' ),
-      desc: t( 'homeSections.findRideDesc' ),
-      color: 'var(--primary)',
-      dim: C.cyanDim,
-      border: 'var(--border)',
-      path: '/find-ride',
-    },
     {
       icon: Package,
       title: t( 'homeSections.sendPackageTitle' ),
@@ -302,85 +265,18 @@ function useCorridorCards ( ar: boolean, svc: CurrencyService, t: ( key: string 
   return { cards };
 }
 
-type HomePageAudienceSectionsProps = {
-  placement: 'before-actions' | 'after-actions' | 'closing';
-  user: ReturnType<typeof useAuth>['user'];
-  role: NonNullable<ReturnType<typeof useAuth>['waselUser']>['role'] | undefined;
-  waselUser: ReturnType<typeof useAuth>['waselUser'];
-  languageIsArabic: boolean;
-  liveStats: ReturnType<typeof useLiveUserStats>['stats'];
-  loading: boolean;
-  formatCurrency: (amount: number) => string;
-  trustScore: number | null;
-  t: ReturnType<typeof useLanguage>['t'];
-  onNavigate: (path: string, source?: string) => void;
-};
-
-function HomePageAudienceSections ( props: HomePageAudienceSectionsProps ) {
-  const {
-    placement,
-    user,
-    role,
-    waselUser,
-    languageIsArabic,
-    liveStats,
-    loading,
-    formatCurrency,
-    trustScore,
-    t,
-    onNavigate,
-  } = props;
-
-  if ( placement === 'before-actions' ) {
-    return <>
-      { !user && <ProofSection ar={ languageIsArabic } onNavigate={ onNavigate } /> }
-      { user && <ActiveTripsBanner onNavigate={ onNavigate } /> }
-    </>;
-  }
-  if ( placement === 'after-actions' ) {
-    return !user ? <OnboardingDemoSection ar={ languageIsArabic } onNavigate={ onNavigate } /> : null;
-  }
-  return <>
-    { !user && <FinalCtaBanner ar={ languageIsArabic } onNavigate={ onNavigate } /> }
-    { user && (
-      <SignedInUtilitySection
-        ar={ languageIsArabic }
-        loading={ loading }
-        walletBalance={ formatCurrency( liveStats?.walletBalance ?? 0 ) }
-        trustScore={ trustScore }
-        user={ waselUser ? {
-          emailVerified: waselUser.emailVerified,
-          phoneVerified: waselUser.phoneVerified,
-          verified: waselUser.verified,
-          trips: waselUser.trips,
-          rating: waselUser.rating,
-        } : undefined }
-      />
-    ) }
-  </>;
-}
-
 export function HomePage () {
   const { language, dir, t } = useLanguage();
-  const { user, waselUser } = useAuth();
+  const { user } = useAuth();
   const navigate = useIframeSafeNavigate();
-  const { stats: liveStats, loading } = useLiveUserStats();
 
   const ar = language === 'ar';
   const svc = CurrencyService.getInstance();
   const firstName = user?.user_metadata?.name?.split( ' ' )[ 0 ] || user?.email?.split( '@' )[ 0 ] || '';
-  const role = waselUser?.role;
-  const corridorBetaPlan = useMemo( () => buildCorridorBetaPlan(), [] );
-  const trustScore = waselUser?.trustScore ?? null;
-  // One-way only: `parseFindRideParams` (src/pages/waselCorePageHelpers.ts) reads
-  // only from/to/date/search, so a `?mode=round` link produced an identical
-  // one-way search. The round-trip control was removed rather than left doing
-  // nothing.
   const primaryTripPath = '/find-ride';
 
   const { cookieConsented, cookieDeclined, cookieBannerRef, acceptCookies, declineCookies } =
     useCookieConsent();
-
   const { cards: corridorCards } = useCorridorCards( ar, svc, t );
   const quickActions = useHomeQuickActions( t );
 
@@ -403,19 +299,6 @@ export function HomePage () {
     navigate( path );
   };
 
-  const audienceSectionProps = {
-    user,
-    role,
-    waselUser,
-    languageIsArabic: ar,
-    liveStats,
-    loading,
-    formatCurrency: ( amount: number ) => svc.formatFromJOD( amount ),
-    trustScore,
-    t,
-    onNavigate: handleNavigate,
-  };
-
   return (
     <WaselErrorBoundary>
       <div className="wasel-home-shell" dir={ dir } style={ { color: 'var(--foreground)', fontFamily: F } }>
@@ -431,15 +314,6 @@ export function HomePage () {
           />
         ) }
 
-        <StickyMobileCta
-          onNavigate={ handleNavigate }
-          primaryTripPath={ primaryTripPath }
-          t={ t }
-        />
-
-        { /* WaselRoot already renders the page's single <main id="main-content"> landmark and the
-             skip link that targets it. A second <main> here produced nested landmarks and a
-             duplicate id, so this wrapper is a plain container. */ }
         <div className="wasel-home-container relative z-10">
           <HomeHeroSection
             ar={ ar }
@@ -448,45 +322,13 @@ export function HomePage () {
             primaryTripPath={ primaryTripPath }
           />
 
-          <CoverageSection ar={ ar } onNavigate={ handleNavigate } />
-
-          <HomePageAudienceSections { ...audienceSectionProps } placement="before-actions" />
+          { user && <ActiveTripsBanner onNavigate={ handleNavigate } /> }
 
           <QuickActionsSection quickActions={ quickActions } onNavigate={ handleNavigate } />
 
-          <HomePageAudienceSections { ...audienceSectionProps } placement="after-actions" />
-
-          { /* Internal beta-planning metrics (e.g. "0/120 rides/week") — admins only, not public visitors. */ }
-          { role === 'admin' && (
-            <CorridorBetaFocusSection ar={ ar } plan={ corridorBetaPlan } onNavigate={ handleNavigate } />
-          ) }
-
           <CorridorsSection corridorCards={ corridorCards } onNavigate={ handleNavigate } />
 
-          <Suspense fallback={ null }>
-            <CorridorGlobeSection ar={ ar } />
-          </Suspense>
-
-          <TrustPagesSection ar={ ar } onNavigate={ handleNavigate } />
-
-          <HomePageAudienceSections { ...audienceSectionProps } placement="closing" />
-
-          <LandingSections ar={ ar } onNavigate={ handleNavigate } />
-
           <LandingLegalFooter ar={ ar } onNavigate={ handleNavigate } />
-
-          { /* Accent policy (BRAND_GUIDELINES.md): cyan = primary actions, orange =
-               parcels, green = bus/success. Quick actions follow it.
-
-               Removed from the signed-out page:
-               - TestimonialsSection: the quotes are hardcoded, not sourced from real
-                 riders. Put it back once they are real, attributable testimonials.
-               - SignedOutCtaSection: a second closing CTA that repeated
-                 FinalCtaBanner directly above it.
-
-               HowItWorksSection / StatsStrip were removed earlier for restating
-               OnboardingDemoSection / ProofSection. FinalCtaBanner's second button
-               is "Register", so it stays scoped to !user. */ }
         </div>
       </div>
     </WaselErrorBoundary>
