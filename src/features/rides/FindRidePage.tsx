@@ -239,7 +239,7 @@ export function FindRidePage() {
                       </p>
                     )}
                     {nearbyCorridors.length > 0 && (
-                      <div style={{ marginTop: '1.25rem', textAlign: ar ? 'right' : 'left' }}>
+                      <div style={{ marginTop: '1.25rem', textAlign: 'start' }}>
                         <div className="wsl-heading" style={{ marginBottom: '0.625rem' }}>
                           {t.nearbyCorridors}
                         </div>
@@ -249,7 +249,7 @@ export function FindRidePage() {
                               key={ride.id}
                               onClick={() => { void handleOpenRide(ride); }}
                               variant="outline"
-                              style={{ textAlign: 'left', padding: '0.75rem 0.875rem', height: 'auto', justifyContent: 'stretch' }}
+                              style={{ textAlign: 'start', padding: '0.75rem 0.875rem', height: 'auto' }}
                             >
                               <div className="wsl-row-between">
                                 <div>
