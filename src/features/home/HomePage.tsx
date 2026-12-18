@@ -12,7 +12,7 @@ import { API_URL } from '../../services/core';
 import { WaselErrorBoundary } from '../../components/ErrorBoundary';
 import { readCookieDecision, saveCookieDecision } from '../../utils/analyticsConsent';
 import { ActiveTripsBanner } from '../../components/TripProgressCard';
-import { C, F, POPULAR_ROUTES, TYPE } from './HomePageShared';
+import { C, F, POPULAR_ROUTES } from './HomePageShared';
 import cookieBannerStyles from './sections/CookieBanner.module.css';
 import {
   CorridorsSection,
@@ -195,10 +195,8 @@ function useHomeQuickActions ( t: ( key: string ) => string ) {
   return useMemo<QuickAction[]>( () => [
     {
       icon: Search,
-      kicker: t( 'homeSections.findRideKicker' ),
       title: t( 'homeSections.findRideTitle' ),
       desc: t( 'homeSections.findRideDesc' ),
-      outcome: t( 'homeSections.findRideOutcome' ),
       color: 'var(--primary)',
       dim: C.cyanDim,
       border: 'var(--border)',
@@ -206,10 +204,8 @@ function useHomeQuickActions ( t: ( key: string ) => string ) {
     },
     {
       icon: Package,
-      kicker: t( 'homeSections.sendPackageKicker' ),
       title: t( 'homeSections.sendPackageTitle' ),
       desc: t( 'homeSections.sendPackageDesc' ),
-      outcome: t( 'homeSections.sendPackageOutcome' ),
       color: C.orange,
       dim: C.orangeDim,
       border: C.orangeDim,
@@ -217,10 +213,8 @@ function useHomeQuickActions ( t: ( key: string ) => string ) {
     },
     {
       icon: Bus,
-      kicker: t( 'homeSections.busFallbackKicker' ),
       title: t( 'homeSections.busFallbackTitle' ),
       desc: t( 'homeSections.busFallbackDesc' ),
-      outcome: t( 'homeSections.busFallbackOutcome' ),
       color: C.green,
       dim: C.greenDim,
       border: C.greenDim,
