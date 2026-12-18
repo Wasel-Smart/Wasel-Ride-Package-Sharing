@@ -14,19 +14,11 @@ import { C, F, POPULAR_ROUTES } from './HomePageShared';
 import cookieBannerStyles from './sections/CookieBanner.module.css';
 import {
   CorridorsSection,
-  CorridorBetaFocusSection,
-  CoverageSection,
-  FinalCtaBanner,
   HomeHeroSection,
   HomePageStyles,
   LandingLegalFooter,
-  LandingSections,
-  OnboardingDemoSection,
-  ProofSection,
   QuickActionsSection,
-  SignedInUtilitySection,
   StructuredData,
-  TrustPagesSection,
   type CorridorCard,
   type QuickAction,
 } from './HomePageSections';
