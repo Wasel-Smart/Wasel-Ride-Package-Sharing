@@ -367,10 +367,10 @@ a.wasel-home-section-action {
 @media (max-width: 760px) {
   /* Sits ABOVE the app's fixed bottom nav (same bottom:0, higher z-index). */
   .wasel-home-sticky-cta {
-    display: flex; position: fixed; bottom: calc(68px + env(safe-area-inset-bottom, 0px)); left: 0; right: 0; z-index: 90;
-    padding: 10px 16px; background: rgba(8,29,57,0.96); border-top: 1px solid rgba(0,229,255,0.14); backdrop-filter: blur(12px); gap: 10px;
+    display: flex; justify-content: center; position: fixed; bottom: calc(68px + env(safe-area-inset-bottom, 0px)); left: 0; right: 0; z-index: 90;
+    padding: 10px 16px; background: rgba(8,29,57,0.96); border-top: 1px solid rgba(0,229,255,0.14); backdrop-filter: blur(12px);
   }
-  .wasel-home-sticky-cta > button { flex: 1; }
+  .wasel-home-sticky-cta > button { width: min(100%, 480px); margin-inline: auto; }
   .wasel-home-container { padding-bottom: 100px; }
   /* Three 140px-blur layers are costly on phones; the shell gradient carries the colour. */
   .wasel-home-aurora { display: none; }
@@ -384,15 +384,14 @@ a.wasel-home-section-action {
 
 @media (max-width: 980px) {
   .wasel-home-route-grid, .wasel-home-utility-grid, .wasel-home-proof-grid, .wasel-home-demo-grid, .wasel-home-outcome-grid,
-  .wasel-home-outcome-strip, .wasel-home-trust-grid, .wasel-home-corridors, .wasel-home-corridor-beta-grid, .wasel-home-actions,
-  .wasel-home-steps, .wasel-home-testimonials, .wasel-home-stats-strip, .wasel-home-globe-panel { grid-template-columns: 1fr !important; }
+  .wasel-home-outcome-strip, .wasel-home-trust-grid, .wasel-home-corridors, .wasel-home-corridor-beta-grid, .wasel-home-steps, .wasel-home-testimonials, .wasel-home-stats-strip, .wasel-home-globe-panel { grid-template-columns: 1fr !important; }
   .wasel-home-title { font-size: 3rem; }
   .wasel-home-proof-row { grid-template-columns: 1fr !important; }
 }
 
 @media (max-width: 760px) {
   .wasel-home-container { padding: 18px 14px 44px; }
-  .wasel-home-actions, .wasel-home-route-grid, .wasel-home-proof-row, .wasel-home-window-grid, .wasel-home-product-stage { grid-template-columns: 1fr !important; }
+  .wasel-home-route-grid, .wasel-home-proof-row, .wasel-home-window-grid, .wasel-home-product-stage { grid-template-columns: 1fr !important; }
   .wasel-home-hero-copy { padding: 8px 6px 18px !important; }
   .wasel-home-preview-panel { padding: 16px !important; border-radius: 16px; }
   .wasel-home-title { font-size: 2.7rem; line-height: 1.02; }
