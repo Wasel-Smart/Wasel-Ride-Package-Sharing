@@ -6,10 +6,6 @@ import {
   BadgeCheck,
   Clock,
   CircleDollarSign,
-  MapPinned,
-  Pause,
-  PackageCheck,
-  Play,
   Route,
   Shield,
   ShieldCheck,
@@ -87,58 +83,6 @@ interface HomeHeroSectionProps {
   firstName: string;
   onNavigate: ( path: string, source?: string ) => void;
   primaryTripPath: string;
-  tickerItems?: HeroTickerItem[];
-}
-
-export interface HeroTickerItem {
-  key: string;
-  route: string;
-  price: string;
-  stat: string;
-}
-
-/** Seamless marquee: the item list is rendered twice so the
- *  translateX(±50%) loop has an exact copy to land on. */
-function CorridorTicker ( { items, ar }: { items: HeroTickerItem[]; ar: boolean } ) {
-  const { t } = useLanguage();
-  const [ isPaused, setIsPaused ] = useState( false );
-  if ( items.length === 0 ) { return null; }
-  const loop = [ ...items, ...items ];
-  const pauseLabel = t( isPaused ? 'homeHeroSection.ticker_resume' : 'homeHeroSection.ticker_pause' );
-  return (
-    <div className="wasel-ticker" role="region" aria-label={ t( 'homeHeroSection.ticker_live_label' ) }>
-      <span className="wasel-ticker-label">
-        <span aria-hidden="true" />
-        { t( 'homeHeroSection.ticker_live_label' ) }
-      </span>
-      <button
-        type="button"
-        className="wasel-ticker-toggle"
-        aria-pressed={ isPaused }
-        aria-label={ pauseLabel }
-        onClick={ () => setIsPaused( paused => !paused ) }
-      >
-        { isPaused ? <Play size={ 14 } aria-hidden="true" /> : <Pause size={ 14 } aria-hidden="true" /> }
-        <span>{ pauseLabel }</span>
-      </button>
-      <div className="wasel-ticker-viewport">
-        <div className={ `wasel-ticker-track${ isPaused ? ' is-paused' : '' }` }>
-          { loop.map( ( item, index ) => (
-            <span
-              key={ `${ item.key }-${ index }` }
-              className="wasel-ticker-item"
-              aria-hidden={ index >= items.length }
-            >
-              <span className="wasel-ticker-route">{ item.route }</span>
-              <small>{ item.price }</small>
-              <small>{ item.stat }</small>
-              <span className="wasel-ticker-sep" aria-hidden="true">{ ar ? '←' : '→' }</span>
-            </span>
-          ) ) }
-        </div>
-      </div>
-    </div>
-  );
 }
 
 const heroProof = [
@@ -193,21 +137,6 @@ function ProductCommandPreview ( { ar }: { ar: boolean } ) {
   const { t } = useLanguage();
   const { data: live, isLive } = useLiveRoutePreview();
 
-  const liveTimeline = [
-    { labelKey: 'homeHeroSection.timeline_seat_price_label', value: live.priceJod, accent: 'var(--primary)' },
-    { labelKey: 'homeHeroSection.timeline_driver_trust_label', value: ar ? `تقييم ${live.rating}` : `${live.rating} rating`, accent: C.green },
-    { labelKey: 'homeHeroSection.timeline_parcel_option_label', value: ar ? `${live.parcelSlots} مكان` : `${live.parcelSlots} slot`, accent: C.gold },
-    { labelKey: 'homeHeroSection.timeline_bus_fallback_label', value: live.nextDeparture, accent: C.blueLight },
-  ];
-
-  // The public snapshot carries no driver rating, departure time or parcel
-  // capacity, so in live mode those rows are omitted rather than faked.
-  const timeline = liveTimeline.filter( item =>
-    !( live.rating === '' && item.labelKey === 'homeHeroSection.timeline_driver_trust_label' ) &&
-    !( live.parcelSlots === '' && item.labelKey === 'homeHeroSection.timeline_parcel_option_label' ) &&
-    !( live.nextDeparture === '' && item.labelKey === 'homeHeroSection.timeline_bus_fallback_label' ),
-  );
-
   return (
     <div
       className="wasel-home-preview-panel"
@@ -252,52 +181,119 @@ function ProductCommandPreview ( { ar }: { ar: boolean } ) {
         </DeferUntilVisible>
       </div>
 
-      <div className="wasel-home-product-stage">
-        <div className="wasel-home-product-window">
-          <div className="wasel-home-window-toolbar">
-            <span />
-            <span />
-            <span />
-            <strong>{ tx( 'homeHeroSection.window_best_option' ) }</strong>
-          </div>
-          <div className="wasel-home-window-route">
-            <span>
-              <MapPinned size={ 16 } color={ 'var(--primary)' } />
-              { tx( 'homeHeroSection.window_origin' ) }
-            </span>
-            { ar ? <ArrowLeft size={ 14 } color={ 'var(--muted-foreground)' } /> : <ArrowRight size={ 14 } color={ 'var(--muted-foreground)' } /> }
-            <span>{ tx( 'homeHeroSection.window_destination' ) }</span>
-          </div>
-          <div className="wasel-home-window-grid">
-            { timeline.map( item => (
-              <div key={ item.labelKey }>
-                <small>{ tx( item.labelKey ) }</small>
-                <strong style={ { color: item.accent } }>{ item.value }</strong>
+    </div>
+  );
+}
+
+function LangToggle () {
+  const { language, setLanguage } = useLanguage();
+  const ar = language === 'ar';
+  return (
+    <button
+      type="button"
+      onClick={ () => setLanguage( ar ? 'en' : 'ar' ) }
+      title={ tx( 'homeHeroSection.lang_toggle_title' ) }
+      className="wasel-home-section-action"
+      style={ { height: 34, padding: '0 12px', fontSize: '0.8125rem' } }
+    >
+      { ar ? 'EN' : 'AR' }
+    </button>
+  );
+}
+
+export function HomeHeroSection ( {
+  ar,
+  user,
+  firstName,
+  onNavigate,
+  primaryTripPath,
+}: HomeHeroSectionProps ) {
+  const proofItems = heroProof;
+
+  return (
+    <motion.section className="wasel-home-hero" initial={ false }>
+      <span className="wasel-home-aurora wasel-home-aurora-cyan" aria-hidden="true" />
+      <span className="wasel-home-aurora wasel-home-aurora-green" aria-hidden="true" />
+      <span className="wasel-home-aurora wasel-home-aurora-orange" aria-hidden="true" />
+      <span className="wasel-home-aurora wasel-home-aurora-gold" aria-hidden="true" />
+
+      <div className="wasel-home-hero-copy">
+        <div className="wasel-home-nav">
+          <div className="wasel-home-nav-left">
+            <div className="wasel-home-brand-stack">
+              <div className="wasel-home-eyebrow">
+                <Shield size={ 13 } color={ 'var(--primary)' } />
+                { tx( 'homeHeroSection.eyebrow_network' ) }
               </div>
-            ) ) }
+              { /* No explicit theme: the wordmark asset must follow the page theme. A hardcoded
+                   "light" asset is the white wordmark, which vanishes on the light-mode hero. */ }
+              <WaselLogo size={ 44 } variant="full" />
+            </div>
           </div>
-          <div className="wasel-home-window-progress">
-            <span style={ { width: `${ Math.round( Math.min( 1, Math.max( 0, live.utilization ) ) * 100 ) }%` } } />
+          <div className="wasel-home-nav-actions">
+            <LangToggle />
+            <ThemeToggle ar={ ar } />
+            { user ? <InlineCurrencySwitcher ar={ ar } /> : null }
           </div>
         </div>
 
-        <div className="wasel-home-phone-frame">
-          <div className="wasel-home-phone-notch" />
-          <div className="wasel-home-phone-screen">
-            <div className="wasel-home-phone-status">
-              <PackageCheck size={ 15 } color={ C.gold } />
-              { tx( 'homeHeroSection.phone_parcel_matched' ) }
-            </div>
-            <strong>{ tx( 'homeHeroSection.phone_pickup_eta' ) }</strong>
-            <p>{ tx( 'homeHeroSection.phone_linked_desc' ) }</p>
-            <div className="wasel-home-phone-tags">
-              <span>{ tx( 'homeHeroSection.phone_tag_wallet' ) }</span>
-              <span>{ tx( 'homeHeroSection.phone_tag_proof' ) }</span>
-            </div>
-          </div>
+        <div style={ { marginTop: 26 } }>
+          <span className="wasel-first-only-badge">
+            <span className="wasel-first-only-badge-dot" aria-hidden="true" />
+            <span className="wasel-first-only-badge-label">
+              <ShieldCheck size={ 14 } color={ 'var(--primary)' } aria-hidden="true" />
+              <strong>{ tx( 'homeHeroSection.first_only_badge' ) }</strong>
+            </span>
+          </span>
         </div>
+
+        <h1 className="wasel-home-title wasel-home-hero-title">
+          { tx( 'homeHeroSection.hero_title' ) }
+        </h1>
+
+        <p className="wasel-home-lead">
+          { firstName
+            ? tx( 'homeHeroSection.hero_lead_user' ).replace( '{name}', firstName )
+            : tx( 'homeHeroSection.hero_lead_guest' ) }
+        </p>
+
+        <div className="wasel-home-proof-row">
+          { proofItems.map( item => {
+            const Icon = item.icon;
+            return (
+              <div key={ item.labelKey } className="wasel-home-proof-pill">
+                <span className="wasel-home-proof-pill-icon" style={ { color: item.accent, background: `${ item.accent }14` } }>
+                  <Icon size={ 16 } />
+                </span>
+                <div>
+                  <strong style={ { color: 'var(--foreground)' } }>{ tx( item.labelKey ) }</strong>
+                  <small style={ { color: 'var(--muted-foreground)' } }>{ tx( item.detailKey ) }</small>
+                </div>
+              </div>
+            );
+          } ) }
+        </div>
+
+        <div className="wasel-home-hero-actions">
+          <WaselButton
+            type="button"
+            onClick={ () => onNavigate( primaryTripPath, 'hero_primary_route' ) }
+            variant="primary"
+            size="lg"
+            icon={ <Route size={ 17 } /> }
+            iconEnd={ ar ? <ArrowLeft size={ 16 } /> : <ArrowRight size={ 16 } /> }
+          >
+            { tx( 'homeHeroSection.cta_find_route' ) }
+          </WaselButton>
+elButton>
+        </div>
+
       </div>
-    </div>
+
+      <div className="wasel-home-hero-aside">
+        <ProductCommandPreview ar={ ar } />
+      </div>
+    </motion.section>
   );
 }
 
