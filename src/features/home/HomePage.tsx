@@ -449,7 +449,6 @@ export function HomePage () {
         <div className="wasel-home-container relative z-10">
           <HomeHeroSection
             ar={ ar }
-            user={ user }
             firstName={ firstName }
             onNavigate={ handleNavigate }
             primaryTripPath={ primaryTripPath }
