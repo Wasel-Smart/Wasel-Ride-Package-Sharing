@@ -142,47 +142,6 @@ export function CurrencySwitcher({ ar }: { ar: boolean }) {
   );
 }
 
-export function OnlineToggle({ ar }: { ar: boolean }) {
-  const [online, setOnline] = useState(false);
-  return (
-    <button
-      onClick={() => { void setOnline(o => !o); }}
-      title={
-        online ? (ar ? 'تحويل إلى غير متصل' : 'Go offline') : ar ? 'تحويل إلى متصل' : 'Go online'
-      }
-      style={{
-        height: 34,
-        padding: '0 12px',
-        borderRadius: R.full,
-        background: online ? C.greenDim : 'var(--card)',
-        border: `1.5px solid ${online ? `${C.green}66` : 'var(--border)'}`,
-        cursor: 'pointer',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 6,
-        fontSize: '0.72rem',
-        fontWeight: 700,
-        color: online ? C.green : 'var(--muted-foreground)',
-        fontFamily: F,
-        transition: 'all 0.2s',
-      }}
-    >
-      <span
-        style={{
-          width: 8,
-          height: 8,
-          borderRadius: '50%',
-          background: online ? C.green : 'var(--muted-foreground)',
-          boxShadow: online ? `0 0 8px ${C.green}` : 'none',
-          flexShrink: 0,
-          transition: 'all 0.2s',
-        }}
-      />
-      {online ? (ar ? 'متصل' : 'Online') : ar ? 'غير متصل' : 'Offline'}
-    </button>
-  );
-}
-
 export function LangToggle() {
   const { language, setLanguage } = useLanguage();
   const ar = language === 'ar';
