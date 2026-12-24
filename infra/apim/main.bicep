@@ -12,7 +12,7 @@ param publisherEmail string = 'platform@wasel.jo'
 param publisherName string = 'Wasel Platform'
 
 @description('Supabase project URL')
-param supabaseUrl string = 'https://abkppuprydocccriuitk.supabase.co'
+param supabaseUrl string = 'https://yodghljfsedxhbockqwr.supabase.co'
 
 @description('Allowed origins for CORS')
 param allowedOrigins array = [
