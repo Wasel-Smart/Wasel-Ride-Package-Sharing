@@ -237,7 +237,7 @@ const VARS = [
     key: 'TWILIO_WEBHOOK_PUBLIC_URL',
     severity: 'required',
     description: 'Canonical HTTPS URL for Twilio delivery status callbacks',
-    where: 'https://abkppuprydocccriuitk.supabase.co/functions/v1/webhooks/communications/webhooks/twilio',
+    where: 'https://yodghljfsedxhbockqwr.supabase.co/functions/v1/webhooks/communications/webhooks/twilio',
     vercelEnv: 'production',
     serverOnly: true,
   },
