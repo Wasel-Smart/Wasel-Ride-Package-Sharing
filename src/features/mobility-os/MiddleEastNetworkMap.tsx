@@ -192,7 +192,9 @@ export function MiddleEastNetworkMap({
       Boolean(entry.from && entry.to && entry.from.id !== entry.to.id && corridorVisible(entry.item, filter)),
     ), [corridors, filter, source]);
 
-  const selectedCorridor = corridors.find(item => item.corridor.id === selectedCorridorId) ?? null;
+  const selectedCorridor = source === 'server'
+    ? corridors.find(item => item.corridor.id === selectedCorridorId) ?? null
+    : null;
   const statusLabel = source === 'server'
     ? (isArabic ? 'بيانات متصلة بالخدمة' : 'Connected service data')
     : (isArabic ? 'بيانات احتياطية · ليست مباشرة' : 'Fallback data · not live');
