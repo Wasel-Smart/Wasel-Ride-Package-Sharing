@@ -352,7 +352,7 @@ export function MiddleEastNetworkMap({
   const filters: LayerFilter[] = ['all', 'passengers', 'cargo', 'pressure'];
 
   return (
-    <section className="menm" aria-label={isArabic ? 'خريطة شبكة الشرق الأوسط' : 'Middle East mobility network map'}>
+    <section className="menm" data-testid="middle-east-network-map" aria-label={isArabic ? 'خريطة شبكة الشرق الأوسط' : 'Middle East mobility network map'}>
       <div className="menm__toolbar">
         <div className="menm__heading">
           <div className="menm__eyebrow"><Globe2 size={14} /> {isArabic ? 'ممرات إقليمية مترابطة' : 'CONNECTED REGIONAL CORRIDORS'}</div>
@@ -360,7 +360,7 @@ export function MiddleEastNetworkMap({
           <p>{isArabic ? 'مراكز إقليمية واضحة، ومسارات مضيئة عند وصول بياناتها من الخدمة.' : 'Regional hubs stay visible; corridor links illuminate only when returned by the service.'}</p>
         </div>
         <div className="menm__toolbar-meta">
-          <span className={'menm__status ' + (source === 'server' ? 'is-live' : 'is-fallback')}>
+          <span data-testid="middle-east-map-status" className={'menm__status ' + (source === 'server' ? 'is-live' : 'is-fallback')}>
             <span className="menm__status-dot" />
             {statusLabel}
           </span>
@@ -390,7 +390,7 @@ export function MiddleEastNetworkMap({
         </div>
       </div>
 
-      <div className="menm__stage">
+      <div className="menm__stage" data-testid="middle-east-map-stage">
         <div ref={mapElementRef} className="menm__map" role="region" aria-label={isArabic ? 'خريطة تفاعلية لمراكز ومسارات الشرق الأوسط' : 'Interactive map of Middle East hubs and corridors'} />
         {!mapReady && (
           <div className="menm__loading" role="status">
