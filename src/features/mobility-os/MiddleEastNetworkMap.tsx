@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Globe2, Layers3, RotateCcw } from 'lucide-react';
+import type * as LeafletNamespace from 'leaflet';
 import type { LayerGroup, Map as LeafletMap, TileLayer } from 'leaflet';
 import { TILE_CONFIGS } from '../../components/MapConfig';
 import type { CorridorProjection } from './model';
 import 'leaflet/dist/leaflet.css';
 import './MiddleEastNetworkMap.css';
 
-type LeafletApi = typeof import('leaflet');
 
 type RuntimeSource = 'server' | 'fallback';
 type MapStyle = 'dark' | 'terrain';
@@ -121,7 +121,7 @@ function routePoints(from: MarketHub, to: MarketHub): [number, number][] {
   return points;
 }
 
-function makeHubIcon(L: LeafletApi, hub: MarketHub, connected: boolean) {
+function makeHubIcon(L: typeof LeafletNamespace, hub: MarketHub, connected: boolean) {
   const stateClass = connected ? 'is-connected' : hub.tier === 'core' ? 'is-core' : 'is-market';
   const html =
     '<span class="wasel-region-hub ' + stateClass + '">' +
@@ -175,7 +175,7 @@ export function MiddleEastNetworkMap({
   const isArabic = language === 'ar';
   const mapElementRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LeafletMap | null>(null);
-  const leafletRef = useRef<LeafletApi | null>(null);
+  const leafletRef = useRef<typeof LeafletNamespace | null>(null);
   const tileLayerRef = useRef<TileLayer | null>(null);
   const overlayRef = useRef<LayerGroup | null>(null);
   const [mapStyle, setMapStyle] = useState<MapStyle>('dark');
