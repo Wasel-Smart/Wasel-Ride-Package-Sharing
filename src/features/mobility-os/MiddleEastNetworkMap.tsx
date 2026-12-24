@@ -3,6 +3,7 @@ import { Globe2, Layers3, RotateCcw } from 'lucide-react';
 import type { LayerGroup, Map as LeafletMap, TileLayer } from 'leaflet';
 import { TILE_CONFIGS } from '../../components/MapConfig';
 import type { CorridorProjection } from './model';
+import 'leaflet/dist/leaflet.css';
 import './MiddleEastNetworkMap.css';
 
 type LeafletApi = typeof import('leaflet');
