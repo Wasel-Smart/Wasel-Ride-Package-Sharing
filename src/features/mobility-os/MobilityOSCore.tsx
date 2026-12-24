@@ -4,14 +4,13 @@ import {
   Gauge,
   Package,
   Radio,
-  Sparkles,
   TimerReset,
   type LucideIcon,
   Users,
   Zap,
 } from 'lucide-react';
 import { C, F, FM, GRAD_HERO, R, SH } from '../../utils/wasel-ds';
-import { MobilityOSLandingMap } from '../home/MobilityOSLandingMap';
+import { MiddleEastNetworkMap } from './MiddleEastNetworkMap';
 import type { BookingType, CorridorProjection } from './model';
 import { useMobilityOSServerState } from './serverState';
 import { getCurrentLang, tx } from '../../locales/tx';
@@ -615,71 +614,14 @@ export default function MobilityOSCore() {
 
   const mapStage = (
     <div style={{ display: 'grid', gap: 14 }}>
-      <section style={panelStyle({ padding: 14, borderRadius: R['3xl'] })}>
-        <div style={{ position: 'relative' }}>
-          <MobilityOSLandingMap
-            focusRouteId={selectedCorridor?.corridor.id}
-            focusOrigin={selectedCorridor?.corridor.origin}
-            focusDestination={selectedCorridor?.corridor.destination}
-            focusLabel={selectedCorridor ? selectedRoute : undefined}
-            runtimeMode={source}
-            demandPressure={selectedCorridor?.demand_pressure}
-            utilization={selectedCorridor?.utilization}
-            preferredHeight={isMobile ? 360 : isCompact ? 420 : 460}
-            minimalText
-            showOverlay={false}
-          />
-
-          <div
-            className={styles.mapOverlay}
-          >
-            <div
-              className={styles.liveBadge}
-              style={{
-                border: `1px solid ${runtimeAccent}70`,
-                background: 'var(--background)',
-                color: runtimeAccent,
-              }}
-            >
-              <Sparkles size={14} />
-              {tx('mobilityOSCore.live_field')}
-            </div>
-
-            <div
-              className={styles.laneCard}
-              style={{ boxShadow: SH.md }}
-            >
-              <div
-                style={{
-                  color: runtimeAccent,
-                  fontSize: '0.66rem',
-                  letterSpacing: '0.12em',
-                  textTransform: 'uppercase',
-                }}
-              >
-                {tx('mobilityOSCore.selected_lane')}
-              </div>
-              <div
-                style={{
-                  marginTop: 5,
-                  fontSize: isMobile ? '1rem' : '1.16rem',
-                  lineHeight: 1.25,
-                  fontWeight: 800,
-                }}
-              >
-                {selectedRoute}
-              </div>
-              {selectedCorridor ? (
-                <div style={{ marginTop: 6, color: 'var(--foreground)', fontSize: '0.78rem', lineHeight: 1.35 }}>
-                  {tx('mobilityOSCore.seats_and_cargo', {
-                    seats: selectedCorridor.seats_available,
-                    kg: selectedCorridor.cargo_available_kg,
-                  })}
-                </div>
-              ) : null}
-            </div>
-          </div>
-        </div>
+      <section style={panelStyle({ padding: isMobile ? 10 : 16, borderRadius: R['3xl'] })}>
+        <MiddleEastNetworkMap
+          corridors={snapshot.corridors}
+          selectedCorridorId={selectedCorridorId}
+          onSelectCorridor={setSelectedCorridorId}
+          source={source}
+          language={language}
+        />
       </section>
 
       <section
