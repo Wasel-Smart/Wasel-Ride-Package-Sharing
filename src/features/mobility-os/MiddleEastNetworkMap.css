@@ -130,6 +130,14 @@
     radial-gradient(ellipse at 58% 46%, rgba(30,93,116,0.24), transparent 52%),
     linear-gradient(145deg, #0a2131, #06121d 72%);
 }
+.menm__map .leaflet-overlay-pane .wasel-region-live-line {
+  animation: wasel-region-corridor-flow 5s linear infinite;
+  filter: drop-shadow(0 0 3px currentColor);
+}
+@keyframes wasel-region-corridor-flow {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -68; }
+}
 .menm__map .leaflet-control-attribution {
   margin: 0 8px 8px 0;
   padding: 3px 7px;
@@ -360,4 +368,5 @@
   .menm__filter,
   .menm__map-style button { transition: none; }
   .wasel-region-hub__halo { animation: none !important; }
+  .menm__map .leaflet-overlay-pane .wasel-region-live-line { animation: none !important; }
 }
