@@ -288,6 +288,10 @@
   transform-origin: bottom;
   opacity: 0.8;
 }
+@keyframes wasel-region-hub-pulse {
+  from { opacity: 0.62; transform: scale(0.94); }
+  to { opacity: 1; transform: scale(1.08); }
+}
 .wasel-region-hub__halo {
   position: absolute;
   left: 6px;
@@ -297,6 +301,7 @@
   border: 1px solid rgba(88,221,255,0.28);
   border-radius: 50%;
   box-shadow: 0 0 0 5px rgba(88,221,255,0.07), 0 0 18px rgba(88,221,255,0.38);
+  animation: wasel-region-hub-pulse 2.6s ease-in-out infinite alternate;
 }
 .wasel-region-hub__head {
   position: absolute;
