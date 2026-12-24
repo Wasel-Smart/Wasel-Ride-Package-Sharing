@@ -180,6 +180,7 @@ export function MiddleEastNetworkMap({
   const [mapStyle, setMapStyle] = useState<MapStyle>('dark');
   const [filter, setFilter] = useState<LayerFilter>('all');
   const [mapReady, setMapReady] = useState(false);
+  const [mapError, setMapError] = useState(false);
 
   const mappedCorridors = useMemo(() => (source === 'server' ? corridors : [])
     .map(item => ({
@@ -215,7 +216,7 @@ export function MiddleEastNetworkMap({
           zoomControl: false,
           attributionControl: true,
           scrollWheelZoom: true,
-          preferCanvas: true,
+          preferCanvas: false,
           worldCopyJump: false,
         });
         L.control.zoom({ position: 'topright' }).addTo(map);
@@ -238,7 +239,10 @@ export function MiddleEastNetworkMap({
         }
         setMapReady(true);
       } catch {
-        if (!cancelled) {setMapReady(false);}
+        if (!cancelled) {
+          setMapReady(false);
+          setMapError(true);
+        }
       }
     };
 
@@ -392,10 +396,16 @@ export function MiddleEastNetworkMap({
 
       <div className="menm__stage" data-testid="middle-east-map-stage">
         <div ref={mapElementRef} className="menm__map" role="region" aria-label={isArabic ? 'خريطة تفاعلية لمراكز ومسارات الشرق الأوسط' : 'Interactive map of Middle East hubs and corridors'} />
-        {!mapReady && (
+        {!mapReady && !mapError && (
           <div className="menm__loading" role="status">
             <Globe2 size={24} />
             <span>{isArabic ? 'جارٍ تحميل خريطة المنطقة…' : 'Loading regional map…'}</span>
+          </div>
+        )}
+        {mapError && (
+          <div className="menm__loading is-error" role="alert">
+            <Globe2 size={24} />
+            <span>{isArabic ? 'تعذر تحميل محرك الخريطة. أعد تحميل الصفحة للمحاولة مجدداً.' : 'The map engine could not load. Reload the page to try again.'}</span>
           </div>
         )}
         <div className="menm__stage-topline">
