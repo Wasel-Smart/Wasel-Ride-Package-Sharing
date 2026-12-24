@@ -131,12 +131,12 @@
     linear-gradient(145deg, #0a2131, #06121d 72%);
 }
 .menm__map .leaflet-overlay-pane .wasel-region-live-line {
-  animation: wasel-region-corridor-flow 5s linear infinite;
+  animation: wasel-region-corridor-pulse 2.8s ease-in-out infinite alternate;
   filter: drop-shadow(0 0 3px currentColor);
 }
-@keyframes wasel-region-corridor-flow {
-  from { stroke-dashoffset: 0; }
-  to { stroke-dashoffset: -68; }
+@keyframes wasel-region-corridor-pulse {
+  from { stroke-opacity: 0.72; }
+  to { stroke-opacity: 1; }
 }
 .menm__map .leaflet-control-attribution {
   margin: 0 8px 8px 0;
@@ -341,7 +341,9 @@
 .wasel-region-hub__stem,
 .wasel-region-hub__base { pointer-events: none; }
 .wasel-region-city-label,
-.wasel-region-route-tooltip {
+.wasel-region-route-tooltip,
+.wasel-region-hub-popup .leaflet-popup-content-wrapper,
+.wasel-region-hub-popup .leaflet-popup-tip {
   padding: 5px 8px;
   border: 1px solid rgba(102,224,255,0.32) !important;
   border-radius: 9px !important;
@@ -356,6 +358,14 @@
 }
 .wasel-region-city-label:before,
 .wasel-region-route-tooltip:before { display: none !important; }
+.wasel-region-hub-popup .leaflet-popup-content-wrapper,
+.wasel-region-hub-popup .leaflet-popup-tip {
+  border: 1px solid rgba(102,224,255,0.32);
+  background: rgba(4,17,29,0.96);
+  color: #f1f8fc;
+  box-shadow: 0 9px 22px rgba(0,0,0,0.42);
+}
+.wasel-region-hub-popup .leaflet-popup-content { margin: 9px 12px; font-size: 11px; font-weight: 750; }
 @media (max-width: 720px) {
   .menm__stage { height: 430px; min-height: 430px; border-radius: 18px; }
   .menm__toolbar-meta { justify-content: flex-start; }
