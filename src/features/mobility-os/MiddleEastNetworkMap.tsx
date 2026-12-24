@@ -68,13 +68,13 @@ const REGION_BOUNDS: [[number, number], [number, number]] = [[12.5, 24.0], [42.2
 const TILE_URLS: Record<MapStyle, { url: string; attribution: string; maxZoom: number; subdomains?: string }> = {
   dark: {
     url: TILE_CONFIGS.roadmap.url,
-    attribution: '© OpenStreetMap contributors © CARTO',
+    attribution: TILE_CONFIGS.roadmap.attribution,
     maxZoom: TILE_CONFIGS.roadmap.maxZoom,
     subdomains: 'abcd',
   },
   terrain: {
     url: TILE_CONFIGS.terrain.url,
-    attribution: '© OpenStreetMap contributors · SRTM © OpenTopoMap (CC-BY-SA)',
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · SRTM © <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)',
     maxZoom: TILE_CONFIGS.terrain.maxZoom,
     subdomains: 'abc',
   },
