@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Globe2, Layers3, RotateCcw } from 'lucide-react';
 import type { LayerGroup, Map as LeafletMap, TileLayer } from 'leaflet';
-import type * as LeafletNamespace from 'leaflet';
+type LeafletApi = typeof import('leaflet');
 import { TILE_CONFIGS } from '../../components/MapConfig';
 import type { CorridorProjection } from './model';
 import './MiddleEastNetworkMap.css';
@@ -35,6 +35,14 @@ const MARKET_HUBS: MarketHub[] = [
   { id: 'amman', city: 'Amman', cityAr: 'عمّان', country: 'Jordan', countryAr: 'الأردن', lat: 31.9539, lng: 35.9106, tier: 'core', aliases: ['amman', 'عمّان', 'عمان'], labelDirection: 'left' },
   { id: 'irbid', city: 'Irbid', cityAr: 'إربد', country: 'Jordan', countryAr: 'الأردن', lat: 32.5568, lng: 35.8469, tier: 'core', aliases: ['irbid', 'اربد', 'إربد'], labelDirection: 'top' },
   { id: 'aqaba', city: 'Aqaba', cityAr: 'العقبة', country: 'Jordan', countryAr: 'الأردن', lat: 29.5321, lng: 35.0063, tier: 'core', aliases: ['aqaba', 'العقبة'], labelDirection: 'left' },
+  { id: 'zarqa', city: 'Zarqa', cityAr: 'الزرقاء', country: 'Jordan', countryAr: 'الأردن', lat: 32.0728, lng: 36.088, tier: 'core', aliases: ['zarqa', 'الزرقاء'] },
+  { id: 'madaba', city: 'Madaba', cityAr: 'مادبا', country: 'Jordan', countryAr: 'الأردن', lat: 31.7197, lng: 35.7939, tier: 'core', aliases: ['madaba', 'مادبا'] },
+  { id: 'jerash', city: 'Jerash', cityAr: 'جرش', country: 'Jordan', countryAr: 'الأردن', lat: 32.2747, lng: 35.8961, tier: 'core', aliases: ['jerash', 'جرش'] },
+  { id: 'ajloun', city: 'Ajloun', cityAr: 'عجلون', country: 'Jordan', countryAr: 'الأردن', lat: 32.3326, lng: 35.7519, tier: 'core', aliases: ['ajloun', 'عجلون'] },
+  { id: 'mafraq', city: 'Mafraq', cityAr: 'المفرق', country: 'Jordan', countryAr: 'الأردن', lat: 32.3429, lng: 36.208, tier: 'core', aliases: ['mafraq', 'المفرق'] },
+  { id: 'karak', city: 'Karak', cityAr: 'الكرك', country: 'Jordan', countryAr: 'الأردن', lat: 31.1853, lng: 35.7048, tier: 'core', aliases: ['karak', 'الكرك', 'al karak'] },
+  { id: 'tafila', city: 'Tafila', cityAr: 'الطفيلة', country: 'Jordan', countryAr: 'الأردن', lat: 30.8375, lng: 35.6042, tier: 'core', aliases: ['tafila', 'الطفيلة'] },
+  { id: 'maan', city: "Ma'an", cityAr: 'معان', country: 'Jordan', countryAr: 'الأردن', lat: 30.1962, lng: 35.736, tier: 'core', aliases: ["maan", "ma'an", 'معان'] },
   { id: 'riyadh', city: 'Riyadh', cityAr: 'الرياض', country: 'Saudi Arabia', countryAr: 'السعودية', lat: 24.7136, lng: 46.6753, tier: 'regional', aliases: ['riyadh', 'الرياض', 'saudi arabia', 'ksa'], labelDirection: 'bottom' },
   { id: 'jeddah', city: 'Jeddah', cityAr: 'جدة', country: 'Saudi Arabia', countryAr: 'السعودية', lat: 21.4858, lng: 39.1925, tier: 'regional', aliases: ['jeddah', 'جدة'] },
   { id: 'dubai', city: 'Dubai', cityAr: 'دبي', country: 'UAE', countryAr: 'الإمارات', lat: 25.2048, lng: 55.2708, tier: 'regional', aliases: ['dubai', 'دبي', 'uae', 'united arab emirates'], labelDirection: 'right' },
@@ -83,10 +91,13 @@ function normalizeName(value: string): string {
 
 function resolveHub(value: string): MarketHub | undefined {
   const normalized = normalizeName(value);
+  const arabicNormalized = value.normalize('NFKC').replace(/[\\u064B-\\u065F\\u0670]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').trim();
   return MARKET_HUBS.find(hub =>
     hub.aliases.some(alias => {
       const candidate = normalizeName(alias);
-      return normalized === candidate || (candidate.length > 3 && normalized.includes(candidate));
+      if (normalized && candidate && (normalized === candidate || (candidate.length > 3 && normalized.includes(candidate)))) {return true;}
+      const arabicCandidate = alias.normalize('NFKC').replace(/[\\u064B-\\u065F\\u0670]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').trim();
+      return Boolean(arabicNormalized && arabicCandidate && arabicNormalized === arabicCandidate);
     }),
   );
 }
@@ -104,7 +115,7 @@ function routePoints(from: MarketHub, to: MarketHub): [number, number][] {
   return points;
 }
 
-function makeHubIcon(L: typeof LeafletNamespace, hub: MarketHub, connected: boolean) {
+function makeHubIcon(L: LeafletApi, connected: boolean) {
   const stateClass = connected ? 'is-connected' : hub.tier === 'core' ? 'is-core' : 'is-market';
   const html =
     '<span class="wasel-region-hub ' + stateClass + '">' +
@@ -165,7 +176,7 @@ export function MiddleEastNetworkMap({
   const [filter, setFilter] = useState<LayerFilter>('all');
   const [mapReady, setMapReady] = useState(false);
 
-  const mappedCorridors = useMemo(() => corridors
+  const mappedCorridors = useMemo(() => (source === 'server' ? corridors : [])
     .map(item => ({
       item,
       from: resolveHub(item.corridor.origin),
@@ -173,7 +184,7 @@ export function MiddleEastNetworkMap({
     }))
     .filter((entry): entry is { item: CorridorProjection; from: MarketHub; to: MarketHub } =>
       Boolean(entry.from && entry.to && entry.from.id !== entry.to.id && corridorVisible(entry.item, filter)),
-    ), [corridors, filter]);
+    ), [corridors, filter, source]);
 
   const connectedHubIds = useMemo(() => new Set(
     mappedCorridors.flatMap(entry => [entry.from.id, entry.to.id]),
@@ -290,7 +301,7 @@ export function MiddleEastNetworkMap({
     MARKET_HUBS.forEach(hub => {
       const connected = source === 'server' && activeHubIds.has(hub.id);
       const marker = L.marker([hub.lat, hub.lng], {
-        icon: makeHubIcon(L, hub, connected),
+        icon: makeHubIcon(L, connected),
         title: isArabic ? hub.cityAr + ' · ' + hub.countryAr : hub.city + ' · ' + hub.country,
         keyboard: true,
         riseOnHover: true,
@@ -298,7 +309,7 @@ export function MiddleEastNetworkMap({
       }).addTo(overlay);
 
       const label = isArabic ? hub.cityAr : hub.city;
-      if (hub.tier === 'core' || ['riyadh', 'cairo', 'baghdad', 'beirut', 'dubai', 'muscat', 'ankara'].includes(hub.id)) {
+      if (['amman', 'irbid', 'aqaba', 'riyadh', 'cairo', 'baghdad', 'beirut', 'dubai', 'ankara'].includes(hub.id)) {
         marker.bindTooltip(tooltipNode(label), {
           permanent: true,
           direction: hub.labelDirection ?? 'top',
