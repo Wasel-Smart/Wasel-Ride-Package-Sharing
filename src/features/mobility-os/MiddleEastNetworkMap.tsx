@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Globe2, Layers3, RotateCcw } from 'lucide-react';
 import type { LayerGroup, Map as LeafletMap, TileLayer } from 'leaflet';
-type LeafletApi = typeof import('leaflet');
 import { TILE_CONFIGS } from '../../components/MapConfig';
 import type { CorridorProjection } from './model';
 import './MiddleEastNetworkMap.css';
+
+type LeafletApi = typeof import('leaflet');
 
 type RuntimeSource = 'server' | 'fallback';
 type MapStyle = 'dark' | 'terrain';
@@ -89,14 +90,18 @@ function normalizeName(value: string): string {
   return value.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '');
 }
 
+function normalizeArabic(value: string): string {
+  return value.normalize('NFKC').replace(/\p{M}/gu, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').trim();
+}
+
 function resolveHub(value: string): MarketHub | undefined {
   const normalized = normalizeName(value);
-  const arabicNormalized = value.normalize('NFKC').replace(/[\\u064B-\\u065F\\u0670]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').trim();
+  const arabicNormalized = normalizeArabic(value);
   return MARKET_HUBS.find(hub =>
     hub.aliases.some(alias => {
       const candidate = normalizeName(alias);
       if (normalized && candidate && (normalized === candidate || (candidate.length > 3 && normalized.includes(candidate)))) {return true;}
-      const arabicCandidate = alias.normalize('NFKC').replace(/[\\u064B-\\u065F\\u0670]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').trim();
+      const arabicCandidate = normalizeArabic(alias);
       return Boolean(arabicNormalized && arabicCandidate && arabicNormalized === arabicCandidate);
     }),
   );
@@ -207,12 +212,13 @@ export function MiddleEastNetworkMap({
           zoom: 4,
           minZoom: 3,
           maxZoom: 11,
-          zoomControl: true,
+          zoomControl: false,
           attributionControl: true,
           scrollWheelZoom: true,
           preferCanvas: true,
           worldCopyJump: false,
         });
+        L.control.zoom({ position: 'topright' }).addTo(map);
         const tileConfig = TILE_URLS.dark;
         const tiles = L.tileLayer(tileConfig.url, {
           attribution: tileConfig.attribution,
@@ -305,6 +311,7 @@ export function MiddleEastNetworkMap({
       }).addTo(overlay);
 
       const label = isArabic ? hub.cityAr : hub.city;
+      marker.bindPopup(tooltipNode(label + ' · ' + (isArabic ? hub.countryAr : hub.country)), { className: 'wasel-region-hub-popup' });
       if (['amman', 'irbid', 'aqaba', 'riyadh', 'cairo', 'baghdad', 'beirut', 'dubai', 'ankara'].includes(hub.id)) {
         marker.bindTooltip(tooltipNode(label), {
           permanent: true,
@@ -431,9 +438,13 @@ export function MiddleEastNetworkMap({
 
       {source === 'server' && mappedCorridors.length === 0 && (
         <p className="menm__empty-note">
-          {isArabic
-            ? 'لا توجد ممرات إقليمية قابلة للرسم في البيانات الحالية. ستبقى مراكز الأسواق مرجعاً جغرافياً فقط.'
-            : 'The current service feed has no mappable regional corridors yet. Market hubs remain geographic references only.'}
+          {filter === 'all'
+            ? (isArabic
+                ? 'لا توجد ممرات إقليمية قابلة للرسم في البيانات الحالية. ستبقى مراكز الأسواق مرجعاً جغرافياً فقط.'
+                : 'The current service feed has no mappable regional corridors yet. Market hubs remain geographic references only.')
+            : (isArabic
+                ? 'لا توجد ممرات مطابقة لطبقة التصفية المختارة في البيانات الحالية.'
+                : 'No corridors in the current service feed match this layer filter.')}
         </p>
       )}
     </section>
