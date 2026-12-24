@@ -15,7 +15,7 @@ const variables = Object.fromEntries(
 );
 
 // Keep the project identity public and stable, but never pin an API key in source.
-const ACTIVE_SUPABASE_PROJECT_REF = 'abkppuprydocccriuitk';
+const ACTIVE_SUPABASE_PROJECT_REF = 'yodghljfsedxhbockqwr';
 const expectedUrl = `https://${ACTIVE_SUPABASE_PROJECT_REF}.supabase.co`;
 const urlMatches = variables.VITE_SUPABASE_URL === expectedUrl;
 console.log(`VITE_SUPABASE_URL: ${urlMatches ? 'correct' : variables.VITE_SUPABASE_URL ? 'mismatch' : 'missing'}`);
