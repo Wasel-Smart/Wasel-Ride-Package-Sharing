@@ -55,7 +55,7 @@ Deno.test('communication callback patch preserves the provider lifecycle state',
 });
 
 const TWILIO_CALLBACK_URL =
-  'https://abkppuprydocccriuitk.supabase.co/functions/v1/webhooks/communications/webhooks/twilio';
+  'https://yodghljfsedxhbockqwr.supabase.co/functions/v1/webhooks/communications/webhooks/twilio';
 
 Deno.test('buildTwilioRequest — uses the configured public Twilio callback URL exactly', () => {
   const request = buildTwilioRequest(
