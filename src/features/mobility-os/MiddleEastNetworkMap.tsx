@@ -181,7 +181,7 @@ export function MiddleEastNetworkMap({
 
   const selectedCorridor = corridors.find(item => item.corridor.id === selectedCorridorId) ?? null;
   const statusLabel = source === 'server'
-    ? (isArabic ? 'بيانات مباشرة من الخدمة' : 'Connected live data')
+    ? (isArabic ? 'بيانات متصلة بالخدمة' : 'Connected service data')
     : (isArabic ? 'بيانات احتياطية · ليست مباشرة' : 'Fallback data · not live');
 
   useEffect(() => {
@@ -274,6 +274,7 @@ export function MiddleEastNetworkMap({
         opacity: selected ? 1 : 0.86,
         lineCap: 'round',
         lineJoin: 'round',
+        className: 'wasel-region-live-line',
         dashArray: item.cargo_available_kg > 0 ? '7 7' : undefined,
       }).addTo(overlay);
       const tooltip = tooltipNode(
@@ -297,7 +298,7 @@ export function MiddleEastNetworkMap({
       }).addTo(overlay);
 
       const label = isArabic ? hub.cityAr : hub.city;
-      if (hub.tier === 'core' || ['riyadh', 'cairo', 'baghdad', 'beirut', 'dubai', 'doha', 'muscat', 'ankara'].includes(hub.id)) {
+      if (hub.tier === 'core' || ['riyadh', 'cairo', 'baghdad', 'beirut', 'dubai', 'muscat', 'ankara'].includes(hub.id)) {
         marker.bindTooltip(tooltipNode(label), {
           permanent: true,
           direction: hub.labelDirection ?? 'top',
@@ -314,7 +315,7 @@ export function MiddleEastNetworkMap({
         });
       }
     });
-  }, [mappedCorridors, selectedCorridorId, isArabic, onSelectCorridor, source]);
+  }, [mappedCorridors, selectedCorridorId, isArabic, onSelectCorridor, source, mapReady]);
 
   useEffect(() => {
     const L = leafletRef.current;
