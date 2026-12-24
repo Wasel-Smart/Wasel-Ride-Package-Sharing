@@ -5,7 +5,7 @@ echo "==========================================================================
 echo "===========================...VERIFYING DATABASE MIGRATION...========================"
 echo "====================================================================================="
 
-PROJECT_REF="${PROJECT_REF:-abkppuprydocccriuitk}"
+PROJECT_REF="${PROJECT_REF:-yodghljfsedxhbockqwr}"
 
 echo "Checking users.notification_preferences column..."
 supabase db remote set --project-ref "${PROJECT_REF}" 2>/dev/null || true
