@@ -174,7 +174,7 @@ export function MiddleEastNetworkMap({
   const isArabic = language === 'ar';
   const mapElementRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LeafletMap | null>(null);
-  const leafletRef = useRef<typeof LeafletNamespace | null>(null);
+  const leafletRef = useRef<LeafletApi | null>(null);
   const tileLayerRef = useRef<TileLayer | null>(null);
   const overlayRef = useRef<LayerGroup | null>(null);
   const [mapStyle, setMapStyle] = useState<MapStyle>('dark');
