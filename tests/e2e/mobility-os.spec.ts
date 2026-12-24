@@ -22,7 +22,7 @@ test('mobility os does not accept a capacity booking before payment is available
   await expect(page.getByTestId('middle-east-network-map')).toBeVisible();
   await expect(page.getByTestId('middle-east-map-stage')).toBeVisible();
   await expect(page.getByTestId('middle-east-map-status')).toContainText(/connected service data|fallback data · not live/i);
-  await expect(page.getByText(/15 market references/i)).toBeVisible();
+  await expect(page.getByText(/15 regional markets/i)).toBeVisible();
   await expect(page.getByTestId('mobility-os-runtime-status')).toContainText(
     /(server-backed stream|local fallback runtime)/i,
   );
