@@ -115,7 +115,7 @@ function routePoints(from: MarketHub, to: MarketHub): [number, number][] {
   return points;
 }
 
-function makeHubIcon(L: LeafletApi, connected: boolean) {
+function makeHubIcon(L: LeafletApi, hub: MarketHub, connected: boolean) {
   const stateClass = connected ? 'is-connected' : hub.tier === 'core' ? 'is-core' : 'is-market';
   const html =
     '<span class="wasel-region-hub ' + stateClass + '">' +
@@ -185,10 +185,6 @@ export function MiddleEastNetworkMap({
     .filter((entry): entry is { item: CorridorProjection; from: MarketHub; to: MarketHub } =>
       Boolean(entry.from && entry.to && entry.from.id !== entry.to.id && corridorVisible(entry.item, filter)),
     ), [corridors, filter, source]);
-
-  const connectedHubIds = useMemo(() => new Set(
-    mappedCorridors.flatMap(entry => [entry.from.id, entry.to.id]),
-  ), [mappedCorridors]);
 
   const selectedCorridor = corridors.find(item => item.corridor.id === selectedCorridorId) ?? null;
   const statusLabel = source === 'server'
@@ -301,7 +297,7 @@ export function MiddleEastNetworkMap({
     MARKET_HUBS.forEach(hub => {
       const connected = source === 'server' && activeHubIds.has(hub.id);
       const marker = L.marker([hub.lat, hub.lng], {
-        icon: makeHubIcon(L, connected),
+        icon: makeHubIcon(L, hub, connected),
         title: isArabic ? hub.cityAr + ' · ' + hub.countryAr : hub.city + ' · ' + hub.country,
         keyboard: true,
         riseOnHover: true,
