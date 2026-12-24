@@ -120,7 +120,7 @@ jobs:
             selected_ref="$STAGING_SUPABASE_PROJECT_REF"
             selected_token="$STAGING_SUPABASE_ACCESS_TOKEN"
           else
-            selected_ref="abkppuprydocccriuitk"
+            selected_ref="yodghljfsedxhbockqwr"
             selected_token="$PROD_SUPABASE_ACCESS_TOKEN"
           fi
           if [ -z "$selected_token" ] || [ -z "$selected_ref" ]; then
