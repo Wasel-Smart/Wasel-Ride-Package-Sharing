@@ -17,7 +17,7 @@
     "lighthouse": "^13.5.0",
     "js-yaml": "^5.4.3",
     "undici": "^7.29.0",
-    "ws": "^8.20.1",
+    "ws": "8.23.4",
     "protobufjs": "^8.8.0",
     "postcss": "^8.4.38",
     "brace-expansion": "^5.1.0",
