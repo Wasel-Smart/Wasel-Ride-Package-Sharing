@@ -2,19 +2,25 @@
 -- The migration is additive and leaves existing messages and memberships intact.
 BEGIN;
 
+ALTER TABLE public.conversations
+  ADD COLUMN IF NOT EXISTS title text,
+  ADD COLUMN IF NOT EXISTS created_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS conversation_id uuid GENERATED ALWAYS AS (id) STORED;
+
 ALTER TABLE public.messages
   ADD COLUMN IF NOT EXISTS type text NOT NULL DEFAULT 'text',
   ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb;
 
--- conversation_members normalises the many-to-many participant relationship
--- (replaces the old user1_id/user2_id columns on conversations).
+-- conversation_members normalises the many-to-many participant relationship.
 CREATE TABLE IF NOT EXISTS public.conversation_members (
   id              uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   conversation_id uuid        NOT NULL REFERENCES public.conversations(id) ON DELETE CASCADE,
   user_id         uuid        NOT NULL REFERENCES public.profiles(id)      ON DELETE CASCADE,
+  role            text        NOT NULL DEFAULT 'member',
   joined_at       timestamptz NOT NULL DEFAULT now(),
   last_read_at    timestamptz,
-  CONSTRAINT conversation_members_unique UNIQUE (conversation_id, user_id)
+  CONSTRAINT conversation_members_unique UNIQUE (conversation_id, user_id),
+  CONSTRAINT conversation_members_role_valid CHECK (role IN ('member', 'admin'))
 );
 CREATE INDEX IF NOT EXISTS idx_conversation_members_user
   ON public.conversation_members (user_id);
