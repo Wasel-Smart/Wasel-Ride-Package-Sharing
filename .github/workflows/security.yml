@@ -34,8 +34,8 @@ jobs:
           cache: 'npm'
 
       - run: npm ci --legacy-peer-deps
-      # Blocking for all dependencies at high severity.
-      - run: npm audit --omit=dev --audit-level=high
+      # Production dependencies must have zero advisories at every severity.
+      - run: npm audit --omit=dev
       - run: npm audit --audit-level=high
 
   # CodeQL default setup is enabled for this repository. Do not upload an
